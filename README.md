@@ -6,7 +6,7 @@
 
 ## Android
 
-После push откройте **Actions → Android debug APK → Artifacts → flower-yard-3d-debug**. Архив содержит подписанный debug APK для arm64-v8a и x86_64. Сборка использует официальные редактор и шаблоны 4.3-stable, Java 17 и Android SDK 34. CI генерирует временную тестовую подпись для каждого запуска. Для установки обновлений поверх предыдущих сборок нужен постоянный ключ подписи.
+После push откройте **Actions → Android debug APK → Artifacts → flower-yard-3d-debug**. Архив содержит подписанный debug APK для arm64-v8a и x86_64. Сборка использует официальные редактор и шаблоны 4.3-stable, Java 17 и Android SDK 34. Начиная с 0.5.1 CI подписывает сборки постоянным публичным тестовым ключом `android/debug.keystore` (alias `androiddebugkey`, пароль `android`). Следующие debug APK с этим ключом устанавливаются поверх 0.5.1. У сборок до 0.5.1 другой сертификат. Для релизов используйте отдельный закрытый ключ.
 
 Локальная проверка после импорта проекта:
 
@@ -17,7 +17,7 @@ mkdir -p build
 godot --headless --export-debug Android build/flower-yard-3d-debug.apk
 ```
 
-Для последней команды установите Android export templates 4.3-stable и задайте пути к Java SDK, Android SDK и debug keystore в настройках редактора.
+Для последней команды установите Android export templates 4.3-stable и задайте пути к Java SDK и Android SDK в настройках редактора.
 
 ## Модели для Tripo3D и Meshy
 

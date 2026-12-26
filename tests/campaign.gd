@@ -20,7 +20,17 @@ func run():
 	check(m.pads.has("gate") and c.percent()<100,"Sector needs physical expansion")
 	m.bought(m.pads.gate)
 	check(c.sector==1 and m.pads.has("mill") and c.percent()==100,"First border opens eastern garden")
-	c.advance()
+	var menu=m.region_menu
+	menu.refresh()
+	check(menu.modal.visible and menu.next_level_button.visible and menu.next_level_button.text=="Следующий уровень","Explicit completion action")
+	menu.close()
+	menu.refresh()
+	check(not menu.modal.visible,"Dismissed victory stays closed")
+	menu.show_page("Кампания")
+	menu.next_level_button.pressed.emit()
+	menu.next_level_button.pressed.emit()
+	menu.refresh()
+	check(not menu.modal.visible,"Advancing closes victory")
 	check(c.level==1 and c.profile.gems==5 and m.earned==0,"Level reward and income reset")
 	m.region_menu.buy(0)
 	check(c.profile.gems==3 and c.profile.talents[0]==1,"Permanent talent purchase")
@@ -40,6 +50,11 @@ func run():
 		for v in m.visitors:v.position=Vector3(0,0,9.7)
 	for shop in m.shops:
 		for lane in shop.lanes:check(lane.size()<=3,"All queues capped at three")
+	check(m.visitors.size()==12 and m.shops[1].lanes[0].size()==3,"Nine in first shop and three in second")
+	var departed=m.shops[0].lanes[1].pop_front()
+	m.visitors.erase(departed)
+	departed.queue_free()
+	check(m.client_spawn() and m.shops[0].lanes[1].size()==3,"Vacancy refilled in its own lane")
 	var v=m.visitors[0]
 	check(is_equal_approx(m.queue_spot(v,1).z-m.queue_spot(v,0).z,1.3),"Fixed queue spacing")
 	for i in 8:m.shops[i].open=true
@@ -53,8 +68,23 @@ func run():
 	for i in range(1,7):
 		m.earned=c.challenge(c.GOALS[i])
 		check(c.percent()==100,"Campaign stage %d completable"%i)
-		c.advance()
+		menu.refresh()
+		if i==6:check(menu.next_level_button.text=="Завершить кампанию / Престиж","Final action")
+		menu.next_level_button.pressed.emit()
 	check(c.free and c.profile.mastered[0],"Festival grants expedition permit")
+	var gems:int=c.profile.gems
+	c.advance()
+	check(c.profile.gems==gems and m.earned==0 and not menu.modal.visible,"Final reward once")
+	m.money=500
+	m.buy_run_upgrade()
+	var runner=g.player
+	c.boost_kind=0
+	c.boost=25.
+	for frame in 120:m.world_tick(.016)
+	check(is_equal_approx(runner.recalculate_player_speed(),4.8*1.25*1.8),"No turbo accumulation")
+	c.boost=0.
+	m.world_tick(.016)
+	check(is_equal_approx(runner.recalculate_player_speed(),4.8*1.25),"Normal speed after turbo")
 	var snap:Dictionary=c.snapshot().duplicate(true)
 	c.sector=0
 	c.restore(snap)

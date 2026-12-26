@@ -43,15 +43,15 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           set -euo pipefail
-          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/debug.keystore"
-          keytool -genkeypair -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Flower Yard,C=US"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
           godot --headless --script res://tests/stage_one.gd
           godot --headless --script res://tests/trade.gd
           godot --headless --script res://tests/campaign.gd
           godot --headless --export-debug Android build/flower-yard-3d-debug.apk
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/flower-yard-3d-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs build/flower-yard-3d-debug.apk | tee "$RUNNER_TEMP/apk-cert.txt"
+          grep -Fx "Signer #1 certificate SHA-256 digest: 38c5d07de3adbfd4017eb99429ef6fc78d4fa4877a58bb85c6b9fc743a13992a" "$RUNNER_TEMP/apk-cert.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: flower-yard-3d-debug

@@ -4,6 +4,8 @@ const Models=preload("res://scripts/procedural_meshes.gd")
 const Props=preload("res://scripts/world_props.gd")
 const Art=preload("res://scripts/market_art.gd")
 const Badge=preload("res://scripts/market_badge.gd")
+const LANE_CAPACITY:=3
+const RUN_COST:=[50,110,220,400,700]
 const Actor=preload("res://scripts/market_actor.gd")
 const Pad=preload("res://scripts/purchase_pad.gd")
 const Routes=preload("res://scripts/market_navigation.gd")
@@ -508,19 +510,19 @@ func transfer()->void:
 				dirty=true
 				break
 	refresh_status()
-func client_spawn()->void:
-	var best:=4
+func client_spawn()->bool:
+	var best:=LANE_CAPACITY+1
 	var choices:Array=[]
 	for k in shops.size():
 		if not shops[k].open:continue
 		for n in shops[k].width:
 			var length:int=shops[k].lanes[n].size()
-			if length>=3 or length>best:continue
+			if length>=LANE_CAPACITY or length>best:continue
 			if length<best:
 				best=length
 				choices.clear()
 			choices.append(Vector2i(k,n))
-	if choices.is_empty() or visitors.any(func(v):return v.position.distance_to(ENTRY)<1.3):return
+	if choices.is_empty() or visitors.any(func(v):return v.position.distance_to(ENTRY)<1.3):return false
 	var chosen:Vector2i=choices.pick_random()
 	var c:=Actor.new()
 	add_child(c)
@@ -532,14 +534,14 @@ func client_spawn()->void:
 	c.patience=25. if c.vip or campaign.level==4 else (18. if campaign.level>=5 else 0.)
 	visitors.append(c)
 	shops[c.shop_id].lanes[c.lane].append(c)
+	return true
 func queue_spot(c,index:int)->Vector3:
 	var x:float=(float(c.lane)-.5*(shops[c.shop_id].width-1))*.84
 	return stall(c.shop_id)+Vector3(x,0,1.65+1.30*index)
 func clients(dt:float)->void:
 	spawn_clock-=dt
 	if spawn_clock<=0:
-		client_spawn()
-		spawn_clock=2.7/campaign.traffic()
+		spawn_clock=2.7/campaign.traffic() if client_spawn() else .30
 	for c in visitors.duplicate():
 		var k:int=c.shop_id
 		var queue:Array=shops[k].lanes[c.lane]
@@ -803,7 +805,8 @@ func world_tick(dt:float)->void:
 	for b in game.bushes:b.growth=campaign.growth()
 	treasury.radius=1.12+.32*campaign.profile.talents[0]
 	if campaign.boost>0 and campaign.boost_kind==2:treasury.radius=40.
-	player.speed_bonus=1.8 if campaign.boost>0 and campaign.boost_kind==0 else 1.
+	player.turbo_active=campaign.boost>0 and campaign.boost_kind==0
+	player.speed_tier=campaign.speed_tier
 	game.truck.visible=freight_open() and campaign.region!=1
 	var away:float=clampf(1.-absf(truck_pause-2.5)/2.5,0.,1.)
 	game.truck.position=Vector3(-6.48-9.*smoothstep(0.,1.,away),0,1.45)
@@ -906,6 +909,34 @@ func travel(index:int)->void:
 	cfg.set_value("atlas","profile",profile)
 	cfg.set_value("atlas","slots",slots)
 	cfg.set_value("atlas","region",index)
+	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:
+		saving=false
+		get_tree().reload_current_scene.call_deferred()
+
+func run_upgrade_cost()->int:
+	var t:=campaign.speed_tier
+	if t>=mini(RUN_COST.size(),campaign.level+1):return -1
+	return campaign.challenge(roundi(RUN_COST[t]*campaign.COST[campaign.level]))
+
+func buy_run_upgrade()->void:
+	var cost:=run_upgrade_cost()
+	if cost<0 or money<cost:return
+	change_money(-cost)
+	campaign.speed_tier+=1
+	game.player.speed_tier=campaign.speed_tier
+	save_game()
+
+func start_new_season()->void:
+	if not saving or not campaign.free:return
+	# Reset only the active farm. The shared passport and other regional slots survive.
+	var cfg:=ConfigFile.new()
+	var slots:=campaign.slots.duplicate(true)
+	slots.erase(campaign.region)
+	cfg.set_value("atlas","region",campaign.region)
+	cfg.set_value("atlas","profile",campaign.profile)
+	cfg.set_value("atlas","slots",slots)
+	cfg.set_value("farm","money",30+50*campaign.profile.talents[1])
+	cfg.set_value("farm","campaign",{"prestige":campaign.prestige+1})
 	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:
 		saving=false
 		get_tree().reload_current_scene.call_deferred()

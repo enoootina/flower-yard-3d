@@ -7,7 +7,9 @@ var nav:=HBoxContainer.new()
 var modal:=PanelContainer.new()
 var body:=VBoxContainer.new()
 var page:=""
-var victory_seen:=false
+var victory_seen_level:=-1
+var next_level_button:Button
+var season_confirm:=ConfirmationDialog.new()
 var refresh_timer:=0.
 var status:=Label.new()
 
@@ -74,7 +76,18 @@ func setup(m)->void:
 	scroll.add_child(body)
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",12)
+	next_level_button=button(rows,"Следующий уровень",advance)
+	var gold:=StyleBoxFlat.new()
+	gold.bg_color=Color("#ffd573")
+	gold.set_corner_radius_all(18)
+	for state in ["normal","hover","pressed"]:next_level_button.add_theme_stylebox_override(state,gold)
+	for color in ["font_color","font_hover_color","font_pressed_color"]:next_level_button.add_theme_color_override(color,Color("#283e34"))
+	next_level_button.hide()
 	button(rows,"Вернуться на ферму",close)
+	add_child(season_confirm)
+	season_confirm.title="Новый сезон"
+	season_confirm.dialog_text="Начать ферму этого региона с первого уровня? Цены и цели удвоятся, доход вырастет на 25%. Кристаллы, таланты и достижения сохранятся."
+	season_confirm.confirmed.connect(market.start_new_season)
 	modal.hide()
 	refresh()
 
@@ -110,6 +123,8 @@ func rebuild()->void:
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
+	next_level_button.visible=page=="Кампания" and not c.free and c.percent()==100
+	next_level_button.text="Завершить кампанию / Престиж" if c.level==6 else "Следующий уровень"
 	status.text="%s     ·     %d 💎"%[page,c.profile.gems]
 	if page.begins_with("Таланты"):
 		for i in 4:
@@ -133,7 +148,13 @@ func rebuild()->void:
 			button(body,text,deal.bind(i)).disabled=c.level<1 or (c.active>=0 and c.active!=i)
 	else:
 		var req:Array=c.requirements()
-		button(body,"Уровень %d · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.NAMES[c.level],market.earned,c.challenge(c.GOALS[c.level]),req.count(true),req.size()],advance).disabled=c.free or c.percent()<100
+		var summary:=Label.new()
+		summary.add_theme_font_size_override("font_size",27)
+		summary.text="Уровень %d · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.NAMES[c.level],market.earned,c.challenge(c.GOALS[c.level]),req.count(true),req.size()]
+		body.add_child(summary)
+		var run_cost:int=market.run_upgrade_cost()
+		button(body,"Бег +25%% · Ур. %d/5 · %s"%[c.speed_tier,str(run_cost)+" монет" if run_cost>=0 else "Лимит"],buy_run).disabled=run_cost<0 or market.money<run_cost
+		if c.free:button(body,"Начать новый сезон · Престиж",func():season_confirm.popup_centered())
 		if c.sector<4:
 			var hint:String=["Две лавки","Стол и лавка букетов","Варка и лавка варенья","Пасека, медоварня и лавка"][c.sector]
 			button(body,"Сектор %d → %d · %s\n%d / %d · золотая площадка у изгороди"%[c.sector+1,c.sector+2,hint,c.income,c.challenge(c.FRONT[c.sector])],func():pass).disabled=true
@@ -152,10 +173,14 @@ func cycle_shop()->void:
 	market.arrange_upgrades()
 	market.save_game()
 	rebuild()
-func advance()->void:
-	c.advance()
-	victory_seen=false
+func buy_run()->void:
+	market.buy_run_upgrade()
 	rebuild()
+func advance()->void:
+	if not modal.visible or c.free or c.percent()<100:return
+	c.advance()
+	close()
+	refresh()
 func recipe()->void:
 	c.recipe=1-c.recipe
 	market.save_game()
@@ -179,8 +204,8 @@ func deal(i:int)->void:
 	rebuild()
 func refresh()->void:
 	progress.value=c.percent()
-	if progress.value==100 and not c.free and not victory_seen:
-		victory_seen=true
+	if progress.value==100 and not c.free and victory_seen_level!=c.level:
+		victory_seen_level=c.level
 		show_page("Кампания")
 	heading.text="%s · %s · %s"%["Свободная игра" if c.free else ("Уровень пройден!" if c.percent()==100 else "Ур. %d · %d%%"%[c.level+1,c.percent()]),"Час пик +25%" if c.evening() else "День",c.weather]
 	if page.begins_with("Заказы") and c.active>=0:status.text="Заказы · осталось %d с"%ceili(c.remaining)
