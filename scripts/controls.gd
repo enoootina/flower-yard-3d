@@ -33,14 +33,15 @@ func update_insets() -> void:
 	queue_redraw()
 
 func stick_value() -> Vector2:
-	if panel.visible and market!=null:return Vector2.ZERO
+	if market!=null and (panel.visible or (market.region_menu and market.region_menu.modal.visible)):return Vector2.ZERO
 	if finger!=-1:
 		return offset/RADIUS
 	return Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 
 func _input(e: InputEvent) -> void:
 	if market!=null:
-		if panel.visible:return
+		if panel.visible or (market.region_menu and market.region_menu.modal.visible):return
+		if market.region_menu and (e is InputEventScreenTouch or e is InputEventMouseButton) and (market.region_menu.heading.get_global_rect().has_point(e.position) or market.region_menu.nav.get_global_rect().has_point(e.position)):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and toggle.get_global_rect().has_point(e.position):return
 	if e is InputEventScreenTouch:
 		if e.pressed and finger==-1:
@@ -96,22 +97,22 @@ func _draw() -> void:
 	label_at(center+Vector2(36,15),str(balance),43,Color("#38594d"))
 	center.x+=192
 	draw_colored_polygon(PackedVector2Array([center+Vector2(-24,-6),center+Vector2(-12,-19),center+Vector2(13,-19),center+Vector2(24,-6),center+Vector2(0,24)]),Color("#62b8c2"))
-	label_at(center+Vector2(36,15),"0",43,Color("#38594d"))
+	label_at(center+Vector2(36,15),str(market.campaign.profile.gems if market else 0),43,Color("#38594d"))
 	center.x+=167
 	draw_arc(center-Vector2(0,10),11,PI,TAU,12,Color("#8b6949"),5)
 	draw_rect(Rect2(center-Vector2(21,8),Vector2(42,31)),Color("#c79b61"))
 	label_at(center+Vector2(33,15),"%d / 15"%carried,43,Color("#38594d"))
 	if depot_near and market and not self.panel.visible:
-		var strip:=Rect2(Vector2(w*.5-390,panel.end.y+12),Vector2(780,92))
+		var strip:=Rect2(Vector2(w*.5-390,panel.end.y+92),Vector2(780,164))
 		style.bg_color=Color("#193e36f2")
 		style.set_corner_radius_all(23)
 		draw_style_box(style,strip)
 		for k in market.TYPES.size():
-			var x:float=strip.position.x+20+k*154
-			label_at(Vector2(x,strip.position.y+33),market.TYPES[k],24,Color("#ffe3a2"))
-			label_at(Vector2(x,strip.position.y+72),"%d/%d"%[market.goods[k],market.LIMIT[market.storage_tier]],32,Color.WHITE)
+			var x:float=strip.position.x+20+(k%4)*194
+			label_at(Vector2(x,strip.position.y+33+floori(k/4.)*78),market.TYPES[k],24,Color("#ffe3a2"))
+			label_at(Vector2(x,strip.position.y+72+floori(k/4.)*78),"%d/%d"%[market.goods[k],market.LIMIT[market.storage_tier]],32,Color.WHITE)
 	elif not pad_title.is_empty() and not self.panel.visible:
-		var chip:=Rect2(Vector2(w*.5-208,panel.end.y+12),Vector2(416,56))
+		var chip:=Rect2(Vector2(w*.5-208,panel.end.y+92),Vector2(416,56))
 		style.bg_color=Color("#193e36f2")
 		style.set_corner_radius_all(20)
 		draw_style_box(style,chip)

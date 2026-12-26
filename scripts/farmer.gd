@@ -6,6 +6,8 @@ const CAPACITY := 15
 const Art = preload("res://scripts/market_art.gd")
 const CARGO_SCALE := 1.75
 const SPEED := 4.8
+signal harvested(kind:int)
+var speed_bonus:=1.0
 signal inventory_changed(count: int)
 
 var motion_input := Vector2.ZERO
@@ -32,7 +34,7 @@ func _ready() -> void:
 
 func _physics_process(dt: float) -> void:
 	var direction := Vector3(motion_input.x,0,motion_input.y).rotated(Vector3.UP,camera_yaw)
-	velocity = direction * SPEED
+	velocity = direction * SPEED * speed_bonus
 	move_and_slide()
 	var pace := direction.length()
 	if pace>0.01:

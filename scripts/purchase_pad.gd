@@ -27,7 +27,7 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	elif id=="store":key="crate"
 	elif id=="coffee":key="coffee"
 	elif id=="jam":key="cargo4"
-	emblem=Art.instance(self,Art.model(key),Vector3(0,.35,-.19))
+	emblem=Art.instance(self,Art.model(key),Vector3(0,.88,-.12))
 	emblem.scale=Vector3.ONE*(.64 if key=="crate" else (2.1 if key.begins_with("cargo") and key!="cargo4" else 1.15))
 	var badge:=Badge.new()
 	badge.setup(self,Vector3(0,.42,.42),1.25,.48,"",.37)
@@ -38,11 +38,11 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	meter.hide()
 	refresh()
 
-func refresh() -> void: caption.text=str(remaining)
+func refresh() -> void: caption.text="→" if code=="gate" else str(remaining)
 func tick(dt:float,player,market) -> void:
 	var offset:Vector3=player.position-position
 	phase=fmod(phase+dt*2.,TAU)
-	emblem.position.y=.38+.044*sin(phase)
+	emblem.position.y=.88+.044*sin(phase)
 	emblem.rotation.y=.27*sin(phase*.5)
 	if absf(offset.x)>.60 or absf(offset.z)>.40:
 		hold=0
@@ -50,7 +50,10 @@ func tick(dt:float,player,market) -> void:
 		wait_exit=false
 	elif not wait_exit and player.motion_input.length()<.10:
 		hold=minf(.45,hold+dt)
-		if hold>=.45 and market.money>0:
+		if hold>=.45 and code=="gate":
+			wait_exit=true
+			paid.emit(self)
+		elif hold>=.45 and market.money>0:
 			pulse+=dt*100
 			var payment:=mini(remaining,mini(market.money,int(pulse)))
 			if payment>0:

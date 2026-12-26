@@ -37,6 +37,7 @@ func infest() -> void:
 	sign.position.y=1.1
 	sign.pixel_size=.012
 	bugs.add_child(sign)
+var growth:=1.0
 var buds: MeshInstance3D
 var flowers: Node3D
 
@@ -77,8 +78,9 @@ func advance(dt: float, visitor: Farmer) -> void:
 			buds.visible=false
 			cleared.emit()
 		return
-	age = minf(REGROW,age+dt*(1.5 if watered else 1.0))
+	age = minf(REGROW,age+dt*growth*(1.5 if watered else 1.0))
 	if age>=REGROW and global_position.distance_squared_to(visitor.global_position)<1.50 and visitor.collect(kind,global_position+Vector3.UP*.8):
+		visitor.harvested.emit(kind)
 		cut()
 	buds.visible = age>=3.45 and age<REGROW
 	flowers.visible = age>=REGROW

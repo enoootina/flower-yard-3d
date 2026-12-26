@@ -3,6 +3,7 @@ const Library = preload("res://scripts/model_library.gd")
 const Builder = preload("res://scripts/procedural_meshes.gd")
 const GROUND = preload("res://shaders/pasture.gdshader")
 const WIND = preload("res://shaders/meadow_wind.gdshader")
+var ground_mat:ShaderMaterial
 var rng:=RandomNumberGenerator.new()
 var elevation:=FastNoiseLite.new()
 
@@ -41,6 +42,7 @@ func ground() -> void:
 	texture.height=256
 	texture.noise=noise
 	var mat:=ShaderMaterial.new()
+	ground_mat=mat
 	mat.shader=GROUND
 	mat.set_shader_parameter("turf_noise",texture)
 	surface.set_material(mat)
@@ -71,7 +73,7 @@ func woodland() -> void:
 				var z:=cz*12+rng.randf_range(.2,11.8)
 				var edge:=maxf(absf(x),absf(z))
 				# Lower foreground vegetation keeps the player's silhouette in view.
-				if edge<10.5 or (edge<14. and (z>6 or x>8)): continue
+				if (x>-9 and x<18 and z>-9 and z<13) or edge<10.5 or (edge<14. and (z>6 or x>8)): continue
 				if absf(z-2.1)<1.9 and absf(x)<24: continue
 				var kind:=rng.randi_range(0,1) if edge<20 else rng.randi_range(2,3)
 				var size:=rng.randf_range(.70,1.25)
@@ -131,10 +133,12 @@ func meadow() -> void:
 			batch(daisies,stems,false)
 
 func fence_line() -> void:
-	for side in [-1,1]:
-		for i in 8:
-			var p: float=(i-3.5)*2.1
-			Library.place(self,"gate" if i==4 else "fence",Vector3(side*8.46,0,p))
-			if side==1 and i in [3,4]:continue
-			var rail:=Library.place(self,"fence",Vector3(p,0,side*8.35))
-			rail.rotation.y=PI/2
+	for i in 10:
+		var z:float=-7.30+i*2.10
+		if i not in [4,5]:Library.place(self,"fence",Vector3(-8.46,0,z))
+		Library.place(self,"fence",Vector3(17.6,0,z))
+	for i in 12:
+		var x:float=-7.35+i*2.1
+		for z in [-8.35,12.65]:
+			if z>0 and absf(x)<1.9:continue
+			Library.place(self,"fence",Vector3(x,0,z)).rotation.y=PI/2

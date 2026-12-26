@@ -3,6 +3,7 @@ const Art = preload("res://scripts/market_art.gd")
 const Badge = preload("res://scripts/market_badge.gd")
 const COLUMNS := [Vector2(-.37,-.04),Vector2(.01,-.14),Vector2(.36,.03),Vector2(-.14,.20)]
 const LAYERS := 10
+var radius:=1.12
 var amount := 0
 var coins := MultiMesh.new()
 var coin := CylinderMesh.new()
@@ -29,9 +30,9 @@ func _ready() -> void:
 	brass.emission_enabled=true
 	brass.emission=Color("#e79b24")
 	brass.emission_energy_multiplier=.23
-	coin.top_radius=.16
-	coin.bottom_radius=.17
-	coin.height=.084
+	coin.top_radius= .16/3.
+	coin.bottom_radius= .17/3.
+	coin.height= .084/3.
 	coin.radial_segments=24
 	coin.rings=0
 	coin.material=brass
@@ -44,7 +45,7 @@ func _ready() -> void:
 	stacks.multimesh=coins
 	add_child(stacks)
 	var signboard:=Badge.new()
-	signboard.setup(self,Vector3(0,1.35,-.34),2.18,.40,"Общая казна",.25)
+	signboard.setup(self,Vector3(0,1.02,-.20),2.18,.40,"Общая казна",.25)
 	label=signboard.lettering
 	add_child(sound)
 	sound.stream=chime()
@@ -52,7 +53,7 @@ func _ready() -> void:
 
 func slot(i:int)->Vector3:
 	var p:Vector2=COLUMNS[i%COLUMNS.size()]
-	return Vector3(p.x,.27+floori(float(i)/COLUMNS.size())*.085,p.y)
+	return Vector3(p.x,.27+floori(float(i)/COLUMNS.size())*.085/3.,p.y)
 
 func set_amount(value:int)->void:
 	amount=maxi(0,value)
@@ -75,7 +76,7 @@ func deposit(origin:Vector3,value:int)->void:
 	fly(origin+Vector3.UP*.8,self,slot(coins.visible_instance_count-1),1.85,.68)
 
 func collect(collector:Node3D)->int:
-	if amount<=0 or global_position.distance_to(collector.global_position)>1.12:return 0
+	if amount<=0 or global_position.distance_to(collector.global_position)>radius:return 0
 	var payout:=amount
 	for i in mini(9,coins.visible_instance_count):
 		var index:=coins.visible_instance_count-1-i

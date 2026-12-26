@@ -62,7 +62,7 @@ func icon(key:String) -> void:
 				var a:=i*TAU/3
 				flower_head(i,Vector3(cos(a)*.091,.025,sin(a)*.091),.47)
 		else:
-			shape("post",Vector3.UP*.14,Vector3(.32,.27,.32),Color("#bd3854"))
+			shape("post",Vector3.UP*.14,Vector3(.32,.27,.32),[Color("#bd3854"),HONEY,Color("#d2664b"),Color("#98becf")][clampi(k-4,0,3)])
 			shape("post",Vector3.UP*.15,Vector3(.326,.09,.326),CREAM)
 			shape("post",Vector3.UP*.30,Vector3(.35,.07,.35),HONEY)
 	elif key=="hat":

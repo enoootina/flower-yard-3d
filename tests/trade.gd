@@ -12,6 +12,11 @@ func run()->void:
 	g.set_physics_process(false)
 	var m=g.market
 	for _t in 4:await physics_frame
+	check(not m.pads.has("open2") and not m.pads.has("mill"),"Future sectors start closed")
+	m.campaign.sector=4
+	m.campaign.level=2
+	m.apply_sector()
+	m.refresh_pads()
 	var pad=m.pads.open1
 	g.player.position=pad.position
 	g.player.motion_input=Vector2.RIGHT
@@ -43,7 +48,7 @@ func run()->void:
 	m.visitors.append(c)
 	m.shops[0].lanes[0].append(c)
 	m.spawn_clock=1000
-	for i in 550:
+	for i in 1200:
 		m.clients(.033)
 		if i%6==0:await physics_frame
 		if m.visitors.is_empty():break
@@ -64,7 +69,7 @@ func run()->void:
 	legacy.set_value("farm","treasury",0)
 	check(m.saved_treasury(legacy)==0,"Withdrawn money stays withdrawn after migration")
 	var w=m.hire("gatherer")
-	m.goods=[7,0,4,0,0]
+	m.goods=[7,0,4,0,0,0,0,0]
 	var selected=m.crew.gather(w)
 	check(selected.get("k")==1,"Deficit-first gathering")
 	for i in 540:
@@ -72,7 +77,7 @@ func run()->void:
 		if i%6==0:await physics_frame
 		if m.goods[1]>0:break
 	check(m.goods[1]>0,"Gatherer completes a real delivery")
-	m.goods=[10,10,10,0,0]
+	m.goods=[10,10,10,0,0,0,0,0]
 	w.bag=[0,0,0,0,0,0,0,0]
 	check(m.crew.gather(w).get("verb")=="sell","Full barn sends gatherer to display")
 	w.actions=54

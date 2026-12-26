@@ -1,0 +1,202 @@
+extends Control
+var market
+var c
+var progress:=ProgressBar.new()
+var heading:=Button.new()
+var nav:=HBoxContainer.new()
+var modal:=PanelContainer.new()
+var body:=VBoxContainer.new()
+var page:=""
+var victory_seen:=false
+var refresh_timer:=0.
+var status:=Label.new()
+
+func setup(m)->void:
+	market=m
+	c=m.campaign
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(heading)
+	heading.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	heading.offset_left=-337
+	heading.offset_right=337
+	heading.offset_top=135+m.hud.inset.y
+	heading.offset_bottom=195+m.hud.inset.y
+	heading.add_theme_font_size_override("font_size",27)
+	heading.pressed.connect(func():show_page("Кампания"))
+	var header_skin:=StyleBoxFlat.new()
+	header_skin.bg_color=Color("#244d42ed")
+	header_skin.set_corner_radius_all(20)
+	heading.add_theme_stylebox_override("normal",header_skin)
+	add_child(progress)
+	var track:=StyleBoxFlat.new()
+	track.bg_color=Color("#345b50")
+	track.set_corner_radius_all(5)
+	var fill:=track.duplicate() as StyleBoxFlat
+	fill.bg_color=Color("#ffd275")
+	progress.add_theme_stylebox_override("fill",fill)
+	progress.add_theme_stylebox_override("background",track)
+	progress.show_percentage=false
+	progress.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	progress.anchor_left=.5
+	progress.anchor_right=.5
+	progress.offset_left=-325
+	progress.offset_right=325
+	progress.offset_top=196+m.hud.inset.y
+	progress.offset_bottom=206+m.hud.inset.y
+	add_child(nav)
+	nav.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	nav.offset_left=-735
+	nav.offset_right=-24
+	nav.offset_top=-126-m.hud.inset.y
+	nav.offset_bottom=-40-m.hud.inset.y
+	for title in ["Таланты 💎","Достижения 🏆","Заказы 📜"]:
+		var tab:=button(nav,title,show_page.bind(title))
+		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	add_child(modal)
+	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	modal.offset_left=-400
+	modal.offset_right=400
+	modal.offset_top=-480
+	modal.offset_bottom=480
+	var skin:=StyleBoxFlat.new()
+	skin.bg_color=Color("#234a41")
+	skin.set_corner_radius_all(30)
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:skin.set_content_margin(side,24.)
+	modal.add_theme_stylebox_override("panel",skin)
+	var rows:=VBoxContainer.new()
+	modal.add_child(rows)
+	rows.add_child(status)
+	status.add_theme_font_size_override("font_size",32)
+	var scroll:=ScrollContainer.new()
+	rows.add_child(scroll)
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",12)
+	button(rows,"Вернуться на ферму",close)
+	modal.hide()
+	refresh()
+
+func button(parent:Control,title:String,action:Callable)->Button:
+	var b:=Button.new()
+	b.text=title
+	var face:=StyleBoxFlat.new()
+	face.bg_color=Color("#245346")
+	face.border_color=Color("#dfbe80")
+	face.set_border_width_all(2)
+	face.set_corner_radius_all(18)
+	for state in ["normal","hover","pressed"]:b.add_theme_stylebox_override(state,face)
+	b.add_theme_color_override("font_color",Color("#fff1d2"))
+	b.custom_minimum_size.y=74
+	b.add_theme_font_size_override("font_size",26)
+	parent.add_child(b)
+	b.pressed.connect(action)
+	return b
+
+func close()->void:
+	modal.hide()
+	page=""
+	market.hud.release()
+
+func show_page(title:String)->void:
+	page=title
+	market.hud.panel.hide()
+	market.hud.release()
+	modal.show()
+	rebuild()
+
+func rebuild()->void:
+	for child in body.get_children():
+		body.remove_child(child)
+		child.queue_free()
+	status.text="%s     ·     %d 💎"%[page,c.profile.gems]
+	if page.begins_with("Таланты"):
+		for i in 4:
+			var tier:int=c.profile.talents[i]
+			var cost:=tier+2
+			button(body,"%s   %d/5   ·   %s"%[c.TALENTS[i],tier,"MAX" if tier==5 else str(cost)+" 💎"],buy.bind(i)).disabled=tier==5 or c.profile.gems<cost
+	elif page.begins_with("Достижения"):
+		for i in 10:
+			var rank:int=c.profile.ranks[i]
+			var target:int=c.RANKS[i][mini(2,rank)]
+			button(body,"%s   %d/%d   ·   %s"%[c.AWARDS[i],mini(target,c.profile.stats[i]),target,"Золото" if rank==3 else "+%d 💎"%[2,4,7][rank]],claim.bind(i)).disabled=rank==3 or c.profile.stats[i]<target
+	elif page.begins_with("Заказы"):
+		for i in 3:
+			var d:Dictionary=c.deals[i]
+			var parts:=PackedStringArray()
+			for k in d.need:parts.append("%s × %d"%[market.TYPES[k],d.need[k]])
+			var text:String=["Лёгкий","Средний","Сложный"][i]+" · "+", ".join(parts)
+			text+="\n%d монет + %d 💎"%[d.gold,d.gems]
+			if c.level<1:text+=" · со 2 уровня"
+			elif c.active==i:text+=" · Сдать со склада"
+			button(body,text,deal.bind(i)).disabled=c.level<1 or (c.active>=0 and c.active!=i)
+	else:
+		var req:Array=c.requirements()
+		button(body,"Уровень %d · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.NAMES[c.level],market.earned,c.challenge(c.GOALS[c.level]),req.count(true),req.size()],advance).disabled=c.free or c.percent()<100
+		if c.sector<4:
+			var hint:String=["Две лавки","Стол и лавка букетов","Варка и лавка варенья","Пасека, медоварня и лавка"][c.sector]
+			button(body,"Сектор %d → %d · %s\n%d / %d · золотая площадка у изгороди"%[c.sector+1,c.sector+2,hint,c.income,c.challenge(c.FRONT[c.sector])],func():pass).disabled=true
+		var choice:int=market.upgrade_shop
+		button(body,"Улучшать лавку · "+("по очереди" if choice<0 else market.TYPES[choice]),cycle_shop)
+		if c.structures.has("kettle"):
+			button(body,"Медоварня · "+market.TYPES[5+c.recipe],recipe).disabled=c.level<4
+		for i in 3:
+			button(body,"Экспедиция · "+c.REGIONS[i]+("  ✓" if i==c.region else (" · после финала" if not c.profile.mastered.has(true) else (" · %d 💎"%[0,15,30][i] if not c.profile.unlocked[i] and not c.profile.mastered[maxi(0,i-1)] else ""))),market.travel.bind(i)).disabled=i==c.region or not c.profile.mastered.has(true)
+
+func cycle_shop()->void:
+	var choices:Array=[-1]
+	for i in market.shops.size():
+		if market.pads.has("seller%d"%i) or market.pads.has("lane%d"%i):choices.append(i)
+	market.upgrade_shop=choices[(choices.find(market.upgrade_shop)+1)%choices.size()]
+	market.arrange_upgrades()
+	market.save_game()
+	rebuild()
+func advance()->void:
+	c.advance()
+	victory_seen=false
+	rebuild()
+func recipe()->void:
+	c.recipe=1-c.recipe
+	market.save_game()
+	rebuild()
+func buy(i:int)->void:
+	var tier:int=c.profile.talents[i]
+	if tier>=5 or c.profile.gems<tier+2:return
+	c.profile.gems-=tier+2
+	c.profile.talents[i]+=1
+	market.save_game()
+	rebuild()
+func claim(i:int)->void:
+	var rank:int=c.profile.ranks[i]
+	if rank>=3 or c.profile.stats[i]<c.RANKS[i][rank]:return
+	c.profile.gems+=[2,4,7][rank]
+	c.profile.ranks[i]+=1
+	market.save_game()
+	rebuild()
+func deal(i:int)->void:
+	c.transact(i)
+	rebuild()
+func refresh()->void:
+	progress.value=c.percent()
+	if progress.value==100 and not c.free and not victory_seen:
+		victory_seen=true
+		show_page("Кампания")
+	heading.text="%s · %s · %s"%["Свободная игра" if c.free else ("Уровень пройден!" if c.percent()==100 else "Ур. %d · %d%%"%[c.level+1,c.percent()]),"Час пик +25%" if c.evening() else "День",c.weather]
+	if page.begins_with("Заказы") and c.active>=0:status.text="Заказы · осталось %d с"%ceili(c.remaining)
+func _process(dt:float)->void:
+	if not c:return
+	refresh_timer-=dt
+	if refresh_timer<=0:
+		refresh_timer=.25
+		refresh()
+	if c.weather=="Дождь" or c.region==2 or get_meta("precip",false):
+		set_meta("precip",c.weather=="Дождь" or c.region==2)
+		queue_redraw()
+func _draw()->void:
+	if not c or (c.weather!="Дождь" and c.region!=2):return
+	var t:=Time.get_ticks_msec()*.001
+	for i in 48:
+		var p:=Vector2(fmod(i*173+t*85,size.x+12),fmod(i*253+t*(330 if c.weather=="Дождь" else 60),size.y+20))
+		if c.weather=="Дождь":draw_line(p,p+Vector2(4,17),Color("#b7dcf28c"),2)
+		else:draw_circle(p,3.,Color("#f4fcffbd"))

@@ -44,7 +44,7 @@ func test() -> void:
 	check(box_list.size()==1 and absf(box_list[0].position.y)<.001 and absf(box_list[0].get_center().x)<.001 and is_equal_approx(box_list[0].size.z,1.7),"Replacement model fits and sits on ground")
 	sample.queue_free()
 	library.scenes["well"]=original
-	check(game.bushes.size()==18,"18 bushes")
+	check(game.bushes.filter(func(b):return b.visible).size()==12,"Two starting crops")
 	var bush=game.bushes[0]
 	game.player.position=bush.position
 	bush.advance(0.01,game.player)

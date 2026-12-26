@@ -98,7 +98,7 @@ func terrain() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4197
 	for row in 5:
-		for col in 18:
+		for col in 28:
 			var x := -7.85+col*.91+(row%2)*.40+rng.randf_range(-.035,.035)
 			var z := .91+row*.55+.20*sin(x*.62)+rng.randf_range(-.025,.025)
 			var color: Color=[Color("#b9aa94"),Color("#caba9e"),Color("#aea599"),Color("#cec1a8")][rng.randi_range(0,3)]

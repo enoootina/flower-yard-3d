@@ -17,7 +17,7 @@ func booked(w,k:int)->int:
 func gather(w)->Dictionary:
 	var all_full:=true
 	for k in 3:
-		if room(k)>0:all_full=false
+		if (k<2 or market.campaign.sector>0) and room(k)>0:all_full=false
 	var best:Dictionary={}
 	var low:=INF
 	var closest:=INF
@@ -25,7 +25,7 @@ func gather(w)->Dictionary:
 		for i in market.game.bushes.size():
 			var bush=market.game.bushes[i]
 			var k:int=bush.kind
-			if bush.infested or bush.age<bush.REGROW:continue
+			if not bush.visible or bush.infested or bush.age<bush.REGROW:continue
 			var occupied:=false
 			for other in market.workers:
 				if other!=w and other.job.get("verb","")=="pick" and other.job.index==i:
@@ -116,7 +116,9 @@ func rest_tick(w,dt:float)->bool:
 		w.badge.scale=Vector3.ONE*(1.+.08*sin(Time.get_ticks_msec()*.004))
 		w.bubble.scale=w.badge.scale
 		w.tag("Zzz!",Color("#bdacff"))
-		if w.position.distance_to(market.game.player.position)<1.02:wake(w)
+		if w.position.distance_to(market.game.player.position)<1.02:
+			market.campaign.profile.stats[4]+=1
+			wake(w)
 	return true
 func wake(w)->void:
 	w.rest=""

@@ -1,0 +1,133 @@
+extends RefCounted
+const NAMES:=["Садовый дворик","Логистический узел","Оптовый рынок","Медовая пасека","Парфюмерный дом","Час пик","Королевский фестиваль"]
+const GOALS:=[200,600,1400,3000,6500,12000,25000]
+const RATE:=[1.,1.2,1.35,1.5,1.65,2.4,2.6]
+const COST:=[1.,1.,1.,1.15,1.4,1.75,2.]
+const FRONT:=[200,600,1500,4000]
+const EAST:=[1.95,6.98,7.88,13.55,17.1]
+const REGIONS:=["Цветочный дворик","Тропический остров","Зимняя оранжерея"]
+const GOODS:=[["Пионы","Фиалки","Маки","Букеты","Варенье","Цветочный мёд","Маковый мёд","Духи"],["Манго","Кокосы","Ананасы","Фруктовый микс","Смузи","Ваниль","Кокосовый нектар","Эликсир"],["Ель","Остролист","Зимняя роза","Венки","Пряный джем","Хвойный мёд","Зимний настой","Бальзам"]]
+const TALENTS:=["Магнит денег","Стартовый капитал","Двойной урожай","Золотые руки"]
+const AWARDS:=["Садовод","Торговец","Логист","Защитник сада","Начальник смены","Пчеловод","Магнат","Ловец удачи","Кристальный сад","Парфюмер"]
+const RANKS:=[[100,500,2000],[50,250,1000],[5,20,50],[10,40,100],[10,50,150],[30,150,500],[5000,25000,100000],[3,15,50],[3,12,40],[10,60,200]]
+var region:=0
+var profile:={"gems":0,"talents":[0,0,0,0],"stats":[0,0,0,0,0,0,0,0,0,0],"ranks":[0,0,0,0,0,0,0,0,0,0],"unlocked":[true,false,false],"mastered":[false,false,false],"pet":false}
+var slots:={}
+var level:=0
+var sector:=0
+var income:=0
+var day:=0.
+var forecast:=200.
+var weather:="Ясно"
+var duration:=0.
+var remainder:=0.
+var free:=false
+var structures:={}
+var fountain:=0
+var comb:=0
+var industry_clocks:=[0.,0.,0.]
+var recipe:=0
+var deals:Array=[]
+var active:=-1
+var remaining:=0.
+var rare_clocks:=[106.,155.]
+var rare_hold:=0.
+var boost:=0.
+var boost_kind:=0
+var m
+
+func challenge(n:int)->int:return roundi(n*(2.5 if region==1 else 1.))
+func evening()->bool:return day>=150.
+func growth()->float:return (.75 if region==2 else 1.)*(2. if weather=="Дождь" else (.75 if weather=="Зной" else 1.))*(3. if boost>0 and boost_kind==1 else 1.)
+func traffic()->float:return RATE[level]*(1.5 if evening() else 1.)*(.75 if weather=="Дождь" else (1.4 if weather=="Зной" else 1.))
+func sale(n:int)->int:
+	var exact:float=n*[1.,2.5,4.][region]*(1.25 if evening() else 1.)+remainder
+	var result:=floori(exact)
+	remainder=exact-result
+	profile.stats[6]+=result
+	return result
+func tick(dt:float)->void:
+	var old:=day
+	day=fmod(day+dt,240.)
+	boost=maxf(0,boost-dt)
+	if duration>0:
+		duration-=dt
+		if duration<=0:weather="Ясно"
+	forecast-=dt
+	if forecast<=0:
+		forecast=randf_range(180,240)
+		if duration<=0 and randf()<.4:
+			weather="Дождь"
+			duration=60.
+	elif old<75 and day>=75 and duration<=0 and randf()<.4:
+		weather="Зной"
+		duration=45.
+	if active>=0:
+		remaining-=dt
+		if remaining<=0:replace_offer(active)
+func requirements()->Array:
+	var out:Array=[]
+	for i in [2,4,5,6,8,8,8][level]:out.append(m.shops[i].open)
+	if level>=1:out.append(m.florist)
+	if level>=2:out.append(m.jam)
+	if level>=3:out.append(structures.has("hive") and structures.has("kettle"))
+	if level>=4:out.append(structures.has("perfume"))
+	if level==1 or level>=4:out.append(m.workers.any(func(w):return w.role=="gatherer"))
+	if level>=4:out.append(m.workers.any(func(w):return w.role=="porter"))
+	if level<4:out.append(sector>level)
+	if level==6:out.append(fountain==3)
+	return out
+func percent()->int:
+	if free:return 100
+	var req:=requirements()
+	return floori(50.*(float(req.count(true))/req.size()+minf(1.,float(m.earned)/challenge(GOALS[level]))))
+func advance()->void:
+	if free or percent()<100:return
+	profile.gems+=5
+	if level==6:
+		free=true
+		profile.mastered[region]=true
+	else:
+		level+=1
+		m.earned=0
+		m.money+=50*profile.talents[1]
+	m.refresh_pads()
+	m.save_game()
+func gate_ready()->bool:
+	if sector==4 or income<challenge(FRONT[sector]):return false
+	return [m.shops[0].open and m.shops[1].open,m.florist and m.shops[3].open,m.jam and m.shops[4].open,structures.has("hive") and structures.has("kettle") and m.shops[5].open][sector]
+func replace_offer(i:int)->void:
+	while deals.size()<3:deals.append({})
+	var available:Array=[0,1]
+	for k in range(2,8):
+		if m.shops[k].open:available.append(k)
+	available.shuffle()
+	var need:Dictionary={available[0]:[8,12,15][i]}
+	if i>0:need[available[1]]=5+i*2
+	deals[i]={"need":need,"gold":[160,400,900][i],"gems":[2,3,6][i]}
+	active=-1
+	remaining=0.
+func transact(i:int)->void:
+	if level<1:return
+	if active<0:
+		active=i
+		remaining=180.+60*i
+	elif active==i:
+		var need:Dictionary=deals[i].need
+		for k in need.keys():
+			var n:=mini(need[k],m.goods[k])
+			m.goods[k]-=n
+			need[k]-=n
+			if need[k]==0:need.erase(k)
+		if need.is_empty():
+			m.change_money(deals[i].gold)
+			profile.gems+=deals[i].gems
+			replace_offer(i)
+	m.save_game()
+func snapshot()->Dictionary:
+	var d:={}
+	for key in ["level","sector","income","day","weather","forecast","duration","free","structures","fountain","comb","industry_clocks","recipe","deals","active","remaining","remainder","rare_clocks","boost","boost_kind"]:d[key]=get(key)
+	return d
+func restore(d:Dictionary)->void:
+	for key in snapshot():
+		if d.has(key):set(key,d[key])
