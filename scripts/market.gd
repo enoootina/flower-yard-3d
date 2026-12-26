@@ -80,10 +80,12 @@ var workshop_sign:Label3D
 var truck_sign:Label3D
 var hud
 var audio:=preload("res://scripts/farm_audio.gd").new()
+var routes:=Routes.new()
 var crew:=Crew.new()
 var room_art:=Node3D.new()
 var coffeemaker:Node3D
 var worktable:Node3D
+var initialized:=false
 var save_path:=SAVE
 var saving:=true
 var booth_tints:=[Color("#ec849b"),Color("#bd98ee"),Color("#ff8b6a"),Color("#e9bf68"),Color("#e58699"),Color.GOLD,Color.CORAL,Color.PLUM]
@@ -122,7 +124,7 @@ func start(owner_game,enable_save:bool) -> void:
 	workshop_sign=sign_at(MILL+Vector3(0,1.7,-.68),"",.0054)
 	truck_sign=sign_at(FREIGHT+Vector3(-.50,1.65,0),"",.0051)
 	add_child(room_art)
-	var nav:=Routes.new()
+	var nav:=routes
 	add_child(nav)
 	var blocked:Array[Rect2]=[]
 	for rect in game.footprints:blocked.append(rect)
@@ -169,6 +171,7 @@ func start(owner_game,enable_save:bool) -> void:
 	region_menu.setup(self)
 	if saving and saved.has_section_key("farm","guests"):restore_guests(saved.get_value("farm","guests"))
 	refresh_status()
+	initialized=true
 
 func stall(k:int)->Vector3:return Vector3(-6.+3.*k,0,4.48)
 func desk(k:int)->Vector3:return stall(k)+Vector3(.0,0,-1.16)
@@ -655,6 +658,7 @@ func tick(dt:float)->void:
 			clean.shuffle()
 			for i in mini(clean.size(),randi_range(1,2)):clean[i].infest()
 			pest_timer=randf_range(25,35)
+	routes.index_actors(workers,visitors)
 	for w in workers:crew.tick(w,dt)
 	clients(dt)
 	industry(dt)
@@ -754,7 +758,8 @@ func restore(d:ConfigFile)->void:
 		campaign.sector=2 if jam or shops[4].open else (1 if florist or shops[2].open else 0)
 		campaign.income=earned
 func _notification(what:int)->void:
-	if game!=null and is_instance_valid(game) and is_inside_tree() and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_CLOSE_REQUEST]:save_game()
+	if initialized and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_CLOSE_REQUEST]:
+		save_game()
 
 func delivery_anim(customer,k:int)->void:
 	var start:=stall(k)+Vector3(0,.82,.59)
@@ -814,7 +819,7 @@ func world_tick(dt:float)->void:
 	for b in game.bushes:b.growth=campaign.growth()
 	treasury.radius=1.12+.32*campaign.profile.talents[0]
 	if campaign.boost>0 and campaign.boost_kind==2:treasury.radius=40.
-	player.turbo_active=campaign.boost>0 and campaign.boost_kind==0
+	player.has_speed_boost=campaign.boost>0 and campaign.boost_kind==0
 	player.speed_tier=campaign.speed_tier
 	game.truck.visible=freight_open() and campaign.region!=1
 	var away:float=clampf(1.-absf(truck_pause-2.5)/2.5,0.,1.)
@@ -854,6 +859,10 @@ func world_tick(dt:float)->void:
 			goods[7]+=1
 			campaign.record_stat(9)
 			campaign.industry_clocks[2]=0.
+	Props.workshop_motion(worktable,crafting>=0,campaign.day,1.9,Color("#ffe09c"))
+	Props.workshop_motion(stove,jam_time>=0,campaign.day,1.0,Color("#ffcfb4"))
+	Props.workshop_motion(fixtures.get("kettle"),campaign.comb>0 and goods[0 if campaign.recipe==0 else 2]>0 and goods[5+campaign.recipe]<LIMIT[storage_tier],campaign.day,1.9,Color("#ffe9bb"))
+	Props.workshop_motion(fixtures.get("perfume"),goods[3]>0 and goods[5]>0 and goods[7]<LIMIT[storage_tier],campaign.day,1.9,Color("#e7d4ff"))
 	for i in 2:
 		campaign.rare_clocks[i]-=dt
 		if campaign.rare_clocks[i]>0:continue
@@ -863,10 +872,13 @@ func world_tick(dt:float)->void:
 				for side in [-1,1]:art.shape("round",Vector3(.13*side,0,0),Vector3(.27,.08,.28),Color.GOLD,Vector3(0,0,side*.4))
 			else:art.flower_head(1,Vector3.ZERO,2.)
 			rare_nodes[i]=Models.instance(self,art.finish(),Vector3(-2.2+i*2.7,.8,-2.5))
+			if i==0:decorate_butterfly(rare_nodes[i])
 		var node:Node3D=rare_nodes[i]
 		node.position.y=.8+.1*sin(campaign.day*3.)
-		if i==0:node.position.x=-2.2+sin(campaign.day*.65)*2.
-		if player.position.distance_squared_to(node.position)<1.9:
+		if i==0:
+			node.position.y=1.7
+			node.position.x=-2.2+sin(campaign.day*.65)*2.
+		if Vector2(player.position.x,player.position.z).distance_squared_to(Vector2(node.position.x,node.position.z))<1.26:
 			if i==1:
 				campaign.rare_hold+=dt
 				if campaign.rare_hold<1.5:continue
@@ -951,3 +963,23 @@ func start_new_season()->void:
 	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:
 		saving=false
 		get_tree().reload_current_scene.call_deferred()
+
+
+func decorate_butterfly(butterfly:MeshInstance3D)->void:
+	butterfly.scale=Vector3.ONE*2.8
+	var sparkles:=Props.motes(Color("#ffcd4c"),true)
+	butterfly.add_child(sparkles)
+	var ring:=MeshInstance3D.new()
+	var torus:=TorusMesh.new()
+	torus.inner_radius=.14
+	torus.outer_radius=.16
+	torus.rings=24
+	torus.ring_segments=6
+	var gold:=StandardMaterial3D.new()
+	gold.albedo_color=Color("#ffcf61")
+	gold.emission_enabled=true
+	gold.emission=Color("#ffbb38")
+	torus.material=gold
+	ring.mesh=torus
+	butterfly.add_child(ring)
+	ring.position.y=(.04-1.7)/2.8

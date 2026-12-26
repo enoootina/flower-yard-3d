@@ -73,3 +73,43 @@ func build(key: String) -> ArrayMesh:
 			for x in [-.44,.44]:
 				shape("round",Vector3(x,.91,1.32),Vector3(.19,.15,.08),CREAM)
 	return finish()
+
+static func motes(tint:Color,trail:=false)->GPUParticles3D:
+	var effect:=GPUParticles3D.new()
+	effect.amount=12 if trail else 7
+	effect.lifetime=.85
+	effect.local_coords=not trail
+	effect.visibility_aabb=AABB(Vector3(-3,-2,-3),Vector3(6,5,6))
+	var motion:=ParticleProcessMaterial.new()
+	motion.direction=Vector3.UP
+	motion.spread=32.
+	motion.gravity=Vector3(0,.15,0)
+	motion.initial_velocity_min=.22
+	motion.initial_velocity_max=.65
+	motion.scale_min=.45
+	motion.scale_max=1.
+	effect.process_material=motion
+	var mesh:=SphereMesh.new()
+	mesh.radius=.043
+	mesh.height=.086
+	mesh.radial_segments=6
+	mesh.rings=2
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=tint
+	mat.emission_enabled=true
+	mat.emission=tint
+	mesh.material=mat
+	effect.draw_pass_1=mesh
+	return effect
+
+static func workshop_motion(model:Node3D,active:bool,phase:float,height:float,tint:Color)->void:
+	if not model:return
+	var effect:=model.get_node_or_null("WorkMotes") as GPUParticles3D
+	if not effect:
+		if not active:return
+		effect=motes(tint)
+		effect.name="WorkMotes"
+		model.add_child(effect)
+		effect.position.y=height
+	effect.emitting=active
+	model.rotation.z=.018*sin(phase*6.) if active else 0.

@@ -60,6 +60,7 @@ func setup(job_role:String,at:Vector3) -> void:
 
 func walk(goal:Vector3,dt:float,speed:float) -> bool:
 	if position.distance_to(goal)<.23:
+		if role!="customer":position=get_parent().routes.separated_step(self,position,dt)
 		skin.locomotion(0)
 		return true
 	if NavigationServer3D.map_get_iteration_id(nav.get_navigation_map())==0: return false
@@ -69,7 +70,7 @@ func walk(goal:Vector3,dt:float,speed:float) -> bool:
 	var next:=nav.get_next_path_position()
 	var step:=next-position
 	if step.length()>.012:
-		position=position.move_toward(next,dt*speed)
+		position=get_parent().routes.separated_step(self,position.move_toward(next,dt*speed),dt)
 		rotation.y=lerp_angle(rotation.y,atan2(step.x,step.z),1-exp(-11*dt))
 		skin.locomotion(speed/3.)
 	else: skin.locomotion(0)

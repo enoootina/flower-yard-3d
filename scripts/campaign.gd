@@ -36,6 +36,8 @@ var active:=-1
 var remaining:=0.
 var rare_clocks:=[106.,155.]
 var rare_hold:=0.
+const BOOST_NAMES:=["⚡ Турбо-ноги","🌱 Супер-рост","🧲 Гипер-магнит"]
+var victory_dismissed:=false
 var boost:=0.
 var boost_kind:=0
 var m
@@ -101,6 +103,7 @@ func percent()->int:
 	return floori(50.*(float(req.count(true))/req.size()+minf(1.,float(m.earned)/challenge(GOALS[level]))))
 func advance()->void:
 	if free or percent()<100:return
+	victory_dismissed=false
 	m.earned=0
 	change_gems(5)
 	m.audio.cue("win")
@@ -145,7 +148,7 @@ func transact(i:int)->void:
 	m.save_game()
 func snapshot()->Dictionary:
 	var d:={}
-	for key in ["speed_tier","prestige","level","sector","income","day","weather","forecast","duration","free","structures","fountain","comb","industry_clocks","recipe","deals","active","remaining","remainder","rare_clocks","boost","boost_kind"]:d[key]=get(key)
+	for key in ["victory_dismissed","speed_tier","prestige","level","sector","income","day","weather","forecast","duration","free","structures","fountain","comb","industry_clocks","recipe","deals","active","remaining","remainder","rare_clocks","boost","boost_kind"]:d[key]=get(key)
 	return d
 func restore(d:Dictionary)->void:
 	for key in snapshot():

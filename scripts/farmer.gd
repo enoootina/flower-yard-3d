@@ -5,10 +5,10 @@ const Visual = preload("res://scripts/character_visual.gd")
 const CAPACITY := 15
 const Art = preload("res://scripts/market_art.gd")
 const CARGO_SCALE := 1.75
-const BASE_SPEED := 4.8
+const BASE_MOVE_SPEED := 4.8
 signal harvested(kind:int)
 var speed_tier:=0
-var turbo_active:=false
+var has_speed_boost:=false
 signal inventory_changed(count: int)
 
 var motion_input := Vector2.ZERO
@@ -34,7 +34,7 @@ func _ready() -> void:
 	Models.instance(look,Art.model("basket"),Vector3(0,.55,-.58))
 
 func recalculate_player_speed()->float:
-	return BASE_SPEED * (1.0 + 0.25 * speed_tier) * (1.8 if turbo_active else 1.0)
+	return BASE_MOVE_SPEED * (1.0 + 0.25 * speed_tier) * (1.8 if has_speed_boost else 1.0)
 
 func _physics_process(dt: float) -> void:
 	var direction := Vector3(motion_input.x,0,motion_input.y).rotated(Vector3.UP,camera_yaw)

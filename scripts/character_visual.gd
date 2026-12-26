@@ -1,17 +1,20 @@
 extends Node3D
 ## Shared animation controller. The owning actor supplies speed and discrete actions.
 const Models := preload("res://scripts/procedural_meshes.gd")
-const CAST := {"farmer":"Rogue","gatherer":"Mage","porter":"Barbarian","seller":"Knight","customer":"Rogue_Hooded"}
+# The bare-headed rig keeps the original KayKit face, hands and animation skeleton.
+const CIVILIAN:=preload("res://assets/models/characters/Rogue.glb")
+const CLOTHES:={"farmer":"#618e89","gatherer":"#809860","porter":"#637e9a","seller":"#ad7762"}
+static var garments:Dictionary={}
 static var hat: Mesh
 var animator: AnimationPlayer
 var moving := false
 var acting := false
 
 func dress(role: String) -> void:
-	var scene: PackedScene=load("res://assets/models/characters/%s.glb"%CAST[role])
-	var rig: Node3D=scene.instantiate()
+	var rig:Node3D=CIVILIAN.instantiate()
 	add_child(rig)
 	rig.scale=Vector3.ONE*.80
+	work_clothes(rig,role)
 	animator=rig.find_children("*","AnimationPlayer",true,false)[0]
 	for clip in [&"Idle",&"Running_A",&"Interact",&"Cheer"]:
 		var animation:=animator.get_animation(clip)
@@ -47,3 +50,28 @@ func action(clip: StringName) -> void:
 func _finished(_clip: StringName) -> void:
 	acting=false
 	locomotion(1 if moving else 0)
+
+func work_clothes(rig:Node3D,role:String)->void:
+	var shade:Color=Color(CLOTHES.get(role,["#899778","#ba887e","#7c9baa"][get_instance_id()%3]))
+	var jacket:=StandardMaterial3D.new()
+	jacket.albedo_color=shade
+	jacket.roughness=.92
+	for piece in rig.find_children("*","MeshInstance3D",true,false):
+		var part:=String(piece.name).to_lower()
+		for accessory in ["sword","knife","shield","quiver","horn","crossbow","helmet","cape"]:
+			if part.contains(accessory):piece.hide()
+		if part.ends_with("_body") or part.contains("_leg"):piece.material_override=jacket
+	if role=="customer":return
+	var spine:=BoneAttachment3D.new()
+	var skeleton:Skeleton3D=rig.find_children("*","Skeleton3D",true,false)[0]
+	skeleton.add_child(spine)
+	spine.bone_name="chest"
+	if not garments.has(role):
+		var bib:=Models.new()
+		var fabric:=Color("#e4c698") if role=="seller" else shade.darkened(.22)
+		bib.shape("box",Vector3(0,-.16,.22),Vector3(.51,.68 if role=="seller" else .45,.10),fabric)
+		for side in [-1,1]:
+			bib.shape("box",Vector3(side*.17,.09,.19),Vector3(.08,.27,.12),fabric)
+		bib.shape("box",Vector3(0,-.19,.28),Vector3(.23,.14,.025),fabric.lightened(.14))
+		garments[role]=bib.finish()
+	Models.instance(spine,garments[role])

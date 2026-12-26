@@ -163,7 +163,7 @@ func run()->void:
 	m.drop_cash(m.stall(1),15)
 	m.pads.seller1.remaining=41
 	p.bag=[3,3]
-	m.save_game()
+	m.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	root.remove_child(g)
 	var restored=load("res://scenes/garden.tscn").instantiate()
 	restored.trade_save_path=m.save_path

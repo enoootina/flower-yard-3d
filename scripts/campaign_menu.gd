@@ -8,7 +8,7 @@ var nav:=HBoxContainer.new()
 var modal:=PanelContainer.new()
 var body:=VBoxContainer.new()
 var page:=""
-var victory_seen_level:=-1
+var tabs:=GridContainer.new()
 var next_level_button:Button
 var season_confirm:=ConfirmationDialog.new()
 var refresh_timer:=0.
@@ -49,30 +49,28 @@ func setup(m)->void:
 	progress.offset_bottom=206+m.hud.inset.y
 	add_child(nav)
 	nav.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	nav.offset_left=-735
+	nav.offset_left=-250
 	nav.offset_right=-24
 	nav.offset_top=-126-m.hud.inset.y
 	nav.offset_bottom=-40-m.hud.inset.y
-	for title in ["Таланты 💎","Достижения 🏆","Заказы 📜"]:
-		var tab:=button(nav,title,show_page.bind(title))
-		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		if title.begins_with("Достижения"):
-			tab.add_child(award_dot)
-			award_dot.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			award_dot.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-			award_dot.offset_left=-24
-			award_dot.offset_right=-4
-			award_dot.offset_top=3
-			award_dot.offset_bottom=23
-			var dot:=StyleBoxFlat.new()
-			dot.bg_color=Color("#ef4c51")
-			dot.border_color=Color("#fff0cf")
-			dot.set_border_width_all(2)
-			dot.set_corner_radius_all(10)
-			award_dot.add_theme_stylebox_override("panel",dot)
+	var menu_button:=button(nav,"Меню",show_page.bind("Таланты 💎"))
+	menu_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	menu_button.add_child(award_dot)
+	award_dot.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	award_dot.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	award_dot.offset_left=-24
+	award_dot.offset_right=-4
+	award_dot.offset_top=3
+	award_dot.offset_bottom=23
+	var dot:=StyleBoxFlat.new()
+	dot.bg_color=Color("#ef4c51")
+	dot.border_color=Color("#fff0cf")
+	dot.set_border_width_all(2)
+	dot.set_corner_radius_all(10)
+	award_dot.add_theme_stylebox_override("panel",dot)
 	c.rewards_changed.connect(update_badge)
 	update_badge()
-	add_child(modal)
+	market.hud.shield.add_child(modal)
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	modal.offset_left=-400
 	modal.offset_right=400
@@ -86,6 +84,11 @@ func setup(m)->void:
 	var rows:=VBoxContainer.new()
 	modal.add_child(rows)
 	rows.add_child(status)
+	rows.add_child(tabs)
+	tabs.columns=2
+	for title in ["Таланты 💎","Достижения 🏆","Заказы 📜","Экспедиции"]:
+		var tab:=button(tabs,title,show_page.bind(title))
+		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	status.add_theme_font_size_override("font_size",32)
 	var scroll:=ScrollContainer.new()
 	rows.add_child(scroll)
@@ -101,9 +104,11 @@ func setup(m)->void:
 	for color in ["font_color","font_hover_color","font_pressed_color"]:next_level_button.add_theme_color_override(color,Color("#283e34"))
 	next_level_button.hide()
 	button(rows,"Вернуться на ферму",close)
-	add_child(season_confirm)
+	market.hud.shield.add_child(season_confirm)
+	season_confirm.visibility_changed.connect(market.hud.sync_modal)
 	season_confirm.title="Новый сезон"
 	season_confirm.dialog_text="Начать ферму этого региона с первого уровня? Цены и цели удвоятся, доход вырастет на 25%. Кристаллы, таланты и достижения сохранятся."
+	season_confirm.exclusive=true
 	season_confirm.confirmed.connect(market.start_new_season)
 	modal.hide()
 	refresh()
@@ -128,7 +133,11 @@ func update_badge()->void:
 	award_dot.visible=c.has_unclaimed()
 
 func close()->void:
+	if page=="Кампания" and not c.free and c.percent()==100:
+		c.victory_dismissed=true
+		market.save_game()
 	modal.hide()
+	market.hud.sync_modal()
 	page=""
 	market.hud.release()
 
@@ -137,14 +146,16 @@ func show_page(title:String)->void:
 	market.hud.panel.hide()
 	market.hud.release()
 	modal.show()
+	market.hud.sync_modal()
 	rebuild()
 
 func rebuild()->void:
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
+	tabs.visible=page!="Кампания"
 	next_level_button.visible=page=="Кампания" and not c.free and c.percent()==100
-	next_level_button.text="Завершить кампанию / Престиж" if c.level==6 else "Следующий уровень"
+	next_level_button.text="Новый сезон · Престиж" if c.level==6 else "Следующий уровень (+5 💎)"
 	status.text="%s     ·     %d 💎"%[page,c.profile.gems]
 	if page.begins_with("Таланты"):
 		for i in 4:
@@ -166,6 +177,9 @@ func rebuild()->void:
 			if c.level<1:text+=" · со 2 уровня"
 			elif c.active==i:text+=" · Сдать со склада"
 			button(body,text,deal.bind(i)).disabled=c.level<1 or (c.active>=0 and c.active!=i)
+	elif page=="Экспедиции":
+		for i in 3:
+			button(body,"Экспедиция · "+c.REGIONS[i]+("  ✓" if i==c.region else (" · после финала" if not c.profile.mastered.has(true) else (" · %d 💎"%[0,15,30][i] if not c.profile.unlocked[i] and not c.profile.mastered[maxi(0,i-1)] else ""))),market.travel.bind(i)).disabled=i==c.region or not c.profile.mastered.has(true)
 	else:
 		var req:Array=c.requirements()
 		var summary:=Label.new()
@@ -182,8 +196,7 @@ func rebuild()->void:
 		button(body,"Улучшать лавку · "+("по очереди" if choice<0 else market.TYPES[choice]),cycle_shop)
 		if c.structures.has("kettle"):
 			button(body,"Медоварня · "+market.TYPES[5+c.recipe],recipe).disabled=c.level<4
-		for i in 3:
-			button(body,"Экспедиция · "+c.REGIONS[i]+("  ✓" if i==c.region else (" · после финала" if not c.profile.mastered.has(true) else (" · %d 💎"%[0,15,30][i] if not c.profile.unlocked[i] and not c.profile.mastered[maxi(0,i-1)] else ""))),market.travel.bind(i)).disabled=i==c.region or not c.profile.mastered.has(true)
+
 
 func cycle_shop()->void:
 	var choices:Array=[-1]
@@ -200,6 +213,7 @@ func advance()->void:
 	if not modal.visible or c.free or c.percent()<100:return
 	c.advance()
 	close()
+	if c.free:season_confirm.popup_centered()
 	refresh()
 func recipe()->void:
 	c.recipe=1-c.recipe
@@ -224,8 +238,8 @@ func deal(i:int)->void:
 	rebuild()
 func refresh()->void:
 	progress.value=c.percent()
-	if progress.value==100 and not c.free and victory_seen_level!=c.level:
-		victory_seen_level=c.level
+	if page=="Кампания" and modal.visible and next_level_button.visible!=(progress.value==100 and not c.free):rebuild()
+	if progress.value==100 and not c.free and not c.victory_dismissed and not market.hud.modal_open():
 		show_page("Кампания")
 	heading.text="%s · %s · %s"%["Свободная игра" if c.free else ("Уровень пройден!" if c.percent()==100 else "Ур. %d · %d%%"%[c.level+1,c.percent()]),"Час пик +25%" if c.evening() else "День",c.weather]
 	if page.begins_with("Заказы") and c.active>=0:status.text="Заказы · осталось %d с"%ceili(c.remaining)

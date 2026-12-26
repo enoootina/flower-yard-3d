@@ -5,6 +5,17 @@ var depot_near:=false
 var balance:=30
 var sleep_point=null
 var market
+var modal_layer:=CanvasLayer.new()
+var shield:=ColorRect.new()
+func modal_open()->bool:
+	return shield.visible and shield.is_inside_tree()
+
+func sync_modal()->void:
+	var menu=market.region_menu
+	shield.visible=panel.visible or (menu!=null and (menu.modal.visible or menu.season_confirm.visible))
+	set_process_input(not shield.visible)
+	if shield.visible:release()
+
 var zoom_button:=Button.new()
 var audio_button:=Button.new()
 var toggle:=Button.new()
@@ -35,14 +46,14 @@ func update_insets() -> void:
 	queue_redraw()
 
 func stick_value() -> Vector2:
-	if market!=null and (panel.visible or (market.region_menu and market.region_menu.modal.visible)):return Vector2.ZERO
+	if modal_open():return Vector2.ZERO
 	if finger!=-1:
 		return offset/RADIUS
 	return Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 
 func _input(e: InputEvent) -> void:
 	if market!=null:
-		if panel.visible or (market.region_menu and market.region_menu.modal.visible):return
+		if modal_open():return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (zoom_button.get_global_rect().has_point(e.position) or audio_button.get_global_rect().has_point(e.position)):return
 		if market.region_menu and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (market.region_menu.heading.get_global_rect().has_point(e.position) or market.region_menu.nav.get_global_rect().has_point(e.position)):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and toggle.get_global_rect().has_point(e.position):return
@@ -105,8 +116,16 @@ func _draw() -> void:
 	draw_arc(center-Vector2(0,10),11,PI,TAU,12,Color("#8b6949"),5)
 	draw_rect(Rect2(center-Vector2(21,8),Vector2(42,31)),Color("#c79b61"))
 	label_at(center+Vector2(33,15),"%d / 15"%carried,43,Color("#38594d"))
+	var boost_height:=0.
+	if market and market.campaign.boost>0:
+		boost_height=60.
+		var pill:=Rect2(Vector2(w*.5-218,panel.end.y+87),Vector2(436,52))
+		style.bg_color=Color("#885827")
+		draw_style_box(style,pill)
+		var boost_text:String=market.campaign.BOOST_NAMES[market.campaign.boost_kind]+" · %d с"%ceili(market.campaign.boost)
+		draw_string(ThemeDB.fallback_font,pill.position+Vector2(0,37),boost_text,HORIZONTAL_ALIGNMENT_CENTER,pill.size.x,30,Color("#fff5c3"))
 	if depot_near and market and not self.panel.visible:
-		var strip:=Rect2(Vector2(w*.5-390,panel.end.y+92),Vector2(780,164))
+		var strip:=Rect2(Vector2(w*.5-390,panel.end.y+92+boost_height),Vector2(780,164))
 		style.bg_color=Color("#193e36f2")
 		style.set_corner_radius_all(23)
 		draw_style_box(style,strip)
@@ -115,7 +134,7 @@ func _draw() -> void:
 			label_at(Vector2(x,strip.position.y+33+floori(k/4.)*78),market.TYPES[k],24,Color("#ffe3a2"))
 			label_at(Vector2(x,strip.position.y+72+floori(k/4.)*78),"%d/%d"%[market.goods[k],market.LIMIT[market.storage_tier]],32,Color.WHITE)
 	elif not pad_title.is_empty() and not self.panel.visible:
-		var chip:=Rect2(Vector2(w*.5-208,panel.end.y+92),Vector2(416,56))
+		var chip:=Rect2(Vector2(w*.5-208,panel.end.y+92+boost_height),Vector2(416,56))
 		style.bg_color=Color("#193e36f2")
 		style.set_corner_radius_all(20)
 		draw_style_box(style,chip)
@@ -154,14 +173,14 @@ func bind_market(value)->void:
 		for color in ["font_color","font_hover_color","font_pressed_color"]:btn.add_theme_color_override(color,Color("#395e51"))
 	zoom_button.anchor_left=.5
 	zoom_button.anchor_right=.5
-	zoom_button.offset_left=-492
-	zoom_button.offset_right=-342
+	zoom_button.offset_left=342
+	zoom_button.offset_right=500
 	zoom_button.icon=preload("res://art/zoom.svg")
 	zoom_button.tooltip_text="Масштаб камеры"
 	audio_button.anchor_left=.5
 	audio_button.anchor_right=.5
-	audio_button.offset_left=342
-	audio_button.offset_right=435
+	audio_button.offset_left=-446
+	audio_button.offset_right=-342
 	audio_button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	audio_button.tooltip_text="Игровой звук"
 	zoom_button.pressed.connect(toggle_zoom)
@@ -172,7 +191,14 @@ func bind_market(value)->void:
 	toggle.offset_right=250+inset.x
 	toggle.offset_top=-124-inset.y
 	toggle.offset_bottom=-40-inset.y
-	add_child(panel)
+	modal_layer.layer=25
+	add_child(modal_layer)
+	modal_layer.add_child(shield)
+	shield.color=Color("#142d304c")
+	shield.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shield.mouse_filter=Control.MOUSE_FILTER_STOP
+	shield.hide()
+	shield.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.offset_left=-325
 	panel.offset_right=325
@@ -205,8 +231,8 @@ func bind_market(value)->void:
 	close.text="Вернуться в сад"
 	close.custom_minimum_size.y=74
 	close.add_theme_font_size_override("font_size",29)
-	toggle.pressed.connect(func():release();panel.show();update_menu())
-	close.pressed.connect(func():panel.hide();release())
+	toggle.pressed.connect(func():release();panel.show();sync_modal();update_menu())
+	close.pressed.connect(func():panel.hide();sync_modal();release())
 	gather.pressed.connect(func():market.buy_staff(0);update_menu())
 	porter.pressed.connect(func():market.buy_staff(1);update_menu())
 	stride_button.pressed.connect(func():market.buy_stride();update_menu())

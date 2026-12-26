@@ -4,6 +4,19 @@ func check(ok:bool,msg:String)->void:
 	if not ok:
 		push_error(msg)
 		failed=true
+func tap_control(control:Control)->void:
+	await process_frame
+	await process_frame
+	var point:=control.get_global_rect().get_center()
+	for pressed in [true,false]:
+		var tap:=InputEventScreenTouch.new()
+		tap.position=control.get_viewport().get_final_transform()*point
+		tap.index=0
+		tap.pressed=pressed
+		Input.parse_input_event(tap)
+		Input.flush_buffered_events()
+		await process_frame
+
 func _initialize():call_deferred("run")
 func run():
 	var g=load("res://scenes/garden.tscn").instantiate()
@@ -13,6 +26,19 @@ func run():
 	var m=g.market
 	var c=m.campaign
 	for i in 4:await physics_frame
+	m.treasury.set_amount(501)
+	check(m.treasury.glow.visible,"High treasury lights up")
+	m.treasury.set_amount(500)
+	check(not m.treasury.glow.visible,"Treasury threshold is strict")
+	m.treasury.set_amount(0)
+	c.rare_clocks[0]=0
+	m.world_tick(.01)
+	var butterfly:Node3D=m.rare_nodes[0]
+	check(is_equal_approx(butterfly.scale.x,2.8) and is_equal_approx(butterfly.position.y,1.7),"Butterfly scale and height")
+	g.player.position=Vector3(butterfly.position.x,0,butterfly.position.z)
+	m.world_tick(.01)
+	check(c.boost==25. and m.rare_nodes[0]==null,"Ground-level player can catch raised butterfly")
+	c.boost=0.
 	check(m.treasury.coin.top_radius<.054 and m.treasury.slot(39).y<.54,"Small treasury stacks")
 	var hud=g.controls
 	hud.zoom_button.pressed.emit()
@@ -26,9 +52,9 @@ func run():
 	check(m.audio.voices.filter(func(v):return v.playing and v.get_stream_playback() is AudioStreamGeneratorPlayback).size()==4,"Four procedural cues queued")
 	hud.audio_button.pressed.emit()
 	m.audio.cue("coin")
-	check(not c.profile.sound_on and not m.audio.voices.any(func(v):return v.playing),"Mute silences current and future notes")
+	check(AudioServer.is_bus_mute(0) and not c.profile.sound_on and not m.audio.voices.any(func(v):return v.playing),"Mute silences current and future notes")
 	hud.audio_button.pressed.emit()
-	check(c.profile.sound_on,"HUD restores sound")
+	check(not AudioServer.is_bus_mute(0) and c.profile.sound_on,"HUD restores sound")
 	c.record_stat(0,100)
 	check(m.region_menu.award_dot.visible,"Claimable rank shows badge immediately")
 	m.region_menu.claim(0)
@@ -41,12 +67,14 @@ func run():
 	check(c.sector==1 and m.pads.has("mill") and c.percent()==100,"First border opens eastern garden")
 	var menu=m.region_menu
 	menu.refresh()
-	check(menu.modal.visible and menu.next_level_button.visible and menu.next_level_button.text=="Следующий уровень","Explicit completion action")
-	menu.close()
+	check(menu.modal.visible and menu.next_level_button.visible and menu.next_level_button.text=="Следующий уровень (+5 💎)","Explicit completion action")
+	check(hud.modal_layer.layer==25 and not hud.is_processing_input(),"Modal owns input")
+	await tap_control(menu.modal.get_child(0).get_child(-1))
 	menu.refresh()
 	check(not menu.modal.visible,"Dismissed victory stays closed")
 	menu.show_page("Кампания")
-	menu.next_level_button.pressed.emit()
+	await tap_control(menu.next_level_button)
+	check(c.level==1 and not menu.modal.visible,"Touch advances once")
 	menu.next_level_button.pressed.emit()
 	menu.refresh()
 	check(not menu.modal.visible,"Advancing closes victory")
@@ -88,7 +116,7 @@ func run():
 		m.earned=c.challenge(c.GOALS[i])
 		check(c.percent()==100,"Campaign stage %d completable"%i)
 		menu.refresh()
-		if i==6:check(menu.next_level_button.text=="Завершить кампанию / Престиж","Final action")
+		if i==6:check(menu.next_level_button.text=="Новый сезон · Престиж","Final action")
 		menu.next_level_button.pressed.emit()
 	check(c.free and c.profile.mastered[0],"Festival grants expedition permit")
 	var gems:int=c.profile.gems

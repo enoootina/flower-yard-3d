@@ -3,6 +3,7 @@ const Art = preload("res://scripts/market_art.gd")
 const Badge = preload("res://scripts/market_badge.gd")
 const COLUMNS := [Vector2(-.37,-.04),Vector2(.01,-.14),Vector2(.36,.03),Vector2(-.14,.20)]
 const LAYERS := 10
+var glow:=OmniLight3D.new()
 var radius:=1.12
 var amount := 0
 var coins := MultiMesh.new()
@@ -47,6 +48,11 @@ func _ready() -> void:
 	var signboard:=Badge.new()
 	signboard.setup(self,Vector3(0,1.02,-.20),2.18,.40,"Общая казна",.25)
 	label=signboard.lettering
+	add_child(glow)
+	glow.position.y=.78
+	glow.light_color=Color("#ffd77c")
+	glow.light_energy=1.5
+	glow.omni_range=2.2
 	set_amount(amount)
 
 func slot(i:int)->Vector3:
@@ -55,6 +61,7 @@ func slot(i:int)->Vector3:
 
 func set_amount(value:int)->void:
 	amount=maxi(0,value)
+	glow.visible=amount>500
 	coins.visible_instance_count=mini(coins.instance_count,ceili(amount/5.0))
 	label.text="Общая казна" if amount==0 else "Казна · %d"%amount
 

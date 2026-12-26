@@ -43,6 +43,7 @@ func synthesize(notes:Array)->PackedVector2Array:
 
 func set_enabled(value:bool)->void:
 	enabled=value
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"),not value)
 	if not value:
 		for voice in voices:voice.stop()
 		set_process(false)
