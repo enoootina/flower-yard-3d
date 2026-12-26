@@ -1,0 +1,139 @@
+extends Node3D
+const Library = preload("res://scripts/model_library.gd")
+const Builder = preload("res://scripts/procedural_meshes.gd")
+const GROUND = preload("res://shaders/pasture.gdshader")
+const WIND = preload("res://shaders/meadow_wind.gdshader")
+var rng:=RandomNumberGenerator.new()
+var elevation:=FastNoiseLite.new()
+
+func _ready() -> void:
+	rng.seed=34897
+	elevation.seed=286
+	elevation.frequency=.039
+	elevation.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ground()
+	woodland()
+	meadow()
+	fence_line()
+
+func height_at(x: float,z: float) -> float:
+	var edge:=maxf(absf(x),absf(z))
+	return -.026+smoothstep(9.,27.,edge)*(2.2+elevation.get_noise_2d(x,z)*5.5)
+
+func ground() -> void:
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const HALF:=70
+	for z in range(-HALF,HALF+1,2):
+		for x in range(-HALF,HALF+1,2):
+			surface.set_normal(Vector3(height_at(x-1,z)-height_at(x+1,z),2,height_at(x,z-1)-height_at(x,z+1)).normalized())
+			surface.add_vertex(Vector3(x,height_at(x,z),z))
+	for z in HALF:
+		for x in HALF:
+			var a:=z*(HALF+1)+x
+			for i in [a,a+1,a+HALF+2,a,a+HALF+2,a+HALF+1]: surface.add_index(i)
+	var noise:=FastNoiseLite.new()
+	noise.seed=4197
+	noise.frequency=.026
+	var texture:=NoiseTexture2D.new()
+	texture.seamless=true
+	texture.width=256
+	texture.height=256
+	texture.noise=noise
+	var mat:=ShaderMaterial.new()
+	mat.shader=GROUND
+	mat.set_shader_parameter("turf_noise",texture)
+	surface.set_material(mat)
+	Builder.instance(self,surface.commit())
+
+func batch(mesh: Mesh, transforms: Array[Transform3D], shadow: bool) -> void:
+	if transforms.is_empty(): return
+	var group:=MultiMesh.new()
+	group.transform_format=MultiMesh.TRANSFORM_3D
+	group.mesh=mesh
+	group.instance_count=transforms.size()
+	for i in transforms.size(): group.set_instance_transform(i,transforms[i])
+	var display:=MultiMeshInstance3D.new()
+	display.multimesh=group
+	if not shadow: display.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(display)
+
+func woodland() -> void:
+	# Local batches let the renderer cull entire groves beyond the camera.
+	var templates: Array[Node3D]=[]
+	for key in ["canopy_oak","canopy_birch","tree_oak","tree_fir"]:
+		templates.append(Library.place(self,key))
+	for cx in range(-3,3):
+		for cz in range(-3,3):
+			var groups: Array=[[],[],[],[]]
+			for i in 12:
+				var x:=cx*12+rng.randf_range(.2,11.8)
+				var z:=cz*12+rng.randf_range(.2,11.8)
+				var edge:=maxf(absf(x),absf(z))
+				# Lower foreground vegetation keeps the player's silhouette in view.
+				if edge<10.5 or (edge<14. and (z>6 or x>8)): continue
+				if absf(z-2.1)<1.9 and absf(x)<24: continue
+				var kind:=rng.randi_range(0,1) if edge<20 else rng.randi_range(2,3)
+				var size:=rng.randf_range(.70,1.25)
+				var basis:=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*size)
+				groups[kind].append(Transform3D(basis,Vector3(x,height_at(x,z)-.06,z)))
+			for k in templates.size():
+				for leaf in templates[k].find_children("*","MeshInstance3D",true,false):
+					var relative:=templates[k].global_transform.affine_inverse()*(leaf as MeshInstance3D).global_transform
+					var poses: Array[Transform3D]=[]
+					for tree in groups[k]: poses.append(tree*relative)
+					batch(leaf.mesh,poses,maxi(absi(cx),absi(cz))<3)
+	for template in templates: template.free()
+	# Near silhouettes frame the orchard; a clear central lane preserves visibility.
+	for point in [Vector3(-4.2,0,-9.6),Vector3(-.25,0,-9.15),Vector3(5.3,0,-9.9),Vector3(-9.4,0,-2.8),Vector3(9.2,0,-3.9)]:
+		var tree:=Library.place(self,"canopy_oak",point)
+		tree.scale=Vector3.ONE*rng.randf_range(.66,.93)
+		tree.rotation.y=rng.randf()*TAU
+
+func meadow_mesh(flowers: bool) -> Mesh:
+	var b:=Builder.new()
+	for i in (4 if flowers else 8):
+		var angle:=i*2.4
+		var foot:=Vector3(cos(angle)*.095,0,sin(angle)*.095)
+		var top:=foot+Vector3(cos(angle)*.08,.12+.12*fmod(i*.61,1.),sin(angle)*.08)
+		var across:=Vector3(-sin(angle),0,cos(angle))*.017
+		b.triangle(foot-across,top,foot+across,Color("#77a849") if i%2 else Color("#528543"))
+		if flowers:
+			for petal in 5:
+				var a:=petal*TAU/5.0
+				var tip:=Vector3(cos(a),0,sin(a))*.057
+				var width:=Vector3(-sin(a),0,cos(a))*.023
+				var color:=Color("#fff2c6") if i%2 else Color("#e4aaed")
+				b.triangle(top,top+tip+width+Vector3.UP*.016,top+tip-width+Vector3.UP*.016,color)
+			b.triangle(top+Vector3(-.018,.006,-.014),top+Vector3(.022,.009,0),top+Vector3(-.014,.009,.021),Color("#f2af44"))
+	var mesh:=b.finish()
+	var m:=ShaderMaterial.new()
+	m.shader=WIND
+	mesh.surface_set_material(0,m)
+	return mesh
+
+func meadow() -> void:
+	var grass:=meadow_mesh(false)
+	var daisies:=meadow_mesh(true)
+	for xcell in range(-2,2):
+		for zcell in range(-2,2):
+			var blades: Array[Transform3D]=[]
+			var stems: Array[Transform3D]=[]
+			for i in 140:
+				var x: float=xcell*7+rng.randf()*7
+				var z: float=zcell*7+rng.randf()*7
+				if absf(z-2.1-.33*sin(x*.65))<1.6: continue
+				if Vector2(x,z).distance_to(Vector2(1.15,-.20))<1.1: continue
+				var pose:=Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.58,1.32)),Vector3(x,height_at(x,z),z))
+				if i%10==0: stems.append(pose)
+				else: blades.append(pose)
+			batch(grass,blades,false)
+			batch(daisies,stems,false)
+
+func fence_line() -> void:
+	for side in [-1,1]:
+		for i in 8:
+			var p: float=(i-3.5)*2.1
+			Library.place(self,"gate" if i==4 else "fence",Vector3(side*8.46,0,p))
+			var rail:=Library.place(self,"fence",Vector3(p,0,side*8.35))
+			rail.rotation.y=PI/2

@@ -97,56 +97,50 @@ static func instance(parent: Node3D, model: Mesh, pos := Vector3.ZERO) -> MeshIn
 func terrain() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4197
-	slab(Vector3(0,-0.23,0),18.1,18.1,0.8,1.1,Color("#9a9261"),Color("#bc986a"))
-	slab(Vector3.ZERO,18.3,18.3,0.25,1.15,Color("#a3c776"),Color("#749a63"))
-	for row in 4:
-		for col in 12:
-			var x := -7.5 + col*1.35 + (row%2)*0.35
-			var z := 0.95 + row*0.78
-			var stone := Color("#e3d3b2").darkened(rng.randf_range(0,0.09))
-			slab(Vector3(x,0.045,z),1.31,0.745,0.055,rng.randf_range(0.06,0.13),stone,Color("#b7ad92"))
-	for i in 320:
-		var x := rng.randf_range(-8,8)
-		var z := rng.randf_range(-8,8)
-		if z > 0.45 and z < 3.8:
-			continue
-		var point := Vector3(x,0.01,z)
-		for j in 3:
-			var offset := Vector3(j*0.07,0,0)
-			triangle(point+offset,point+offset+Vector3(-0.035,0.12+j*0.03,0.025),point+offset+Vector3(0.055,0,0.015),Color("#77a467"))
-		if i%13 == 0:
-			shape("round",point+Vector3.UP*0.1,Vector3(0.12,0.055,0.12),Color("#fff0b0"))
-	for side in [-1,1]:
-		for i in 15:
-			var hedge := Vector3(side*8.6,0.45,i*1.14-8.0)
-			shape("round",hedge,Vector3(1.05,1.1,1.45),Color("#568b67"))
-			shape("round",hedge+Vector3(0,0.28,0.1),Vector3(0.9,0.72,1.15),Color("#79a86c"))
-		for i in 12:
-			var x := -8.0+i*1.45
-			var z: float = side*8.1
-			slab(Vector3(x,0.94,z),0.17,0.19,0.94,0.035,Color("#edd3a0"),Color("#b49166"))
-			if i < 11:
-				for h in [0.37,0.69]:
-					shape("box",Vector3(x+0.725,h,z),Vector3(1.45,0.105,0.10),Color("#d4ae7f"))
+	for row in 5:
+		for col in 18:
+			var x := -7.85+col*.91+(row%2)*.40+rng.randf_range(-.035,.035)
+			var z := .91+row*.55+.20*sin(x*.62)+rng.randf_range(-.025,.025)
+			var color: Color=[Color("#b9aa94"),Color("#caba9e"),Color("#aea599"),Color("#cec1a8")][rng.randi_range(0,3)]
+			slab(Vector3(x,.045+rng.randf_range(-.009,.008),z),rng.randf_range(.83,.88),rng.randf_range(.49,.53),.086,rng.randf_range(.065,.14),color,color.darkened(.22))
 	return finish()
 
-func foliage(kind: int) -> ArrayMesh:
-	for i in 9:
-		var a := i*TAU/9.0
-		var pos := Vector3(cos(a)*0.43,0.29+0.08*sin(a*3+kind),sin(a)*0.39)
-		shape("round",pos,Vector3(0.93,0.68,0.8),Color("#508860") if i%2 else Color("#729e58"))
-		shape("round",pos+Vector3(0,0.19,0),Vector3(0.59,0.34,0.52),Color("#93b866"))
+## Folded leaves serve as a lightweight fallback if the imported shrub is removed.
+func foliage(_kind: int) -> ArrayMesh:
+	for i in 58:
+		var a:=i*2.39996
+		var r:=.68*sqrt((i+.5)/58.)
+		var root:=Vector3(cos(a)*r*.76,.10+.45*(1.-r),sin(a)*r*.76)
+		var tip:=root+Vector3(cos(a)*.30,.16+sin(i)*.07,sin(a)*.30)
+		var rib:=(root+tip)*.5+Vector3.UP*.075
+		var w:=Vector3(-sin(a),0,cos(a))*.09
+		var color:=Color("#699b54").lightened((i%5)*.032)
+		for side in [-1,1]:
+			var edge: Vector3=(root+tip)*.5+w*side
+			triangle(root,rib,edge,color)
+			triangle(edge,rib,tip,color.lightened(.07))
 	return finish()
 
 func flower(kind: int) -> ArrayMesh:
 	var main: Color = PETALS[kind]
 	var petals: int = [9,5,6][kind]
-	for layer in (2 if kind == 0 else 1):
+	for layer in (3 if kind==0 else 1):
 		for i in petals:
-			var a := i*TAU/petals + layer*0.32
-			var radius := 0.145-layer*0.055
-			shape("round",Vector3(cos(a)*radius,0.04+layer*0.07,sin(a)*radius),
-				Vector3(0.28-layer*0.06,0.145,0.22-layer*0.025),main.lightened(layer*0.2+i%2*0.07),Vector3(0,-a,0.32))
+			var a:=i*TAU/petals+layer*.38
+			var axis:=Vector3(cos(a),0,sin(a))
+			var across:=Vector3(-sin(a),0,cos(a))
+			var length:=.26-layer*.059
+			var base:=Vector3.UP*(.028+layer*.047)
+			var mid:=base+axis*length*.55
+			var width:=.10-layer*.018
+			var left:=mid+across*width+Vector3.UP*.041
+			var right:=mid-across*width+Vector3.UP*.04
+			var lip:=base+axis*length+Vector3.UP*(.088+sin(i*4.1)*.025)
+			var color:=main.lightened(layer*.12+(i%3)*.035)
+			triangle(base,left,mid,color.darkened(.09))
+			triangle(base,mid,right,color)
+			triangle(mid,left,lip,color.lightened(.08))
+			triangle(mid,lip,right,color.lightened(.14))
 	shape("round",Vector3.UP*0.12,Vector3(0.12,0.10,0.12),Color("#633c38") if kind==2 else Color("#ffc767"))
 	return finish()
 
@@ -157,8 +151,9 @@ func bush_crown(kind: int, bud: bool) -> ArrayMesh:
 		var blossom: ArrayMesh = builder.flower(kind)
 		arrays = blossom.surface_get_arrays(0)
 	for i in 6:
-		var a := TAU*i/6.0+kind*0.4
-		var pt := Vector3(cos(a)*0.49,0.58+0.09*sin(a*2.0),sin(a)*0.43)
+		var a := i*2.39996+kind*.51
+		var spread:=.51*sqrt((i+.5)/6.)
+		var pt := Vector3(cos(a)*spread,.48+.11*sin(a*2.),sin(a)*spread*.9)
 		shape("post",pt,Vector3(0.045,0.32,0.045),Color("#568357"))
 		if bud:
 			shape("round",pt+Vector3.UP*0.18,Vector3(.14,.20,.14),PETALS[kind])

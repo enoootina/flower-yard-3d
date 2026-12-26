@@ -11,7 +11,15 @@ var flowers: Node3D
 
 func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	kind = variety
-	Library.place(self,"bush_base",Vector3.ZERO,true)
+	var leaves:=Library.place(self,"bush_base",Vector3.ZERO,true)
+	if Library.imported("bush_base") and leaves.get_child_count()>0:
+		# Keep the leafy canopy below its flowers, including for replacement GLBs.
+		var mesh_bounds: Array[AABB]=[]
+		Library.inspect(leaves.get_child(0),Transform3D.IDENTITY,mesh_bounds)
+		if not mesh_bounds.is_empty():
+			var box:=mesh_bounds[0]
+			for section in mesh_bounds: box=box.merge(section)
+			leaves.scale=Vector3(clampf(1.56/maxf(.1,box.size.x),1.,2.2),1.,clampf(1.34/maxf(.1,box.size.z),1.,2.55))
 	buds = Models.instance(self,closed)
 	Library.wind(buds)
 	if Library.imported(Library.FLOWERS[kind]):

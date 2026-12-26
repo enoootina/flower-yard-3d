@@ -19,6 +19,13 @@ func test() -> void:
 			check(animation_player.has_animation(clip),"Animation "+clip)
 	check(game.find_children("*","BoneAttachment3D",true,false).filter(func(n): return n.bone_name=="head" and n.get_child_count()>0 and n.get_child(0) is MeshInstance3D).size()>=2,"Straw hats on head bones")
 	var library=load("res://scripts/model_library.gd")
+	for key in ["fountain","stall_base","warehouse","fence","gate","bush_base","canopy_oak","canopy_birch","tree_oak","tree_fir"]:
+		check(library.imported(key)!=null,"Bundled scenery: "+key)
+	var instanced_meadow:=0
+	for group in game.find_children("*","MultiMeshInstance3D",true,false):
+		instanced_meadow+=group.multimesh.instance_count
+	check(instanced_meadow>1800,"Dense instanced landscape")
+	check(game.get_world_3d().environment.fog_enabled,"Horizon fog")
 	var imported_sample=PackedScene.new()
 	var offset_model=Node3D.new()
 	var part=MeshInstance3D.new()

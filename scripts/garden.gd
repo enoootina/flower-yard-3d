@@ -5,6 +5,7 @@ const Bush = preload("res://scripts/bush.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Library = preload("res://scripts/model_library.gd")
 const Resident = preload("res://scripts/yard_resident.gd")
+const Countryside = preload("res://scripts/countryside.gd")
 const YAW := 28.0
 const PITCH := 48.0
 var player := Farmer.new()
@@ -15,6 +16,7 @@ var focus := Vector3.ZERO
 
 func _ready() -> void:
 	make_light()
+	add_child(Countryside.new())
 	Models.instance(self,Models.new().terrain())
 	for axis in [-1,1]:
 		boundary(Vector3(axis*8.01,.75,0),Vector3(.32,1.5,16.3))
@@ -50,9 +52,9 @@ func _ready() -> void:
 		controls.set_count(count))
 	add_child(camera)
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-	camera.size=15.4
+	camera.size=18.0
 	camera.current=true
-	focus=player.position+Vector3(0,.4,-.8)
+	focus=player.position+Vector3(.05,.45,-1.15)
 	position_camera()
 	var hud:=CanvasLayer.new()
 	add_child(hud)
@@ -72,13 +74,17 @@ func make_light() -> void:
 	env.sky=sky
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#dae6dd")
-	env.ambient_light_energy=.43
+	env.ambient_light_energy=.31
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure=.88
+	env.tonemap_exposure=.86
+	env.fog_enabled=true
+	env.fog_light_color=Color("#f4cba3")
+	env.fog_density=.0019
+	env.fog_sky_affect=.46
 	env.tonemap_white=4.0
 	env.ssao_enabled=true
-	env.ssao_radius=.72
-	env.ssao_intensity=1.15
+	env.ssao_radius=.88
+	env.ssao_intensity=1.62
 	env.ssao_detail=.35
 	env.adjustment_enabled=true
 	env.adjustment_saturation=1.12
@@ -90,13 +96,18 @@ func make_light() -> void:
 	world.environment=env
 	add_child(world)
 	var sun:=DirectionalLight3D.new()
-	sun.rotation_degrees=Vector3(-57,-37,0)
-	sun.light_color=Color("#fff0d6")
-	sun.light_energy=.94
+	sun.rotation_degrees=Vector3(-35,-48,0)
+	sun.light_color=Color("#ffdeb1")
+	sun.light_energy=1.04
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=38
-	sun.shadow_blur=1.15
+	sun.shadow_blur=1.8
 	add_child(sun)
+	var fill:=DirectionalLight3D.new()
+	fill.rotation_degrees=Vector3(-53,132,0)
+	fill.light_color=Color("#beceda")
+	fill.light_energy=.22
+	add_child(fill)
 
 func boundary(at: Vector3, dimensions: Vector3) -> void:
 	var wall:=StaticBody3D.new()
@@ -120,7 +131,7 @@ func _physics_process(dt: float) -> void:
 		patch.advance(dt,player)
 
 func _process(dt: float) -> void:
-	focus=focus.lerp(player.position+Vector3(0,.4,-.8),1-exp(-5*dt))
+	focus=focus.lerp(player.position+Vector3(.05,.45,-1.15),1-exp(-5*dt))
 	position_camera()
 
 func build_yard() -> void:
@@ -133,6 +144,12 @@ func build_yard() -> void:
 		Library.place(self,key,at)
 		var size: Vector3=Library.SIZE[key]
 		boundary(at+Vector3.UP*.6,Vector3(size.x*.89,1.2,size.z*.88))
+	Library.place(self,"barrow",Vector3(-3.52,0,-6.50)).rotation.y=-.67
+	Library.place(self,"bushel",Vector3(4.95,0,4.76)).rotation.y=.22
+	Library.place(self,"bushel",Vector3(5.43,0,4.94)).rotation.y=-.15
+	Library.place(self,"garden_barrel",Vector3(-7.12,0,-5.27))
+	Library.place(self,"garden_barrel",Vector3(-7.23,0,-5.96)).scale=Vector3.ONE*.86
+	yard_signals(scenery.stall_base)
 	resident("gatherer",[Vector3(-3.9,0,-4.75),Vector3(-.2,0,-4.75)],1.2)
 	resident("porter",[Vector3(-6.8,0,-.55),Vector3(-6.8,0,2.95)],2.8)
 	resident("seller",[Vector3(2.72,0,3.55),Vector3(3.78,0,3.55)],2.0)
@@ -142,3 +159,24 @@ func resident(role: String, stops: PackedVector3Array, delay: float) -> void:
 	var npc:=Resident.new()
 	add_child(npc)
 	npc.setup(role,stops,delay)
+
+func yard_signals(stall: Vector3) -> void:
+	var bubble:=Sprite3D.new()
+	bubble.texture=preload("res://art/peony_order.svg")
+	bubble.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	bubble.pixel_size=.0076
+	bubble.shaded=false
+	bubble.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bubble.position=stall+Vector3(0,2.22,0)
+	add_child(bubble)
+	var bob:=bubble.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	bob.tween_property(bubble,"position:y",bubble.position.y+.09,1.25)
+	bob.tween_property(bubble,"position:y",bubble.position.y,1.25)
+	var glow:=ShaderMaterial.new()
+	glow.shader=preload("res://shaders/build_plot.gdshader")
+	for at in [Vector3(1.15,.016,-.20),Vector3(6.10,.016,5.32)]:
+		var tile:=PlaneMesh.new()
+		tile.size=Vector2(1.7,1.38)
+		tile.material=glow
+		var plot:=Models.instance(self,tile,at)
+		plot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

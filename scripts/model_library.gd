@@ -6,6 +6,10 @@ const PROPS := preload("res://scripts/world_props.gd")
 const BREEZE := preload("res://shaders/garden_breeze.gdshader")
 const FLOWERS := ["flower_peony","flower_violet","flower_poppy"]
 const SIZE := {
+	"barrow":Vector3(1.0,.90,1.7), "bushel":Vector3(.68,.53,.62), "garden_barrel":Vector3(.66,.91,.66),
+	"canopy_oak":Vector3(5.4,6.2,5.4), "canopy_birch":Vector3(4.0,5.7,4.0),
+	"tree_oak":Vector3(4.4,5.9,4.4), "tree_fir":Vector3(4.2,5.9,4.2),
+	"fence":Vector3(.38,1.10,2.1), "gate":Vector3(.52,1.17,2.1),
 	"stall_base":Vector3(2.7,2.2,1.9), "warehouse":Vector3(3.2,2.5,2.35),
 	"bush_base":Vector3(1.70,.69,1.58), "flower_peony":Vector3(.57,.25,.57),
 	"flower_violet":Vector3(.49,.22,.49), "flower_poppy":Vector3(.53,.22,.53),
@@ -77,6 +81,7 @@ static func wind(n: Node) -> void:
 				mat.shader=BREEZE
 				if base is BaseMaterial3D:
 					mat.set_shader_parameter("tint",base.albedo_color)
+					mat.set_shader_parameter("alpha_cut",.32 if base.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED else .01)
 					if base.albedo_texture:
 						mat.set_shader_parameter("textured",true)
 						mat.set_shader_parameter("pigment",base.albedo_texture)
