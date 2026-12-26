@@ -26,37 +26,59 @@ var target_camera_size:=NORMAL_CAMERA_SIZE
 var overview:=false
 var focus := Vector3.ZERO
 
+var bud_meshes:Array[Mesh]=[]
+var bloom_meshes:Array[Mesh]=[]
+const PLANTING_ROWS:=[Vector2(-5.65,-.27),Vector2(-1.65,-.27),Vector2(3.05,-.27),Vector2(8.55,-7.42),Vector2(13.0,-.52)]
+const ROW_SECTORS:=[0,0,1,3,4]
+var planted_rows:=0
+
+func plant_bush(kind:int,at:Vector3,sector:int,angle:=0.)->void:
+	if not Market.clear_for_bush(at):
+		push_error("Planting overlaps a workshop: "+str(at))
+		return
+	var bush:=Bush.new()
+	add_child(bush)
+	bush.position=at
+	bush.rotation.y=angle
+	bush.set_meta("sector",sector)
+	bush.plant(kind,bud_meshes[kind],bloom_meshes[kind])
+	bushes.append(bush)
+	bush.cleared.connect(market.pest_reward)
+
+func plant_rows(tier:int)->void:
+	while planted_rows<tier:
+		var start:Vector2=PLANTING_ROWS[planted_rows]
+		for k in 3:
+			var sector:=maxi(ROW_SECTORS[planted_rows],1 if k==2 else 0)
+			plant_bush(k,Vector3(start.x+k*1.42,0,start.y),sector)
+		planted_rows+=1
+
 func _ready() -> void:
 	make_light()
 	add_child(land)
 	Models.instance(self,Models.new().terrain())
-	for limits in [[-8.35,-.98],[4.30,12.65]]:
-		boundary(Vector3(-8.25,.75,(limits[0]+limits[1])*.5),Vector3(.32,1.5,limits[1]-limits[0]))
+	for limits in [[Countryside.FARM.position.y,Countryside.TRUCK_Z-Countryside.GATE_HALF],[Countryside.TRUCK_Z+Countryside.GATE_HALF,Countryside.FARM.end.y]]:
+		boundary(Vector3(Countryside.FARM.position.x,.75,(limits[0]+limits[1])*.5),Vector3(.32,1.5,limits[1]-limits[0]))
 	boundary(Vector3(17.5,.75,2.1),Vector3(.3,1.5,21.))
 	boundary(Vector3(4.5,.75,-8.15),Vector3(26.,1.5,.32))
 	for side in [[-8.3,-1.45],[1.45,17.5]]:
 		boundary(Vector3((side[0]+side[1])*.5,.75,12.45),Vector3(side[1]-side[0],1.5,.28))
 	for k in 3:
-		var buds := Models.new().bush_crown(k,true)
-		var flowers := Models.new().bush_crown(k,false)
+		bud_meshes.append(Models.new().bush_crown(k,true))
+		bloom_meshes.append(Models.new().bush_crown(k,false))
 		for row in 2:
 			for col in 3:
-				var patch := Bush.new()
-				add_child(patch)
-				patch.position=Vector3((k-1)*4.7+(col-1)*1.32+row*.16,0,-1.7-row*1.63+.14*sin(k+col))
-				patch.rotation.y=0.36*(col+row)
-				patch.plant(k,buds,flowers)
-				bushes.append(patch)
+				var at:=Vector3((k-1)*4.7+(col-1)*1.32+row*.16,0,-1.7-row*1.63+.14*sin(k+col))
+				plant_bush(k,at,1 if k==2 else 0,.36*(col+row))
+	# Keep legacy crop indices stable when relocating the two eastern beds.
 	for sector in [1,2,3]:
 		for i in 6:
-			var k:int=i%3
-			var patch:=Bush.new()
-			add_child(patch)
-			patch.set_meta("sector",sector)
-			patch.position=Vector3([-5.4,6.6,10.6][sector-1]+(i%2)*1.25,0,[-4.0,-3.0,-3.0][sector-1]+floori(i/2.)*1.24)
-			if sector==1:patch.position=Vector3(2.16+(i%2)*1.10,0,-3.82+floori(i/2.)*1.21)
-			patch.plant(k,Models.new().bush_crown(k,true),Models.new().bush_crown(k,false))
-			bushes.append(patch)
+			var at:=Vector3(2.16+(i%2)*1.10,0,-3.82+floori(i/2.)*1.21)
+			if sector==2:at=Vector3(-2.20+i*1.4,0,-7.46)
+			if sector==3:
+				var east:Vector2=[Vector2(8.35,-3.65),Vector2(9.78,-3.85),Vector2(11.25,-3.7),Vector2(12.7,-2.62),Vector2(12.36,-4.18),Vector2(12.65,-7.38)][i]
+				at=Vector3(east.x,0,east.y)
+			plant_bush(i%3,at,sector)
 	build_yard()
 	add_child(player)
 	player.position=Vector3(-.6,0,.4)
@@ -182,7 +204,7 @@ func build_yard() -> void:
 	var scenery := {
 		"warehouse":Vector3(-5.65,0,-6.12), "apiary_hive":Vector3(6.7,0,-6.0),
 		"well":Market.WELL,"fountain":Vector3(11,0,-5.75),
-		"delivery_truck":Vector3(-8.99,0,.48)}
+		"delivery_truck":Vector3(-8.99,0,Countryside.TRUCK_Z)}
 	for key in scenery:
 		var at:Vector3=scenery[key]
 		var view:=Library.place(self,key,at)

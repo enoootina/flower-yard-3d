@@ -68,7 +68,7 @@ func run()->void:
 	m.pickup()
 	m.pickup()
 	check(m.money==35 and m.treasury.amount==0,"Exact single treasury withdrawal")
-	check(m.pads.open2.position.z==m.stall(0).z and m.pads.seller0.position.z+.5<.42,"Construction rows clear paving")
+	check(m.pads.open2.position.z==m.stall(0).z and m.pads.seller0.position.x==m.stall(0).x and m.pads.seller0.position.z<m.stall(0).z,"Construction rows clear paving")
 	for bush in g.bushes:
 		check(absf(bush.position.x-m.STORE_PAD.x)>1.65 or absf(bush.position.z-m.STORE_PAD.z)>1.22,"Barn upgrade clear of blooms")
 	var legacy:=ConfigFile.new()
@@ -80,11 +80,11 @@ func run()->void:
 	m.goods=[7,0,4,0,0,0,0,0]
 	var selected=m.crew.gather(w)
 	check(selected.get("k")==1,"Deficit-first gathering")
-	for i in 540:
+	for i in 1500:
 		m.crew.tick(w,.033)
 		if i%6==0:await physics_frame
 		if m.goods[1]>0:break
-	check(m.goods[1]>0,"Gatherer completes a real delivery")
+	check(m.goods.reduce(func(a,b):return a+b,0)==19 and w.bag.is_empty(),"First trip deposits eight flowers together")
 	m.goods=[10,10,10,0,0,0,0,0]
 	w.bag=[0,0,0,0,0,0,0,0]
 	check(m.crew.gather(w).get("verb")=="sell","Full barn sends gatherer to display")
@@ -153,6 +153,11 @@ func run()->void:
 	check(w.rest=="" and w.actions==0,"Coffee restores endurance")
 	m.save_path="user://trade-test-%d.cfg"%Time.get_ticks_usec()
 	m.saving=true
+	var initial_bushes:int=g.bushes.size()
+	m.money=5000
+	for tier in 5:m.buy_planting()
+	check(g.planted_rows==5 and g.bushes.size()==initial_bushes+15,"Five rows planted")
+	for bush in g.bushes:check(m.clear_for_bush(bush.position),"Workshop clearance")
 	m.truck_pause=0.
 	m.loaded=m.freight_goal.duplicate()
 	m.industry(.01)
@@ -170,6 +175,7 @@ func run()->void:
 	root.add_child(restored)
 	restored.set_physics_process(false)
 	var r=restored.market
+	check(restored.planted_rows==5 and restored.bushes.size()==g.bushes.size(),"Rows restored once")
 	check(r.money==m.money and r.goods==m.goods and r.mode==2 and r.storage_tier==1,"Economic state survives restart")
 	check(r.pads.seller1.remaining==41 and r.treasury.amount==15 and m.treasury.amount==15,"Partial payment and uncollected proceeds survive restart")
 	check(r.workers.any(func(worker):return worker.role=="porter" and worker.bag==[3,3]),"Carried cargo survives restart")

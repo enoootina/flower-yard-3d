@@ -4,7 +4,7 @@ const Models=preload("res://scripts/procedural_meshes.gd")
 const Props=preload("res://scripts/world_props.gd")
 const Art=preload("res://scripts/market_art.gd")
 const Badge=preload("res://scripts/market_badge.gd")
-const LANE_CAPACITY:=3
+const LANE_CAPACITY:=4
 const RUN_COST:=[50,110,220,400,700]
 const Actor=preload("res://scripts/market_actor.gd")
 const Pad=preload("res://scripts/purchase_pad.gd")
@@ -14,7 +14,6 @@ var campaign:=preload("res://scripts/campaign.gd").new()
 var TYPES:Array=campaign.GOODS[0]
 var hedge:=Node3D.new()
 var fixtures:={}
-var upgrade_shop:=-1
 var boat:Node3D
 var lanterns:Array=[]
 var region_menu
@@ -32,13 +31,14 @@ const WELL:=Vector3(6.91,0,-4.47)
 const TREASURY:=Vector3(-7.50,0,-1.34)
 const STORE_PAD:=Vector3(-3.64,0,-5.06)
 const DOG_PRICE:=5000
-const FREIGHT:=Vector3(-6.40,0,2.52)
+const FREIGHT:=Vector3(-7.45,0,2.62)
 const CAFE:=Vector3(3.0,0,-5.47)
 const ENTRY:=Vector3(-.72,0,14.4)
 const SAVE:="user://courtyard-trade.cfg"
 var game
 var money:=30
 var earned:=0
+const PLANT_COST:=[75,180,360,650,1100]
 var storage_tier:=0
 var stride:=0
 var goods:=[0,0,0,0,0,0,0,0]
@@ -147,7 +147,6 @@ func start(owner_game,enable_save:bool) -> void:
 	water_icon.position=Vector3(.46,2.1,0)
 	water_icon.hide()
 	game.player.inventory_changed.connect(func(_n:int):dirty=true)
-	for bush in game.bushes:bush.cleared.connect(pest_reward)
 	for k in shops.size():
 		if shops[k].open:open_booth(k)
 	refresh_facilities()
@@ -159,6 +158,7 @@ func start(owner_game,enable_save:bool) -> void:
 			actor.actions=w.actions
 			actor.rest=w.rest
 			actor.bag=w.bag
+			actor.delivering=w.get("delivering",false)
 			crew.show_pack(actor)
 		treasury.set_amount(saved_treasury(saved))
 		for k in saved.get_value("farm","bag",[]):game.player.collect(k,game.player.position)
@@ -174,7 +174,7 @@ func start(owner_game,enable_save:bool) -> void:
 	initialized=true
 
 func stall(k:int)->Vector3:return Vector3(-6.+3.*k,0,4.48)
-func desk(k:int)->Vector3:return stall(k)+Vector3(.0,0,-1.16)
+func desk(k:int)->Vector3:return stall(k)+Vector3(.88,0,-1.16)
 func freight_open()->bool:return campaign.sector>=2 and shops[2].open
 func sign_at(at:Vector3,value:String,pixel:float)->Label3D:
 	var tag:=Label3D.new()
@@ -235,8 +235,8 @@ func refresh_pads()->void:
 		if not s.open:
 			if campaign.sector>=[0,0,1,1,2,3,3,4][k] and (k!=3 or florist) and (k!=4 or jam) and (k not in [5,6] or campaign.structures.has("kettle")) and (k!=6 or campaign.level>=4) and (k!=7 or campaign.structures.has("perfume")):add_pad("open%d"%k,stall(k),TYPES[k],COST[k])
 			continue
-		if not s.seller:add_pad("seller%d"%k,stall(k)+Vector3(-.75,0,-4.70),"Продавец",85+k*25)
-		if s.width<mini(3,campaign.level+1):add_pad("lane%d"%k,stall(k)+Vector3(.75,0,-4.70),"Очередь +",[95,235][s.width-1])
+		if not s.seller:add_pad("seller%d"%k,stall(k)+Vector3(0,0,-1.08),"Продавец",85+k*25)
+		if s.width<mini(3,campaign.level+1):add_pad("lane%d"%k,stall(k)+Vector3(0,0,-2.12),"Очередь +",[95,235][s.width-1])
 	if campaign.gate_ready():add_pad("gate",Vector3(campaign.EAST[campaign.sector]-.88,0,9.12),"Расширить территорию",0)
 	for id in ["hive","kettle","perfume","fountain"]:
 		if campaign.structures.has(id) or campaign.sector<(4 if id in ["perfume","fountain"] else 3):continue
@@ -244,27 +244,14 @@ func refresh_pads()->void:
 		var cost:int={"hive":180,"kettle":220,"perfume":950,"fountain":[2000,5000,10000][mini(2,campaign.fountain)]}[id]
 		add_pad(id,facility_at(id),{"hive":"Пасека","kettle":"Медоварня","perfume":"Фабрика духов","fountain":"Фонтан"}[id],cost)
 
-	arrange_upgrades()
-
-func arrange_upgrades()->void:
-	for prefix in ["seller","lane"]:
-		var chosen:String=""
-		for id in pads:
-			if not id.begins_with(prefix):continue
-			pads[id].hide()
-			if chosen.is_empty():chosen=id
-			if pads[id].remaining<pads[id].price:chosen=id
-			if id==prefix+str(upgrade_shop):chosen=id
-		var preferred:String=prefix+str(upgrade_shop)
-		if pads.has(preferred):chosen=preferred
-		if chosen.is_empty():continue
-		var pad=pads[chosen]
-		pad.position=Vector3(-3.85 if prefix=="seller" else -2.05,0,-.22)
-		pad.title=("Продавец · " if prefix=="seller" else "Очередь · ")+TYPES[chosen.right(1).to_int()]
-		pad.show()
-
-func facility_at(id:String)->Vector3:
+static func facility_at(id:String)->Vector3:
 	return {"hive":Vector3(7,0,-5.7),"kettle":Vector3(9.4,0,-.2),"perfume":Vector3(15,0,-4.6),"fountain":Vector3(11,0,-4.6)}[id]
+
+static func clear_for_bush(at:Vector3)->bool:
+	for station in ["kettle","perfume"]:
+		var site:=facility_at(station)
+		if at.distance_to(site)<2.5 or at.distance_to(site+Vector3.FORWARD*.93)<2.5:return false
+	return true
 
 func bought(pad)->void:
 	var id:String=pad.code
@@ -457,6 +444,19 @@ func buy_staff(role:int)->void:
 	change_money(-cost)
 	hire(["gatherer","porter"][role])
 	save_game()
+func planting_cost()->int:
+	var tier:int=game.planted_rows
+	if tier>=PLANT_COST.size() or campaign.sector<game.ROW_SECTORS[tier]:return -1
+	return campaign.challenge(PLANT_COST[tier])
+
+func buy_planting()->void:
+	var cost:=planting_cost()
+	if cost<0 or money<cost:return
+	change_money(-cost)
+	game.plant_rows(game.planted_rows+1)
+	apply_sector()
+	save_game()
+
 func buy_stride()->void:
 	if stride==5 or money<STRIDE_COST[stride]:return
 	change_money(-STRIDE_COST[stride])
@@ -556,7 +556,7 @@ func clients(dt:float)->void:
 		var queue:Array=shops[k].lanes[c.lane]
 		if c.leaving:
 			var side_x:float=stall(k).x+1.46
-			var path:=[Vector3(c.position.x,0,stall(k).z+.98),Vector3(side_x,0,stall(k).z+.98),Vector3(side_x,0,10.7),Vector3(.72,0,10.7),Vector3(.72,0,14.4)]
+			var path:=[Vector3(c.position.x,0,stall(k).z+.98),Vector3(side_x,0,stall(k).z+.98),Vector3(side_x,0,11.00),Vector3(.72,0,11.00),Vector3(.72,0,14.4)]
 			if c.cooldown>0:c.cooldown-=dt
 			elif c.walk(path[c.exit_step],dt,2.8):
 				if c.exit_step==0:queue.erase(c)
@@ -568,7 +568,7 @@ func clients(dt:float)->void:
 		var index:=queue.find(c)
 		var slot:=queue_spot(c,index)
 		if c.entry_step<2:
-			var goal:=Vector3(-.72,0,9.58) if c.entry_step==0 else Vector3(slot.x,0,9.58)
+			var goal:=Vector3(-.72,0,11.50) if c.entry_step==0 else Vector3(slot.x,0,11.50)
 			if c.walk(goal,dt,2.6):
 				c.position=goal
 				c.entry_step+=1
@@ -697,7 +697,7 @@ func save_game()->void:
 	var crops:Array=[]
 	for b in game.bushes:crops.append([b.age,b.watered,b.infested])
 	var staff:Array=[]
-	for w in workers:staff.append({"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate()})
+	for w in workers:staff.append({"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate(),"delivering":w.delivering})
 	var slots:Array=[]
 	for s in shops:slots.append([s.open,s.width,s.seller,s.stock])
 	var deposits:={}
@@ -705,7 +705,7 @@ func save_game()->void:
 	var inventory:Array=[]
 	for item in game.player.bundles:inventory.append(item.get_meta("kind"))
 	var data:={"money":money,"earned":earned,"storage":storage_tier,"stride":stride,"goods":goods,"mode":mode,"florist":florist,"coffee":coffee,"inputs":inputs,"output":output,"craft":crafting,"loaded":loaded,"clock":freight_clock,"pause":truck_pause,"crew":staff,"treasury":treasury.amount,"dog_owned":dog_owned,"shops":slots,"deposits":deposits,"bag":inventory,"jam":jam,"jam_input":jam_input,"jam_output":jam_output,"jam_time":jam_time,"crops":crops,"water":water,"pests_in":pest_timer}
-	data["upgrade_shop"]=upgrade_shop
+	data["planted_rows"]=game.planted_rows
 	data["campaign"]=campaign.snapshot()
 	data["guests"]=guest_snapshot()
 	data["player"]=game.player.position
@@ -713,7 +713,7 @@ func save_game()->void:
 	for key in data:cfg.set_value("farm",key,data[key])
 	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:dirty=false
 func restore(d:ConfigFile)->void:
-	upgrade_shop=d.get_value("farm","upgrade_shop",-1)
+	game.plant_rows(clampi(d.get_value("farm","planted_rows",0),0,PLANT_COST.size()))
 	campaign.restore(d.get_value("farm","campaign",{}))
 	game.player.position=d.get_value("farm","player",game.player.position)
 	spawn_clock=d.get_value("farm","spawn",0.)
@@ -823,7 +823,7 @@ func world_tick(dt:float)->void:
 	player.speed_tier=campaign.speed_tier
 	game.truck.visible=freight_open() and campaign.region!=1
 	var away:float=clampf(1.-absf(truck_pause-2.5)/2.5,0.,1.)
-	game.truck.position=Vector3(-6.48-9.*smoothstep(0.,1.,away),0,1.45)
+	game.truck.position=Vector3(-6.48-9.*smoothstep(0.,1.,away),0,game.land.TRUCK_Z)
 	if boat:
 		boat.visible=freight_open()
 		boat.position=game.truck.position+Vector3.UP*(.06*sin(campaign.day*2.))
@@ -897,7 +897,7 @@ func world_tick(dt:float)->void:
 func guest_snapshot()->Array:
 	var rows:Array=[]
 	for c in visitors:
-		var d:Dictionary={"position":c.position}
+		var d:Dictionary={"position":c.position,"outfit":c.outfit}
 		for key in ["shop_id","lane","order","leaving","cooldown","entry_step","exit_step","patience","vip"]:d[key]=c.get(key)
 		rows.append(d)
 	return rows
@@ -906,9 +906,9 @@ func restore_guests(rows:Array)->void:
 	for d in rows:
 		var c:=Actor.new()
 		add_child(c)
-		c.setup("customer",d.position)
+		c.setup("customer",d.position,d.get("outfit",-1))
 		for key in d:
-			if key!="position":c.set(key,d[key])
+			if key not in ["position","outfit"]:c.set(key,d[key])
 		visitors.append(c)
 		if not c.leaving or c.exit_step==0:shops[c.shop_id].lanes[c.lane].append(c)
 

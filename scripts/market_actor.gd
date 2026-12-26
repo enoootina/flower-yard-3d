@@ -1,5 +1,8 @@
 extends Node3D
 const Visual=preload("res://scripts/character_visual.gd")
+const CAPACITY:=8
+var delivering:=false
+var outfit:=-1
 var role: String
 var skin:=Visual.new()
 var nav:=NavigationAgent3D.new()
@@ -23,11 +26,13 @@ var vip:=false
 var turn:=0
 var pack:=Node3D.new()
 var pack_key:=""
-func setup(job_role:String,at:Vector3) -> void:
+func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 	role=job_role
 	position=at
 	add_child(skin)
-	skin.dress(role)
+	if role=="customer":
+		outfit=saved_outfit if saved_outfit>=0 and saved_outfit<Visual.CUSTOMER_COLORS.size() else randi_range(0,Visual.CUSTOMER_COLORS.size()-1)
+	skin.dress(role,outfit)
 	add_child(nav)
 	nav.path_desired_distance=.17
 	nav.target_desired_distance=.15

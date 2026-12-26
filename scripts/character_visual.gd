@@ -4,17 +4,18 @@ const Models := preload("res://scripts/procedural_meshes.gd")
 # The bare-headed rig keeps the original KayKit face, hands and animation skeleton.
 const CIVILIAN:=preload("res://assets/models/characters/Rogue.glb")
 const CLOTHES:={"farmer":"#618e89","gatherer":"#809860","porter":"#637e9a","seller":"#ad7762"}
+const CUSTOMER_COLORS:=["#4197ec","#efbd43","#eb77a1","#52b97a","#ac79df"]
 static var garments:Dictionary={}
 static var hat: Mesh
 var animator: AnimationPlayer
 var moving := false
 var acting := false
 
-func dress(role: String) -> void:
+func dress(role: String,outfit:=-1) -> void:
 	var rig:Node3D=CIVILIAN.instantiate()
 	add_child(rig)
 	rig.scale=Vector3.ONE*.80
-	work_clothes(rig,role)
+	work_clothes(rig,role,outfit)
 	animator=rig.find_children("*","AnimationPlayer",true,false)[0]
 	for clip in [&"Idle",&"Running_A",&"Interact",&"Cheer"]:
 		var animation:=animator.get_animation(clip)
@@ -51,8 +52,8 @@ func _finished(_clip: StringName) -> void:
 	acting=false
 	locomotion(1 if moving else 0)
 
-func work_clothes(rig:Node3D,role:String)->void:
-	var shade:Color=Color(CLOTHES.get(role,["#899778","#ba887e","#7c9baa"][get_instance_id()%3]))
+func work_clothes(rig:Node3D,role:String,outfit:int)->void:
+	var shade:Color=Color(CUSTOMER_COLORS[outfit]) if role=="customer" else Color(CLOTHES[role])
 	var jacket:=StandardMaterial3D.new()
 	jacket.albedo_color=shade
 	jacket.roughness=.92

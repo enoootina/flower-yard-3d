@@ -192,20 +192,10 @@ func rebuild()->void:
 		if c.sector<4:
 			var hint:String=["Две лавки","Стол и лавка букетов","Варка и лавка варенья","Пасека, медоварня и лавка"][c.sector]
 			button(body,"Сектор %d → %d · %s\n%d / %d · золотая площадка у изгороди"%[c.sector+1,c.sector+2,hint,c.income,c.challenge(c.FRONT[c.sector])],func():pass).disabled=true
-		var choice:int=market.upgrade_shop
-		button(body,"Улучшать лавку · "+("по очереди" if choice<0 else market.TYPES[choice]),cycle_shop)
 		if c.structures.has("kettle"):
 			button(body,"Медоварня · "+market.TYPES[5+c.recipe],recipe).disabled=c.level<4
 
 
-func cycle_shop()->void:
-	var choices:Array=[-1]
-	for i in market.shops.size():
-		if market.pads.has("seller%d"%i) or market.pads.has("lane%d"%i):choices.append(i)
-	market.upgrade_shop=choices[(choices.find(market.upgrade_shop)+1)%choices.size()]
-	market.arrange_upgrades()
-	market.save_game()
-	rebuild()
 func buy_run()->void:
 	market.buy_run_upgrade()
 	rebuild()

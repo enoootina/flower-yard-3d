@@ -96,12 +96,12 @@ func run():
 		m.client_spawn()
 		for v in m.visitors:v.position=Vector3(0,0,9.7)
 	for shop in m.shops:
-		for lane in shop.lanes:check(lane.size()<=3,"All queues capped at three")
-	check(m.visitors.size()==12 and m.shops[1].lanes[0].size()==3,"Nine in first shop and three in second")
+		for lane in shop.lanes:check(lane.size()<=4,"All queues capped at four")
+	check(m.visitors.size()==16 and m.shops[1].lanes[0].size()==4,"Twelve in first shop and four in second")
 	var departed=m.shops[0].lanes[1].pop_front()
 	m.visitors.erase(departed)
 	departed.queue_free()
-	check(m.client_spawn() and m.shops[0].lanes[1].size()==3,"Vacancy refilled in its own lane")
+	check(m.client_spawn() and m.shops[0].lanes[1].size()==4,"Vacancy refilled in its own lane")
 	var v=m.visitors[0]
 	check(is_equal_approx(m.queue_spot(v,1).z-m.queue_spot(v,0).z,1.3),"Fixed queue spacing")
 	for i in 8:m.shops[i].open=true

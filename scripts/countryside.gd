@@ -3,6 +3,9 @@ const Library = preload("res://scripts/model_library.gd")
 const Builder = preload("res://scripts/procedural_meshes.gd")
 const GROUND = preload("res://shaders/pasture.gdshader")
 const WIND = preload("res://shaders/meadow_wind.gdshader")
+const FARM:=Rect2(-8.46,-8.35,26.06,21.)
+const TRUCK_Z:=1.0
+const GATE_HALF:=2.10
 var ground_mat:ShaderMaterial
 var rng:=RandomNumberGenerator.new()
 var elevation:=FastNoiseLite.new()
@@ -18,8 +21,9 @@ func _ready() -> void:
 	fence_line()
 
 func height_at(x: float,z: float) -> float:
-	var edge:=maxf(absf(x),absf(z))
-	return -.026+smoothstep(9.,27.,edge)*(2.2+elevation.get_noise_2d(x,z)*5.5)
+	var point:=Vector2(x,z)
+	var distance:=point.distance_to(point.clamp(FARM.position,FARM.end))
+	return -.026+smoothstep(1.,18.,distance)*(2.2+elevation.get_noise_2d(x,z)*5.5)
 
 func ground() -> void:
 	var surface:=SurfaceTool.new()
@@ -73,7 +77,7 @@ func woodland() -> void:
 				var z:=cz*12+rng.randf_range(.2,11.8)
 				var edge:=maxf(absf(x),absf(z))
 				# Lower foreground vegetation keeps the player's silhouette in view.
-				if (x>-9 and x<18 and z>-9 and z<13) or edge<10.5 or (edge<14. and (z>6 or x>8)): continue
+				if FARM.grow(5.).has_point(Vector2(x,z)):continue
 				if absf(z-2.1)<1.9 and absf(x)<24: continue
 				var kind:=rng.randi_range(0,1) if edge<20 else rng.randi_range(2,3)
 				var size:=rng.randf_range(.70,1.25)
@@ -86,11 +90,6 @@ func woodland() -> void:
 					for tree in groups[k]: poses.append(tree*relative)
 					batch(leaf.mesh,poses,maxi(absi(cx),absi(cz))<3)
 	for template in templates: template.free()
-	# Near silhouettes frame the orchard; a clear central lane preserves visibility.
-	for point in [Vector3(-4.2,0,-9.6),Vector3(-.25,0,-9.15),Vector3(5.3,0,-9.9),Vector3(-9.4,0,-2.8),Vector3(9.2,0,-3.9)]:
-		var tree:=Library.place(self,"canopy_oak",point)
-		tree.scale=Vector3.ONE*rng.randf_range(.66,.93)
-		tree.rotation.y=rng.randf()*TAU
 
 func meadow_mesh(flowers: bool) -> Mesh:
 	var b:=Builder.new()
@@ -133,9 +132,15 @@ func meadow() -> void:
 			batch(daisies,stems,false)
 
 func fence_line() -> void:
+	for segment in [[FARM.position.y,TRUCK_Z-GATE_HALF],[TRUCK_Z+GATE_HALF,FARM.end.y]]:
+		var length:float=segment[1]-segment[0]
+		var count:=ceili(length/2.1)
+		var step:=length/count
+		for i in count:
+			var fence:=Library.place(self,"fence",Vector3(FARM.position.x,0,segment[0]+(i+.5)*step))
+			fence.scale.z=step/2.1
 	for i in 10:
 		var z:float=-7.30+i*2.10
-		if i not in [4,5]:Library.place(self,"fence",Vector3(-8.46,0,z))
 		Library.place(self,"fence",Vector3(17.6,0,z))
 	for i in 12:
 		var x:float=-7.35+i*2.1

@@ -22,6 +22,7 @@ var toggle:=Button.new()
 var panel:=PanelContainer.new()
 var gather:=Button.new()
 var porter:=Button.new()
+var planting:=Button.new()
 var stride_button:=Button.new()
 var pet_button:=Button.new()
 var priority:=OptionButton.new()
@@ -202,8 +203,8 @@ func bind_market(value)->void:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.offset_left=-325
 	panel.offset_right=325
-	panel.offset_top=-330
-	panel.offset_bottom=330
+	panel.offset_top=-420
+	panel.offset_bottom=420
 	var bg:=StyleBoxFlat.new()
 	bg.bg_color=Color("#294b43f5")
 	bg.set_corner_radius_all(26)
@@ -215,7 +216,7 @@ func bind_market(value)->void:
 	rows.add_child(notice)
 	notice.add_theme_font_size_override("font_size",34)
 	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	for btn in [gather,porter,stride_button,priority]:
+	for btn in [gather,porter,stride_button,planting,priority]:
 		rows.add_child(btn)
 		btn.custom_minimum_size=Vector2(490,76)
 		btn.add_theme_font_size_override("font_size",29)
@@ -235,6 +236,7 @@ func bind_market(value)->void:
 	close.pressed.connect(func():panel.hide();sync_modal();release())
 	gather.pressed.connect(func():market.buy_staff(0);update_menu())
 	porter.pressed.connect(func():market.buy_staff(1);update_menu())
+	planting.pressed.connect(func():market.buy_planting();update_menu())
 	stride_button.pressed.connect(func():market.buy_stride();update_menu())
 	panel.hide()
 func update_menu()->void:
@@ -248,6 +250,11 @@ func update_menu()->void:
 	pet_button.visible=market.estate_available()
 	pet_button.text="Верный пёс • в усадьбе" if market.dog_owned else "Усадьба · Верный пёс · 5000"
 	pet_button.disabled=market.dog_owned or market.money<market.DOG_PRICE
+	var row:int=market.game.planted_rows
+	var cost:int=market.planting_cost()
+	var hint:String="MAX" if row==5 else ("Сектор %d"%(market.game.ROW_SECTORS[row]+1) if cost<0 else "%d ●"%cost)
+	planting.text="Расширить плантацию · %d/5 · %s"%[row,hint]
+	planting.disabled=cost<0 or cost>market.money
 	var level:int=market.stride
 	stride_button.text="Скорость бригады   %d/5"%level+("   %d ●"%market.STRIDE_COST[level] if level<5 else "")
 	stride_button.disabled=level>=5 or market.money<market.STRIDE_COST[level]

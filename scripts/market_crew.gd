@@ -15,13 +15,11 @@ func booked(w,k:int)->int:
 		if other.role=="gatherer":count+=other.bag.count(k)
 	return count
 func gather(w)->Dictionary:
-	for k in w.bag:
-		if room(k)<=0 and shelf(k)>pending(w,"sell",k):
-			return job("sell",k,market.desk(k))
+	if w.bag.is_empty():w.delivering=false
 	var best:Dictionary={}
 	var low:=INF
 	var closest:=INF
-	if w.bag.size()<8:
+	if not w.delivering and w.bag.size()<w.CAPACITY:
 		for i in market.game.bushes.size():
 			var bush=market.game.bushes[i]
 			var k:int=bush.kind
@@ -42,6 +40,7 @@ func gather(w)->Dictionary:
 				low=load_count
 				closest=distance
 	if not best.is_empty():return best
+	w.delivering=not w.bag.is_empty()
 	for k in w.bag:
 		if room(k)>0:return job("store",k,market.DOCK)
 	for k in w.bag:
@@ -147,6 +146,7 @@ func tick(w,dt:float)->void:
 		w.cooldown-=dt
 		return
 	if w.role=="gatherer" and w.job.get("verb","")=="store" and room(w.job.k)<=0:
+		w.delivering=true
 		w.job={}
 	if w.job.is_empty():
 		w.job=gather(w) if w.role=="gatherer" else porter(w)
@@ -161,7 +161,7 @@ func tick(w,dt:float)->void:
 	match task.verb:
 		"pick":
 			var bush=market.game.bushes[task.index]
-			if not bush.infested and bush.age>=bush.REGROW and w.bag.size()<8:
+			if not bush.infested and bush.age>=bush.REGROW and w.bag.size()<w.CAPACITY:
 				bush.cut()
 				w.bag.append(k)
 				moved=true
@@ -169,7 +169,13 @@ func tick(w,dt:float)->void:
 			if w.bag.has(k):
 				match task.verb:
 					"store":
-						if room(k)>0:
+						if w.role=="gatherer":
+							for flower in w.bag.duplicate():
+								if room(flower)>0:
+									market.goods[flower]+=1
+									w.bag.erase(flower)
+									moved=true
+						elif room(k)>0:
 							market.goods[k]+=1
 							moved=true
 					"sell":
@@ -187,7 +193,7 @@ func tick(w,dt:float)->void:
 							market.loaded[k]+=1
 							moved=true
 				if moved:
-					w.bag.erase(k)
+					if task.verb!="store" or w.role!="gatherer":w.bag.erase(k)
 					w.turn+=1
 		"take":
 			if market.goods[k]>0:
