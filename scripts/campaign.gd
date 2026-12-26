@@ -1,4 +1,6 @@
 extends RefCounted
+signal rewards_changed
+
 const NAMES:=["Садовый дворик","Логистический узел","Оптовый рынок","Медовая пасека","Парфюмерный дом","Час пик","Королевский фестиваль"]
 const GOALS:=[200,600,1400,3000,6500,12000,25000]
 const RATE:=[1.,1.2,1.35,1.5,1.65,2.4,2.6]
@@ -11,7 +13,7 @@ const TALENTS:=["Магнит денег","Стартовый капитал","�
 const AWARDS:=["Садовод","Торговец","Логист","Защитник сада","Начальник смены","Пчеловод","Магнат","Ловец удачи","Кристальный сад","Парфюмер"]
 const RANKS:=[[100,500,2000],[50,250,1000],[5,20,50],[10,40,100],[10,50,150],[30,150,500],[5000,25000,100000],[3,15,50],[3,12,40],[10,60,200]]
 var region:=0
-var profile:={"gems":0,"talents":[0,0,0,0],"stats":[0,0,0,0,0,0,0,0,0,0],"ranks":[0,0,0,0,0,0,0,0,0,0],"unlocked":[true,false,false],"mastered":[false,false,false],"pet":false}
+var profile:={"overview":false,"wide_view":false,"sound_on":true,"gems":0,"talents":[0,0,0,0],"stats":[0,0,0,0,0,0,0,0,0,0],"ranks":[0,0,0,0,0,0,0,0,0,0],"unlocked":[true,false,false],"mastered":[false,false,false],"pet":false}
 var slots:={}
 var speed_tier:=0
 var prestige:=0
@@ -38,6 +40,20 @@ var boost:=0.
 var boost_kind:=0
 var m
 
+func change_gems(delta:int)->void:
+	profile.gems+=delta
+	rewards_changed.emit()
+
+func record_stat(index:int,amount:=1)->void:
+	profile.stats[index]+=amount
+	rewards_changed.emit()
+
+func has_unclaimed()->bool:
+	for i in AWARDS.size():
+		var rank:int=profile.ranks[i]
+		if rank<3 and profile.stats[i]>=RANKS[i][rank]:return true
+	return false
+
 func challenge(n:int)->int:return roundi(n*pow(2.,prestige)*(2.5 if region==1 else 1.))
 func evening()->bool:return day>=150.
 func growth()->float:return (.75 if region==2 else 1.)*(2. if weather=="Дождь" else (.75 if weather=="Зной" else 1.))*(3. if boost>0 and boost_kind==1 else 1.)
@@ -46,7 +62,7 @@ func sale(n:int)->int:
 	var exact:float=n*(1.+prestige*.25)*[1.,2.5,4.][region]*(1.25 if evening() else 1.)+remainder
 	var result:=floori(exact)
 	remainder=exact-result
-	profile.stats[6]+=result
+	record_stat(6,result)
 	return result
 func tick(dt:float)->void:
 	var old:=day
@@ -86,7 +102,8 @@ func percent()->int:
 func advance()->void:
 	if free or percent()<100:return
 	m.earned=0
-	profile.gems+=5
+	change_gems(5)
+	m.audio.cue("win")
 	if level==6:
 		free=true
 		profile.mastered[region]=true
@@ -123,7 +140,7 @@ func transact(i:int)->void:
 			if need[k]==0:need.erase(k)
 		if need.is_empty():
 			m.change_money(deals[i].gold)
-			profile.gems+=deals[i].gems
+			change_gems(deals[i].gems)
 			replace_offer(i)
 	m.save_game()
 func snapshot()->Dictionary:

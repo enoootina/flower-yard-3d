@@ -3,6 +3,7 @@ var market
 var c
 var progress:=ProgressBar.new()
 var heading:=Button.new()
+var award_dot:=Panel.new()
 var nav:=HBoxContainer.new()
 var modal:=PanelContainer.new()
 var body:=VBoxContainer.new()
@@ -55,6 +56,22 @@ func setup(m)->void:
 	for title in ["Таланты 💎","Достижения 🏆","Заказы 📜"]:
 		var tab:=button(nav,title,show_page.bind(title))
 		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		if title.begins_with("Достижения"):
+			tab.add_child(award_dot)
+			award_dot.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			award_dot.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			award_dot.offset_left=-24
+			award_dot.offset_right=-4
+			award_dot.offset_top=3
+			award_dot.offset_bottom=23
+			var dot:=StyleBoxFlat.new()
+			dot.bg_color=Color("#ef4c51")
+			dot.border_color=Color("#fff0cf")
+			dot.set_border_width_all(2)
+			dot.set_corner_radius_all(10)
+			award_dot.add_theme_stylebox_override("panel",dot)
+	c.rewards_changed.connect(update_badge)
+	update_badge()
 	add_child(modal)
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	modal.offset_left=-400
@@ -106,6 +123,9 @@ func button(parent:Control,title:String,action:Callable)->Button:
 	parent.add_child(b)
 	b.pressed.connect(action)
 	return b
+
+func update_badge()->void:
+	award_dot.visible=c.has_unclaimed()
 
 func close()->void:
 	modal.hide()
@@ -188,15 +208,15 @@ func recipe()->void:
 func buy(i:int)->void:
 	var tier:int=c.profile.talents[i]
 	if tier>=5 or c.profile.gems<tier+2:return
-	c.profile.gems-=tier+2
+	c.change_gems(-(tier+2))
 	c.profile.talents[i]+=1
 	market.save_game()
 	rebuild()
 func claim(i:int)->void:
 	var rank:int=c.profile.ranks[i]
 	if rank>=3 or c.profile.stats[i]<c.RANKS[i][rank]:return
-	c.profile.gems+=[2,4,7][rank]
 	c.profile.ranks[i]+=1
+	c.change_gems([2,4,7][rank])
 	market.save_game()
 	rebuild()
 func deal(i:int)->void:

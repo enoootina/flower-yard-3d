@@ -14,6 +14,25 @@ func run():
 	var c=m.campaign
 	for i in 4:await physics_frame
 	check(m.treasury.coin.top_radius<.054 and m.treasury.slot(39).y<.54,"Small treasury stacks")
+	var hud=g.controls
+	hud.zoom_button.pressed.emit()
+	g._process(2.)
+	check(is_equal_approx(g.camera.size,24.) and hud.zoom_button.text=="0.75×","Overview zoom")
+	hud.zoom_button.pressed.emit()
+	g._process(2.)
+	check(is_equal_approx(g.camera.size,18.),"Return to normal zoom")
+	for id in m.audio.NOTES:
+		m.audio.cue(id)
+	check(m.audio.voices.filter(func(v):return v.playing and v.get_stream_playback() is AudioStreamGeneratorPlayback).size()==4,"Four procedural cues queued")
+	hud.audio_button.pressed.emit()
+	m.audio.cue("coin")
+	check(not c.profile.sound_on and not m.audio.voices.any(func(v):return v.playing),"Mute silences current and future notes")
+	hud.audio_button.pressed.emit()
+	check(c.profile.sound_on,"HUD restores sound")
+	c.record_stat(0,100)
+	check(m.region_menu.award_dot.visible,"Claimable rank shows badge immediately")
+	m.region_menu.claim(0)
+	check(not m.region_menu.award_dot.visible and c.profile.gems==2,"Claim clears badge immediately")
 	m.bought(m.pads.open1)
 	m.change_money(200)
 	m.world_tick(.01)
@@ -31,13 +50,13 @@ func run():
 	menu.next_level_button.pressed.emit()
 	menu.refresh()
 	check(not menu.modal.visible,"Advancing closes victory")
-	check(c.level==1 and c.profile.gems==5 and m.earned==0,"Level reward and income reset")
+	check(c.level==1 and c.profile.gems==7 and m.earned==0,"Level reward and income reset")
 	m.region_menu.buy(0)
-	check(c.profile.gems==3 and c.profile.talents[0]==1,"Permanent talent purchase")
+	check(c.profile.gems==5 and c.profile.talents[0]==1,"Permanent talent purchase")
 	c.transact(0)
 	for k in c.deals[0].need:m.goods[k]=c.deals[0].need[k]
 	c.transact(0)
-	check(c.active==-1 and c.profile.gems==5,"Stock consumed and contract paid once")
+	check(c.active==-1 and c.profile.gems==7,"Stock consumed and contract paid once")
 	c.day=149.99
 	m.world_tick(.1)
 	check(c.evening() and c.sale(20)==25,"Evening bonus")

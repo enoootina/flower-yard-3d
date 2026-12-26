@@ -79,6 +79,7 @@ var water_icon:=Node3D.new()
 var workshop_sign:Label3D
 var truck_sign:Label3D
 var hud
+var audio:=preload("res://scripts/farm_audio.gd").new()
 var crew:=Crew.new()
 var room_art:=Node3D.new()
 var coffeemaker:Node3D
@@ -109,6 +110,10 @@ func start(owner_game,enable_save:bool) -> void:
 	game.player.harvested.connect(manual_pick)
 	if campaign.deals.is_empty():
 		for i in 3:campaign.replace_offer(i)
+	add_child(audio)
+	audio.set_enabled(campaign.profile.sound_on)
+	game.set_wide_view(campaign.profile.wide_view,true)
+	campaign.rewards_changed.connect(hud.queue_redraw)
 	hud.bind_market(self)
 	var nameplate:=Badge.new()
 	nameplate.setup(self,DOCK+Vector3(0,1.95,-.48),2.85,.45,"Центральный склад",.25)
@@ -128,6 +133,7 @@ func start(owner_game,enable_save:bool) -> void:
 	blocked.append(Rect2(2.53,-6.95,.94,.88))
 	blocked.append(Rect2(KITCHEN.x-.43,KITCHEN.z-1.29,.86,.75))
 	nav.configure(blocked)
+	treasury.collected.connect(func():audio.cue("coin"))
 	add_child(treasury)
 	treasury.position=TREASURY
 	if dog_owned:spawn_dog()
@@ -188,7 +194,7 @@ func change_money(n:int)->void:
 	hud.queue_redraw()
 	dirty=true
 func pest_reward()->void:
-	campaign.profile.stats[3]+=1
+	campaign.record_stat(3)
 	change_money(10)
 func add_pad(id:String,at:Vector3,title:String,price:int)->void:
 	price=campaign.challenge(roundi(price*(1. if id in ["gate","fountain","coffee"] else campaign.COST[campaign.level])))
@@ -583,8 +589,8 @@ func clients(dt:float)->void:
 				shops[k].stock-=c.order
 				update_stock(k)
 				drop_cash(stall(k),c.order*PRICES[k]*(3 if c.vip else 1))
-				campaign.profile.stats[1]+=1
-				if c.vip:campaign.profile.gems+=1
+				campaign.record_stat(1)
+				if c.vip:campaign.change_gems(1)
 				c.leaving=true
 				c.cooldown=.7
 				c.skin.action(&"Cheer")
@@ -597,6 +603,7 @@ func industry(dt:float)->void:
 		if crafting<0 and inputs[0]>=2 and inputs[1]>=2:
 			inputs[0]-=2
 			inputs[1]-=2
+			audio.cue("craft")
 			crafting=2.
 			dirty=true
 		if crafting>=0:
@@ -608,6 +615,7 @@ func industry(dt:float)->void:
 	if jam and jam_output<6:
 		if jam_time<0 and jam_input>=3:
 			jam_input-=3
+			audio.cue("craft")
 			jam_time=2.5
 			dirty=true
 		if jam_time>=0:
@@ -625,8 +633,8 @@ func industry(dt:float)->void:
 	if loaded==freight_goal or freight_clock<=0:
 		if loaded==freight_goal:
 			drop_cash(FREIGHT,220)
-			campaign.profile.stats[2]+=1
-			campaign.profile.gems+=2
+			campaign.record_stat(2)
+			campaign.change_gems(2)
 		loaded=[0,0,0,0,0,0,0,0]
 		truck_pause=5.
 		dirty=true
@@ -762,8 +770,9 @@ func delivery_anim(customer,k:int)->void:
 		t.tween_callback(item.queue_free)
 
 func manual_pick(k:int)->void:
-	campaign.profile.stats[0]+=1
-	if randf()<.1*campaign.profile.talents[2] and game.player.collect(k,game.player.position):campaign.profile.stats[0]+=1
+	audio.cue("pick")
+	campaign.record_stat(0)
+	if randf()<.1*campaign.profile.talents[2] and game.player.collect(k,game.player.position):campaign.record_stat(0)
 
 func apply_sector()->void:
 	for child in hedge.get_children():child.free()
@@ -832,16 +841,18 @@ func world_tick(dt:float)->void:
 			if campaign.industry_clocks[1]>=2.5:
 				campaign.comb-=1
 				goods[flower]-=1
+				audio.cue("craft")
 				goods[k]+=1
-				campaign.profile.stats[5]+=1
+				campaign.record_stat(5)
 				campaign.industry_clocks[1]=0.
 	if campaign.structures.has("perfume") and goods[3]>0 and goods[5]>0 and goods[7]<LIMIT[storage_tier]:
 		campaign.industry_clocks[2]+=speed
 		if campaign.industry_clocks[2]>=3.:
 			goods[3]-=1
 			goods[5]-=1
+			audio.cue("craft")
 			goods[7]+=1
-			campaign.profile.stats[9]+=1
+			campaign.record_stat(9)
 			campaign.industry_clocks[2]=0.
 	for i in 2:
 		campaign.rare_clocks[i]-=dt
@@ -859,12 +870,12 @@ func world_tick(dt:float)->void:
 			if i==1:
 				campaign.rare_hold+=dt
 				if campaign.rare_hold<1.5:continue
-				campaign.profile.gems+=1
+				campaign.change_gems(1)
 				while player.collect(randi_range(0,1 if campaign.sector==0 else 2),node.position):pass
 			else:
 				campaign.boost=25.
 				campaign.boost_kind=randi_range(0,2)
-			campaign.profile.stats[7+i]+=1
+			campaign.record_stat(7+i)
 			node.queue_free()
 			rare_nodes[i]=null
 			campaign.rare_clocks[i]=randf_range(90.,120.) if i==0 else randf_range(120.,180.)

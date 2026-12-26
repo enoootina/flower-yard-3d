@@ -9,6 +9,7 @@ var hold:=0.0
 var pulse:=0.0
 var wait_exit:=false
 var caption:Label3D
+var object_label:Label3D
 var emblem:MeshInstance3D
 var meter:MeshInstance3D
 var phase:=0.0
@@ -29,6 +30,13 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	elif id=="jam":key="cargo4"
 	emblem=Art.instance(self,Art.model(key),Vector3(0,.88,-.12))
 	emblem.scale=Vector3.ONE*(.64 if key=="crate" else (2.1 if key.begins_with("cargo") and key!="cargo4" else 1.15))
+	var nameplate:=Badge.new()
+	var short_title:String={"store":"Склад","mill":"Флорист","jam":"Варенье","coffee":"Кофе","kettle":"Медоварня","perfume":"Парфюмерия","hive":"Пасека","gate":"Расширение","fountain":"Фонтан"}.get(id,label)
+	if id.begins_with("seller"):short_title="Продавец"
+	if id.begins_with("lane"):short_title="Очередь"
+	var ink:=minf(.225,2.50/maxi(1,short_title.length()))
+	nameplate.setup(self,Vector3(0,1.52,-.12),1.59,.34,short_title,ink)
+	object_label=nameplate.lettering
 	var badge:=Badge.new()
 	badge.setup(self,Vector3(0,.42,.42),1.25,.48,"",.37)
 	caption=badge.lettering

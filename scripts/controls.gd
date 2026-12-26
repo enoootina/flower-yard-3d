@@ -5,6 +5,8 @@ var depot_near:=false
 var balance:=30
 var sleep_point=null
 var market
+var zoom_button:=Button.new()
+var audio_button:=Button.new()
 var toggle:=Button.new()
 var panel:=PanelContainer.new()
 var gather:=Button.new()
@@ -41,7 +43,8 @@ func stick_value() -> Vector2:
 func _input(e: InputEvent) -> void:
 	if market!=null:
 		if panel.visible or (market.region_menu and market.region_menu.modal.visible):return
-		if market.region_menu and (e is InputEventScreenTouch or e is InputEventMouseButton) and (market.region_menu.heading.get_global_rect().has_point(e.position) or market.region_menu.nav.get_global_rect().has_point(e.position)):return
+		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (zoom_button.get_global_rect().has_point(e.position) or audio_button.get_global_rect().has_point(e.position)):return
+		if market.region_menu and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (market.region_menu.heading.get_global_rect().has_point(e.position) or market.region_menu.nav.get_global_rect().has_point(e.position)):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and toggle.get_global_rect().has_point(e.position):return
 	if e is InputEventScreenTouch:
 		if e.pressed and finger==-1:
@@ -141,6 +144,29 @@ func bind_market(value)->void:
 	for state in ["normal","hover","pressed"]:toggle.add_theme_stylebox_override(state,chip)
 	for state in ["font_color","font_hover_color","font_pressed_color"]:toggle.add_theme_color_override(state,Color("#395e51"))
 	toggle.add_theme_font_size_override("font_size",32)
+	for btn in [zoom_button,audio_button]:
+		add_child(btn)
+		btn.focus_mode=Control.FOCUS_NONE
+		btn.offset_top=38+inset.y
+		btn.offset_bottom=118+inset.y
+		btn.add_theme_font_size_override("font_size",29)
+		for state in ["normal","hover","pressed"]:btn.add_theme_stylebox_override(state,chip)
+		for color in ["font_color","font_hover_color","font_pressed_color"]:btn.add_theme_color_override(color,Color("#395e51"))
+	zoom_button.anchor_left=.5
+	zoom_button.anchor_right=.5
+	zoom_button.offset_left=-492
+	zoom_button.offset_right=-342
+	zoom_button.icon=preload("res://art/zoom.svg")
+	zoom_button.tooltip_text="Масштаб камеры"
+	audio_button.anchor_left=.5
+	audio_button.anchor_right=.5
+	audio_button.offset_left=342
+	audio_button.offset_right=435
+	audio_button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	audio_button.tooltip_text="Игровой звук"
+	zoom_button.pressed.connect(toggle_zoom)
+	audio_button.pressed.connect(toggle_sound)
+	update_switches()
 	toggle.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	toggle.offset_left=28+inset.x
 	toggle.offset_right=250+inset.x
@@ -199,3 +225,24 @@ func update_menu()->void:
 	var level:int=market.stride
 	stride_button.text="Скорость бригады   %d/5"%level+("   %d ●"%market.STRIDE_COST[level] if level<5 else "")
 	stride_button.disabled=level>=5 or market.money<market.STRIDE_COST[level]
+
+func toggle_zoom()->void:
+	var overview:bool=market.campaign.sector>=3 and market.campaign.profile.wide_view and not market.game.overview
+	var wide:bool=overview or not market.campaign.profile.wide_view
+	market.campaign.profile.overview=overview
+	market.campaign.profile.wide_view=wide
+	market.game.set_wide_view(wide)
+	update_switches()
+	market.save_game()
+
+func toggle_sound()->void:
+	var enabled:bool=not market.campaign.profile.sound_on
+	market.campaign.profile.sound_on=enabled
+	market.audio.set_enabled(enabled)
+	if enabled:market.audio.cue("pick")
+	update_switches()
+	market.save_game()
+
+func update_switches()->void:
+	zoom_button.text="Обзор" if market.game.overview else ("0.75×" if market.campaign.profile.wide_view else "1.0×")
+	audio_button.icon=preload("res://art/speaker.svg") if market.campaign.profile.sound_on else preload("res://art/muted.svg")

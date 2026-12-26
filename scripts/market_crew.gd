@@ -15,9 +15,9 @@ func booked(w,k:int)->int:
 		if other.role=="gatherer":count+=other.bag.count(k)
 	return count
 func gather(w)->Dictionary:
-	var all_full:=true
-	for k in 3:
-		if (k<2 or market.campaign.sector>0) and room(k)>0:all_full=false
+	for k in w.bag:
+		if room(k)<=0 and shelf(k)>pending(w,"sell",k):
+			return job("sell",k,market.desk(k))
 	var best:Dictionary={}
 	var low:=INF
 	var closest:=INF
@@ -33,8 +33,9 @@ func gather(w)->Dictionary:
 					break
 			if occupied:continue
 			var demand:=booked(w,k)
-			if (shelf(k) if all_full else room(k))<=demand:continue
-			var load_count:int=(market.shops[k].stock if all_full else market.goods[k])+demand
+			var to_shelf:=room(k)<=demand
+			if to_shelf and room(k)+shelf(k)<=demand:continue
+			var load_count:int=(market.LIMIT[market.storage_tier]+market.shops[k].stock if to_shelf else market.goods[k])+demand
 			var distance:float=w.position.distance_squared_to(bush.position)
 			if load_count<low or (load_count==low and distance<closest):
 				best=job("pick",k,bush.position,i)
@@ -117,7 +118,7 @@ func rest_tick(w,dt:float)->bool:
 		w.bubble.scale=w.badge.scale
 		w.tag("Zzz!",Color("#bdacff"))
 		if w.position.distance_to(market.game.player.position)<1.02:
-			market.campaign.profile.stats[4]+=1
+			market.campaign.record_stat(4)
 			wake(w)
 	return true
 func wake(w)->void:
@@ -145,6 +146,8 @@ func tick(w,dt:float)->void:
 	if w.cooldown>0:
 		w.cooldown-=dt
 		return
+	if w.role=="gatherer" and w.job.get("verb","")=="store" and room(w.job.k)<=0:
+		w.job={}
 	if w.job.is_empty():
 		w.job=gather(w) if w.role=="gatherer" else porter(w)
 		if w.job.is_empty():

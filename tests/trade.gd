@@ -17,6 +17,13 @@ func run()->void:
 	m.campaign.level=2
 	m.apply_sector()
 	m.refresh_pads()
+	for platform in m.pads.values():
+		check(not platform.object_label.text.is_empty() and not platform.object_label.text.is_valid_int(),"Every platform names its purchase")
+	g.controls.toggle_zoom()
+	g.controls.toggle_zoom()
+	g._process(2.)
+	check(g.overview and g.camera.size>24.,"Late sector overview")
+	g.controls.toggle_zoom()
 	var pad=m.pads.open1
 	g.player.position=pad.position
 	g.player.motion_input=Vector2.RIGHT
@@ -45,6 +52,7 @@ func run()->void:
 	c.setup("customer",m.ENTRY)
 	c.shop_id=0
 	c.order=2
+	c.vip=true
 	m.visitors.append(c)
 	m.shops[0].lanes[0].append(c)
 	m.spawn_clock=1000
@@ -53,13 +61,13 @@ func run()->void:
 		if i%6==0:await physics_frame
 		if m.visitors.is_empty():break
 	check(m.visitors.is_empty() and m.shops[0].stock==6,"Customer navigates, purchases and exits")
-	check(m.treasury.amount==10,"Retail proceeds deposited once")
+	check(m.treasury.amount==30 and m.campaign.profile.gems==1,"VIP pays triple and awards one crystal once")
 	m.pickup()
-	check(m.money==5 and m.treasury.amount==10,"Seller cannot collect at booth")
+	check(m.money==5 and m.treasury.amount==30,"Seller cannot collect at booth")
 	g.player.position=m.TREASURY
 	m.pickup()
 	m.pickup()
-	check(m.money==15 and m.treasury.amount==0,"Exact single treasury withdrawal")
+	check(m.money==35 and m.treasury.amount==0,"Exact single treasury withdrawal")
 	check(m.pads.open2.position.z==m.stall(0).z and m.pads.seller0.position.z+.5<.42,"Construction rows clear paving")
 	for bush in g.bushes:
 		check(absf(bush.position.x-m.STORE_PAD.x)>1.65 or absf(bush.position.z-m.STORE_PAD.z)>1.22,"Barn upgrade clear of blooms")
@@ -80,6 +88,14 @@ func run()->void:
 	m.goods=[10,10,10,0,0,0,0,0]
 	w.bag=[0,0,0,0,0,0,0,0]
 	check(m.crew.gather(w).get("verb")=="sell","Full barn sends gatherer to display")
+	m.goods[1]=0
+	w.bag=[0]
+	w.job=m.crew.job("store",0,m.DOCK)
+	w.cooldown=0
+	w.position=m.desk(0)
+	var stock_before:int=m.shops[0].stock
+	m.crew.tick(w,.033)
+	check(w.bag.is_empty() and m.shops[0].stock==stock_before+1 and m.goods[0]==10,"One full bin reroutes even an in-flight barn delivery")
 	w.actions=54
 	m.crew.record(w)
 	check(w.rest=="sleep","Action 55 triggers sleep")
@@ -137,6 +153,13 @@ func run()->void:
 	check(w.rest=="" and w.actions==0,"Coffee restores endurance")
 	m.save_path="user://trade-test-%d.cfg"%Time.get_ticks_usec()
 	m.saving=true
+	m.truck_pause=0.
+	m.loaded=m.freight_goal.duplicate()
+	m.industry(.01)
+	m.industry(.01)
+	check(m.campaign.profile.gems==3,"Completed freight adds two crystals once")
+	g.player.position=m.TREASURY
+	m.pickup()
 	m.drop_cash(m.stall(1),15)
 	m.pads.seller1.remaining=41
 	p.bag=[3,3]

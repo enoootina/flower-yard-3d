@@ -21,6 +21,9 @@ var player := Farmer.new()
 var controls := Controls.new()
 var camera := Camera3D.new()
 var bushes: Array[Bush]=[]
+const NORMAL_CAMERA_SIZE:=18.0
+var target_camera_size:=NORMAL_CAMERA_SIZE
+var overview:=false
 var focus := Vector3.ZERO
 
 func _ready() -> void:
@@ -74,7 +77,7 @@ func _ready() -> void:
 		controls.set_count(count))
 	add_child(camera)
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-	camera.size=18.0
+	camera.size=NORMAL_CAMERA_SIZE
 	camera.current=true
 	focus=player.position+Vector3(.05,.45,-1.15)
 	position_camera()
@@ -156,8 +159,23 @@ func _physics_process(dt: float) -> void:
 		if patch.visible:patch.advance(dt,player)
 	market.tick(dt)
 
+func set_wide_view(wide:bool,instant:=false)->void:
+	overview=wide and market.campaign.sector>=3 and market.campaign.profile.overview
+	target_camera_size=NORMAL_CAMERA_SIZE/(.75 if wide else 1.)
+	if instant:camera.size=target_camera_size
+
 func _process(dt: float) -> void:
-	focus=focus.lerp(player.position+Vector3(.05,.45,-1.15),1-exp(-5*dt))
+	var target_focus:=player.position+Vector3(.05,.45,-1.15)
+	if overview:
+		var east:float=market.campaign.EAST[market.campaign.sector]
+		var span:=Vector3(east+10.,4.,21.)
+		var viewport_size:=get_viewport().get_visible_rect().size
+		var width:=camera.basis.x.abs().dot(span)
+		var height:=camera.basis.y.abs().dot(span)
+		target_camera_size=maxf(height*1.35,width*viewport_size.y/maxf(viewport_size.x,1.)*1.10)
+		target_focus=Vector3((east-10.)*.5,2.,2.)
+	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
+	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()
 
 func build_yard() -> void:

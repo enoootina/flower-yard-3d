@@ -7,7 +7,7 @@ var radius:=1.12
 var amount := 0
 var coins := MultiMesh.new()
 var coin := CylinderMesh.new()
-var sound := AudioStreamPlayer.new()
+signal collected
 var label:Label3D
 
 func _ready() -> void:
@@ -47,8 +47,6 @@ func _ready() -> void:
 	var signboard:=Badge.new()
 	signboard.setup(self,Vector3(0,1.02,-.20),2.18,.40,"Общая казна",.25)
 	label=signboard.lettering
-	add_child(sound)
-	sound.stream=chime()
 	set_amount(amount)
 
 func slot(i:int)->Vector3:
@@ -82,21 +80,5 @@ func collect(collector:Node3D)->int:
 		var index:=coins.visible_instance_count-1-i
 		fly(to_global(slot(index)),collector,Vector3.UP*.83,.47,.23+i*.028)
 	set_amount(0)
-	sound.play()
+	collected.emit()
 	return payout
-
-func chime()->AudioStreamWAV:
-	var rate:=22050
-	var frames:=int(rate*.33)
-	var data:=PackedByteArray()
-	data.resize(frames*2)
-	for i in frames:
-		var t:=float(i)/rate
-		var note:=sin(TAU*980*t)*exp(-17*t)
-		if t>.058:note+=.75*sin(TAU*1470*(t-.058))*exp(-19*(t-.058))
-		data.encode_s16(i*2,int(note*minf(1.,t/.004)*4200))
-	var clip:=AudioStreamWAV.new()
-	clip.format=AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate=rate
-	clip.data=data
-	return clip
