@@ -12,8 +12,6 @@ static func model(key:String) -> Mesh:
 	match key:
 		"basket": art.basket()
 		"platform": art.platform()
-		"pallet": art.pallet()
-		"cash": art.cash()
 		_: art.icon(key)
 	cache[key]=art.finish()
 	return cache[key]
@@ -40,19 +38,6 @@ func platform() -> void:
 	for x in [-.58,.58]:
 		for z in [-.29,.29]:
 			shape("post",Vector3(x,.19,z),Vector3(.065,.025,.065),HONEY)
-
-func pallet() -> void:
-	slab(Vector3.UP*.105,1.11,.69,.095,.075,WALNUT,WALNUT)
-	for i in 4:
-		slab(Vector3(0,.14,(i-1.5)*.164),1.08,.153,.045,.03,HONEY.darkened(.15*(i%2)),WALNUT)
-
-func cash() -> void:
-	for i in 5:
-		slab(Vector3(0,.025+i*.028,0),.43,.25,.026,.022,Color("#40e06e") if i%2==0 else Color("#139956"),Color("#117447"))
-	shape("box",Vector3(0,.082,0),Vector3(.109,.161,.255),HONEY)
-	shape("box",Vector3(0,.165,0),Vector3(.11,.012,.255),CREAM)
-	for x in [-.147,.147]:
-		shape("post",Vector3(x,.145,0),Vector3(.057,.014,.057),Color("#8af395"))
 
 func flower_head(k:int,at:Vector3,s:float) -> void:
 	var t:Color=[Color("#f04d91"),Color("#9a57ec"),Color("#fc5940")][k]

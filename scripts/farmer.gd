@@ -4,7 +4,7 @@ const Library = preload("res://scripts/model_library.gd")
 const Visual = preload("res://scripts/character_visual.gd")
 const CAPACITY := 15
 const Art = preload("res://scripts/market_art.gd")
-const CARGO_SCALE := 1.4 * 2.5
+const CARGO_SCALE := 1.75
 const SPEED := 4.8
 signal inventory_changed(count: int)
 
@@ -46,9 +46,9 @@ func _physics_process(dt: float) -> void:
 		var f := float(i+1)/CAPACITY
 		var layer := floori(i/3.0)
 		var slot := i%3
-		var spread := [.0,-.45,.45]
-		var rack := Vector3(spread[slot],1.03+layer*.48+(0.10 if slot==0 else 0.0),-.61-(.54 if slot==0 else 0.0)).rotated(Vector3.UP,look.rotation.y)
-		var home := position+rack+deflection*f*f
+		var spread := [.0,-.32,.32]
+		var rack := Vector3(spread[slot],.86+layer*.235+(.04 if slot==0 else 0.0),-.57-(.29 if slot==0 else 0.0)).rotated(Vector3.UP,look.rotation.y)
+		var home := position+rack+deflection.limit_length(.12)*f*f
 		var age := minf(1.0,float(item.get_meta("flight"))+dt/.43)
 		item.set_meta("flight",age)
 		var start: Vector3 = item.get_meta("start")

@@ -48,12 +48,21 @@ func run()->void:
 		if i%6==0:await physics_frame
 		if m.visitors.is_empty():break
 	check(m.visitors.is_empty() and m.shops[0].stock==6,"Customer navigates, purchases and exits")
-	check(m.piles.has(m.till(0)),"Money behind stall")
-	check(m.piles[m.till(0)].bills.scale.x==2.0,"Double-size seller-side proceeds")
-	m.refresh_status()
-	check(not g.controls.depot_near,"Hide stock details away from warehouse")
+	check(m.treasury.amount==10,"Retail proceeds deposited once")
 	m.pickup()
-	check(m.money==15 and m.piles.is_empty(),"Collect exact proceeds")
+	check(m.money==5 and m.treasury.amount==10,"Seller cannot collect at booth")
+	g.player.position=m.TREASURY
+	m.pickup()
+	m.pickup()
+	check(m.money==15 and m.treasury.amount==0,"Exact single treasury withdrawal")
+	check(m.pads.open2.position.z==m.stall(0).z and m.pads.seller0.position.z+.5<.42,"Construction rows clear paving")
+	for bush in g.bushes:
+		check(absf(bush.position.x-m.STORE_PAD.x)>1.65 or absf(bush.position.z-m.STORE_PAD.z)>1.22,"Barn upgrade clear of blooms")
+	var legacy:=ConfigFile.new()
+	legacy.set_value("farm","cash",[{"at":m.stall(1),"value":30},{"at":m.FREIGHT,"value":220}])
+	check(m.saved_treasury(legacy)==250,"Legacy tills and truck merge")
+	legacy.set_value("farm","treasury",0)
+	check(m.saved_treasury(legacy)==0,"Withdrawn money stays withdrawn after migration")
 	var w=m.hire("gatherer")
 	m.goods=[7,0,4,0,0]
 	var selected=m.crew.gather(w)
@@ -123,7 +132,7 @@ func run()->void:
 	check(w.rest=="" and w.actions==0,"Coffee restores endurance")
 	m.save_path="user://trade-test-%d.cfg"%Time.get_ticks_usec()
 	m.saving=true
-	m.drop_cash(m.till(1),15)
+	m.drop_cash(m.stall(1),15)
 	m.pads.seller1.remaining=41
 	p.bag=[3,3]
 	m.save_game()
@@ -134,8 +143,16 @@ func run()->void:
 	restored.set_physics_process(false)
 	var r=restored.market
 	check(r.money==m.money and r.goods==m.goods and r.mode==2 and r.storage_tier==1,"Economic state survives restart")
-	check(r.pads.seller1.remaining==41 and r.piles.size()==m.piles.size(),"Partial payment and uncollected proceeds survive restart")
+	check(r.pads.seller1.remaining==41 and r.treasury.amount==15 and m.treasury.amount==15,"Partial payment and uncollected proceeds survive restart")
 	check(r.workers.any(func(worker):return worker.role=="porter" and worker.bag==[3,3]),"Carried cargo survives restart")
+	for shop in r.shops:shop.open=true
+	r.money=5010
+	r.buy_dog()
+	check(r.dog_owned and r.money==10,"Estate dog purchased once")
+	r.game.player.position=Vector3.ZERO
+	r.dog.position=r.TREASURY
+	r.pickup()
+	check(r.treasury.amount==0 and r.money==25,"Dog banks pooled revenue")
 	r.saving=false
 	m.saving=false
 	DirAccess.remove_absolute(m.save_path)

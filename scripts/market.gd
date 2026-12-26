@@ -17,7 +17,11 @@ const STRIDE_COST:=[160,320,590,950,1500]
 const HIRE:=[[120,250,450,800,1150,1550],[200,350,600,950,1300,1750]]
 const DOCK:=Vector3(-5.65,0,-4.51)
 const MILL:=Vector3(-.2,0,-5.15)
-const KITCHEN:=Vector3(3.43,0,.56)
+const KITCHEN:=Vector3(1.40,0,-5.18)
+const WELL:=Vector3(6.91,0,-4.47)
+const TREASURY:=Vector3(-7.12,0,-4.25)
+const STORE_PAD:=Vector3(-3.64,0,-5.06)
+const DOG_PRICE:=5000
 const FREIGHT:=Vector3(-7.12,0,.54)
 const CAFE:=Vector3(3.0,0,-5.47)
 const ENTRY:=Vector3(0,0,10.05)
@@ -33,7 +37,9 @@ var pads:Dictionary={}
 var completed_pads:Dictionary={}
 var visitors:Array=[]
 var workers:Array=[]
-var piles:Dictionary={}
+var treasury:=preload("res://scripts/treasury.gd").new()
+var dog_owned:=false
+var dog:Node3D
 var shop_views:Array=[]
 var stocks:Array=[]
 var freight_goal:=[12,10,0,0,0]
@@ -67,7 +73,6 @@ var crew:=Crew.new()
 var room_art:=Node3D.new()
 var coffeemaker:Node3D
 var worktable:Node3D
-var cash_mesh:Mesh
 var save_path:=SAVE
 var saving:=true
 var booth_tints:=[Color("#ec849b"),Color("#bd98ee"),Color("#ff8b6a"),Color("#e9bf68"),Color("#e58699")]
@@ -100,9 +105,11 @@ func start(owner_game,enable_save:bool) -> void:
 		blocked.append(Rect2(Vector2(at.x-1.10,at.z-.71),Vector2(2.20,1.42)))
 	blocked.append(Rect2(-1.1,-7.2,1.8,1.18))
 	blocked.append(Rect2(2.53,-6.95,.94,.88))
-	blocked.append(Rect2(3.0,-.73,.86,.75))
+	blocked.append(Rect2(KITCHEN.x-.43,KITCHEN.z-1.29,.86,.75))
 	nav.configure(blocked)
-	cash_mesh=Art.model("cash")
+	add_child(treasury)
+	treasury.position=TREASURY
+	if dog_owned:spawn_dog()
 	game.player.add_child(water_icon)
 	var drop:=Models.new()
 	drop.shape("round",Vector3.ZERO,Vector3(.19,.27,.19),Color("#62d9f4"))
@@ -124,15 +131,14 @@ func start(owner_game,enable_save:bool) -> void:
 			actor.rest=w.rest
 			actor.bag=w.bag
 			crew.show_pack(actor)
-		for pile in saved.get_value("farm","cash",[]):drop_cash(pile.at,pile.value)
+		treasury.set_amount(saved_treasury(saved))
 		for k in saved.get_value("farm","bag",[]):game.player.collect(k,game.player.position)
 		for id in pads:
 			pads[id].remaining=clampi(saved.get_value("farm","deposits",{}).get(id,pads[id].price),1,pads[id].price)
 			pads[id].refresh()
 	refresh_status()
 
-func stall(k:int)->Vector3:return Vector3(-6.+3.*k,0,4.14)
-func till(k:int)->Vector3:return stall(k)+Vector3(0,0,-1.31)
+func stall(k:int)->Vector3:return Vector3(-6.+3.*k,0,4.48)
 func desk(k:int)->Vector3:return stall(k)+Vector3(.0,0,-1.16)
 func freight_open()->bool:return shops[2].open
 func sign_at(at:Vector3,value:String,pixel:float)->Label3D:
@@ -170,20 +176,21 @@ func add_pad(id:String,at:Vector3,title:String,price:int)->void:
 	var pad:=Pad.new()
 	add_child(pad)
 	pad.setup(id,at,title,price)
+	if id.begins_with("seller") or id.begins_with("lane"):pad.scale.x=.92
 	pad.paid.connect(bought)
 	pads[id]=pad
 func refresh_pads()->void:
-	if storage_tier<5:add_pad("store",DOCK+Vector3(2.0,0,-.12),"Амбар +",STORAGE_COST[storage_tier])
+	if storage_tier<5:add_pad("store",STORE_PAD,"Амбар +",STORAGE_COST[storage_tier])
 	if shops[2].open and not jam:add_pad("jam",KITCHEN,"Варка варенья",150)
 	if not florist:add_pad("mill",MILL,"Стол флориста",80)
 	if not coffee and shops[2].open:add_pad("coffee",CAFE,"Кофемашина",450)
 	for k in shops.size():
 		var s:Dictionary=shops[k]
 		if not s.open:
-			if k<3 or (k==3 and florist) or (k==4 and jam):add_pad("open%d"%k,till(k),TYPES[k],COST[k])
+			if k<3 or (k==3 and florist) or (k==4 and jam):add_pad("open%d"%k,stall(k),TYPES[k],COST[k])
 			continue
-		if not s.seller:add_pad("seller%d"%k,stall(k)+Vector3(-.85,0,-2.36),"Продавец",85+k*25)
-		if s.width<3:add_pad("lane%d"%k,stall(k)+Vector3(.85,0,-2.36),"Очередь +",[95,235][s.width-1])
+		if not s.seller:add_pad("seller%d"%k,stall(k)+Vector3(-.75,0,-4.70),"Продавец",85+k*25)
+		if s.width<3:add_pad("lane%d"%k,stall(k)+Vector3(.75,0,-4.70),"Очередь +",[95,235][s.width-1])
 func bought(pad)->void:
 	var id:String=pad.code
 	pads.erase(id)
@@ -213,10 +220,12 @@ func bought(pad)->void:
 
 func open_booth(k:int)->void:
 	var at:=stall(k)
+	var offset:Vector3=game.player.position-at
+	if absf(offset.x)<1.40 and absf(offset.z)<1.0:
+		game.player.position=desk(k)
 	var model:=Library.place(self,"stall_base",at)
 	model.scale=Vector3(.72+.08*(shops[k].width-1),.85,.78)
 	shop_views[k]=model
-	Models.instance(self,Art.model("pallet"),cash_spot(till(k)))
 	game.boundary(at+Vector3.UP*.50,Vector3(2.21,1.,1.35))
 	var label:=sign_at(at+Vector3(0,1.65,-.08),TYPES[k],.0058)
 	label.modulate=booth_tints[k]
@@ -295,51 +304,42 @@ func refresh_status()->void:
 	hud.queue_redraw()
 	hud.update_menu()
 
-func cash_spot(at:Vector3)->Vector3:
-	# Leave the seller's standing point clear. Old saves keep the logical till key.
-	return at+Vector3(.61,0,-.04)
+func saved_treasury(cfg:ConfigFile)->int:
+	if cfg.has_section_key("farm","treasury"):
+		return maxi(0,int(cfg.get_value("farm","treasury")))
+	var total:=0
+	for pile in cfg.get_value("farm","cash",[]):
+		if pile is Dictionary:total+=maxi(0,int(pile.get("value",0)))
+	return total
 
 func drop_cash(at:Vector3,value:int)->void:
-	if value<=0:return
-	if not piles.has(at):
-		var anchor:=Node3D.new()
-		add_child(anchor)
-		anchor.position=cash_spot(at)
-		if at==FREIGHT and not has_node("FreightPallet"):
-			var pallet:=Models.instance(self,Art.model("pallet"),anchor.position)
-			pallet.name="FreightPallet"
-		var bills:=Models.instance(anchor,cash_mesh,Vector3.UP*.65)
-		bills.scale=Vector3.ONE*2
-		bills.rotation.y=-.14
-		var seal:=Art.new()
-		seal.shape("post",Vector3.ZERO,Vector3(.068,.015,.068),Art.CREAM)
-		var gold:=Models.instance(bills,seal.finish(),Vector3(0,.181,0))
-		var glow:=StandardMaterial3D.new()
-		glow.albedo_color=Art.CREAM
-		glow.emission_enabled=true
-		glow.emission=Art.HONEY
-		glow.emission_energy_multiplier=1.65
-		gold.material_override=glow
-		var fall:=bills.create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		fall.tween_property(bills,"position:y",.17,.30)
-		fall.tween_callback(func():
-			var bob:=bills.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			bob.tween_property(bills,"position:y",.27,.65)
-			bob.tween_property(bills,"position:y",.17,.65))
-		piles[at]={"value":0,"node":anchor,"bills":bills}
-	piles[at].value+=value
-	piles[at].bills.scale.y=2.*minf(1.7,1.+piles[at].value*.005)
+	treasury.deposit(at,value)
 	dirty=true
+
 func pickup()->void:
-	for at in piles.keys():
-		if game.player.position.distance_to(cash_spot(at))>.87:continue
-		var pile:Dictionary=piles[at]
-		piles.erase(at)
-		change_money(pile.value)
-		var t:Tween=pile.node.create_tween()
-		t.tween_property(pile.node,"position",game.player.position+Vector3.UP*.95,.19)
-		t.tween_callback(pile.node.queue_free)
+	var paid:int=treasury.collect(game.player)
+	if paid>0:
+		change_money(paid)
 		if OS.get_name()=="Android":Input.vibrate_handheld(15)
+	elif dog:
+		paid=treasury.collect(dog)
+		if paid>0:change_money(paid)
+
+func estate_available()->bool:
+	return shops.all(func(s):return s.open)
+
+func buy_dog()->void:
+	if dog_owned or not estate_available() or money<DOG_PRICE:return
+	change_money(-DOG_PRICE)
+	dog_owned=true
+	spawn_dog()
+	save_game()
+
+func spawn_dog()->void:
+	dog=preload("res://scripts/estate_dog.gd").new()
+	add_child(dog)
+	dog.position=DOCK+Vector3(.27,0,.42)
+
 func hire(role:String,k:=-1):
 	var w:=Actor.new()
 	add_child(w)
@@ -474,7 +474,7 @@ func clients(dt:float)->void:
 				delivery_anim(c,k)
 				shops[k].stock-=c.order
 				update_stock(k)
-				drop_cash(till(k),c.order*PRICES[k])
+				drop_cash(stall(k),c.order*PRICES[k])
 				queue.pop_front()
 				c.leaving=true
 				c.cooldown=.7
@@ -521,7 +521,7 @@ func industry(dt:float)->void:
 func tick(dt:float)->void:
 	for id in pads.keys():
 		if not hud.panel.visible and pads.has(id):pads[id].tick(dt,game.player,self)
-	if game.player.position.distance_to(Vector3(6.7,0,.1))<1.8:water=15
+	if game.player.position.distance_to(WELL)<1.8:water=15
 	else:water=maxf(0,water-dt)
 	water_icon.visible=water>0
 	if water>0:
@@ -537,6 +537,7 @@ func tick(dt:float)->void:
 	for w in workers:crew.tick(w,dt)
 	clients(dt)
 	industry(dt)
+	if dog:dog.approach(TREASURY+Vector3(.20,0,.40) if treasury.amount>0 else DOCK+Vector3(.27,0,.42),dt)
 	pickup()
 	throttle-=dt
 	if throttle<=0:
@@ -569,18 +570,17 @@ func save_game()->void:
 	for b in game.bushes:crops.append([b.age,b.watered,b.infested])
 	var staff:Array=[]
 	for w in workers:staff.append({"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate()})
-	var cash:Array=[]
-	for at in piles:cash.append({"at":at,"value":piles[at].value})
 	var slots:Array=[]
 	for s in shops:slots.append([s.open,s.width,s.seller,s.stock])
 	var deposits:={}
 	for id in pads:deposits[id]=pads[id].remaining
 	var inventory:Array=[]
 	for item in game.player.bundles:inventory.append(item.get_meta("kind"))
-	var data:={"money":money,"earned":earned,"storage":storage_tier,"stride":stride,"goods":goods,"mode":mode,"florist":florist,"coffee":coffee,"inputs":inputs,"output":output,"craft":crafting,"loaded":loaded,"clock":freight_clock,"pause":truck_pause,"crew":staff,"cash":cash,"shops":slots,"deposits":deposits,"bag":inventory,"jam":jam,"jam_input":jam_input,"jam_output":jam_output,"jam_time":jam_time,"crops":crops,"water":water,"pests_in":pest_timer}
+	var data:={"money":money,"earned":earned,"storage":storage_tier,"stride":stride,"goods":goods,"mode":mode,"florist":florist,"coffee":coffee,"inputs":inputs,"output":output,"craft":crafting,"loaded":loaded,"clock":freight_clock,"pause":truck_pause,"crew":staff,"treasury":treasury.amount,"dog_owned":dog_owned,"shops":slots,"deposits":deposits,"bag":inventory,"jam":jam,"jam_input":jam_input,"jam_output":jam_output,"jam_time":jam_time,"crops":crops,"water":water,"pests_in":pest_timer}
 	for key in data:cfg.set_value("farm",key,data[key])
 	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:dirty=false
 func restore(d:ConfigFile)->void:
+	dog_owned=d.get_value("farm","dog_owned",false)
 	money=maxi(0,d.get_value("farm","money",30))
 	earned=d.get_value("farm","earned",0)
 	storage_tier=clampi(d.get_value("farm","storage",0),0,5)

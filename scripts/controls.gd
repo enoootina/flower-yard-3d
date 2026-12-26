@@ -10,6 +10,7 @@ var panel:=PanelContainer.new()
 var gather:=Button.new()
 var porter:=Button.new()
 var stride_button:=Button.new()
+var pet_button:=Button.new()
 var priority:=OptionButton.new()
 var notice:=Label.new()
 var finger := -1
@@ -165,6 +166,10 @@ func bind_market(value)->void:
 		rows.add_child(btn)
 		btn.custom_minimum_size=Vector2(490,76)
 		btn.add_theme_font_size_override("font_size",29)
+	rows.add_child(pet_button)
+	pet_button.custom_minimum_size.y=74
+	pet_button.add_theme_font_size_override("font_size",29)
+	pet_button.pressed.connect(func():market.buy_dog();update_menu())
 	for txt in ["Баланс","Фокус: Фура","Фокус: Мастерские"]:priority.add_item(txt)
 	priority.select(market.mode)
 	priority.item_selected.connect(market.set_mode)
@@ -187,6 +192,9 @@ func update_menu()->void:
 		var cost:int=market.hire_cost(k)
 		btn.text=["Нанять сборщика","Нанять грузчика"][k]+("   %d ●"%cost if cost>=0 else "   MAX")
 		btn.disabled=cost<0 or cost>market.money
+	pet_button.visible=market.estate_available()
+	pet_button.text="Верный пёс • в усадьбе" if market.dog_owned else "Усадьба · Верный пёс · 5000"
+	pet_button.disabled=market.dog_owned or market.money<market.DOG_PRICE
 	var level:int=market.stride
 	stride_button.text="Скорость бригады   %d/5"%level+("   %d ●"%market.STRIDE_COST[level] if level<5 else "")
 	stride_button.disabled=level>=5 or market.money<market.STRIDE_COST[level]

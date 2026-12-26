@@ -54,7 +54,7 @@ func _ready() -> void:
 	full.outline_size=8
 	full.outline_modulate=Color("#425547")
 	full.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	full.position=Vector3(0,4.35,0)
+	full.position=Vector3(0,2.50,0)
 	full.visible=false
 	player.add_child(full)
 	player.inventory_changed.connect(func(count: int):
@@ -152,7 +152,7 @@ func _process(dt: float) -> void:
 func build_yard() -> void:
 	var scenery := {
 		"warehouse":Vector3(-5.65,0,-6.12), "apiary_hive":Vector3(6.7,0,-6.0),
-		"well":Vector3(6.7,0,.1),"fountain":Vector3(-2.87,0,-6.62),
+		"well":Market.WELL,"fountain":Vector3(-2.87,0,-6.62),
 		"delivery_truck":Vector3(-8.99,0,.48)}
 	for key in scenery:
 		var at:Vector3=scenery[key]
