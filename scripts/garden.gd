@@ -1,0 +1,116 @@
+extends Node3D
+const Models = preload("res://scripts/procedural_meshes.gd")
+const Farmer = preload("res://scripts/farmer.gd")
+const Bush = preload("res://scripts/bush.gd")
+const Controls = preload("res://scripts/controls.gd")
+const YAW := 28.0
+const PITCH := 48.0
+var player := Farmer.new()
+var controls := Controls.new()
+var camera := Camera3D.new()
+var bushes: Array[Bush]=[]
+var focus := Vector3.ZERO
+
+func _ready() -> void:
+	make_light()
+	Models.instance(self,Models.new().terrain())
+	for axis in [-1,1]:
+		boundary(Vector3(axis*8.01,.75,0),Vector3(.32,1.5,16.3))
+		boundary(Vector3(0,.75,axis*7.85),Vector3(16.3,1.5,.32))
+	for k in 3:
+		var foliage := Models.new().foliage(k)
+		var buds := Models.new().bush_crown(k,true)
+		var flowers := Models.new().bush_crown(k,false)
+		player.blooms.append(Models.new().flower(k))
+		for row in 2:
+			for col in 3:
+				var patch := Bush.new()
+				add_child(patch)
+				patch.position=Vector3((k-1)*4.7+(col-1)*1.32+row*.16,0,-1.7-row*1.63+.14*sin(k+col))
+				patch.rotation.y=0.36*(col+row)
+				patch.plant(k,foliage,buds,flowers)
+				bushes.append(patch)
+	add_child(player)
+	player.position=Vector3(-.6,0,.4)
+	player.camera_yaw=deg_to_rad(YAW)
+	var full := Label3D.new()
+	full.text="MAX"
+	full.font_size=42
+	full.pixel_size=.008
+	full.modulate=Color("#ffe6a0")
+	full.outline_size=8
+	full.outline_modulate=Color("#425547")
+	full.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	full.position=Vector3(0,3.55,0)
+	full.visible=false
+	player.add_child(full)
+	player.inventory_changed.connect(func(count: int):
+		full.visible=count==Farmer.CAPACITY
+		controls.set_count(count))
+	add_child(camera)
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.size=15.4
+	camera.current=true
+	focus=player.position+Vector3(0,.4,-.8)
+	position_camera()
+	var hud:=CanvasLayer.new()
+	add_child(hud)
+	hud.add_child(controls)
+	controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func make_light() -> void:
+	var sky_material:=ProceduralSkyMaterial.new()
+	sky_material.sky_top_color=Color("#92bfd0")
+	sky_material.sky_horizon_color=Color("#e2e8d1")
+	sky_material.ground_horizon_color=Color("#cddfce")
+	sky_material.ground_bottom_color=Color("#bad0bf")
+	var sky:=Sky.new()
+	sky.sky_material=sky_material
+	var env:=Environment.new()
+	env.background_mode=Environment.BG_SKY
+	env.sky=sky
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("#dae6dd")
+	env.ambient_light_energy=.43
+	env.tonemap_mode=Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure=.88
+	env.tonemap_white=4.0
+	env.glow_enabled=true
+	env.glow_intensity=.16
+	env.glow_hdr_threshold=1.15
+	var world:=WorldEnvironment.new()
+	world.environment=env
+	add_child(world)
+	var sun:=DirectionalLight3D.new()
+	sun.rotation_degrees=Vector3(-57,-37,0)
+	sun.light_color=Color("#fff0d6")
+	sun.light_energy=.94
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=38
+	sun.shadow_blur=1.15
+	add_child(sun)
+
+func boundary(at: Vector3, dimensions: Vector3) -> void:
+	var wall:=StaticBody3D.new()
+	var collision:=CollisionShape3D.new()
+	var box:=BoxShape3D.new()
+	box.size=dimensions
+	collision.shape=box
+	wall.add_child(collision)
+	wall.position=at
+	add_child(wall)
+
+func position_camera() -> void:
+	var pitch:=deg_to_rad(PITCH)
+	var boom:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,deg_to_rad(YAW))*19.0
+	camera.position=focus+boom
+	camera.look_at(focus)
+
+func _physics_process(dt: float) -> void:
+	player.motion_input=controls.stick_value()
+	for patch in bushes:
+		patch.advance(dt,player)
+
+func _process(dt: float) -> void:
+	focus=focus.lerp(player.position+Vector3(0,.4,-.8),1-exp(-5*dt))
+	position_camera()

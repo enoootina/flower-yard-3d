@@ -1,0 +1,53 @@
+extends SceneTree
+var failed := false
+func check(ok: bool, why: String) -> void:
+	if not ok:
+		push_error(why)
+		failed = true
+
+func _initialize() -> void:
+	call_deferred("test")
+
+func test() -> void:
+	var game = load("res://scenes/garden.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	check(game.bushes.size()==18,"18 bushes")
+	var bush=game.bushes[0]
+	game.player.position=bush.position
+	bush.advance(0.01,game.player)
+	check(game.player.bundles.size()==1 and bush.age==0,"Proximity harvest")
+	game.player.position=Vector3(0,0,6)
+	bush.advance(3.5,game.player)
+	check(bush.buds.visible and not bush.flowers.visible,"Bud")
+	bush.advance(5.5,game.player)
+	check(bush.flowers.visible,"Nine-second maturity")
+	for i in 16:
+		game.player.collect((17-i)%3,Vector3.ZERO)
+	check(game.player.bundles.size()==15,"Capacity")
+	var previous=-1
+	for item in game.player.bundles:
+		check(item.get_meta("kind")>=previous,"Sorted rack")
+		previous=item.get_meta("kind")
+	var e=InputEventScreenTouch.new()
+	e.index=1
+	e.pressed=true
+	e.position=Vector2(200,350)
+	game.controls._input(e)
+	var drag=InputEventScreenDrag.new()
+	drag.index=1
+	drag.position=Vector2(254,350)
+	game.controls._input(drag)
+	check(is_equal_approx(game.controls.stick_value().x,.5),"Half-speed stick")
+	var old:Vector3=game.player.position
+	for i in 12:
+		await physics_frame
+	check(old.distance_to(game.player.position)>.25,"Walk")
+	check(game.player.deflection.dot(game.player.velocity)<0,"Stack inertia")
+	e.pressed=false
+	game.controls._input(e)
+	for i in 2:
+		await physics_frame
+	check(game.player.velocity.is_zero_approx(),"Stop on release")
+	print("PASS: stages, harvest, stack, touch and movement" if not failed else "FAILED")
+	quit(1 if failed else 0)
