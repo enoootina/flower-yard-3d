@@ -44,7 +44,7 @@ func shape(kind: String, center: Vector3, size: Vector3, tint: Color, angles := 
 	for i in points.size():
 		verts.append(center + rotation * (points[i] * size))
 		normals.append((rotation * (directions[i] / size)).normalized())
-		colors.append(tint)
+		colors.append(tint.darkened(.07).lerp(tint.lightened(.045),clampf(points[i].y+.5,0,1)))
 	for index in faces:
 		indices.append(start + index)
 

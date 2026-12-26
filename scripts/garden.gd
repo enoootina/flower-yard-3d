@@ -3,6 +3,8 @@ const Models = preload("res://scripts/procedural_meshes.gd")
 const Farmer = preload("res://scripts/farmer.gd")
 const Bush = preload("res://scripts/bush.gd")
 const Controls = preload("res://scripts/controls.gd")
+const Library = preload("res://scripts/model_library.gd")
+const Resident = preload("res://scripts/yard_resident.gd")
 const YAW := 28.0
 const PITCH := 48.0
 var player := Farmer.new()
@@ -18,18 +20,17 @@ func _ready() -> void:
 		boundary(Vector3(axis*8.01,.75,0),Vector3(.32,1.5,16.3))
 		boundary(Vector3(0,.75,axis*7.85),Vector3(16.3,1.5,.32))
 	for k in 3:
-		var foliage := Models.new().foliage(k)
 		var buds := Models.new().bush_crown(k,true)
 		var flowers := Models.new().bush_crown(k,false)
-		player.blooms.append(Models.new().flower(k))
 		for row in 2:
 			for col in 3:
 				var patch := Bush.new()
 				add_child(patch)
 				patch.position=Vector3((k-1)*4.7+(col-1)*1.32+row*.16,0,-1.7-row*1.63+.14*sin(k+col))
 				patch.rotation.y=0.36*(col+row)
-				patch.plant(k,foliage,buds,flowers)
+				patch.plant(k,buds,flowers)
 				bushes.append(patch)
+	build_yard()
 	add_child(player)
 	player.position=Vector3(-.6,0,.4)
 	player.camera_yaw=deg_to_rad(YAW)
@@ -75,6 +76,13 @@ func make_light() -> void:
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure=.88
 	env.tonemap_white=4.0
+	env.ssao_enabled=true
+	env.ssao_radius=.72
+	env.ssao_intensity=1.15
+	env.ssao_detail=.35
+	env.adjustment_enabled=true
+	env.adjustment_saturation=1.12
+	env.adjustment_contrast=1.035
 	env.glow_enabled=true
 	env.glow_intensity=.16
 	env.glow_hdr_threshold=1.15
@@ -114,3 +122,23 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	focus=focus.lerp(player.position+Vector3(0,.4,-.8),1-exp(-5*dt))
 	position_camera()
+
+func build_yard() -> void:
+	var scenery := {
+		"warehouse":Vector3(-5.65,0,-6.12), "apiary_hive":Vector3(5.9,0,-5.95),
+		"stall_base":Vector3(3.2,0,4.85), "well":Vector3(6.7,0,.1),
+		"fountain":Vector3(-1.6,0,5.75), "delivery_truck":Vector3(-6.0,0,4.9)}
+	for key in scenery:
+		var at: Vector3=scenery[key]
+		Library.place(self,key,at)
+		var size: Vector3=Library.SIZE[key]
+		boundary(at+Vector3.UP*.6,Vector3(size.x*.89,1.2,size.z*.88))
+	resident("gatherer",[Vector3(-3.9,0,-4.75),Vector3(-.2,0,-4.75)],1.2)
+	resident("porter",[Vector3(-6.8,0,-.55),Vector3(-6.8,0,2.95)],2.8)
+	resident("seller",[Vector3(2.72,0,3.55),Vector3(3.78,0,3.55)],2.0)
+	resident("customer",[Vector3(.32,0,6.35),Vector3(3.2,0,6.35)],.7)
+
+func resident(role: String, stops: PackedVector3Array, delay: float) -> void:
+	var npc:=Resident.new()
+	add_child(npc)
+	npc.setup(role,stops,delay)

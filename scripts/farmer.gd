@@ -1,5 +1,7 @@
 extends CharacterBody3D
 const Models = preload("res://scripts/procedural_meshes.gd")
+const Library = preload("res://scripts/model_library.gd")
+const Visual = preload("res://scripts/character_visual.gd")
 const CAPACITY := 15
 const SPEED := 4.8
 signal inventory_changed(count: int)
@@ -7,11 +9,8 @@ signal inventory_changed(count: int)
 var motion_input := Vector2.ZERO
 var camera_yaw := 0.0
 var look := Node3D.new()
-var body := Node3D.new()
-var legs: Array[MeshInstance3D] = []
-var bundles: Array[MeshInstance3D] = []
-var blooms: Array[Mesh] = []
-var phase := 0.0
+var body := Visual.new()
+var bundles: Array[Node3D] = []
 var deflection := Vector3.ZERO
 var spring_speed := Vector3.ZERO
 
@@ -26,10 +25,7 @@ func _ready() -> void:
 	add_child(collider)
 	add_child(look)
 	look.add_child(body)
-	Models.instance(body,Models.new().farmer())
-	var shoe := Models.new().boot_model()
-	for side in [-1,1]:
-		legs.append(Models.instance(look,shoe,Vector3(side*.15,0,0)))
+	body.dress("farmer")
 
 func _physics_process(dt: float) -> void:
 	var direction := Vector3(motion_input.x,0,motion_input.y).rotated(Vector3.UP,camera_yaw)
@@ -38,13 +34,7 @@ func _physics_process(dt: float) -> void:
 	var pace := direction.length()
 	if pace>0.01:
 		look.rotation.y = lerp_angle(look.rotation.y,atan2(direction.x,direction.z),1-exp(-14*dt))
-	phase += pace*dt*14
-	body.position.y = abs(sin(phase))*.048*pace
-	for i in legs.size():
-		var step := sin(phase+PI*i)*pace
-		legs[i].position.z = step*.14
-		legs[i].position.y = maxf(step,0)*.09
-		legs[i].rotation.x = step*.34
+	body.locomotion(pace)
 	var target := -get_real_velocity()*.058
 	spring_speed += ((target-deflection)*65.0-spring_speed*12.0)*dt
 	deflection += spring_speed*dt
@@ -62,7 +52,7 @@ func _physics_process(dt: float) -> void:
 func collect(kind: int, from: Vector3) -> bool:
 	if bundles.size()>=CAPACITY:
 		return false
-	var item := Models.instance(get_parent(),blooms[kind])
+	var item := Library.place(get_parent(),Library.FLOWERS[kind])
 	item.scale = Vector3.ONE*1.4
 	item.global_position = from
 	item.set_meta("kind",kind)
@@ -74,5 +64,6 @@ func collect(kind: int, from: Vector3) -> bool:
 	bundles.insert(index,item)
 	if OS.get_name()=="Android":
 		Input.vibrate_handheld(15)
+	body.action(&"Cheer" if bundles.size()==CAPACITY else &"Interact")
 	inventory_changed.emit(bundles.size())
 	return true

@@ -12,6 +12,30 @@ func test() -> void:
 	var game = load("res://scenes/garden.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
+	var visuals = game.find_children("*","AnimationPlayer",true,false)
+	check(visuals.size()==5,"Five animated KayKit residents")
+	for animation_player in visuals:
+		for clip in ["Idle","Running_A","Interact","Cheer"]:
+			check(animation_player.has_animation(clip),"Animation "+clip)
+	check(game.find_children("*","BoneAttachment3D",true,false).filter(func(n): return n.bone_name=="head" and n.get_child_count()>0 and n.get_child(0) is MeshInstance3D).size()>=2,"Straw hats on head bones")
+	var library=load("res://scripts/model_library.gd")
+	var imported_sample=PackedScene.new()
+	var offset_model=Node3D.new()
+	var part=MeshInstance3D.new()
+	part.mesh=BoxMesh.new()
+	part.position=Vector3(10,4,-3)
+	offset_model.add_child(part)
+	part.owner=offset_model
+	imported_sample.pack(offset_model)
+	offset_model.free()
+	var original=library.scenes.get("well")
+	library.scenes["well"]=imported_sample
+	var sample=library.place(game,"well")
+	var box_list: Array[AABB]=[]
+	library.inspect(sample,Transform3D.IDENTITY,box_list)
+	check(box_list.size()==1 and absf(box_list[0].position.y)<.001 and absf(box_list[0].get_center().x)<.001 and is_equal_approx(box_list[0].size.z,1.7),"Replacement model fits and sits on ground")
+	sample.queue_free()
+	library.scenes["well"]=original
 	check(game.bushes.size()==18,"18 bushes")
 	var bush=game.bushes[0]
 	game.player.position=bush.position

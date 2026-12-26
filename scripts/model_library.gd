@@ -1,0 +1,88 @@
+extends RefCounted
+## Bounding envelopes in metres. Fit uniformly, then align the bottom centre.
+const DIR := "res://assets/models/world/"
+const MODELS := preload("res://scripts/procedural_meshes.gd")
+const PROPS := preload("res://scripts/world_props.gd")
+const BREEZE := preload("res://shaders/garden_breeze.gdshader")
+const FLOWERS := ["flower_peony","flower_violet","flower_poppy"]
+const SIZE := {
+	"stall_base":Vector3(2.7,2.2,1.9), "warehouse":Vector3(3.2,2.5,2.35),
+	"bush_base":Vector3(1.70,.69,1.58), "flower_peony":Vector3(.57,.25,.57),
+	"flower_violet":Vector3(.49,.22,.49), "flower_poppy":Vector3(.53,.22,.53),
+	"fountain":Vector3(2.05,1.52,2.05), "apiary_hive":Vector3(1.3,1.35,1.15),
+	"delivery_truck":Vector3(1.55,1.85,3.0), "well":Vector3(2.0,1.9,1.7)}
+static var scenes := {}
+static var meshes := {}
+static var breezes := {}
+
+static func imported(key: String) -> PackedScene:
+	if not scenes.has(key):
+		var path := DIR+key+".glb"
+		scenes[key]=load(path) if ResourceLoader.exists(path) else null
+	return scenes[key]
+
+static func fallback(key: String) -> Mesh:
+	if not meshes.has(key):
+		if key=="bush_base": meshes[key]=MODELS.new().foliage(0)
+		elif key in FLOWERS: meshes[key]=MODELS.new().flower(FLOWERS.find(key))
+		else: meshes[key]=PROPS.new().build(key)
+	return meshes[key]
+
+static func inspect(node: Node, parent_transform: Transform3D, boxes: Array[AABB]) -> void:
+	var pose := parent_transform
+	if node is Node3D: pose *= (node as Node3D).transform
+	if node is MeshInstance3D and node.mesh:
+		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		boxes.append(pose * node.get_aabb())
+	for child in node.get_children(): inspect(child,pose,boxes)
+
+static func place(parent: Node3D, key: String, at := Vector3.ZERO, windy := false) -> Node3D:
+	assert(SIZE.has(key),"Unknown world model: "+key)
+	var anchor := Node3D.new()
+	parent.add_child(anchor)
+	anchor.position=at
+	var scene := imported(key)
+	var model: Node3D
+	if scene:
+		model=scene.instantiate() as Node3D
+	if not model:
+		model=MeshInstance3D.new()
+		(model as MeshInstance3D).mesh=fallback(key)
+	var boxes: Array[AABB]=[]
+	inspect(model,Transform3D.IDENTITY,boxes)
+	if boxes.is_empty():
+		model.free()
+		model=MeshInstance3D.new()
+		(model as MeshInstance3D).mesh=fallback(key)
+		inspect(model,Transform3D.IDENTITY,boxes)
+	var bounds := boxes[0]
+	for b in boxes: bounds=bounds.merge(b)
+	var size: Vector3=SIZE[key]
+	var factor := INF
+	for axis in 3:
+		if bounds.size[axis]>.0001: factor=minf(factor,size[axis]/bounds.size[axis])
+	if not is_finite(factor): factor=1.0
+	var pivot := Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
+	anchor.add_child(model)
+	model.transform=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*factor),-pivot*factor)*model.transform
+	if windy: wind(model)
+	return anchor
+
+static func wind(n: Node) -> void:
+	if n is MeshInstance3D and n.mesh:
+		for i in n.mesh.get_surface_count():
+			var base: Material=n.get_active_material(i)
+			if not breezes.has(base):
+				var mat:=ShaderMaterial.new()
+				mat.shader=BREEZE
+				if base is BaseMaterial3D:
+					mat.set_shader_parameter("tint",base.albedo_color)
+					if base.albedo_texture:
+						mat.set_shader_parameter("textured",true)
+						mat.set_shader_parameter("pigment",base.albedo_texture)
+					mat.set_shader_parameter("vertex_paint",base.vertex_color_use_as_albedo)
+					mat.set_shader_parameter("roughness",base.roughness)
+					mat.set_shader_parameter("metalness",base.metallic)
+				breezes[base]=mat
+			n.set_surface_override_material(i,breezes[base])
+	for child in n.get_children(): wind(child)
