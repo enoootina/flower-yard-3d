@@ -1,0 +1,98 @@
+extends "res://scripts/procedural_meshes.gd"
+## Shared solid silhouettes for the market, readable from the portrait camera.
+const HONEY := Color("#e0a249")
+const CREAM := Color("#ffe4a0")
+const WALNUT := Color("#774527")
+const TEAL := Color("#145944")
+static var cache := {}
+
+static func model(key:String) -> Mesh:
+	if cache.has(key): return cache[key]
+	var art = load("res://scripts/market_art.gd").new()
+	match key:
+		"basket": art.basket()
+		"platform": art.platform()
+		"pallet": art.pallet()
+		"cash": art.cash()
+		_: art.icon(key)
+	cache[key]=art.finish()
+	return cache[key]
+
+func basket() -> void:
+	slab(Vector3.UP*.04,1.05,.68,.09,.07,WALNUT,WALNUT)
+	for row in 6:
+		var y:=.075+row*.085
+		var w:=1.00+row*.036
+		var d:=.65+row*.023
+		var cane:=CREAM if row==5 else HONEY.lightened(.1*(row%2))
+		for side in [-1,1]:
+			shape("box",Vector3(0,y,side*d*.5),Vector3(w,.073,.065),cane)
+			shape("box",Vector3(side*w*.5,y,0),Vector3(.06,.073,d),cane.darkened(.13))
+	for side in [-1,1]:
+		for x in [-.42,-.19,.04,.27,.46]:
+			shape("box",Vector3(x,.26,side*.364),Vector3(.043,.53,.056),WALNUT.lightened(.15),Vector3(side*.1,0,0))
+		shape("box",Vector3(side*.28,.42,.37),Vector3(.13,.74,.075),WALNUT,Vector3(.24,0,0))
+
+func platform() -> void:
+	slab(Vector3.UP*.12,1.53,1.00,.12,.14,WALNUT,WALNUT)
+	slab(Vector3.UP*.155,1.51,.99,.035,.14,CREAM,HONEY)
+	slab(Vector3.UP*.178,1.40,.88,.023,.12,TEAL,TEAL)
+	for x in [-.58,.58]:
+		for z in [-.29,.29]:
+			shape("post",Vector3(x,.19,z),Vector3(.065,.025,.065),HONEY)
+
+func pallet() -> void:
+	slab(Vector3.UP*.105,1.11,.69,.095,.075,WALNUT,WALNUT)
+	for i in 4:
+		slab(Vector3(0,.14,(i-1.5)*.164),1.08,.153,.045,.03,HONEY.darkened(.15*(i%2)),WALNUT)
+
+func cash() -> void:
+	for i in 5:
+		slab(Vector3(0,.025+i*.028,0),.43,.25,.026,.022,Color("#40e06e") if i%2==0 else Color("#139956"),Color("#117447"))
+	shape("box",Vector3(0,.082,0),Vector3(.109,.161,.255),HONEY)
+	shape("box",Vector3(0,.165,0),Vector3(.11,.012,.255),CREAM)
+	for x in [-.147,.147]:
+		shape("post",Vector3(x,.145,0),Vector3(.057,.014,.057),Color("#8af395"))
+
+func flower_head(k:int,at:Vector3,s:float) -> void:
+	var t:Color=[Color("#f04d91"),Color("#9a57ec"),Color("#fc5940")][k]
+	for i in 5:
+		var a:=i*TAU/5.0
+		shape("round",at+Vector3(cos(a)*.12,0,sin(a)*.12)*s,Vector3(.27,.105,.13)*s,Color("#349660"),Vector3(0,-a,0))
+	for layer in 2:
+		var n:=7-layer*2
+		for i in n:
+			var a:=i*TAU/n+layer*.47
+			var r:=.135-layer*.058
+			shape("round",at+Vector3(cos(a)*r,.06+layer*.059,sin(a)*r)*s,Vector3(.208,.10,.176)*s,t.lightened(.10*(i%2)+.18*layer),Vector3(0,-a,.33))
+	shape("round",at+Vector3.UP*.163*s,Vector3(.128,.096,.128)*s,CREAM if k!=2 else WALNUT)
+
+func icon(key:String) -> void:
+	if key.begins_with("cargo"):
+		var k:=int(key.trim_prefix("cargo"))
+		if k<3:
+			flower_head(k,Vector3.ZERO,[.67,.61,.65][k])
+		elif k==3:
+			for i in 3:
+				var a:=i*TAU/3
+				flower_head(i,Vector3(cos(a)*.091,.025,sin(a)*.091),.47)
+		else:
+			shape("post",Vector3.UP*.14,Vector3(.32,.27,.32),Color("#bd3854"))
+			shape("post",Vector3.UP*.15,Vector3(.326,.09,.326),CREAM)
+			shape("post",Vector3.UP*.30,Vector3(.35,.07,.35),HONEY)
+	elif key=="hat":
+		shape("round",Vector3.ZERO,Vector3(.78,.12,.68),HONEY)
+		shape("round",Vector3.UP*.12,Vector3(.49,.35,.43),CREAM)
+		shape("post",Vector3.UP*.09,Vector3(.49,.071,.43),Color("#c75545"))
+	elif key=="cart":
+		slab(Vector3.UP*.20,.52,.33,.15,.035,HONEY,WALNUT)
+		for x in [-.19,.19]:
+			for z in [-.18,.18]:
+				shape("round",Vector3(x,.02,z),Vector3(.16,.16,.075),CREAM)
+		shape("box",Vector3(.25,.24,0),Vector3(.05,.35,.06),HONEY,Vector3(0,0,-.27))
+	elif key=="crate":
+		basket()
+	elif key=="coffee":
+		shape("post",Vector3.UP*.12,Vector3(.41,.30,.41),CREAM)
+		shape("post",Vector3.UP*.28,Vector3(.33,.018,.33),WALNUT)
+		shape("round",Vector3(.21,.14,0),Vector3(.16,.18,.08),HONEY)

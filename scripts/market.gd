@@ -2,6 +2,8 @@ extends Node3D
 const Library=preload("res://scripts/model_library.gd")
 const Models=preload("res://scripts/procedural_meshes.gd")
 const Props=preload("res://scripts/world_props.gd")
+const Art=preload("res://scripts/market_art.gd")
+const Badge=preload("res://scripts/market_badge.gd")
 const Actor=preload("res://scripts/market_actor.gd")
 const Pad=preload("res://scripts/purchase_pad.gd")
 const Routes=preload("res://scripts/market_navigation.gd")
@@ -82,7 +84,9 @@ func start(owner_game,enable_save:bool) -> void:
 	var saved:=ConfigFile.new()
 	if saving and saved.load(save_path)==OK: restore(saved)
 	hud.bind_market(self)
-	depot_sign=sign_at(DOCK+Vector3(0,1.80,-.48),"",.0058)
+	var nameplate:=Badge.new()
+	nameplate.setup(self,DOCK+Vector3(0,1.95,-.48),2.85,.45,"Центральный склад",.25)
+	depot_sign=nameplate.lettering
 	jam_sign=sign_at(KITCHEN+Vector3(0,1.52,-.65),"",.005)
 	workshop_sign=sign_at(MILL+Vector3(0,1.7,-.68),"",.0054)
 	truck_sign=sign_at(FREIGHT+Vector3(-.50,1.65,0),"",.0051)
@@ -98,11 +102,7 @@ func start(owner_game,enable_save:bool) -> void:
 	blocked.append(Rect2(2.53,-6.95,.94,.88))
 	blocked.append(Rect2(3.0,-.73,.86,.75))
 	nav.configure(blocked)
-	var b:=Props.new()
-	for i in 4:
-		b.board(0,.045+i*.039,0,.42,.037,.24,Color("#4cad72").lightened(.05*(i%2)))
-	b.board(0,.191,0,.085,.014,.245,Color("#f9e3a8"))
-	cash_mesh=b.finish()
+	cash_mesh=Art.model("cash")
 	game.player.add_child(water_icon)
 	var drop:=Models.new()
 	drop.shape("round",Vector3.ZERO,Vector3(.19,.27,.19),Color("#62d9f4"))
@@ -216,6 +216,7 @@ func open_booth(k:int)->void:
 	var model:=Library.place(self,"stall_base",at)
 	model.scale=Vector3(.72+.08*(shops[k].width-1),.85,.78)
 	shop_views[k]=model
+	Models.instance(self,Art.model("pallet"),cash_spot(till(k)))
 	game.boundary(at+Vector3.UP*.50,Vector3(2.21,1.,1.35))
 	var label:=sign_at(at+Vector3(0,1.65,-.08),TYPES[k],.0058)
 	label.modulate=booth_tints[k]
@@ -274,10 +275,13 @@ func refresh_facilities()->void:
 		coffeemaker=Models.instance(self,b.finish(),CAFE+Vector3(0,0,-.93))
 		game.boundary(coffeemaker.position+Vector3.UP*.48,Vector3(.90,.96,.75))
 func refresh_status()->void:
-	var cap:int=LIMIT[storage_tier]
-	if game.player.position.distance_squared_to(DOCK)<23.:
-		depot_sign.text="Центральный склад\nПионы %d/%d   Фиалки %d/%d\nМаки %d/%d   Букеты %d/%d\nВаренье %d/%d"%[goods[0],cap,goods[1],cap,goods[2],cap,goods[3],cap,goods[4],cap]
-	else:depot_sign.text="Центральный склад"
+	hud.pad_title=""
+	for pad in pads.values():
+		var delta:Vector3=game.player.position-pad.position
+		if absf(delta.x)<.72 and absf(delta.z)<.55:
+			hud.pad_title=pad.title
+			break
+	hud.depot_near=game.player.position.distance_squared_to(DOCK)<1.55*1.55
 	if coffeemaker and not coffeemaker.has_meta("signed"):
 		sign_at(CAFE+Vector3(0,1.50,-.93),"Кофе",.005)
 		coffeemaker.set_meta("signed",true)
@@ -291,19 +295,44 @@ func refresh_status()->void:
 	hud.queue_redraw()
 	hud.update_menu()
 
+func cash_spot(at:Vector3)->Vector3:
+	# Leave the seller's standing point clear. Old saves keep the logical till key.
+	return at+Vector3(.61,0,-.04)
+
 func drop_cash(at:Vector3,value:int)->void:
 	if value<=0:return
 	if not piles.has(at):
-		var bills:=Models.instance(self,cash_mesh,at+Vector3.UP*.62)
-		var falling:=bills.create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		falling.tween_property(bills,"position:y",at.y+.09,.29)
-		piles[at]={"value":0,"node":bills}
+		var anchor:=Node3D.new()
+		add_child(anchor)
+		anchor.position=cash_spot(at)
+		if at==FREIGHT and not has_node("FreightPallet"):
+			var pallet:=Models.instance(self,Art.model("pallet"),anchor.position)
+			pallet.name="FreightPallet"
+		var bills:=Models.instance(anchor,cash_mesh,Vector3.UP*.65)
+		bills.scale=Vector3.ONE*2
+		bills.rotation.y=-.14
+		var seal:=Art.new()
+		seal.shape("post",Vector3.ZERO,Vector3(.068,.015,.068),Art.CREAM)
+		var gold:=Models.instance(bills,seal.finish(),Vector3(0,.181,0))
+		var glow:=StandardMaterial3D.new()
+		glow.albedo_color=Art.CREAM
+		glow.emission_enabled=true
+		glow.emission=Art.HONEY
+		glow.emission_energy_multiplier=1.65
+		gold.material_override=glow
+		var fall:=bills.create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		fall.tween_property(bills,"position:y",.17,.30)
+		fall.tween_callback(func():
+			var bob:=bills.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			bob.tween_property(bills,"position:y",.27,.65)
+			bob.tween_property(bills,"position:y",.17,.65))
+		piles[at]={"value":0,"node":anchor,"bills":bills}
 	piles[at].value+=value
-	piles[at].node.scale.y=minf(2.3,1.+piles[at].value*.005)
+	piles[at].bills.scale.y=2.*minf(1.7,1.+piles[at].value*.005)
 	dirty=true
 func pickup()->void:
 	for at in piles.keys():
-		if game.player.position.distance_to(at)>.87:continue
+		if game.player.position.distance_to(cash_spot(at))>.87:continue
 		var pile:Dictionary=piles[at]
 		piles.erase(at)
 		change_money(pile.value)

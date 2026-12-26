@@ -59,6 +59,7 @@ func test() -> void:
 	check(game.player.bundles.size()==15,"Capacity")
 	var previous=-1
 	for item in game.player.bundles:
+		check(is_equal_approx(item.scale.x,1.4*2.5),"Enlarged backpack cargo")
 		check(item.get_meta("kind")>=previous,"Sorted rack")
 		previous=item.get_meta("kind")
 	var e=InputEventScreenTouch.new()

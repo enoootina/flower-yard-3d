@@ -1,5 +1,6 @@
 extends Node3D
-const Surface=preload("res://shaders/build_plot.gdshader")
+const Art=preload("res://scripts/market_art.gd")
+const Badge=preload("res://scripts/market_badge.gd")
 signal paid(pad)
 var code:String
 var price:int
@@ -7,8 +8,10 @@ var remaining:int
 var hold:=0.0
 var pulse:=0.0
 var wait_exit:=false
-var caption:=Label3D.new()
-var material:=ShaderMaterial.new()
+var caption:Label3D
+var emblem:MeshInstance3D
+var meter:MeshInstance3D
+var phase:=0.0
 var title:String
 func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	code=id
@@ -16,29 +19,31 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	title=label
 	price=cost
 	remaining=cost
-	material.shader=Surface
-	var mesh:=PlaneMesh.new()
-	mesh.size=Vector2(1.43,1.04)
-	var surface:=ArrayMesh.new()
-	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,mesh.get_mesh_arrays())
-	surface.surface_set_material(0,material)
-	var plane:=MeshInstance3D.new()
-	plane.mesh=surface
-	plane.position.y=.075
-	plane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(plane)
-	add_child(caption)
-	caption.position.y=.33
-	caption.pixel_size=.005
-	caption.font_size=38
-	caption.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	caption.modulate=Color("#fff6d2")
-	caption.outline_size=9
+	Art.instance(self,Art.model("platform"))
+	var key:="cargo3"
+	if id.begins_with("open"):key="cargo"+id.trim_prefix("open")
+	elif id.begins_with("seller"):key="hat"
+	elif id.begins_with("lane"):key="cart"
+	elif id=="store":key="crate"
+	elif id=="coffee":key="coffee"
+	elif id=="jam":key="cargo4"
+	emblem=Art.instance(self,Art.model(key),Vector3(0,.35,-.19))
+	emblem.scale=Vector3.ONE*(.64 if key=="crate" else (2.1 if key.begins_with("cargo") and key!="cargo4" else 1.15))
+	var badge:=Badge.new()
+	badge.setup(self,Vector3(0,.42,.42),1.25,.48,"",.37)
+	caption=badge.lettering
+	var bar:=Art.new()
+	bar.slab(Vector3(.58,.015,0),1.16,.071,.025,.02,Art.CREAM,Art.HONEY)
+	meter=Art.instance(self,bar.finish(),Vector3(-.58,.2,.40))
+	meter.hide()
 	refresh()
-func refresh() -> void: caption.text="%s\n%d ●"%[title,remaining]
+
+func refresh() -> void: caption.text=str(remaining)
 func tick(dt:float,player,market) -> void:
 	var offset:Vector3=player.position-position
-	caption.visible=offset.length_squared()<16.0 or code.begins_with("open")
+	phase=fmod(phase+dt*2.,TAU)
+	emblem.position.y=.38+.044*sin(phase)
+	emblem.rotation.y=.27*sin(phase*.5)
 	if absf(offset.x)>.60 or absf(offset.z)>.40:
 		hold=0
 		pulse=0
@@ -59,4 +64,5 @@ func tick(dt:float,player,market) -> void:
 	else:
 		hold=0
 		pulse=0
-	material.set_shader_parameter("hold",hold/.45)
+	meter.visible=hold>0
+	meter.scale.x=maxf(.001,hold/.45)

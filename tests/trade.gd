@@ -20,11 +20,14 @@ func run()->void:
 	g.player.motion_input=Vector2.ZERO
 	pad.tick(.40,g.player,m)
 	check(m.money==30,"Grace interval")
+	check(pad.meter.visible and pad.caption.text=="25","Visible activation and price")
 	pad.tick(.06,g.player,m)
 	check(m.money<30 and pad.remaining>0,"Gradual payment")
 	pad.tick(.50,g.player,m)
 	check(m.money==5 and m.shops[1].open,"Open violets exactly once")
 	g.player.position=m.DOCK
+	m.refresh_status()
+	check(g.controls.depot_near and m.depot_sign.text=="Центральный склад","Stock details are contextual")
 	g.player.collect(0,g.player.position)
 	m.transfer()
 	check(m.goods[0]==1 and g.player.bundles.is_empty(),"Unload at central barn")
@@ -46,6 +49,9 @@ func run()->void:
 		if m.visitors.is_empty():break
 	check(m.visitors.is_empty() and m.shops[0].stock==6,"Customer navigates, purchases and exits")
 	check(m.piles.has(m.till(0)),"Money behind stall")
+	check(m.piles[m.till(0)].bills.scale.x==2.0,"Double-size seller-side proceeds")
+	m.refresh_status()
+	check(not g.controls.depot_near,"Hide stock details away from warehouse")
 	m.pickup()
 	check(m.money==15 and m.piles.is_empty(),"Collect exact proceeds")
 	var w=m.hire("gatherer")

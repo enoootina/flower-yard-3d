@@ -1,5 +1,7 @@
 extends Control
 ## Canvas-space pointer capture keeps the stick proportional at any Android density.
+var pad_title:=""
+var depot_near:=false
 var balance:=30
 var sleep_point=null
 var market
@@ -98,6 +100,21 @@ func _draw() -> void:
 	draw_arc(center-Vector2(0,10),11,PI,TAU,12,Color("#8b6949"),5)
 	draw_rect(Rect2(center-Vector2(21,8),Vector2(42,31)),Color("#c79b61"))
 	label_at(center+Vector2(33,15),"%d / 15"%carried,43,Color("#38594d"))
+	if depot_near and market and not self.panel.visible:
+		var strip:=Rect2(Vector2(w*.5-390,panel.end.y+12),Vector2(780,92))
+		style.bg_color=Color("#193e36f2")
+		style.set_corner_radius_all(23)
+		draw_style_box(style,strip)
+		for k in market.TYPES.size():
+			var x:float=strip.position.x+20+k*154
+			label_at(Vector2(x,strip.position.y+33),market.TYPES[k],24,Color("#ffe3a2"))
+			label_at(Vector2(x,strip.position.y+72),"%d/%d"%[market.goods[k],market.LIMIT[market.storage_tier]],32,Color.WHITE)
+	elif not pad_title.is_empty() and not self.panel.visible:
+		var chip:=Rect2(Vector2(w*.5-208,panel.end.y+12),Vector2(416,56))
+		style.bg_color=Color("#193e36f2")
+		style.set_corner_radius_all(20)
+		draw_style_box(style,chip)
+		draw_string(ThemeDB.fallback_font,chip.position+Vector2(0,39),pad_title,HORIZONTAL_ALIGNMENT_CENTER,chip.size.x,30,Color("#fff5db"))
 	if sleep_point!=null:
 		var bounds:=get_viewport_rect().size
 		var direction:Vector2=(sleep_point-bounds*.5).normalized()

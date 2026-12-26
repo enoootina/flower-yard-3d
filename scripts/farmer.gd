@@ -3,6 +3,8 @@ const Models = preload("res://scripts/procedural_meshes.gd")
 const Library = preload("res://scripts/model_library.gd")
 const Visual = preload("res://scripts/character_visual.gd")
 const CAPACITY := 15
+const Art = preload("res://scripts/market_art.gd")
+const CARGO_SCALE := 1.4 * 2.5
 const SPEED := 4.8
 signal inventory_changed(count: int)
 
@@ -26,6 +28,7 @@ func _ready() -> void:
 	add_child(look)
 	look.add_child(body)
 	body.dress("farmer")
+	Models.instance(look,Art.model("basket"),Vector3(0,.55,-.58))
 
 func _physics_process(dt: float) -> void:
 	var direction := Vector3(motion_input.x,0,motion_input.y).rotated(Vector3.UP,camera_yaw)
@@ -41,19 +44,22 @@ func _physics_process(dt: float) -> void:
 	for i in bundles.size():
 		var item := bundles[i]
 		var f := float(i+1)/CAPACITY
-		var rack := Vector3(0,.93+i*.145,-.33).rotated(Vector3.UP,look.rotation.y)
+		var layer := floori(i/3.0)
+		var slot := i%3
+		var spread := [.0,-.45,.45]
+		var rack := Vector3(spread[slot],1.03+layer*.48+(0.10 if slot==0 else 0.0),-.61-(.54 if slot==0 else 0.0)).rotated(Vector3.UP,look.rotation.y)
 		var home := position+rack+deflection*f*f
 		var age := minf(1.0,float(item.get_meta("flight"))+dt/.43)
 		item.set_meta("flight",age)
 		var start: Vector3 = item.get_meta("start")
 		item.global_position = start.lerp(home,age)+Vector3.UP*sin(age*PI)*.9
-		item.rotation = Vector3(deflection.z*f*.6,i*1.7,-deflection.x*f*.6)
+		item.rotation = Vector3(deflection.z*f*.6,look.rotation.y+i*.41,-deflection.x*f*.6)
 
 func collect(kind: int, from: Vector3) -> bool:
 	if bundles.size()>=CAPACITY:
 		return false
-	var item:=preload("res://scripts/produce.gd").place(get_parent(),kind)
-	item.scale = Vector3.ONE*1.4
+	var item:=Models.instance(get_parent(),Art.model("cargo%d"%kind))
+	item.scale = Vector3.ONE*CARGO_SCALE
 	item.global_position = from
 	item.set_meta("kind",kind)
 	item.set_meta("start",from)
@@ -81,6 +87,7 @@ func unload(k:int,destination:Vector3) -> bool:
 		bundles.remove_at(i)
 		var tween:=item.create_tween()
 		tween.tween_property(item,"global_position",destination+Vector3.UP*.48,.18)
+		tween.parallel().tween_property(item,"scale",Vector3.ONE,.18)
 		tween.tween_callback(item.queue_free)
 		inventory_changed.emit(bundles.size())
 		return true

@@ -54,7 +54,7 @@ func _ready() -> void:
 	full.outline_size=8
 	full.outline_modulate=Color("#425547")
 	full.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	full.position=Vector3(0,3.55,0)
+	full.position=Vector3(0,4.35,0)
 	full.visible=false
 	player.add_child(full)
 	player.inventory_changed.connect(func(count: int):
