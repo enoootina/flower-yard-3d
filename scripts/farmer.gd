@@ -52,7 +52,7 @@ func _physics_process(dt: float) -> void:
 func collect(kind: int, from: Vector3) -> bool:
 	if bundles.size()>=CAPACITY:
 		return false
-	var item := Library.place(get_parent(),Library.FLOWERS[kind])
+	var item:=preload("res://scripts/produce.gd").place(get_parent(),kind)
 	item.scale = Vector3.ONE*1.4
 	item.global_position = from
 	item.set_meta("kind",kind)
@@ -67,3 +67,21 @@ func collect(kind: int, from: Vector3) -> bool:
 	body.action(&"Cheer" if bundles.size()==CAPACITY else &"Interact")
 	inventory_changed.emit(bundles.size())
 	return true
+
+func count_kind(k:int) -> int:
+	var result:=0
+	for item in bundles:
+		if int(item.get_meta("kind"))==k: result+=1
+	return result
+
+func unload(k:int,destination:Vector3) -> bool:
+	for i in bundles.size():
+		var item:=bundles[i]
+		if int(item.get_meta("kind"))!=k:continue
+		bundles.remove_at(i)
+		var tween:=item.create_tween()
+		tween.tween_property(item,"global_position",destination+Vector3.UP*.48,.18)
+		tween.tween_callback(item.queue_free)
+		inventory_changed.emit(bundles.size())
+		return true
+	return false

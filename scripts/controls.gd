@@ -1,5 +1,15 @@
 extends Control
 ## Canvas-space pointer capture keeps the stick proportional at any Android density.
+var balance:=30
+var sleep_point=null
+var market
+var toggle:=Button.new()
+var panel:=PanelContainer.new()
+var gather:=Button.new()
+var porter:=Button.new()
+var stride_button:=Button.new()
+var priority:=OptionButton.new()
+var notice:=Label.new()
 var finger := -1
 var origin := Vector2.ZERO
 var offset := Vector2.ZERO
@@ -20,11 +30,15 @@ func update_insets() -> void:
 	queue_redraw()
 
 func stick_value() -> Vector2:
+	if panel.visible and market!=null:return Vector2.ZERO
 	if finger!=-1:
 		return offset/RADIUS
 	return Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 
 func _input(e: InputEvent) -> void:
+	if market!=null:
+		if panel.visible:return
+		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and toggle.get_global_rect().has_point(e.position):return
 	if e is InputEventScreenTouch:
 		if e.pressed and finger==-1:
 			finger=e.index
@@ -76,7 +90,7 @@ func _draw() -> void:
 	var center := panel.position+Vector2(70,50)
 	draw_circle(center,23,Color("#d49840"))
 	draw_circle(center-Vector2(2,3),18,Color("#ffcf66"))
-	label_at(center+Vector2(36,15),"30",43,Color("#38594d"))
+	label_at(center+Vector2(36,15),str(balance),43,Color("#38594d"))
 	center.x+=192
 	draw_colored_polygon(PackedVector2Array([center+Vector2(-24,-6),center+Vector2(-12,-19),center+Vector2(13,-19),center+Vector2(24,-6),center+Vector2(0,24)]),Color("#62b8c2"))
 	label_at(center+Vector2(36,15),"0",43,Color("#38594d"))
@@ -84,7 +98,78 @@ func _draw() -> void:
 	draw_arc(center-Vector2(0,10),11,PI,TAU,12,Color("#8b6949"),5)
 	draw_rect(Rect2(center-Vector2(21,8),Vector2(42,31)),Color("#c79b61"))
 	label_at(center+Vector2(33,15),"%d / 15"%carried,43,Color("#38594d"))
+	if sleep_point!=null:
+		var bounds:=get_viewport_rect().size
+		var direction:Vector2=(sleep_point-bounds*.5).normalized()
+		var t:=minf((bounds.x*.5-54)/maxf(.001,absf(direction.x)),(bounds.y*.5-175)/maxf(.001,absf(direction.y)))
+		var edge:=bounds*.5+direction*t
+		draw_circle(edge,36+3*sin(Time.get_ticks_msec()*.003),Color("#7462becf"))
+		label_at(edge+Vector2(-24,10),"Zzz",25,Color.WHITE)
 	if finger!=-1:
 		draw_circle(origin,RADIUS,Color("#3c695d48"))
 		draw_arc(origin,RADIUS,0,TAU,60,Color("#fff5da99"),4,true)
 		draw_circle(origin+offset,44,Color("#fff1d6bd"))
+
+func bind_market(value)->void:
+	market=value
+	add_child(toggle)
+	toggle.text="Бригада"
+	var chip:=StyleBoxFlat.new()
+	chip.bg_color=Color("#fff5db")
+	chip.set_corner_radius_all(27)
+	chip.shadow_color=Color("#364e4540")
+	chip.shadow_size=4
+	for state in ["normal","hover","pressed"]:toggle.add_theme_stylebox_override(state,chip)
+	for state in ["font_color","font_hover_color","font_pressed_color"]:toggle.add_theme_color_override(state,Color("#395e51"))
+	toggle.add_theme_font_size_override("font_size",32)
+	toggle.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	toggle.offset_left=28+inset.x
+	toggle.offset_right=250+inset.x
+	toggle.offset_top=-124-inset.y
+	toggle.offset_bottom=-40-inset.y
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.offset_left=-325
+	panel.offset_right=325
+	panel.offset_top=-330
+	panel.offset_bottom=330
+	var bg:=StyleBoxFlat.new()
+	bg.bg_color=Color("#294b43f5")
+	bg.set_corner_radius_all(26)
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:bg.set_content_margin(side,28)
+	panel.add_theme_stylebox_override("panel",bg)
+	var rows:=VBoxContainer.new()
+	rows.add_theme_constant_override("separation",16)
+	panel.add_child(rows)
+	rows.add_child(notice)
+	notice.add_theme_font_size_override("font_size",34)
+	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	for btn in [gather,porter,stride_button,priority]:
+		rows.add_child(btn)
+		btn.custom_minimum_size=Vector2(490,76)
+		btn.add_theme_font_size_override("font_size",29)
+	for txt in ["Баланс","Фокус: Фура","Фокус: Мастерские"]:priority.add_item(txt)
+	priority.select(market.mode)
+	priority.item_selected.connect(market.set_mode)
+	var close:=Button.new()
+	rows.add_child(close)
+	close.text="Вернуться в сад"
+	close.custom_minimum_size.y=74
+	close.add_theme_font_size_override("font_size",29)
+	toggle.pressed.connect(func():release();panel.show();update_menu())
+	close.pressed.connect(func():panel.hide();release())
+	gather.pressed.connect(func():market.buy_staff(0);update_menu())
+	porter.pressed.connect(func():market.buy_staff(1);update_menu())
+	stride_button.pressed.connect(func():market.buy_stride();update_menu())
+	panel.hide()
+func update_menu()->void:
+	if market==null or not panel.visible:return
+	notice.text="Бригада   •   %d монет"%market.money
+	for k in 2:
+		var btn:Button=[gather,porter][k]
+		var cost:int=market.hire_cost(k)
+		btn.text=["Нанять сборщика","Нанять грузчика"][k]+("   %d ●"%cost if cost>=0 else "   MAX")
+		btn.disabled=cost<0 or cost>market.money
+	var level:int=market.stride
+	stride_button.text="Скорость бригады   %d/5"%level+("   %d ●"%market.STRIDE_COST[level] if level<5 else "")
+	stride_button.disabled=level>=5 or market.money<market.STRIDE_COST[level]

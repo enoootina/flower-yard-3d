@@ -135,5 +135,6 @@ func fence_line() -> void:
 		for i in 8:
 			var p: float=(i-3.5)*2.1
 			Library.place(self,"gate" if i==4 else "fence",Vector3(side*8.46,0,p))
+			if side==1 and i in [3,4]:continue
 			var rail:=Library.place(self,"fence",Vector3(p,0,side*8.35))
 			rail.rotation.y=PI/2

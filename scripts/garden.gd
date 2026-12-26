@@ -4,7 +4,11 @@ const Farmer = preload("res://scripts/farmer.gd")
 const Bush = preload("res://scripts/bush.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Library = preload("res://scripts/model_library.gd")
-const Resident = preload("res://scripts/yard_resident.gd")
+const Market = preload("res://scripts/market.gd")
+var market:=Market.new()
+var footprints:Array[Rect2]=[]
+var persist_trade:=true
+var trade_save_path:=Market.SAVE
 const Countryside = preload("res://scripts/countryside.gd")
 const YAW := 28.0
 const PITCH := 48.0
@@ -20,7 +24,13 @@ func _ready() -> void:
 	Models.instance(self,Models.new().terrain())
 	for axis in [-1,1]:
 		boundary(Vector3(axis*8.01,.75,0),Vector3(.32,1.5,16.3))
-		boundary(Vector3(0,.75,axis*7.85),Vector3(16.3,1.5,.32))
+		if axis<0:
+			boundary(Vector3(0,.75,-7.85),Vector3(16.3,1.5,.32))
+		else:
+			for side in [-1,1]:boundary(Vector3(side*4.65,.75,7.85),Vector3(7.10,1.5,.32))
+			# The farmer stays in the courtyard; customers use the central gate.
+			boundary(Vector3(0,.75,7.85),Vector3(2.2,1.5,.32))
+			footprints.pop_back()
 	for k in 3:
 		var buds := Models.new().bush_crown(k,true)
 		var flowers := Models.new().bush_crown(k,false)
@@ -60,6 +70,9 @@ func _ready() -> void:
 	add_child(hud)
 	hud.add_child(controls)
 	controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(market)
+	market.save_path=trade_save_path
+	market.start(self,persist_trade)
 
 func make_light() -> void:
 	var sky_material:=ProceduralSkyMaterial.new()
@@ -110,6 +123,7 @@ func make_light() -> void:
 	add_child(fill)
 
 func boundary(at: Vector3, dimensions: Vector3) -> void:
+	footprints.append(Rect2(Vector2(at.x-dimensions.x*.5,at.z-dimensions.z*.5),Vector2(dimensions.x,dimensions.z)))
 	var wall:=StaticBody3D.new()
 	var collision:=CollisionShape3D.new()
 	var box:=BoxShape3D.new()
@@ -129,6 +143,7 @@ func _physics_process(dt: float) -> void:
 	player.motion_input=controls.stick_value()
 	for patch in bushes:
 		patch.advance(dt,player)
+	market.tick(dt)
 
 func _process(dt: float) -> void:
 	focus=focus.lerp(player.position+Vector3(.05,.45,-1.15),1-exp(-5*dt))
@@ -136,47 +151,14 @@ func _process(dt: float) -> void:
 
 func build_yard() -> void:
 	var scenery := {
-		"warehouse":Vector3(-5.65,0,-6.12), "apiary_hive":Vector3(5.9,0,-5.95),
-		"stall_base":Vector3(3.2,0,4.85), "well":Vector3(6.7,0,.1),
-		"fountain":Vector3(-1.6,0,5.75), "delivery_truck":Vector3(-6.0,0,4.9)}
+		"warehouse":Vector3(-5.65,0,-6.12), "apiary_hive":Vector3(6.7,0,-6.0),
+		"well":Vector3(6.7,0,.1),"fountain":Vector3(-2.87,0,-6.62),
+		"delivery_truck":Vector3(-8.99,0,.48)}
 	for key in scenery:
-		var at: Vector3=scenery[key]
+		var at:Vector3=scenery[key]
 		Library.place(self,key,at)
-		var size: Vector3=Library.SIZE[key]
+		var size:Vector3=Library.SIZE[key]
 		boundary(at+Vector3.UP*.6,Vector3(size.x*.89,1.2,size.z*.88))
-	Library.place(self,"barrow",Vector3(-3.52,0,-6.50)).rotation.y=-.67
-	Library.place(self,"bushel",Vector3(4.95,0,4.76)).rotation.y=.22
-	Library.place(self,"bushel",Vector3(5.43,0,4.94)).rotation.y=-.15
+	Library.place(self,"barrow",Vector3(-3.85,0,-6.78)).rotation.y=-.67
 	Library.place(self,"garden_barrel",Vector3(-7.12,0,-5.27))
 	Library.place(self,"garden_barrel",Vector3(-7.23,0,-5.96)).scale=Vector3.ONE*.86
-	yard_signals(scenery.stall_base)
-	resident("gatherer",[Vector3(-3.9,0,-4.75),Vector3(-.2,0,-4.75)],1.2)
-	resident("porter",[Vector3(-6.8,0,-.55),Vector3(-6.8,0,2.95)],2.8)
-	resident("seller",[Vector3(2.72,0,3.55),Vector3(3.78,0,3.55)],2.0)
-	resident("customer",[Vector3(.32,0,6.35),Vector3(3.2,0,6.35)],.7)
-
-func resident(role: String, stops: PackedVector3Array, delay: float) -> void:
-	var npc:=Resident.new()
-	add_child(npc)
-	npc.setup(role,stops,delay)
-
-func yard_signals(stall: Vector3) -> void:
-	var bubble:=Sprite3D.new()
-	bubble.texture=preload("res://art/peony_order.svg")
-	bubble.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	bubble.pixel_size=.0076
-	bubble.shaded=false
-	bubble.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bubble.position=stall+Vector3(0,2.22,0)
-	add_child(bubble)
-	var bob:=bubble.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-	bob.tween_property(bubble,"position:y",bubble.position.y+.09,1.25)
-	bob.tween_property(bubble,"position:y",bubble.position.y,1.25)
-	var glow:=ShaderMaterial.new()
-	glow.shader=preload("res://shaders/build_plot.gdshader")
-	for at in [Vector3(1.15,.016,-.20),Vector3(6.10,.016,5.32)]:
-		var tile:=PlaneMesh.new()
-		tile.size=Vector2(1.7,1.38)
-		tile.material=glow
-		var plot:=Models.instance(self,tile,at)
-		plot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

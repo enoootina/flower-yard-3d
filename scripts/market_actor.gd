@@ -1,0 +1,83 @@
+extends Node3D
+const Visual=preload("res://scripts/character_visual.gd")
+var role: String
+var skin:=Visual.new()
+var nav:=NavigationAgent3D.new()
+var badge:=Label3D.new()
+var bubble:=MeshInstance3D.new()
+var paper:=StandardMaterial3D.new()
+var target:=Vector3.INF
+var bag:Array=[]
+var actions:=0
+var rest:=""
+var cooldown:=0.0
+var job:Dictionary={}
+var shop_id:=-1
+var lane:=0
+var order:=1
+var leaving:=false
+var past_aisle:=false
+var turn:=0
+var pack:=Node3D.new()
+var pack_key:=""
+func setup(job_role:String,at:Vector3) -> void:
+	role=job_role
+	position=at
+	add_child(skin)
+	skin.dress(role)
+	add_child(nav)
+	nav.path_desired_distance=.17
+	nav.target_desired_distance=.15
+	nav.path_postprocessing=NavigationPathQueryParameters3D.PATH_POSTPROCESSING_CORRIDORFUNNEL
+	add_child(badge)
+	badge.position.y=2.08
+	badge.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	badge.pixel_size=.007
+	badge.outline_size=9
+	badge.outline_modulate=Color("#554451")
+	badge.visible=false
+	var card:=QuadMesh.new()
+	card.size=Vector2(1.58,.60)
+	paper.albedo_texture=preload("res://art/trade_bubble.svg")
+	paper.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
+	paper.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	paper.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	paper.render_priority=1
+	card.material=paper
+	bubble.mesh=card
+	bubble.position.y=2.04
+	bubble.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	badge.render_priority=2
+	badge.font_size=35
+	badge.pixel_size=.005
+	add_child(bubble)
+	bubble.hide()
+	skin.add_child(pack)
+	pack.position=Vector3(0,.78,-.31)
+
+func walk(goal:Vector3,dt:float,speed:float) -> bool:
+	if position.distance_to(goal)<.23:
+		skin.locomotion(0)
+		return true
+	if NavigationServer3D.map_get_iteration_id(nav.get_navigation_map())==0: return false
+	if not target.is_finite() or target.distance_squared_to(goal)>.015:
+		target=goal
+		nav.target_position=goal
+	var next:=nav.get_next_path_position()
+	var step:=next-position
+	if step.length()>.012:
+		position=position.move_toward(next,dt*speed)
+		rotation.y=lerp_angle(rotation.y,atan2(step.x,step.z),1-exp(-11*dt))
+		skin.locomotion(speed/3.)
+	else: skin.locomotion(0)
+	return position.distance_to(goal)<.23
+
+func tag(value:String,tint:Color) -> void:
+	if value==badge.text and badge.visible==not value.is_empty():return
+	badge.text=value
+	bubble.visible=not value.is_empty()
+	paper.albedo_color=Color("#b099fc") if value=="Zzz!" else Color.WHITE
+	badge.modulate=tint.darkened(.44) if role=="customer" else Color.WHITE
+	badge.outline_size=2 if role=="customer" else 7
+	badge.outline_modulate=Color("#fff7dd") if role=="customer" else Color("#675198")
+	badge.visible=not value.is_empty()

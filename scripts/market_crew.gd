@@ -1,0 +1,211 @@
+extends RefCounted
+var market
+func job(verb:String,kind:int,at:Vector3,index:=-1)->Dictionary:
+	return {"verb":verb,"k":kind,"at":at,"index":index}
+func pending(w,verb:String,k:int)->int:
+	var count:=0
+	for other in market.workers:
+		if other!=w and other.job.get("verb","")==verb and other.job.get("k",-1)==k:count+=1
+	return count
+func room(k:int)->int:return market.LIMIT[market.storage_tier]-market.goods[k]
+func shelf(k:int)->int:return 10-market.shops[k].stock if market.shops[k].open else 0
+func booked(w,k:int)->int:
+	var count:=pending(w,"pick",k)
+	for other in market.workers:
+		if other.role=="gatherer":count+=other.bag.count(k)
+	return count
+func gather(w)->Dictionary:
+	var all_full:=true
+	for k in 3:
+		if room(k)>0:all_full=false
+	var best:Dictionary={}
+	var low:=INF
+	var closest:=INF
+	if w.bag.size()<8:
+		for i in market.game.bushes.size():
+			var bush=market.game.bushes[i]
+			var k:int=bush.kind
+			if bush.infested or bush.age<bush.REGROW:continue
+			var occupied:=false
+			for other in market.workers:
+				if other!=w and other.job.get("verb","")=="pick" and other.job.index==i:
+					occupied=true
+					break
+			if occupied:continue
+			var demand:=booked(w,k)
+			if (shelf(k) if all_full else room(k))<=demand:continue
+			var load_count:int=(market.shops[k].stock if all_full else market.goods[k])+demand
+			var distance:float=w.position.distance_squared_to(bush.position)
+			if load_count<low or (load_count==low and distance<closest):
+				best=job("pick",k,bush.position,i)
+				low=load_count
+				closest=distance
+	if not best.is_empty():return best
+	for k in w.bag:
+		if room(k)>0:return job("store",k,market.DOCK)
+	for k in w.bag:
+		if shelf(k)>0:return job("sell",k,market.desk(k))
+	return {}
+func freight(k:int)->bool:
+	return market.freight_open() and market.truck_pause<=0 and market.loaded[k]<market.freight_goal[k]
+func mill(k:int)->bool:
+	return (market.jam and market.jam_input<3) if k==2 else (k<2 and market.florist and market.inputs[k]<2)
+func machine_at(k:int)->Vector3:return market.KITCHEN if k in [2,4] else market.MILL
+func ready(k:int)->int:return market.jam_output if k==4 else market.output
+func committed(w,task:String,k:int)->int:
+	var units:=0
+	for other in market.workers:
+		if other==w or other.role!="porter":continue
+		if other.job.get("verb","")=="take" and other.job.get("dest","")==task and other.job.k==k:
+			units+=other.job.units
+		elif other.job.get("verb","")==task or other.job.is_empty():
+			units+=other.bag.count(k)
+	return units
+
+func outbound_stock(w,k:int)->int:
+	var available:int=market.goods[k]
+	for other in market.workers:
+		if other!=w and other.job.get("verb","")=="take" and other.job.k==k:
+			available-=other.job.units
+	return maxi(0,available)
+func porter(w)->Dictionary:
+	var tasks:=["truck","mill","sell"] if market.mode==1 else ["mill","sell","truck"]
+	if market.mode==0:
+		tasks=["sell","mill","truck"]
+		for i in w.turn%3:tasks.push_back(tasks.pop_front())
+	if not w.bag.is_empty():
+		for task in tasks:
+			for k in w.bag:
+				if task=="truck" and freight(k):return job(task,k,market.FREIGHT)
+				if task=="mill" and mill(k):return job(task,k,machine_at(k))
+				if task=="sell" and shelf(k)>0:return job(task,k,market.desk(k))
+		for k in w.bag:
+			if room(k)>0:return job("store",k,market.DOCK)
+		return {}
+	for task in tasks:
+		if task=="sell":
+			for k in [3,4]:
+				if ready(k)>pending(w,"output",k) and shelf(k)>0:return job("output",k,machine_at(k))
+		for k in market.TYPES.size():
+			var available:=outbound_stock(w,k)
+			if available<=0:continue
+			var needed:int=0
+			if task=="truck" and freight(k):needed=market.freight_goal[k]-market.loaded[k]
+			if task=="mill" and mill(k):needed=(3-market.jam_input) if k==2 else (2-market.inputs[k])
+			if task=="sell":needed=shelf(k)
+			needed-=committed(w,task,k)
+			if needed>0:
+				var take:=job("take",k,market.DOCK)
+				take.units=mini(8,mini(needed,available))
+				take.dest=task
+				return take
+	for k in [3,4]:
+		if ready(k)>pending(w,"output",k) and room(k)>0:return job("output",k,machine_at(k))
+	return {}
+func rest_tick(w,dt:float)->bool:
+	if w.rest=="":return false
+	w.job={}
+	if market.coffee:
+		w.rest="coffee"
+		w.tag("Кофе",Color("#ffe3a2"))
+		if w.walk(market.CAFE,dt,2.1*(1+.15*market.stride)):
+			w.cooldown+=dt
+			if w.cooldown>.85:wake(w)
+	else:
+		w.skin.locomotion(0)
+		w.badge.scale=Vector3.ONE*(1.+.08*sin(Time.get_ticks_msec()*.004))
+		w.bubble.scale=w.badge.scale
+		w.tag("Zzz!",Color("#bdacff"))
+		if w.position.distance_to(market.game.player.position)<1.02:wake(w)
+	return true
+func wake(w)->void:
+	w.rest=""
+	w.actions=0
+	w.cooldown=0
+	w.badge.scale=Vector3.ONE
+	w.bubble.scale=Vector3.ONE
+	w.tag("",Color.WHITE)
+	market.dirty=true
+func record(w)->void:
+	w.actions+=1
+	w.skin.action(&"Interact")
+	if w.actions>=55+market.stride*15:
+		w.rest="coffee" if market.coffee else "sleep"
+		w.cooldown=0
+		w.job={}
+	market.dirty=true
+func tick(w,dt:float)->void:
+	if rest_tick(w,dt):return
+	var speed:float=2.2*(1.+.15*market.stride)
+	if w.role=="seller":
+		w.walk(market.desk(w.shop_id),dt,speed)
+		return
+	if w.cooldown>0:
+		w.cooldown-=dt
+		return
+	if w.job.is_empty():
+		w.job=gather(w) if w.role=="gatherer" else porter(w)
+		if w.job.is_empty():
+			w.skin.locomotion(0)
+			w.cooldown=.35
+			return
+	var task:Dictionary=w.job
+	if not w.walk(task.at,dt,speed):return
+	var k:int=task.k
+	var moved:=false
+	match task.verb:
+		"pick":
+			var bush=market.game.bushes[task.index]
+			if not bush.infested and bush.age>=bush.REGROW and w.bag.size()<8:
+				bush.cut()
+				w.bag.append(k)
+				moved=true
+		"store","sell","mill","truck":
+			if w.bag.has(k):
+				match task.verb:
+					"store":
+						if room(k)>0:
+							market.goods[k]+=1
+							moved=true
+					"sell":
+						if shelf(k)>0:
+							market.shops[k].stock+=1
+							market.update_stock(k)
+							moved=true
+					"mill":
+						if mill(k):
+							if k==2:market.jam_input+=1
+							else:market.inputs[k]+=1
+							moved=true
+					"truck":
+						if freight(k):
+							market.loaded[k]+=1
+							moved=true
+				if moved:
+					w.bag.erase(k)
+					w.turn+=1
+		"take":
+			if market.goods[k]>0:
+				var units:=mini(task.units,mini(market.goods[k],8-w.bag.size()))
+				market.goods[k]-=units
+				for i in units:w.bag.append(k)
+				moved=true
+		"output":
+			if ready(k)>0:
+				var units:=mini(ready(k),8-w.bag.size())
+				if k==4:market.jam_output-=units
+				else:market.output-=units
+				for i in units:w.bag.append(k)
+				moved=true
+	w.job={}
+	w.cooldown=.20
+	if moved:
+		record(w)
+		show_pack(w)
+		market.refresh_status()
+func show_pack(w)->void:
+	for child in w.pack.get_children():child.free()
+	for i in w.bag.size():
+		var item=market.product(w.pack,w.bag[i])
+		item.scale=Vector3.ONE*.62
+		item.position.y=.12*i

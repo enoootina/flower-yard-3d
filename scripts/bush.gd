@@ -6,6 +6,37 @@ const Library = preload("res://scripts/model_library.gd")
 const REGROW := 9.0
 var kind := 0
 var age := REGROW
+var watered:=false
+var infested:=false
+var clearing:=0.0
+var bugs:Node3D
+signal cleared
+func water() -> void:
+	watered=true
+func cut() -> void:
+	age=0
+	watered=false
+	flowers.visible=false
+	buds.visible=false
+func infest() -> void:
+	if infested:return
+	infested=true
+	bugs=Node3D.new()
+	add_child(bugs)
+	var b:=Models.new()
+	for i in 3:
+		var a:=TAU*i/3
+		var pt:=Vector3(cos(a)*.41,.63,sin(a)*.38)
+		b.shape("round",pt,Vector3(.16,.12,.19),Color("#422537"))
+		b.shape("round",pt+Vector3(.02,.04,.055),Vector3(.11,.08,.09),Color("#a54835"))
+	Models.instance(bugs,b.finish())
+	var sign:=Label3D.new()
+	sign.text="!"
+	sign.modulate=Color("#ff6354")
+	sign.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	sign.position.y=1.1
+	sign.pixel_size=.012
+	bugs.add_child(sign)
 var buds: MeshInstance3D
 var flowers: Node3D
 
@@ -34,9 +65,21 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	buds.visible = false
 
 func advance(dt: float, visitor: Farmer) -> void:
-	age = minf(REGROW,age+dt)
+	if infested:
+		bugs.rotation.y+=dt*1.7
+		clearing=clearing+dt if position.distance_to(visitor.position)<1.12 else 0.0
+		if clearing>=.5:
+			infested=false
+			clearing=0
+			bugs.queue_free()
+			age=REGROW
+			flowers.visible=true
+			buds.visible=false
+			cleared.emit()
+		return
+	age = minf(REGROW,age+dt*(1.5 if watered else 1.0))
 	if age>=REGROW and global_position.distance_squared_to(visitor.global_position)<1.50 and visitor.collect(kind,global_position+Vector3.UP*.8):
-		age=0.0
+		cut()
 	buds.visible = age>=3.45 and age<REGROW
 	flowers.visible = age>=REGROW
 	if buds.visible:

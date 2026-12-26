@@ -48,6 +48,7 @@ jobs:
           mkdir -p build
           godot --headless --editor --import
           godot --headless --script res://tests/stage_one.gd
+          godot --headless --script res://tests/trade.gd
           godot --headless --export-debug Android build/flower-yard-3d-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/flower-yard-3d-debug.apk
       - uses: actions/upload-artifact@v4

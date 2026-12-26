@@ -10,14 +10,15 @@ func _initialize() -> void:
 
 func test() -> void:
 	var game = load("res://scenes/garden.tscn").instantiate()
+	game.persist_trade=false
 	root.add_child(game)
 	await process_frame
 	var visuals = game.find_children("*","AnimationPlayer",true,false)
-	check(visuals.size()==5,"Five animated KayKit residents")
+	check(not visuals.is_empty(),"Animated KayKit farmer")
 	for animation_player in visuals:
 		for clip in ["Idle","Running_A","Interact","Cheer"]:
 			check(animation_player.has_animation(clip),"Animation "+clip)
-	check(game.find_children("*","BoneAttachment3D",true,false).filter(func(n): return n.bone_name=="head" and n.get_child_count()>0 and n.get_child(0) is MeshInstance3D).size()>=2,"Straw hats on head bones")
+	check(game.find_children("*","BoneAttachment3D",true,false).filter(func(n): return n.bone_name=="head" and n.get_child_count()>0 and n.get_child(0) is MeshInstance3D).size()>=1,"Straw hat on head bone")
 	var library=load("res://scripts/model_library.gd")
 	for key in ["fountain","stall_base","warehouse","fence","gate","bush_base","canopy_oak","canopy_birch","tree_oak","tree_fir"]:
 		check(library.imported(key)!=null,"Bundled scenery: "+key)

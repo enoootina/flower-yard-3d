@@ -1,0 +1,138 @@
+extends SceneTree
+var failed:=false
+func check(ok:bool,what:String)->void:
+	if not ok:
+		failed=true
+		push_error(what)
+func _initialize()->void:call_deferred("run")
+func run()->void:
+	var g=load("res://scenes/garden.tscn").instantiate()
+	g.persist_trade=false
+	root.add_child(g)
+	g.set_physics_process(false)
+	var m=g.market
+	for _t in 4:await physics_frame
+	var pad=m.pads.open1
+	g.player.position=pad.position
+	g.player.motion_input=Vector2.RIGHT
+	pad.tick(1,g.player,m)
+	check(m.money==30,"No charge on pass-through")
+	g.player.motion_input=Vector2.ZERO
+	pad.tick(.40,g.player,m)
+	check(m.money==30,"Grace interval")
+	pad.tick(.06,g.player,m)
+	check(m.money<30 and pad.remaining>0,"Gradual payment")
+	pad.tick(.50,g.player,m)
+	check(m.money==5 and m.shops[1].open,"Open violets exactly once")
+	g.player.position=m.DOCK
+	g.player.collect(0,g.player.position)
+	m.transfer()
+	check(m.goods[0]==1 and g.player.bundles.is_empty(),"Unload at central barn")
+	g.player.position=m.desk(0)
+	m.transfer()
+	check(m.goods[0]==0 and m.shops[0].stock==1,"Staffed stall pulls from warehouse")
+	m.shops[0].stock=8
+	var c=m.Actor.new()
+	m.add_child(c)
+	c.setup("customer",m.ENTRY)
+	c.shop_id=0
+	c.order=2
+	m.visitors.append(c)
+	m.shops[0].lanes[0].append(c)
+	m.spawn_clock=1000
+	for i in 550:
+		m.clients(.033)
+		if i%6==0:await physics_frame
+		if m.visitors.is_empty():break
+	check(m.visitors.is_empty() and m.shops[0].stock==6,"Customer navigates, purchases and exits")
+	check(m.piles.has(m.till(0)),"Money behind stall")
+	m.pickup()
+	check(m.money==15 and m.piles.is_empty(),"Collect exact proceeds")
+	var w=m.hire("gatherer")
+	m.goods=[7,0,4,0,0]
+	var selected=m.crew.gather(w)
+	check(selected.get("k")==1,"Deficit-first gathering")
+	for i in 540:
+		m.crew.tick(w,.033)
+		if i%6==0:await physics_frame
+		if m.goods[1]>0:break
+	check(m.goods[1]>0,"Gatherer completes a real delivery")
+	m.goods=[10,10,10,0,0]
+	w.bag=[0,0,0,0,0,0,0,0]
+	check(m.crew.gather(w).get("verb")=="sell","Full barn sends gatherer to display")
+	w.actions=54
+	m.crew.record(w)
+	check(w.rest=="sleep","Action 55 triggers sleep")
+	g.player.position=w.position
+	m.crew.rest_tick(w,.016)
+	check(w.rest=="" and w.actions==0,"Manual wake")
+	var b=g.bushes[0]
+	b.cut()
+	b.water()
+	g.player.position=Vector3.ZERO
+	b.advance(2,g.player)
+	check(is_equal_approx(b.age,3),"Water speeds regrowth")
+	b.infest()
+	g.player.position=b.position
+	var before:int=m.money
+	b.advance(.49,g.player)
+	check(b.infested,"Pest requires sustained proximity")
+	b.advance(.02,g.player)
+	check(not b.infested and m.money==before+10,"Pest cleared and paid once")
+	m.florist=true
+	m.shops[2].open=true
+	var p=m.hire("porter")
+	p.bag=[0]
+	m.set_mode(1)
+	check(m.crew.porter(p).get("verb")=="truck","Freight priority")
+	m.set_mode(2)
+	check(m.crew.porter(p).get("verb")=="mill","Workshop priority")
+	m.inputs=[2,2]
+	m.industry(2.1)
+	check(m.output==1 and m.inputs==[0,0],"Florist recipe")
+	m.jam=true
+	m.jam_input=3
+	m.industry(2.51)
+	check(m.jam_output==1 and m.jam_input==0,"Jam recipe")
+	m.bought(m.pads.seller0)
+	m.bought(m.pads.lane0)
+	m.bought(m.pads.lane0)
+	check(m.shops[0].width==3 and m.available_seller(0)!=null,"Three lanes and a working vendor")
+	g.player.position=Vector3.ZERO
+	m.goods[0]=4
+	m.shops[0].stock=0
+	m.transfer()
+	check(m.shops[0].stock==1 and m.goods[0]==3,"Vendor works without farmer")
+	m.bought(m.pads.store)
+	check(m.LIMIT[m.storage_tier]==20 and m.room_art.get_child_count()>0,"Barn expansion")
+	m.stride=2
+	w.actions=54
+	m.crew.record(w)
+	check(w.rest=="","Stride raises fatigue threshold")
+	w.actions=84
+	m.crew.record(w)
+	m.coffee=true
+	w.position=m.CAFE
+	m.crew.rest_tick(w,1.)
+	check(w.rest=="" and w.actions==0,"Coffee restores endurance")
+	m.save_path="user://trade-test-%d.cfg"%Time.get_ticks_usec()
+	m.saving=true
+	m.drop_cash(m.till(1),15)
+	m.pads.seller1.remaining=41
+	p.bag=[3,3]
+	m.save_game()
+	root.remove_child(g)
+	var restored=load("res://scenes/garden.tscn").instantiate()
+	restored.trade_save_path=m.save_path
+	root.add_child(restored)
+	restored.set_physics_process(false)
+	var r=restored.market
+	check(r.money==m.money and r.goods==m.goods and r.mode==2 and r.storage_tier==1,"Economic state survives restart")
+	check(r.pads.seller1.remaining==41 and r.piles.size()==m.piles.size(),"Partial payment and uncollected proceeds survive restart")
+	check(r.workers.any(func(worker):return worker.role=="porter" and worker.bag==[3,3]),"Carried cargo survives restart")
+	r.saving=false
+	m.saving=false
+	DirAccess.remove_absolute(m.save_path)
+	g.free()
+	print("PASS: live market, paths, logistics, rest and garden" if not failed else "FAILED")
+	quit(1 if failed else 0)
