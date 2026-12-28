@@ -4,7 +4,8 @@ const Models=preload("res://scripts/procedural_meshes.gd")
 const Props=preload("res://scripts/world_props.gd")
 const Art=preload("res://scripts/market_art.gd")
 const Badge=preload("res://scripts/market_badge.gd")
-const LANE_CAPACITY:=4
+const LANE_CAPACITY:=6
+const LINE_GAP:=.99
 const RUN_COST:=[50,110,220,400,700]
 const Actor=preload("res://scripts/market_actor.gd")
 const Pad=preload("res://scripts/purchase_pad.gd")
@@ -123,6 +124,7 @@ func start(owner_game,enable_save:bool) -> void:
 	jam_sign=sign_at(KITCHEN+Vector3(0,1.52,-.65),"",.005)
 	workshop_sign=sign_at(MILL+Vector3(0,1.7,-.68),"",.0054)
 	truck_sign=sign_at(FREIGHT+Vector3(-.50,1.65,0),"",.0051)
+	Models.instance(self,Props.new().plaza_walk())
 	add_child(room_art)
 	var nav:=routes
 	add_child(nav)
@@ -169,7 +171,10 @@ func start(owner_game,enable_save:bool) -> void:
 	region_menu=preload("res://scripts/campaign_menu.gd").new()
 	hud.add_child(region_menu)
 	region_menu.setup(self)
-	if saving and saved.has_section_key("farm","guests"):restore_guests(saved.get_value("farm","guests"))
+	if saving:
+		if saved.has_section_key("farm","guests"):restore_guests(saved.get_value("farm","guests"))
+		else:
+			for i in 3:client_spawn(true)
 	refresh_status()
 	initialized=true
 
@@ -296,7 +301,7 @@ func open_booth(k:int)->void:
 	var offset:Vector3=game.player.position-at
 	if absf(offset.x)<1.40 and absf(offset.z)<1.0:
 		game.player.position=desk(k)
-	var model:=Library.place(self,"stall_base",at)
+	var model:=Models.instance(self,Props.new().market_kiosk(booth_tints[k]),at)
 	model.scale=Vector3(.72+.08*(shops[k].width-1),.85,.78)
 	shop_views[k]=model
 	var lamp:=Models.new()
@@ -314,7 +319,7 @@ func open_booth(k:int)->void:
 	label.modulate=booth_tints[k]
 	var display:=Node3D.new()
 	add_child(display)
-	display.position=at+Vector3(-.55,.65,.56)
+	display.position=at+Vector3(-.55,.78,.47)
 	stocks[k]=display
 	update_stock(k)
 func update_stock(k:int)->void:
@@ -348,7 +353,7 @@ func refresh_facilities()->void:
 				flags.triangle(p,p+Vector3(.5,-.13,.08),p+Vector3(0,-.18,.01),booth_tints[i%4])
 			Models.instance(room_art,flags.finish())
 	if florist and not worktable:
-		worktable=Library.place(self,"stall_base",MILL+Vector3(0,0,-1.10))
+		worktable=Models.instance(self,Props.new().market_kiosk(Color("#e89a9d")),MILL+Vector3(0,0,-1.10))
 		worktable.scale=Vector3(.65,.65,.65)
 		game.boundary(worktable.position+Vector3.UP*.4,Vector3(1.65,.8,1.08))
 	if jam and not stove:
@@ -519,7 +524,7 @@ func transfer()->void:
 				dirty=true
 				break
 	refresh_status()
-func client_spawn()->bool:
+func client_spawn(at_opening:=false)->bool:
 	var best:=LANE_CAPACITY+1
 	var choices:Array=[]
 	for k in shops.size():
@@ -531,7 +536,7 @@ func client_spawn()->bool:
 				best=length
 				choices.clear()
 			choices.append(Vector2i(k,n))
-	if choices.is_empty() or visitors.any(func(v):return v.position.distance_to(ENTRY)<1.3):return false
+	if choices.is_empty() or not at_opening and visitors.any(func(v):return v.position.distance_to(ENTRY)<1.3):return false
 	var chosen:Vector2i=choices.pick_random()
 	var c:=Actor.new()
 	add_child(c)
@@ -543,20 +548,27 @@ func client_spawn()->bool:
 	c.patience=25. if c.vip or campaign.level==4 else (18. if campaign.level>=5 else 0.)
 	visitors.append(c)
 	shops[c.shop_id].lanes[c.lane].append(c)
+	if at_opening:
+		c.entry_step=2
+		c.position=queue_spot(c,best)
+		c.rotation.y=PI
 	return true
 func queue_spot(c,index:int)->Vector3:
 	var x:float=(float(c.lane)-.5*(shops[c.shop_id].width-1))*.84
-	return stall(c.shop_id)+Vector3(x,0,1.65+1.30*index)
+	return stall(c.shop_id)+Vector3(x,0,1.65+LINE_GAP*index)
 func clients(dt:float)->void:
 	spawn_clock-=dt
 	if spawn_clock<=0:
-		spawn_clock=2.7/campaign.traffic() if client_spawn() else .30
+		var lanes:=0
+		for shop in shops:
+			if shop.open:lanes+=int(shop.width)
+		spawn_clock=maxf(.45,1.20/sqrt(float(maxi(lanes,1)))/campaign.traffic()) if client_spawn() else .24
 	for c in visitors.duplicate():
 		var k:int=c.shop_id
 		var queue:Array=shops[k].lanes[c.lane]
 		if c.leaving:
 			var side_x:float=stall(k).x+1.46
-			var path:=[Vector3(c.position.x,0,stall(k).z+.98),Vector3(side_x,0,stall(k).z+.98),Vector3(side_x,0,11.00),Vector3(.72,0,11.00),Vector3(.72,0,14.4)]
+			var path:=[Vector3(c.position.x,0,stall(k).z+.98),Vector3(side_x,0,stall(k).z+.98),Vector3(side_x,0,11.53),Vector3(.72,0,11.53),Vector3(.72,0,14.4)]
 			if c.cooldown>0:c.cooldown-=dt
 			elif c.walk(path[c.exit_step],dt,2.8):
 				if c.exit_step==0:queue.erase(c)
@@ -568,7 +580,7 @@ func clients(dt:float)->void:
 		var index:=queue.find(c)
 		var slot:=queue_spot(c,index)
 		if c.entry_step<2:
-			var goal:=Vector3(-.72,0,11.50) if c.entry_step==0 else Vector3(slot.x,0,11.50)
+			var goal:=Vector3(-.72,0,11.91) if c.entry_step==0 else Vector3(slot.x,0,11.91)
 			if c.walk(goal,dt,2.6):
 				c.position=goal
 				c.entry_step+=1
@@ -576,7 +588,7 @@ func clients(dt:float)->void:
 		if index>0:
 			var prev=queue[index-1]
 			if prev.entry_step<2:continue
-			slot.z=maxf(slot.z,prev.position.z+1.30)
+			slot.z=maxf(slot.z,prev.position.z+LINE_GAP)
 		var arrived:bool=c.walk(slot,dt,2.2)
 		if arrived:c.position=slot
 		if arrived and index==0:
@@ -793,7 +805,7 @@ func apply_sector()->void:
 	game.fountain_view.scale=Vector3.ONE*(.55+.15*campaign.fountain)
 	for id in ["kettle","perfume"]:
 		if campaign.structures.has(id) and not fixtures.has(id):
-			fixtures[id]=Library.place(self,"stall_base",facility_at(id)+Vector3.FORWARD*.93)
+			fixtures[id]=Models.instance(self,Props.new().market_kiosk(Color("#e9a43e") if id=="kettle" else Color("#af8cc2")),facility_at(id)+Vector3.FORWARD*.93)
 			fixtures[id].scale=Vector3.ONE*.65
 			sign_at(facility_at(id)+Vector3.UP*1.35,"Медоварня" if id=="kettle" else "Парфюмерия",.005)
 	if campaign.region==1 and not boat:

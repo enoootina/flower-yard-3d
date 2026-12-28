@@ -163,7 +163,8 @@ func tick(w,dt:float)->void:
 			var bush=market.game.bushes[task.index]
 			if not bush.infested and bush.age>=bush.REGROW and w.bag.size()<w.CAPACITY:
 				bush.cut()
-				w.bag.append(k)
+				var harvest:=mini(2,mini(w.CAPACITY-w.bag.size(),maxi(1,room(k)+shelf(k)-w.bag.count(k))))
+				for unit in harvest:w.bag.append(k)
 				moved=true
 		"store","sell","mill","truck":
 			if w.bag.has(k):
@@ -215,8 +216,16 @@ func tick(w,dt:float)->void:
 		show_pack(w)
 		market.refresh_status()
 func show_pack(w)->void:
-	for child in w.pack.get_children():child.free()
+	while w.pack.get_child_count()>w.bag.size():
+		w.pack.get_child(-1).free()
 	for i in w.bag.size():
-		var item=market.product(w.pack,w.bag[i])
-		item.scale=Vector3.ONE*.62
-		item.position.y=.12*i
+		var kind:int=w.bag[i]
+		var item:MeshInstance3D
+		if i<w.pack.get_child_count():item=w.pack.get_child(i)
+		else:
+			item=MeshInstance3D.new()
+			w.pack.add_child(item)
+		item.mesh=market.Art.model(("sheaf%d" if kind<3 else "cargo%d")%kind)
+		item.scale=Vector3.ONE*1.52
+		item.position=Vector3(.035*sin(i*1.8),i*.30,-.10)
+		item.rotation.y=.17*sin(i*1.4)

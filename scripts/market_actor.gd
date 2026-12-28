@@ -61,7 +61,10 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 	add_child(bubble)
 	bubble.hide()
 	skin.add_child(pack)
-	pack.position=Vector3(0,.78,-.31)
+	pack.position=Vector3(0,.77,-.62)
+	if role in ["gatherer","porter"]:
+		var basket:=preload("res://scripts/market_art.gd").model("basket")
+		preload("res://scripts/procedural_meshes.gd").instance(skin,basket,Vector3(0,.49,-.56))
 
 func walk(goal:Vector3,dt:float,speed:float) -> bool:
 	if position.distance_to(goal)<.23:

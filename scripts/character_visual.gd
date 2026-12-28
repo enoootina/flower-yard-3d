@@ -62,7 +62,19 @@ func work_clothes(rig:Node3D,role:String,outfit:int)->void:
 		for accessory in ["sword","knife","shield","quiver","horn","crossbow","helmet","cape"]:
 			if part.contains(accessory):piece.hide()
 		if part.ends_with("_body") or part.contains("_leg"):piece.material_override=jacket
-	if role=="customer":return
+	if role=="customer":
+		var head:=BoneAttachment3D.new()
+		var bones:Skeleton3D=rig.find_children("*","Skeleton3D",true,false)[0]
+		bones.add_child(head)
+		head.bone_name="head"
+		var key:="cap%d"%outfit
+		if not garments.has(key):
+			var cap:=Models.new()
+			cap.shape("round",Vector3.ZERO,Vector3(1.02,.34,.97),shade)
+			cap.shape("round",Vector3(.02,-.085,.33),Vector3(.86,.09,.62),shade.darkened(.19))
+			garments[key]=cap.finish()
+		Models.instance(head,garments[key],Vector3(0,.83,0))
+		return
 	var spine:=BoneAttachment3D.new()
 	var skeleton:Skeleton3D=rig.find_children("*","Skeleton3D",true,false)[0]
 	skeleton.add_child(spine)

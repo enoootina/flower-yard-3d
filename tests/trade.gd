@@ -80,6 +80,10 @@ func run()->void:
 	m.goods=[7,0,4,0,0,0,0,0]
 	var selected=m.crew.gather(w)
 	check(selected.get("k")==1,"Deficit-first gathering")
+	w.job=selected
+	w.position=selected.at
+	m.crew.tick(w,.033)
+	check(w.bag.size()==2 and w.pack.get_child_count()==2,"One ripe bush gives two visible bundles")
 	for i in 1500:
 		m.crew.tick(w,.033)
 		if i%6==0:await physics_frame

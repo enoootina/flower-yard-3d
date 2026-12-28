@@ -9,6 +9,7 @@ var market:=Market.new()
 var land:=Countryside.new()
 var truck:Node3D
 var hive:Node3D
+var spray:MeshInstance3D
 var fountain_view:Node3D
 var sun:=DirectionalLight3D.new()
 var footprints:Array[Rect2]=[]
@@ -187,6 +188,9 @@ func set_wide_view(wide:bool,instant:=false)->void:
 	if instant:camera.size=target_camera_size
 
 func _process(dt: float) -> void:
+	if spray and fountain_view.visible:
+		spray.visible=market.campaign.fountain==3
+		spray.scale.y=1.+.045*sin(market.campaign.day*4.)
 	var target_focus:=player.position+Vector3(.05,.45,-1.15)
 	if overview:
 		var east:float=market.campaign.EAST[market.campaign.sector]
@@ -217,9 +221,16 @@ func build_yard() -> void:
 			continue
 		if key=="fountain":
 			fountain_view=view
+			spray=Models.instance(view,Market.Props.new().fountain_spray())
 			continue
 		var size:Vector3=Library.SIZE[key]
 		boundary(at+Vector3.UP*.6,Vector3(size.x*.89,1.2,size.z*.88))
+	var porch:=Models.new()
+	for i in 9:
+		var cloth:=Color("#57a49b") if i%2==0 else Color("#ffdfaa")
+		porch.shape("box",Vector3(-5.65+(i-4)*.27,1.40,-4.96),Vector3(.274,.085,.67),cloth,Vector3(.22,0,0))
+		porch.shape("round",Vector3(-5.65+(i-4)*.27,1.26,-4.63),Vector3(.29,.22,.11),cloth)
+	Models.instance(self,porch.finish())
 	Library.place(self,"barrow",Vector3(-3.85,0,-6.78)).rotation.y=-.67
 	Library.place(self,"garden_barrel",Vector3(-7.12,0,-5.27))
 	Library.place(self,"garden_barrel",Vector3(-7.23,0,-5.96)).scale=Vector3.ONE*.86

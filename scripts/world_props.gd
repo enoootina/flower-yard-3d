@@ -113,3 +113,42 @@ static func workshop_motion(model:Node3D,active:bool,phase:float,height:float,ti
 		effect.position.y=height
 	effect.emitting=active
 	model.rotation.z=.018*sin(phase*6.) if active else 0.
+
+# Painted market kiosks share their geometry across all customers of a shop.
+func market_kiosk(tint:Color)->ArrayMesh:
+	slab(Vector3.UP*.13,2.52,1.54,.13,.16,CREAM,OAK)
+	slab(Vector3.UP*.73,2.32,1.29,.62,.13,tint,tint.darkened(.24))
+	slab(Vector3.UP*.82,2.54,1.55,.09,.13,CREAM,BRASS)
+	for x in [-1.04,1.04]:
+		board(x,.82,-.48,.10,1.18,.10,OAK)
+	for i in 9:
+		var x:float=(i-4)*.293
+		var cloth:=tint if i%2==0 else CREAM
+		shape("box",Vector3(x,1.94,-.17),Vector3(.299,.09,1.23),cloth,Vector3(.18,0,0))
+		shape("round",Vector3(x,1.79,.44),Vector3(.325,.26,.12),cloth)
+	for x in [-.58,.58]:
+		slab(Vector3(x,.87,.24),.96,.50,.05,.06,OAK.lightened(.20),OAK)
+	for x in [-.95,.95]:
+		shape("round",Vector3(x,.37,.655),Vector3(.105,.105,.05),BRASS)
+	return finish()
+
+func plaza_walk()->ArrayMesh:
+	for col in 24:
+		for row in 2:
+			var x:float=-7.55+col*1.03
+			var z:float=5.52+row*.63
+			var tone:=Color("#d9c79d").lightened(.035*((row+col)%3))
+			slab(Vector3(x,.056,z),1.01,.61,.06,.10,tone,STONE)
+	for col in 24:
+		slab(Vector3(-7.55+col*1.03,.067,6.53),1.015,.15,.07,.045,CREAM,OAK)
+	return finish()
+
+func fountain_spray()->ArrayMesh:
+	for jet in 6:
+		var azimuth:=jet*TAU/6.
+		var outward:=Vector3(cos(azimuth),0,sin(azimuth))
+		for drop in 9:
+			var t:=drop/8.
+			var at:=outward*(.10+.64*t)+Vector3.UP*(.83+.58*sin(t*PI)-.44*t)
+			shape("round",at,Vector3(.069,.10,.069),Color("#a3eee3").lightened(.28*t))
+	return finish()

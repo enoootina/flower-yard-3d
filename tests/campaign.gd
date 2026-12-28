@@ -91,19 +91,31 @@ func run():
 	c.weather="Дождь"
 	c.duration=60.
 	check(c.growth()==2. and c.traffic()<c.RATE[1]*1.5,"Rain alters growth and footfall")
+	# Verify actual navigation and standing occupants, before the multi-shop capacity check.
+	m.spawn_clock=0.
+	m.shops[1].open=false
+	for frame in 900:
+		m.routes.index_actors(m.workers,m.visitors)
+		m.clients(.033)
+		if frame%6==0:await physics_frame
+	var line:Array=m.shops[0].lanes[0]
+	check(line.size()==6,"Six clients reached the shop")
+	for i in line.size():
+		check(line[i].position.distance_to(m.queue_spot(line[i],i))<.25,"Customer standing at reserved slot")
+	m.shops[1].open=true
 	m.shops[0].width=3
 	for i in 40:
 		m.client_spawn()
 		for v in m.visitors:v.position=Vector3(0,0,9.7)
 	for shop in m.shops:
-		for lane in shop.lanes:check(lane.size()<=4,"All queues capped at four")
-	check(m.visitors.size()==16 and m.shops[1].lanes[0].size()==4,"Twelve in first shop and four in second")
+		for lane in shop.lanes:check(lane.size()<=6,"All queues capped at six")
+	check(m.visitors.size()==24 and m.shops[1].lanes[0].size()==6,"Eighteen in first shop and six in second")
 	var departed=m.shops[0].lanes[1].pop_front()
 	m.visitors.erase(departed)
 	departed.queue_free()
-	check(m.client_spawn() and m.shops[0].lanes[1].size()==4,"Vacancy refilled in its own lane")
+	check(m.client_spawn() and m.shops[0].lanes[1].size()==6,"Vacancy refilled in its own lane")
 	var v=m.visitors[0]
-	check(is_equal_approx(m.queue_spot(v,1).z-m.queue_spot(v,0).z,1.3),"Fixed queue spacing")
+	check(is_equal_approx(m.queue_spot(v,1).z-m.queue_spot(v,0).z,m.LINE_GAP),"Fixed queue spacing")
 	for i in 8:m.shops[i].open=true
 	m.hire("gatherer")
 	m.hire("porter")
