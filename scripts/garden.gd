@@ -34,6 +34,7 @@ const ROW_SECTORS:=[0,0,1,3,4]
 var planted_rows:=0
 
 func plant_bush(kind:int,at:Vector3,sector:int,angle:=0.)->void:
+	at=Market.expanded_position(at)
 	if not Market.clear_for_bush(at):
 		push_error("Planting overlaps a workshop: "+str(at))
 		return
@@ -60,10 +61,11 @@ func _ready() -> void:
 	Models.instance(self,Models.new().terrain())
 	for limits in [[Countryside.FARM.position.y,Countryside.TRUCK_Z-Countryside.GATE_HALF],[Countryside.TRUCK_Z+Countryside.GATE_HALF,Countryside.FARM.end.y]]:
 		boundary(Vector3(Countryside.FARM.position.x,.75,(limits[0]+limits[1])*.5),Vector3(.32,1.5,limits[1]-limits[0]))
-	boundary(Vector3(17.5,.75,2.1),Vector3(.3,1.5,21.))
-	boundary(Vector3(4.5,.75,-8.15),Vector3(26.,1.5,.32))
-	for side in [[-8.3,-1.45],[1.45,17.5]]:
-		boundary(Vector3((side[0]+side[1])*.5,.75,12.45),Vector3(side[1]-side[0],1.5,.28))
+	var farm:=Countryside.FARM
+	boundary(Vector3(farm.end.x,.75,farm.get_center().y),Vector3(.3,1.5,farm.size.y))
+	boundary(Vector3(farm.get_center().x,.75,farm.position.y),Vector3(farm.size.x,1.5,.32))
+	for side in [[farm.position.x,-1.7],[1.7,farm.end.x]]:
+		boundary(Vector3((side[0]+side[1])*.5,.75,farm.end.y),Vector3(side[1]-side[0],1.5,.28))
 	for k in 3:
 		bud_meshes.append(Models.new().bush_crown(k,true))
 		bloom_meshes.append(Models.new().bush_crown(k,false))
@@ -150,7 +152,7 @@ func make_light() -> void:
 	sun.light_color=Color("#ffdeb1")
 	sun.light_energy=1.04
 	sun.shadow_enabled=true
-	sun.directional_shadow_max_distance=38
+	sun.directional_shadow_max_distance=58
 	sun.shadow_blur=1.8
 	add_child(sun)
 	var fill:=DirectionalLight3D.new()
@@ -172,7 +174,7 @@ func boundary(at: Vector3, dimensions: Vector3) -> void:
 
 func position_camera() -> void:
 	var pitch:=deg_to_rad(PITCH)
-	var boom:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,deg_to_rad(YAW))*19.0
+	var boom:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,deg_to_rad(YAW))*(34.0 if overview else 19.0)
 	camera.position=focus+boom
 	camera.look_at(focus)
 
@@ -194,21 +196,21 @@ func _process(dt: float) -> void:
 	var target_focus:=player.position+Vector3(.05,.45,-1.15)
 	if overview:
 		var east:float=market.campaign.EAST[market.campaign.sector]
-		var span:=Vector3(east+10.,4.,21.)
+		var span:=Vector3(east+14.,4.,30.)
 		var viewport_size:=get_viewport().get_visible_rect().size
 		var width:=camera.basis.x.abs().dot(span)
 		var height:=camera.basis.y.abs().dot(span)
 		target_camera_size=maxf(height*1.35,width*viewport_size.y/maxf(viewport_size.x,1.)*1.10)
-		target_focus=Vector3((east-10.)*.5,2.,2.)
+		target_focus=Vector3((east-14.)*.5,2.,3.)
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()
 
 func build_yard() -> void:
 	var scenery := {
-		"warehouse":Vector3(-5.65,0,-6.12), "apiary_hive":Vector3(6.7,0,-6.0),
-		"well":Market.WELL,"fountain":Vector3(11,0,-5.75),
-		"delivery_truck":Vector3(-8.99,0,Countryside.TRUCK_Z)}
+		"warehouse":Market.DOCK+Vector3.FORWARD*1.61, "apiary_hive":Market.facility_at("hive")+Vector3(-.3,0,-.3),
+		"well":Market.WELL,"fountain":Market.facility_at("fountain")+Vector3.FORWARD*1.15,
+		"delivery_truck":Vector3(-13.49,0,Countryside.TRUCK_Z)}
 	for key in scenery:
 		var at:Vector3=scenery[key]
 		var view:=Library.place(self,key,at)
@@ -230,7 +232,8 @@ func build_yard() -> void:
 		var cloth:=Color("#57a49b") if i%2==0 else Color("#ffdfaa")
 		porch.shape("box",Vector3(-5.65+(i-4)*.27,1.40,-4.96),Vector3(.274,.085,.67),cloth,Vector3(.22,0,0))
 		porch.shape("round",Vector3(-5.65+(i-4)*.27,1.26,-4.63),Vector3(.29,.22,.11),cloth)
-	Models.instance(self,porch.finish())
-	Library.place(self,"barrow",Vector3(-3.85,0,-6.78)).rotation.y=-.67
-	Library.place(self,"garden_barrel",Vector3(-7.12,0,-5.27))
-	Library.place(self,"garden_barrel",Vector3(-7.23,0,-5.96)).scale=Vector3.ONE*.86
+	var barn_shift:=Market.DOCK-Vector3(-5.65,0,-4.51)
+	Models.instance(self,porch.finish(),barn_shift)
+	Library.place(self,"barrow",Vector3(-3.85,0,-6.78)+barn_shift).rotation.y=-.67
+	Library.place(self,"garden_barrel",Vector3(-7.12,0,-5.27)+barn_shift)
+	Library.place(self,"garden_barrel",Vector3(-7.23,0,-5.96)+barn_shift).scale=Vector3.ONE*.86

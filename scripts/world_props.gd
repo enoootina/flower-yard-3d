@@ -133,14 +133,14 @@ func market_kiosk(tint:Color)->ArrayMesh:
 	return finish()
 
 func plaza_walk()->ArrayMesh:
-	for col in 24:
+	for col in 37:
 		for row in 2:
-			var x:float=-7.55+col*1.03
-			var z:float=5.52+row*.63
+			var x:float=-12.1+col*1.03
+			var z:float=7.31+row*.63
 			var tone:=Color("#d9c79d").lightened(.035*((row+col)%3))
 			slab(Vector3(x,.056,z),1.01,.61,.06,.10,tone,STONE)
-	for col in 24:
-		slab(Vector3(-7.55+col*1.03,.067,6.53),1.015,.15,.07,.045,CREAM,OAK)
+	for col in 37:
+		slab(Vector3(-12.1+col*1.03,.067,8.32),1.015,.15,.07,.045,CREAM,OAK)
 	return finish()
 
 func fountain_spray()->ArrayMesh:

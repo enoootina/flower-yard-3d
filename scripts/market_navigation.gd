@@ -1,20 +1,21 @@
 extends NavigationRegion3D
 ## Flat, walkable courtyard. Exclude grown footprints up front so new stalls
 ## never invalidate routes in the middle of a sale.
-const CELL:=.30
+const CELL:=.38
+const ORIGIN:=Vector2(-12.17,-11.20)
 func configure(obstacles: Array[Rect2]) -> void:
 	var nav:=NavigationMesh.new()
 	var verts:=PackedVector3Array()
-	const WIDTH:=84
-	const DEPTH:=77
+	const WIDTH:=100
+	const DEPTH:=85
 	for iz in DEPTH+1:
 		for ix in WIDTH+1:
-			verts.append(Vector3(-7.8+ix*CELL,0,-7.65+iz*CELL))
+			verts.append(Vector3(ORIGIN.x+ix*CELL,0,ORIGIN.y+iz*CELL))
 	nav.vertices=verts
 	for iz in DEPTH:
 		for ix in WIDTH:
-			var point:=Vector2(-7.8+(ix+.5)*CELL,-7.65+(iz+.5)*CELL)
-			if point.y>12.50 and absf(point.x)>1.24:continue
+			var point:=Vector2(ORIGIN.x+(ix+.5)*CELL,ORIGIN.y+(iz+.5)*CELL)
+			if point.y>17.55 and absf(point.x)>1.24:continue
 			var blocked:=false
 			for ob in obstacles:
 				if ob.grow(.27).has_point(point):
@@ -54,5 +55,5 @@ func separated_step(actor:Node3D,next:Vector3,dt:float)->Vector3:
 				if dist<.001:away=Vector3.RIGHT if actor.get_instance_id()<other.get_instance_id() else Vector3.LEFT
 				push+=away.normalized()*(1.-dist/PERSONAL_SPACE)
 	var result:=next+push.limit_length(1.)*minf(dt,.06)*1.25
-	var cell:=Vector2i(floori((result.x+7.8)/CELL),floori((result.z+7.65)/CELL))
+	var cell:=Vector2i(floori((result.x-ORIGIN.x)/CELL),floori((result.z-ORIGIN.y)/CELL))
 	return result if floor_cells.has(cell) else next

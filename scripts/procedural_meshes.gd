@@ -97,10 +97,10 @@ static func instance(parent: Node3D, model: Mesh, pos := Vector3.ZERO) -> MeshIn
 func terrain() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4197
-	for row in 5:
-		for col in 28:
-			var x := -7.85+col*.91+(row%2)*.40+rng.randf_range(-.035,.035)
-			var z := .91+row*.55+.20*sin(x*.62)+rng.randf_range(-.025,.025)
+	for row in 7:
+		for col in 42:
+			var x := -12.2+col*.91+(row%2)*.40+rng.randf_range(-.035,.035)
+			var z := 1.28+row*.55+.20*sin(x*.62)+rng.randf_range(-.025,.025)
 			var color: Color=[Color("#dbc393"),Color("#e4d3ab"),Color("#d3bc94"),Color("#edd9b0")][rng.randi_range(0,3)]
 			slab(Vector3(x,.045+rng.randf_range(-.009,.008),z),rng.randf_range(.83,.88),rng.randf_range(.49,.53),.086,rng.randf_range(.065,.14),color,color.darkened(.22))
 	return finish()
