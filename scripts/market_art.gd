@@ -53,7 +53,15 @@ func flower_head(k:int,at:Vector3,s:float) -> void:
 	shape("round",at+Vector3.UP*.163*s,Vector3(.128,.096,.128)*s,CREAM if k!=2 else WALNUT)
 
 func icon(key:String) -> void:
-	if key.begins_with("cargo"):
+	if key.begins_with("sheaf"):
+		var k:=key.trim_prefix("sheaf").to_int()
+		var tint:Color=[Color("#f18ca9"),Color("#ac92df"),Color("#e6816a")][k]
+		# A folded paper sleeve, exposed clustered blooms and a narrow straw tie.
+		slab(Vector3(0,.045,-.035),.37,.32,.082,.08,tint.lightened(.15),tint.darkened(.22))
+		for j in 3:
+			flower_head(k,Vector3((j-1)*.12,.068,.071+(.054 if j==1 else 0.)),.51)
+		shape("box",Vector3(0,.054,-.055),Vector3(.38,.082,.031),CREAM)
+	elif key.begins_with("cargo"):
 		var k:=int(key.trim_prefix("cargo"))
 		if k<3:
 			flower_head(k,Vector3.ZERO,[.67,.61,.65][k])

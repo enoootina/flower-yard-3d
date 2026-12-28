@@ -15,6 +15,7 @@ func water() -> void:
 	watered=true
 func cut() -> void:
 	age=0
+	leaves.scale=grown_scale*Vector3(.58,.30,.58)
 	watered=false
 	flowers.visible=false
 	buds.visible=false
@@ -37,13 +38,15 @@ func infest() -> void:
 	sign.position.y=1.1
 	sign.pixel_size=.012
 	bugs.add_child(sign)
+var leaves:Node3D
+var grown_scale:=Vector3.ONE
 var growth:=1.0
 var buds: MeshInstance3D
 var flowers: Node3D
 
 func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	kind = variety
-	var leaves:=Library.place(self,"bush_base",Vector3.ZERO,true)
+	leaves=Library.place(self,"bush_base",Vector3.ZERO,true)
 	if Library.imported("bush_base") and leaves.get_child_count()>0:
 		# Keep the leafy canopy below its flowers, including for replacement GLBs.
 		var mesh_bounds: Array[AABB]=[]
@@ -52,6 +55,8 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 			var box:=mesh_bounds[0]
 			for section in mesh_bounds: box=box.merge(section)
 			leaves.scale=Vector3(clampf(1.56/maxf(.1,box.size.x),1.,2.2),1.,clampf(1.34/maxf(.1,box.size.z),1.,2.55))
+	grown_scale=leaves.scale*Vector3(1.09,1.05,1.09)
+	leaves.scale=grown_scale
 	buds = Models.instance(self,closed)
 	Library.wind(buds)
 	if Library.imported(Library.FLOWERS[kind]):
@@ -82,6 +87,8 @@ func advance(dt: float, visitor: Farmer) -> void:
 	if age>=REGROW and global_position.distance_squared_to(visitor.global_position)<1.50 and visitor.collect(kind,global_position+Vector3.UP*.8):
 		visitor.harvested.emit(kind)
 		cut()
+	var grown:=smoothstep(0.,REGROW,age)
+	leaves.scale=grown_scale*Vector3(.58+.42*grown,.30+.70*grown,.58+.42*grown)
 	buds.visible = age>=3.45 and age<REGROW
 	flowers.visible = age>=REGROW
 	if buds.visible:

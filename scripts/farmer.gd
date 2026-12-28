@@ -16,10 +16,24 @@ var camera_yaw := 0.0
 var look := Node3D.new()
 var body := Visual.new()
 var bundles: Array[Node3D] = []
+var glints:MeshInstance3D
+var shimmer:=1.0
 var deflection := Vector3.ZERO
 var spring_speed := Vector3.ZERO
 
 func _ready() -> void:
+	var streak:=Models.new()
+	for i in 7:
+		var a:=i*TAU/7.
+		var at:=Vector3(.42*cos(a),.12*sin(2*a),.42*sin(a))
+		streak.shape("round",at,Vector3(.10,.045,.18),Color("#ffe09a") if i%2 else Color("#bcf290"),Vector3(.45,a,.35))
+	glints=Models.instance(get_parent(),streak.finish())
+	glints.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glints.hide()
+	harvested.connect(func(_kind:int):
+		shimmer=0.
+		glints.global_position=position+Vector3.UP*.35
+		glints.show())
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var collider := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -47,24 +61,31 @@ func _physics_process(dt: float) -> void:
 	var target := -get_real_velocity()*.058
 	spring_speed += ((target-deflection)*65.0-spring_speed*12.0)*dt
 	deflection += spring_speed*dt
+	if shimmer<1.:
+		shimmer=minf(1.,shimmer+dt/.36)
+		glints.scale=Vector3.ONE*(.45+shimmer)
+		glints.position.y=.35+.26*sin(shimmer*PI)
+		glints.visible=shimmer<.92
+	var rack_y:=.76
 	for i in bundles.size():
 		var item := bundles[i]
 		var f := float(i+1)/CAPACITY
-		var layer := floori(i/3.0)
-		var slot := i%3
-		var spread := [.0,-.32,.32]
-		var rack := Vector3(spread[slot],.86+layer*.235+(.04 if slot==0 else 0.0),-.57-(.29 if slot==0 else 0.0)).rotated(Vector3.UP,look.rotation.y)
-		var home := position+rack+deflection.limit_length(.12)*f*f
+		var spacing:=.315 if int(item.get_meta("kind"))<4 else .49
+		var rack:=Vector3(.038*sin(i*1.7),rack_y,-.78)
+		# Jars need extra headroom above the compact layers of flowers.
+		rack_y+=spacing
+		rack=rack.rotated(Vector3.UP,look.rotation.y)
+		var home:=position+rack+deflection.limit_length(.42)*f*f
 		var age := minf(1.0,float(item.get_meta("flight"))+dt/.43)
 		item.set_meta("flight",age)
 		var start: Vector3 = item.get_meta("start")
 		item.global_position = start.lerp(home,age)+Vector3.UP*sin(age*PI)*.9
-		item.rotation = Vector3(deflection.z*f*.6,look.rotation.y+i*.41,-deflection.x*f*.6)
+		item.rotation = Vector3(deflection.z*f*.6,look.rotation.y+.20*sin(i*1.74),-deflection.x*f*.6)
 
 func collect(kind: int, from: Vector3) -> bool:
 	if bundles.size()>=CAPACITY:
 		return false
-	var item:=Models.instance(get_parent(),Art.model("cargo%d"%kind))
+	var item:=Models.instance(get_parent(),Art.model(("sheaf%d" if kind<3 else "cargo%d")%kind))
 	item.scale = Vector3.ONE*CARGO_SCALE
 	item.global_position = from
 	item.set_meta("kind",kind)

@@ -803,9 +803,9 @@ func apply_sector()->void:
 		hull.shape("box",Vector3(-.25,.84,0),Vector3(1.,.62,.76),Color("#92dadd"))
 		hull.shape("box",Vector3(-.25,1.21,0),Vector3(1.17,.12,.92),Color("#fff1cc"))
 		boat=Models.instance(self,hull.finish())
-	var shade:Color=[Color("#398451"),Color("#c59250"),Color("#98bfce")][campaign.region]
+	var shade:Color=[Color("#62a332"),Color("#c59250"),Color("#98bfce")][campaign.region]
 	game.land.ground_mat.set_shader_parameter("meadow_dark",shade)
-	game.land.ground_mat.set_shader_parameter("meadow_light",shade.lightened(.47))
+	game.land.ground_mat.set_shader_parameter("meadow_light",shade.lerp(Color("#a9cf57"),.75) if campaign.region==0 else shade.lightened(.47))
 
 func world_tick(dt:float)->void:
 	campaign.tick(dt)

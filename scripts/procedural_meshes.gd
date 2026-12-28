@@ -101,7 +101,7 @@ func terrain() -> ArrayMesh:
 		for col in 28:
 			var x := -7.85+col*.91+(row%2)*.40+rng.randf_range(-.035,.035)
 			var z := .91+row*.55+.20*sin(x*.62)+rng.randf_range(-.025,.025)
-			var color: Color=[Color("#b9aa94"),Color("#caba9e"),Color("#aea599"),Color("#cec1a8")][rng.randi_range(0,3)]
+			var color: Color=[Color("#dbc393"),Color("#e4d3ab"),Color("#d3bc94"),Color("#edd9b0")][rng.randi_range(0,3)]
 			slab(Vector3(x,.045+rng.randf_range(-.009,.008),z),rng.randf_range(.83,.88),rng.randf_range(.49,.53),.086,rng.randf_range(.065,.14),color,color.darkened(.22))
 	return finish()
 
@@ -150,17 +150,17 @@ func bush_crown(kind: int, bud: bool) -> ArrayMesh:
 		var builder = get_script().new()
 		var blossom: ArrayMesh = builder.flower(kind)
 		arrays = blossom.surface_get_arrays(0)
-	for i in 6:
+	for i in 11:
 		var a := i*2.39996+kind*.51
-		var spread:=.51*sqrt((i+.5)/6.)
-		var pt := Vector3(cos(a)*spread,.48+.11*sin(a*2.),sin(a)*spread*.9)
+		var spread:=.80*sqrt((i+.5)/11.)
+		var pt := Vector3(cos(a)*spread,.53+.26*(1.-spread)+.09*sin(a*2.),sin(a)*spread*.94)
 		shape("post",pt,Vector3(0.045,0.32,0.045),Color("#568357"))
 		if bud:
 			shape("round",pt+Vector3.UP*0.18,Vector3(.14,.20,.14),PETALS[kind])
 		else:
 			var base := verts.size()
 			for v in arrays[Mesh.ARRAY_VERTEX]:
-				verts.append(pt+Vector3.UP*0.15+v)
+				verts.append(pt+Vector3.UP*.15+v*1.22)
 			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
 			colors.append_array(arrays[Mesh.ARRAY_COLOR])
 			for index in arrays[Mesh.ARRAY_INDEX]:

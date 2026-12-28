@@ -15,7 +15,7 @@ void fragment(){
 	float trail=(1.-smoothstep(1.02,1.74,path+(fine-.5)*.49))*smoothstep(-22.,-18.,land.x)*(1.-smoothstep(18.,30.,land.x));
 	vec2 rows=vec2(abs(mod(land.x+2.35,4.7)-2.35)*.48,(land.y+2.56)*.71);
 	float bed=(1.-smoothstep(.76,1.16,length(rows)+.22*(fine-.5)))*(1.-smoothstep(6.3,7.3,abs(land.x)));
-	ALBEDO=mix(grass,soil,clamp(trail+bed*.90,0.,1.))*(.87+.22*speck);
+	ALBEDO=mix(grass,soil,clamp(trail+bed*.20,0.,1.))*(.87+.22*speck);
 	ROUGHNESS=.97;
 	SPECULAR=.12;
 }
