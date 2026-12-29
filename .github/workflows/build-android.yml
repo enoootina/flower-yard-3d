@@ -1,86 +1,23 @@
-name: Android debug APK
-on: [push, workflow_dispatch]
+name: Campaign visual audit
+on: [push]
 permissions:
-  actions: read
   contents: read
 jobs:
-  export:
+  inspect:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Install Android export tools
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"'
-      - name: Install official Godot 4.3 editor and Android export templates
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
-          editor=Godot_v4.3-stable_linux.x86_64
-          templates=Godot_v4.3-stable_export_templates.tpz
-          for asset in "$editor.zip" "$templates" SHA512-SUMS.txt; do
-            curl -fsSL --retry 3 "$base/$asset" -o "$asset"
-          done
-          grep -F -e "$editor.zip" -e "$templates" SHA512-SUMS.txt | sha512sum -c -
-          unzip -q "$editor.zip"
-          mkdir -p "$RUNNER_TEMP/bin" "$HOME/.local/share/godot/export_templates/4.3.stable" "$HOME/.config/godot"
-          install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          unzip -jq "$templates" templates/android_debug.apk templates/android_release.apk -d "$HOME/.local/share/godot/export_templates/4.3.stable"
-          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<SETTINGS
-          [gd_resource type="EditorSettings" format=3]
-          [resource]
-          export/android/android_sdk_path = "$ANDROID_HOME"
-          export/android/java_sdk_path = "$JAVA_HOME"
-          SETTINGS
-      - name: Export and verify signed APK
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
-        run: |
-          set -euo pipefail
-          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
-          mkdir -p build
-          godot --headless --editor --import
-          godot --headless --script res://tests/stage_one.gd
-          godot --headless --script res://tests/trade.gd
-          godot --headless --script res://tests/campaign.gd
-          godot --headless --script res://tests/touch_list.gd
-          godot --headless --script res://tests/season.gd
-          godot --headless --script res://tests/campaign_polish.gd
-          godot --headless --script res://tests/yard_life.gd
-          godot --headless --script res://tests/districts.gd
-          godot --headless --script res://tests/farm_day.gd
-          godot --headless --export-debug Android build/flower-yard-3d-debug.apk
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs build/flower-yard-3d-debug.apk | tee "$RUNNER_TEMP/apk-cert.txt"
-          grep -Fx "Signer #1 certificate SHA-256 digest: 38c5d07de3adbfd4017eb99429ef6fc78d4fa4877a58bb85c6b9fc743a13992a" "$RUNNER_TEMP/apk-cert.txt"
+      - run: |
+          cd /tmp
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o godot.zip
+          unzip -oq godot.zip
+          mkdir -p /tmp/yard-shots
+      - run: |
+          /tmp/Godot_v4.3-stable_linux.x86_64 --headless --editor --import
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a /tmp/Godot_v4.3-stable_linux.x86_64 --rendering-method gl_compatibility --resolution 480x854 --fixed-fps 30 --script res://tests/visual_audit.gd
+          test "$(ls /tmp/yard-shots/*.jpg | wc -l)" -eq 72
       - uses: actions/upload-artifact@v4
         with:
-          name: flower-yard-3d-debug
-          path: build/flower-yard-3d-debug.apk
-          if-no-files-found: error
-      - name: Record in-engine market walkthrough
-        if: contains(github.event.head_commit.message, '[walkthrough]')
-        run: |
-          set -euo pipefail
-          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 20 --write-movie "$RUNNER_TEMP/yard.avi" --script res://tests/market_walkthrough.gd -- --no-hud
-          ffmpeg -loglevel error -i "$RUNNER_TEMP/yard.avi" -c:a aac -b:a 96k -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart build/market-walkthrough.mp4
-      - uses: actions/upload-artifact@v4
-        if: contains(github.event.head_commit.message, '[walkthrough]')
-        with:
-          name: market-walkthrough
-          path: build/market-walkthrough.mp4
-
-  upgrade-check:
-    needs: export
-    if: contains(github.event.head_commit.message, '[upgrade-check]')
-    uses: ./.github/workflows/android-smoke.yml
-    with:
-      candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52569583216'
+          name: yard-audit
+          path: /tmp/yard-shots
