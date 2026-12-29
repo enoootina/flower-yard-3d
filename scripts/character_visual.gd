@@ -16,7 +16,7 @@ var moving := false
 var acting := false
 
 func dress(role: String,outfit:=-1) -> void:
-	if RenderingServer.get_current_rendering_method()=="mobile":
+	if OS.has_feature("mobile"):
 		if not shadow_mesh:
 			shadow_mesh=PlaneMesh.new()
 			shadow_mesh.size=Vector2(.86,.61)
