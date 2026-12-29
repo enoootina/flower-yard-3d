@@ -42,7 +42,7 @@ func _physics_process(dt:float)->bool:
 	var m=garden.market
 	if district_shot>=0:
 		shot_time+=dt
-		if shot_time>1.75:next_district()
+		if shot_time>2.25:next_district()
 		return false
 	if elapsed>25.:
 		push_error("Walkthrough did not finish")
@@ -123,7 +123,7 @@ func next_district()->void:
 	root.add_child(g)
 	var m=g.market
 	m.saving=false
-	var targets:Array=[m.FREIGHT,g.hive.position,m.facility_at("perfume"),m.stall(3),g.fountain_view.position,m.loading_point(),m.fixtures.glasshouse.position if region==2 else Vector3.ZERO]
+	var targets:Array=[m.FREIGHT,m.facility_at("kettle"),m.facility_at("perfume"),m.stall(3),g.fountain_view.position,m.loading_point(),m.facility_at("perfume") if region==2 else Vector3.ZERO]
 	var at:Vector3=targets[district_shot]
 	g.player.position=at+Vector3(.80,0,1.30)
 	g.focus=at+Vector3.UP*.8

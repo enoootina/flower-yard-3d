@@ -183,7 +183,7 @@ func count_kind(k:int) -> int:
 		if int(item.get_meta("kind"))==k: result+=1
 	return result
 
-func unload(k:int,destination:Vector3) -> bool:
+func unload(k:int,destination:Vector3,display:Node3D=null) -> bool:
 	for i in bundles.size():
 		var item:=bundles[i]
 		if int(item.get_meta("kind"))!=k:continue
@@ -192,6 +192,13 @@ func unload(k:int,destination:Vector3) -> bool:
 		support_arm.start()
 		body.action(&"Interact")
 		gather_bend=Vector2(.16,-.12)
+		if display:
+			# One rendered transfer: the display owns the flight from this exact slot.
+			display.set_meta("arrival_origin",item.global_position)
+			item.hide()
+			item.queue_free()
+			inventory_changed.emit(bundles.size())
+			return true
 		var tween:=item.create_tween()
 		var start:=item.global_position
 		var end:=destination+Vector3.UP*.48

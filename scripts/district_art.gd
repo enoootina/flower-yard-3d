@@ -210,6 +210,36 @@ func build_piece(id:String)->void:
 	elif id=="crate":
 		slab(Vector3.UP*.32,.52,.45,.32,.035,HONEY,WALNUT)
 		for x in [-.19,.19]:shape("box",Vector3(x,.16,.229),Vector3(.065,.30,.03),CREAM)
+	elif id=="harbour":
+		# Twin lateen sails and scalloped palm-leaf shade mark the landing.
+		for side in [-1,1]:
+			var foot:=Vector3(side*.66,0,-1.34)
+			shape("post",foot+Vector3.UP*1.45,Vector3(.115,2.90,.115),WALNUT)
+			var tip:=foot+Vector3.UP*(3.03 if side<0 else 2.67)
+			var tack:=foot+Vector3.UP*1.45
+			var clew:=tack+Vector3(-side*.95,.12,.48)
+			triangle(tip,tack,clew,CREAM if side<0 else AQUA)
+			triangle(tip,clew,tack,CREAM if side<0 else AQUA)
+		for j in 9:
+			leaf(Vector3((j-4)*.18,1.97,-1.26),PI*.45,.83,.15,-.29,PINE.lightened(.09*(j%3)))
+	elif id=="wintergallery":
+		for side in [-1,1]:
+			shape("box",Vector3(side*.58,2.37,-.63),Vector3(1.30,.13,.95),SNOW,Vector3(0,0,-side*.28))
+			shape("post",Vector3(side*1.12,1.24,-.60),Vector3(.10,2.13,.11),WALNUT)
+			shape("box",Vector3(side*.75,1.62,-.69),Vector3(.52,.56,.07),Color("#ffc877"))
+			shape("box",Vector3(side*.75,1.62,-.63),Vector3(.045,.59,.035),COPPER)
+	elif id=="avenue":
+		# Path runs from the south lip of the basin to the promenade.
+		for row in 19:
+			for col in 3:
+				slab(Vector3((col-1)*.52,.045,2.38+row*.36),.51,.35,.052,.045,Color("#caba9e").lightened(.025*((row+col)%3)),WALNUT)
+		for side in [-1,1]:
+			slab(Vector3(side*1.37,.65,2.95),.89,.77,.13,.095,HONEY,WALNUT)
+			shape("post",Vector3(side*1.37,.31,2.95),Vector3(.40,.62,.40),WALNUT)
+			for i in 3:
+				var p:=Vector3(side*1.08,.12,3.98+i*1.42)
+				slab(p,.41,.82,.16,.07,CREAM,WALNUT)
+				shape("round",p+Vector3.UP*.18,Vector3(.46,.35,.76),PINE.lightened(.18))
 	elif id=="square":
 		for ring in 3:
 			var count:=12+ring*8

@@ -188,23 +188,28 @@ func update_bins(id:String)->void:
 		"jam":
 			kinds=[2];stock=[market.jam_input];out_kind=4;out_count=market.jam_output
 		"kettle":
-			kinds=[0 if c.recipe==0 else 2,8];stock=[mini(1,c.available(kinds[0],true)),mini(1,c.comb)];out_kind=5+c.recipe;out_count=mini(3,c.available(out_kind))
+			kinds=[0 if c.recipe==0 else 2,8];stock=[mini(1,c.available(kinds[0],true)),mini(1,c.comb)];out_kind=5+c.recipe;out_count=mini(6,c.available(out_kind))
 		_:
-			kinds=[3,5];stock=[mini(1,c.available(3,true)),mini(1,c.available(5,true))];out_kind=7;out_count=mini(3,c.available(7))
+			kinds=[3,5];stock=[mini(1,c.available(3,true)),mini(1,c.available(5,true))];out_kind=7;out_count=mini(6,c.available(7))
 	if not lines.has(id):
 		var line:=preload("res://scripts/packing_line.gd").new()
 		add_child(line)
-		line.position=market.workshop_location(id)+Vector3(0,0,.77)
+		line.position=market.workshop_location(id)+Vector3(0,0,.47)
 		lines[id]=line
 	if not bins.has(id):
 		var rack:=Node3D.new()
 		add_child(rack)
-		rack.position=market.workshop_location(id)+Vector3(0,.48,-.39)
+		rack.position=market.workshop_location(id)+Vector3(.34,.72,1.08)
+		rack.rotation.y=.22
 		var art:=Art.new()
-		for x in [-.67,.67]:
-			art.slab(Vector3(x,0,0),.56,.36,.065,.035,Art.HONEY,Art.WALNUT)
-			for side in [-1,1]:art.shape("box",Vector3(x+side*.27,.07,0),Vector3(.04,.12,.36),Art.WALNUT)
-			for dx in [-.20,.20]:art.shape("post",Vector3(x+dx,-.24,0),Vector3(.055,.48,.055),Art.WALNUT)
+		for x in [-.88,.88]:
+			art.slab(Vector3(x,0,0),.95,.72,.080,.035,Art.HONEY,Art.WALNUT)
+			for side in [-1,1]:art.shape("box",Vector3(x+side*.46,.07,0),Vector3(.04,.12,.72),Art.WALNUT)
+			for dx in [-.20,.20]:art.shape("post",Vector3(x+dx,-.36,0),Vector3(.07,.72,.07),Art.WALNUT)
+		if id=="perfume":
+			art.shape("box",Vector3(.88,.09,-.30),Vector3(.86,.12,.08),Color("#ffe09a"))
+		if id=="mill":
+			art.shape("post",Vector3(-.84,.12,-.20),Vector3(.20,.20,.20),Art.CREAM)
 		Models.instance(rack,art.finish())
 		bins[id]=rack
 	var rack:Node3D=bins[id]
@@ -216,10 +221,10 @@ func update_bins(id:String)->void:
 		for j in mini(stock[i],3):
 			var k:int=kinds[i]
 			var prop:=Models.instance(rack,District.goods(self,k,true))
-			prop.scale=Vector3.ONE*.46
-			prop.position=Vector3(-.84+j*.14+i*.095,.05+i*.065,.12)
+			prop.scale=Vector3.ONE*.79
+			prop.position=Vector3(-1.16+j*.22+i*.14,.06+i*.095,.16)
 			if k<3:prop.rotation.x=-1.38
 	for j in mini(out_count,6):
 		var prop:=Models.instance(rack,District.goods(self,out_kind))
-		prop.position=Vector3(.48+(j%3)*.17,.045+floori(j/3.)*.14,.03)
-		prop.scale=Vector3.ONE*.52
+		prop.position=Vector3(.57+(j%3)*.30,.07,.17-floori(j/3.)*.30)
+		prop.scale=Vector3.ONE*.97

@@ -16,6 +16,7 @@ func water() -> void:
 	watered=true
 func cut() -> void:
 	age=0
+	stubble.visible=crop_region==0
 	leaves.scale=grown_scale*Vector3(.35,.15,.35)
 	watered=false
 	flowers.visible=false
@@ -58,6 +59,8 @@ func infest() -> void:
 	pest_pin.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bugs.add_child(pest_pin)
 
+var stubble:MeshInstance3D
+static var cut_stems:Mesh
 var crop_region:=0
 func regional_crop(r:int)->void:
 	if r==0 or r==crop_region:return
@@ -78,6 +81,17 @@ var flowers: Node3D
 
 func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	kind = variety
+	if not cut_stems:
+		var cuttings:=Models.new()
+		for i in 12:
+			var a:=i*2.4
+			var r:=.68*sqrt((i+.5)/12.)
+			var p:=Vector3(cos(a)*r,.088,sin(a)*r*.77)
+			cuttings.shape("post",p,Vector3(.041,.176,.041),Color("#759656"))
+			cuttings.shape("round",p+Vector3.UP*.090,Vector3(.050,.021,.050),Color("#cdd68a"))
+		cut_stems=cuttings.finish()
+	stubble=Models.instance(self,cut_stems)
+	stubble.hide()
 	if not bed_mesh:
 		var soil:=Models.new()
 		for i in 23:
@@ -129,6 +143,7 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 	if can_pick and age>=REGROW and global_position.distance_squared_to(visitor.global_position)<2.1 and visitor.collect(kind,global_position+Vector3.UP*.8):
 		visitor.harvested.emit(kind)
 		cut()
+	stubble.visible=crop_region==0 and age<3.45
 	var grown:=smoothstep(0.,REGROW,age)
 	# Compressed foliage springs back after the cut. Maturing heads unfurl
 	# independently of the harvest timer; a bud never becomes pickable early.

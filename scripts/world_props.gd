@@ -136,14 +136,24 @@ func market_kiosk(tint:Color)->ArrayMesh:
 	return finish()
 
 func plaza_walk()->ArrayMesh:
-	for col in 37:
-		for row in 4:
-			var x:float=-12.1+col*1.03
-			var z:float=6.27+row*.63+(.71 if x>2.0 else 0.)+(.58 if x>19.6 else 0.)
-			var tone:Color=(Color("#d9c79d") if x<2.0 else (Color("#d3af95") if x<19.6 else Color("#c2abc6"))).lightened(.035*((row+col)%3))
-			slab(Vector3(x,.056,z),1.01,.61,.06,.10,tone,STONE)
-	for col in 37:
-		slab(Vector3(-12.1+col*1.03,.067,8.60+(.71 if col>=14 else 0.)+(.58 if col>=31 else 0.)),1.015,.15,.07,.045,CREAM,OAK)
+	# Continuous market floor, with a timber apron and open gaps at every desk.
+	for col in 55:
+		var x:=-12.25+col*.68
+		var rows:=10+(2 if x>2. else 0)+(1 if x>19.6 else 0)
+		for row in rows:
+			var p:=Vector3(x+(row%2)*.22,.041,4.07+row*.47)
+			var tone:=Color("#ae9f89").lightened(.017*((row*7+col*3)%5))
+			slab(p,.667,.461,.060,.045,tone,tone.darkened(.14))
+	for k in 8:
+		var x:float=[-9.,-4.65,-.30,4.35,8.70,13.05,17.4,22.64][k]
+		var z:=6.272 if k<3 else (6.99 if k<7 else 7.57)
+		for plank in 10:
+			slab(Vector3(x+(plank-4.5)*.24,.088,z-.91),.232,1.15,.048,.024,OAK.lightened(.11+.035*(plank%3)),OAK)
+		# Low clipped islands flank the public edge, clear of the queues and exit aisles.
+		if k>0:
+			var center:=Vector3(x-1.95,.11,z+1.01)
+			slab(center,.62,.97,.15,.12,STONE,OAK)
+			shape("round",center+Vector3.UP*.22,Vector3(.58,.41,.88),Color("#548756"))
 	return finish()
 
 static func fountain_spray()->MultiMeshInstance3D:
@@ -219,7 +229,7 @@ func craft_bench(id:String)->ArrayMesh:
 
 func service_walks()->ArrayMesh:
 	# Two-metre staff passage behind the shops and a cross aisle between workshops.
-	for route in [[Vector2(-11.8,1.9),Vector2(1.,0.),35],[Vector2(12.,-7.),Vector2(0.,1.),9]]:
+	for route in [[Vector2(12.,-7.),Vector2(0.,1.),9]]:
 		for i in route[2]:
 			var p:Vector2=route[0]+route[1]*i
 			var horizontal:bool=route[1].x>0

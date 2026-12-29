@@ -77,6 +77,15 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 		var basket:=preload("res://scripts/market_art.gd").model("basket")
 		preload("res://scripts/procedural_meshes.gd").instance(skin,basket,Vector3(0,.49,-.56))
 
+var idle_time:=0.
+func wait_in_line(index:int,dt:float)->void:
+	idle_time+=dt
+	var beat:=fmod(idle_time+outfit*.9,6.8)
+	var glance:=.42*sin(PI*clampf((beat-1.2)/2.2,0.,1.))
+	rotation.y=lerp_angle(rotation.y,PI+glance*(1. if index%2 else -.65),1.-exp(-4.*dt))
+	skin.rotation.z=.022*sin(idle_time*1.6+outfit)
+	if index==0 and beat<dt:skin.action(&"Interact")
+
 func walk(goal:Vector3,dt:float,speed:float) -> bool:
 	if position.distance_to(goal)<.23:
 		if role!="customer":position=get_parent().routes.separated_step(self,position,dt)
@@ -86,6 +95,7 @@ func walk(goal:Vector3,dt:float,speed:float) -> bool:
 	if not target.is_finite() or target.distance_squared_to(goal)>.015:
 		target=goal
 		nav.target_position=goal
+	skin.rotation.z=lerpf(skin.rotation.z,0.,minf(1.,dt*7.))
 	var next:=nav.get_next_path_position()
 	var step:=next-position
 	if step.length()>.012:
@@ -145,8 +155,12 @@ func carry_purchase(kind:int)->void:
 		bag.shape("box",Vector3(0,.30,0),Vector3(.22,.03,.03),Color("#855638"))
 		paper_bag=bag.finish()
 	parcel=preload("res://scripts/procedural_meshes.gd").instance(skin,paper_bag,Vector3(.40,.54,.16))
-	var item:=District.goods(self,kind)
-	preload("res://scripts/procedural_meshes.gd").instance(parcel,item,Vector3(0,.19,.015)).scale=Vector3.ONE*.85
+	parcel.scale=Vector3.ONE*.01
+	var receive:=parcel.create_tween()
+	receive.tween_interval(.24)
+	receive.tween_property(parcel,"scale",Vector3.ONE,.14).set_trans(Tween.TRANS_SINE)
+	var item:=District.goods(self,kind,kind<3)
+	preload("res://scripts/procedural_meshes.gd").instance(parcel,item,Vector3(0,.13,.015)).rotation.z=-.18
 
 func admire_purchase()->void:
 	if not parcel:return

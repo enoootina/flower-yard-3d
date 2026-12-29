@@ -24,21 +24,21 @@ func basket() -> void:
 		var d:=.65+row*.023
 		var cane:=CREAM if row==5 else HONEY.lightened(.1*(row%2))
 		for side in [-1,1]:
-			shape("box",Vector3(0,y,side*d*.5),Vector3(w,.073,.065),cane)
+			shape("box",Vector3(0,y*(.58 if side<0 else 1.),side*d*.5),Vector3(w,.088 if side<0 else .073,.065),cane)
 			shape("box",Vector3(side*w*.5,y,0),Vector3(.06,.073,d),cane.darkened(.13))
 	for side in [-1,1]:
 		for x in [-.42,-.19,.04,.27,.46]:
-			shape("box",Vector3(x,.26,side*.364),Vector3(.043,.53,.056),WALNUT.lightened(.15),Vector3(side*.1,0,0))
+			shape("box",Vector3(x,.16 if side<0 else .26,side*.364),Vector3(.043,.32 if side<0 else .53,.056),WALNUT.lightened(.15),Vector3(side*.1,0,0))
 		shape("box",Vector3(side*.28,.42,.37),Vector3(.13,.74,.075),WALNUT,Vector3(.24,0,0))
 
 # Five stems across and three staggered rows inside the wicker rim.
 static func basket_slot(i:int,kind:int=0) -> Vector3:
 	var row:=floori(i/5.)
-	return Vector3((i%5-2)*.204+.013*sin(i*2.),(.36 if kind>=3 else .018)+.032*row,(row%3-1)*.177)
+	return Vector3((i%5-2)*.204+.013*sin(i*2.),(.38 if kind>=3 else .11)+.032*row,(row%3-1)*.177)
 
 static func basket_tilt(i:int) -> Vector3:
 	var slot:=basket_slot(i)
-	return Vector3(slot.z*.39,i*2.40,-slot.x*.33)
+	return Vector3(-.10+slot.z*.35,i*2.40,-slot.x*.51)
 
 func platform() -> void:
 	slab(Vector3.UP*.12,1.53,1.00,.12,.14,WALNUT,WALNUT)

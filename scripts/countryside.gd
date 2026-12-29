@@ -123,6 +123,8 @@ func meadow() -> void:
 			for i in 140:
 				var x: float=xcell*7+rng.randf()*7
 				var z: float=zcell*7+rng.randf()*7
+				if z>1.45 and z<9.5 and x>=-12.65 and x<25.5:continue
+				if x>-11. and x<9. and z> -3.8 and z<.5:continue
 				if absf(z-2.95-.23*sin(x*.62))<2.1: continue
 				if Vector2(x,z).distance_to(Vector2(1.15,-.20))<1.1: continue
 				var pose:=Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.58,1.32)),Vector3(x,height_at(x,z),z))

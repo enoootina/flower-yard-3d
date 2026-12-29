@@ -98,11 +98,11 @@ func terrain() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4197
 	for row in 5:
-		for col in 42:
-			var x := -12.2+col*.91+(row%2)*.40+rng.randf_range(-.035,.035)
-			var z := 1.83+row*.55+.20*sin(x*.62)+rng.randf_range(-.025,.025)
-			var color: Color=[Color("#ad9f89"),Color("#bbaf97"),Color("#a99d88"),Color("#c8b99c")][rng.randi_range(0,3)]
-			slab(Vector3(x,.045+rng.randf_range(-.009,.008),z),rng.randf_range(.83,.88),rng.randf_range(.49,.53),.086,rng.randf_range(.065,.14),color,color.darkened(.22))
+		for col in 55:
+			var x:=-12.25+col*.68+(row%2)*.22
+			var z:=1.72+row*.47
+			var color:=Color("#a99e89").lightened(rng.randf_range(0.,.065))
+			slab(Vector3(x,.041,z),.667,.461,.060,.045,color,color.darkened(.13))
 	return finish()
 
 ## Folded leaves serve as a lightweight fallback if the imported shrub is removed.
@@ -153,11 +153,11 @@ func bush_crown(kind: int, bud: bool) -> ArrayMesh:
 		var builder = get_script().new()
 		var blossom: ArrayMesh = builder.flower(kind)
 		arrays = blossom.surface_get_arrays(0)
-	var count:int=[9,12,8][kind]
+	var count:int=[13,19,10][kind]
 	for i in count:
 		var a := i*2.39996+kind*.51
-		var spread:=.85*sqrt((i+.5)/float(count))
-		var head_y:float=[.70,.30,1.03][kind]+.14*sin(a*2.)+.07*(1.-spread)
+		var spread:=1.05*sqrt((i+.5)/float(count))
+		var head_y:float=[.84,.34,1.14][kind]+.14*sin(a*2.)+.07*(1.-spread)
 		var tip:=Vector3(cos(a)*spread,head_y,sin(a)*spread*.82)
 		var root:=Vector3(tip.x*.73,.065,tip.z*.73)
 		var stalk:=tip-root
@@ -170,7 +170,7 @@ func bush_crown(kind: int, bud: bool) -> ArrayMesh:
 		else:
 			var base := verts.size()
 			for v in arrays[Mesh.ARRAY_VERTEX]:
-				verts.append(tip+nod*v*(1.12 if kind!=1 else .82))
+				verts.append(tip+nod*v*(1.38 if kind==0 else (1.12 if kind==2 else .91)))
 			for n in arrays[Mesh.ARRAY_NORMAL]:normals.append(nod*n)
 			colors.append_array(arrays[Mesh.ARRAY_COLOR])
 			for index in arrays[Mesh.ARRAY_INDEX]:

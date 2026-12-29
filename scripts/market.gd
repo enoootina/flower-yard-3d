@@ -458,7 +458,7 @@ func finish_product(id:String,k:int)->void:
 	if not station:return
 	var item:=Models.instance(self,District.goods(self,k))
 	var start:=workshop_location(id)+Vector3(.78,.74,.77)
-	var end:=workshop_location(id)+Vector3(.67,.55,-.36)
+	var end:=workshop_location(id)+Vector3(1.13,.81,1.08)
 	var tween:=item.create_tween()
 	item.position=start
 	tween.tween_method(func(t:float):
@@ -630,7 +630,7 @@ func transfer()->void:
 	for k in shops.size():
 		if not shops[k].open:continue
 		if shops[k].stock<display_capacity(k):
-			var by_hand:bool=minf(player.position.distance_to(desk(k)),player.position.distance_to(stall(k)+Vector3.BACK*1.12))<1.08 and player.unload(k,stall(k)+Vector3.UP*.55)
+			var by_hand:bool=minf(player.position.distance_to(desk(k)),player.position.distance_to(stall(k)+Vector3.BACK*1.12))<1.08 and player.unload(k,stall(k)+Vector3.UP*.55,stocks[k])
 			if by_hand or (service(k) and campaign.available(k)>0 and goods[k]>protected_input(k)):
 				if not by_hand:goods[k]-=1
 				shops[k].stock+=1
@@ -697,7 +697,10 @@ func client_spawn(at_opening:=false)->bool:
 	var chosen:Vector2i=choices.pick_random()
 	var c:=Actor.new()
 	add_child(c)
-	c.setup("customer",ENTRY)
+	var lane:Array=shops[chosen.x].lanes[chosen.y]
+	var palette:=range(Actor.Visual.CUSTOMER_COLORS.size())
+	for i in range(maxi(0,lane.size()-2),lane.size()):palette.erase(lane[i].outfit)
+	c.setup("customer",ENTRY,palette.pick_random())
 	c.shop_id=chosen.x
 	c.lane=chosen.y
 	c.order=randi_range(1,[4,4,4,5,6,6,6][campaign.level])
@@ -759,7 +762,9 @@ func clients(dt:float)->void:
 				continue
 			slot.z=maxf(slot.z,prev.position.z+LINE_GAP)
 		var arrived:bool=c.walk(slot,dt,2.2)
-		if arrived:c.position=slot
+		if arrived:
+			c.position=slot
+			c.wait_in_line(index,dt)
 		if arrived and index==0:
 			if shops[k].stock<c.order and not c.get_meta("shortage_seen",false):
 				campaign.shortage[k]=int(campaign.shortage.get(k,0))+1
@@ -1108,14 +1113,19 @@ func dress_districts()->void:
 	for id in ["mill","jam","kettle","perfume"]:
 		var station:=workshop_model(id)
 		if station and not station.has_meta("silhouette"):
-			var fixture:=Models.instance(station,District.mesh_for(id),Vector3(-.18,0,-.55))
+			var fixture:=Models.instance(station,District.mesh_for(id),Vector3(-.28,0,-.86))
+			fixture.rotation.y=.25
 			fixture.scale=Vector3.ONE*(1.60 if id=="perfume" else (1.22 if id=="mill" else 1.14))
+			if campaign.region==2:
+				Models.instance(fixture,District.mesh_for("wintergallery"))
 			if id=="perfume":
 				var glass:=Models.instance(fixture,District.mesh_for("glasslights"))
 				glass.material_override=District.conservatory_glass()
 			station.set_meta("silhouette",true)
 	if freight_open() and not fixtures.has("pier"):
 		fixtures["pier"]=Models.instance(self,District.mesh_for("pier" if campaign.region==1 else "dock"),Vector3(-11.74,0,2.1))
+		if campaign.region==1:
+			Models.instance(fixtures.pier,District.mesh_for("harbour"))
 		for i in 8:
 			var crate:=Models.instance(self,District.mesh_for("crate"))
 			freight_crates.append(crate)
@@ -1129,6 +1139,12 @@ func dress_districts()->void:
 		for i in 6:bee_views.append(Models.instance(self,bee))
 	if campaign.fountain>0 and not fixtures.has("square"):
 		fixtures["square"]=Models.instance(self,District.mesh_for("square"),game.fountain_view.position)
+	if campaign.fountain>0 and not fixtures.has("avenue"):
+		var avenue:=Models.instance(self,District.mesh_for("avenue"),game.fountain_view.position)
+		fixtures["avenue"]=avenue
+		for i in 2:
+			var showpiece:=Models.instance(avenue,District.goods(self,3 if i==0 else 7),Vector3(-1.37 if i==0 else 1.37,.71,2.95))
+			showpiece.scale=Vector3.ONE*1.35
 	if campaign.region==2 and not fixtures.has("snow_roof"):
 		fixtures["snow_roof"]=Models.instance(self,District.mesh_for("winterbarn"),DOCK+Vector3.FORWARD*1.61)
 

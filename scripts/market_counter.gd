@@ -21,7 +21,17 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 			target=Vector3(-1.10+((i-10)%3-1)*.19,-.066,.18-floori((i-10)/3.)*.28)
 		item.position=target
 		item.scale=Vector3.ONE*size
-		if arrival:
+		if arrival and has_meta("arrival_origin"):
+			var origin:Vector3=to_local(get_meta("arrival_origin"))
+			remove_meta("arrival_origin")
+			item.position=origin
+			item.rotation.x=0.
+			var flight:=item.create_tween()
+			flight.tween_method(func(t:float):
+				item.position=origin.lerp(target,t)+Vector3.UP*.47*sin(t*PI)
+				if kind<=3 and District.region_of(self)==0:item.rotation.x=-1.15*t,0.,1.,.26)
+			item.set_meta("entry",flight)
+		elif arrival:
 			item.position+=Vector3(0,.27,-.28)
 			item.scale*=.64
 			var entry:=item.create_tween().set_parallel(true)

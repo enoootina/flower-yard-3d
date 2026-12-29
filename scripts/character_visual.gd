@@ -28,6 +28,9 @@ func dress(role: String,outfit:=-1) -> void:
 	var rig:Node3D=CIVILIAN.instantiate()
 	add_child(rig)
 	rig.scale=Vector3.ONE*.80
+	if role=="customer":
+		var height:float=[1.05,.95,1.00,1.08,.91][outfit]
+		rig.scale*=Vector3(2.-height,height,2.-height)
 	work_clothes(rig,role,outfit)
 	animator=rig.find_children("*","AnimationPlayer",true,false)[0]
 	for clip in [&"Idle",&"Running_A",&"Interact",&"Cheer"]:
@@ -123,8 +126,14 @@ func work_clothes(rig:Node3D,role:String,outfit:int)->void:
 		var key:="cap%d"%outfit
 		if not garments.has(key):
 			var cap:=Models.new()
-			cap.shape("round",Vector3.ZERO,Vector3(1.02,.34,.97),shade)
-			cap.shape("round",Vector3(.02,-.085,.33),Vector3(.86,.09,.62),shade.darkened(.19))
+			if outfit==4:
+				cap.shape("round",Vector3(-.12,.06,-.07),Vector3(1.11,.38,.96),shade)
+				cap.shape("round",Vector3(-.2,.26,-.1),Vector3(.15,.13,.15),shade.darkened(.25))
+			elif outfit==2:
+				cap.shape("round",Vector3.ZERO,Vector3(1.36,.095,1.28),Color("#dca96e"))
+				cap.shape("post",Vector3.UP*.13,Vector3(.88,.25,.83),shade)
+			else:cap.shape("round",Vector3.ZERO,Vector3(1.02,.34,.97),shade)
+			if outfit==0:cap.shape("round",Vector3(.02,-.085,.33),Vector3(.86,.09,.62),shade.darkened(.19))
 			garments[key]=cap.finish()
 		self.cap=Models.instance(head,garments[key],Vector3(0,.83,0))
 		return

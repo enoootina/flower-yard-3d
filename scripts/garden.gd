@@ -86,7 +86,7 @@ func _ready() -> void:
 		bloom_meshes.append(Models.new().bush_crown(k,false))
 		for row in 2:
 			for col in 3:
-				var at:=Vector3(-4.9+k*3.70+(col-1)*1.18+row*.19,0,-.78-row*.85+.18*sin(k+col))
+				var at:=Vector3(-4.9+k*3.70+(col-1)*.98+row*.26,0,-.78-row*.76+.12*sin(k+col))
 				plant_bush(k,at,1 if k==2 else 0,.36*(col+row))
 	# Keep legacy crop indices stable when relocating the two eastern beds.
 	for sector in [1,2,3]:
