@@ -59,9 +59,10 @@ jobs:
           adb shell input keyevent 82
           adb install before/flower-yard-3d-debug.apk
           adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
-          sleep 25
+          timeout 150 bash -c 'until adb shell run-as "$PKG" test -s files/courtyard-trade.cfg; do sleep 3; done'
           adb shell input keyevent 3
-          sleep 2
+          sleep 4
+          adb shell am force-stop "$PKG"
           adb shell run-as "$PKG" ls files >result/before.txt
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/farm-before.cfg
           test -s result/farm-before.cfg
@@ -71,7 +72,7 @@ jobs:
           adb shell dumpsys package "$PKG" | grep versionName >result/version.txt
           adb logcat -c
           adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
-          sleep 18
+          sleep 48
           adb shell pidof "$PKG"
           adb exec-out screencap -p >result/farm.png
           adb shell input tap 627 1220
