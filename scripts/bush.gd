@@ -24,6 +24,7 @@ var pest_pin:Sprite3D
 var pest_time:=0.
 static var pin_texture:ImageTexture
 static var beetle_mesh:Mesh
+static var bed_mesh:Mesh
 
 func infest() -> void:
 	if infested:return
@@ -64,6 +65,30 @@ var flowers: Node3D
 
 func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	kind = variety
+	if not bed_mesh:
+		var soil:=Models.new()
+		var middle:=Vector3(0,.026,0)
+		for i in 18:
+			var a:=TAU*i/18.
+			var b:=TAU*(i+1)/18.
+			var start:=Vector3(cos(a)*.67,.008,sin(a)*.51)*(1.+.065*sin(3.*a))
+			var end:=Vector3(cos(b)*.67,.008,sin(b)*.51)*(1.+.065*sin(3.*b))
+			var inner:=start*.72+Vector3.UP*.012
+			var next:=end*.72+Vector3.UP*.012
+			soil.triangle(middle,inner,next,Color("#957953"))
+			soil.triangle(inner,start,end,Color("#aaa069"))
+			soil.triangle(inner,end,next,Color("#aaa069"))
+		for i in 10:
+			var a:=i*2.39996
+			var side:=Vector3(-sin(a),0,cos(a))*.085
+			var dir:=Vector3(cos(a),0,sin(a))
+			var stem:=dir*.08+Vector3.UP*.13
+			var rib:=dir*.29+Vector3.UP*.24
+			var tip:=dir*.51+Vector3.UP*(.20+.075*sin(a))
+			soil.triangle(stem,rib+side,tip,Color("#4e854a"))
+			soil.triangle(stem,tip,rib-side,Color("#629650"))
+		bed_mesh=soil.finish()
+	Models.instance(self,bed_mesh).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	leaves=Library.place(self,"bush_base",Vector3.ZERO,true)
 	# The library has already normalised this model. A low rosette leaves
 	# individual flowers and the space between neighbouring plants readable.
