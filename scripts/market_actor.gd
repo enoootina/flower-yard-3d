@@ -27,6 +27,7 @@ var exit_step:=0
 var patience:=0.
 var vip:=false
 static var paper_bag:Mesh
+var order_fill:MeshInstance3D
 var order_view:MeshInstance3D
 var purchased:=false
 var turn:=0
@@ -90,7 +91,7 @@ func walk(goal:Vector3,dt:float,speed:float) -> bool:
 	else: skin.locomotion(0)
 	return position.distance_to(goal)<.23
 
-func order_goods(k:int)->void:
+func order_goods(k:int,stock:int)->void:
 	var cam:=get_viewport().get_camera_3d()
 	if not cam:return
 	if not order_view:
@@ -98,12 +99,28 @@ func order_goods(k:int)->void:
 		order_view.mesh=District.goods(self,k)
 		add_child(order_view)
 		order_view.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rail:=QuadMesh.new()
+		rail.size=Vector2(1.02,.067)
+		var ink:=StandardMaterial3D.new()
+		ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		ink.albedo_color=Color("#419970")
+		rail.material=ink
+		order_fill=MeshInstance3D.new()
+		order_fill.mesh=rail
+		order_fill.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(order_fill)
+	var fill:=clampf(float(stock)/maxi(1,order),0.,1.)
+	order_fill.visible=fill>0.
+	order_fill.global_basis=cam.global_basis * Basis.from_scale(Vector3(maxf(.01,fill),1,1))
+	order_fill.global_position=global_position+Vector3.UP*2.08+cam.global_basis.x*(fill-1.)*.51-cam.global_basis.y*.17+cam.global_basis.z*.18
 	order_view.show()
 	order_view.global_position=global_position+Vector3.UP*2.08-cam.global_basis.x*.45+cam.global_basis.z*.38
 	order_view.global_basis=Basis.IDENTITY.scaled(Vector3.ONE*1.1)
 
 func tag(value:String,tint:Color) -> void:
-	if order_view and value.is_empty():order_view.hide()
+	if order_view and value.is_empty():
+		order_view.hide()
+		order_fill.hide()
 	if value==badge.text and badge.visible==not value.is_empty():return
 	badge.text=value
 	bubble.visible=not value.is_empty()

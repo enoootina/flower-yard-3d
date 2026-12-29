@@ -8,6 +8,7 @@ const RAMP_AT:=Vector3(-9.85,0,-.52)
 var market
 var family_view:Node3D
 var bins:={}
+var lines:={}
 var help_button:=Button.new()
 var helping:=""
 var help_time:=0.
@@ -65,6 +66,26 @@ func tick(dt:float)->void:
 		elif help_time>=5.:
 			helping=""
 			needs_release=true
+	for id in lines:
+		var t:float=-1.
+		var raw:int=0
+		var finished:int=3
+		match id:
+			"mill":
+				if market.crafting>=0:t=1.-market.crafting/2.
+			"jam":
+				raw=2
+				finished=4
+				if market.jam_time>=0:t=1.-market.jam_time/2.5
+			"kettle":
+				raw=8
+				finished=5+c.recipe
+				if c.industry_clocks[1]>0:t=c.industry_clocks[1]/2.5
+			"perfume":
+				raw=3
+				finished=7
+				if c.perfume_reserved:t=c.industry_clocks[2]/3.
+		lines[id].follow(t,raw,finished)
 	if c.level>=2:
 		c.family_clock-=dt
 		if c.family_clock<=0:
@@ -170,6 +191,11 @@ func update_bins(id:String)->void:
 			kinds=[0 if c.recipe==0 else 2,8];stock=[mini(1,c.available(kinds[0],true)),mini(1,c.comb)];out_kind=5+c.recipe;out_count=mini(3,c.available(out_kind))
 		_:
 			kinds=[3,5];stock=[mini(1,c.available(3,true)),mini(1,c.available(5,true))];out_kind=7;out_count=mini(3,c.available(7))
+	if not lines.has(id):
+		var line:=preload("res://scripts/packing_line.gd").new()
+		add_child(line)
+		line.position=market.workshop_location(id)+Vector3(0,0,.77)
+		lines[id]=line
 	if not bins.has(id):
 		var rack:=Node3D.new()
 		add_child(rack)

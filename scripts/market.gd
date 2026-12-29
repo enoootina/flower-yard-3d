@@ -68,6 +68,7 @@ var loaded:=[0,0,0,0,0,0,0,0]
 var freight_clock:=60.0
 var truck_pause:=0.
 var boat_wait_span:=5.
+var departing_crates:=0
 var florist:=false
 var jam:=false
 var jam_input:=0
@@ -300,7 +301,7 @@ func bought(pad)->void:
 		campaign.sector+=1
 		if campaign.sector==2:truck_pause=2.5
 		campaign.income=0
-		apply_sector()
+		apply_sector(true)
 	elif id=="fountain":
 		campaign.fountain+=1
 		apply_sector()
@@ -376,8 +377,18 @@ func mark_queue(k:int)->void:
 	var painter:=Models.new()
 	# A small sandstone forecourt grows with the open lanes.
 	var apron_width:float=1.48+1.15*(shops[k].width-1)
-	painter.slab(Vector3(0,.044,2.48),apron_width+.18,3.8,.07,.28,Color("#aa8866"),Color("#947655"))
-	painter.slab(Vector3(0,.06,2.48),apron_width,3.64,.025,.24,Color("#ded0aa"),Color("#caba90"))
+	var depth:=1.52+LINE_GAP*(LANE_CAPACITY-1)
+	var middle:=1.65+LINE_GAP*(LANE_CAPACITY-1)*.5
+	painter.slab(Vector3(0,.044,middle),apron_width+.18,depth+.16,.07,.28,Color("#aa8866"),Color("#947655"))
+	painter.slab(Vector3(0,.06,middle),apron_width,depth,.025,.24,Color("#ded0aa"),Color("#caba90"))
+	# One planted edge frames the queue. The other side is the exit aisle.
+	for i in LANE_CAPACITY:
+		var z:=1.65+LINE_GAP*i
+		var x:float=-apron_width*.5-.13
+		painter.slab(Vector3(x,.21,z),.31,.86,.16,.07,Color("#b68656"),Color("#976d47"))
+		painter.slab(Vector3(x,.42,z),.37,.91,.22,.11,Color("#94bb64"),Color("#54824d"))
+		for j in 3:
+			painter.shape("round",Vector3(x+.045*sin(i+j),.44,z+(j-1)*.20),Vector3(.078,.06,.085),booth_tints[k].lightened(.28))
 	for lane in shops[k].width:
 		var x:float=(float(lane)-.5*(shops[k].width-1))*1.15
 		for i in LANE_CAPACITY:
@@ -436,12 +447,14 @@ func work_gesture(id:String)->void:
 func finish_product(id:String,k:int)->void:
 	var station:Node3D=workshop_model(id)
 	if not station:return
-	var item:=product(self,k)
-	item.position=station.position+Vector3(.22,.82,.22)
+	var item:=Models.instance(self,District.goods(self,k))
+	var start:=workshop_location(id)+Vector3(.78,.74,.77)
+	var end:=workshop_location(id)+Vector3(.67,.55,-.36)
 	var tween:=item.create_tween()
-	tween.tween_property(item,"position:y",1.04,.2)
-	tween.tween_interval(.28)
-	tween.tween_property(item,"scale",Vector3.ONE*.01,.14)
+	item.position=start
+	tween.tween_method(func(t:float):
+		item.position=start.lerp(end,t)+Vector3.UP*.39*sin(PI*t)
+		item.scale=Vector3.ONE*lerpf(1.25,.58,t),0.,1.,.36)
 	tween.tween_callback(item.queue_free)
 
 func refresh_facilities()->void:
@@ -741,7 +754,7 @@ func clients(dt:float)->void:
 					c.leaving=true
 					c.tag("",Color.WHITE)
 					continue
-			c.order_goods(k)
+			c.order_goods(k,shops[k].stock)
 			c.tag(("    × %d"%c.order)+(" ★" if c.vip else "")+(" · %d"%ceili(c.patience) if c.patience>0 else ""),booth_tints[k])
 			if shops[k].stock>=c.order and service(k):
 				c.carry_purchase(k)
@@ -819,6 +832,7 @@ func industry(dt:float)->void:
 		return
 	freight_clock-=dt
 	if loaded==freight_goal or freight_clock<=0:
+		departing_crates=loaded_crates()
 		if loaded==freight_goal:
 			var value:=0
 			for k in loaded.size():value+=int(loaded[k])*int(PRICES[k])
@@ -907,6 +921,7 @@ func save_game()->void:
 	var data:={"money":money,"earned":earned,"storage":storage_tier,"stride":stride,"goods":goods,"mode":mode,"florist":florist,"coffee":coffee,"inputs":inputs,"output":output,"craft":crafting,"loaded":loaded,"clock":freight_clock,"pause":truck_pause,"crew":staff,"treasury":treasury.amount,"dog_owned":dog_owned,"shops":slots,"deposits":deposits,"bag":inventory,"jam":jam,"jam_input":jam_input,"jam_output":jam_output,"jam_time":jam_time,"crops":crops,"water":water,"pests_in":pest_timer}
 	data["receipt_version"]=1
 	data["boat_wait_span"]=boat_wait_span
+	data["departing_crates"]=departing_crates
 	data["freight_goal"]=freight_goal
 	data["planted_rows"]=game.planted_rows
 	data["campaign"]=campaign.snapshot()
@@ -951,6 +966,7 @@ func restore(d:ConfigFile)->void:
 	while loaded.size()<8:loaded.append(0)
 	freight_clock=d.get_value("farm","clock",60.)
 	truck_pause=d.get_value("farm","pause",0.)
+	departing_crates=clampi(d.get_value("farm","departing_crates",0),0,8)
 	boat_wait_span=d.get_value("farm","boat_wait_span",maxf(5.,truck_pause+2.5))
 	water=clampf(d.get_value("farm","water",0.),0.,15.)
 	pest_timer=clampf(d.get_value("farm","pests_in",30.),0.,35.)
@@ -997,7 +1013,7 @@ func manual_pick(k:int)->void:
 		campaign.record_stat(0)
 		campaign.record_collection(k)
 
-func apply_sector()->void:
+func apply_sector(reveal:=false)->void:
 	game.set_meta("yard_region",campaign.region)
 	for child in hedge.get_children():child.free()
 	if campaign.sector<4:
@@ -1033,8 +1049,14 @@ func apply_sector()->void:
 		fixtures["ribbons"]=Models.instance(self,Props.new().fountain_finishing(),game.fountain_view.position)
 	var closest:=INF
 	for bush in game.bushes:
+		var was_visible:bool=bush.visible
 		bush.visible=campaign.sector>=bush.get_meta("sector",1 if bush.kind==2 else 0)
 		bush.regional_crop(campaign.region)
+		if reveal and bush.visible and not was_visible:
+			bush.scale=Vector3.ONE*.15
+			var emerge:Tween=bush.create_tween()
+			emerge.tween_interval(fposmod(bush.position.x*.09+bush.position.z*.05,.48))
+			emerge.tween_property(bush,"scale",Vector3.ONE,.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		var dist:float=bush.position.distance_squared_to(game.hive.position)
 		if bush.visible and dist<closest:
 			closest=dist
@@ -1105,18 +1127,22 @@ func district_tick()->void:
 		var patch:Vector3=nectar_destination
 		var t:=.5+.5*sin(night*.75+i)
 		bee_views[i].position=hive.lerp(patch,t)+Vector3(cos(night+i)*.16,.2*sin(t*PI)+.07*sin(night*4.+i),sin(night+i)*.16)
+	var count:=loaded_crates() if truck_pause<=0 else (departing_crates if boat_wait_span-truck_pause<2.5 else 0)
+	for i in freight_crates.size():
+		var box:=freight_crates[i]
+		box.visible=i<count
+		if box.visible:
+			var base:Vector3=boat.position if campaign.region==1 else game.truck.position
+			var x:=.48+(i%2)*.44 if campaign.region==1 else -1.05+(i%3)*.39
+			box.position=base+Vector3(x,(.56 if campaign.region==1 else .78)+floori(i/(4. if campaign.region==1 else 6.))*.32,(floori(i/(2. if campaign.region==1 else 3.))%2-.5)*.47)
+func loaded_crates()->int:
 	var units:=0
 	var requested:=0
 	for k in loaded.size():
 		units+=int(loaded[k])
 		requested+=int(freight_goal[k])
-	for i in freight_crates.size():
-		var box:=freight_crates[i]
-		box.visible=units>0 and i<ceili(float(units)*8./maxi(1,requested)) and truck_pause<=0
-		if box.visible:
-			var base:Vector3=boat.position if campaign.region==1 else game.truck.position
-			var x:=.48+(i%2)*.44 if campaign.region==1 else -1.05+(i%3)*.39
-			box.position=base+Vector3(x,(.56 if campaign.region==1 else .78)+floori(i/(4. if campaign.region==1 else 6.))*.32,(floori(i/(2. if campaign.region==1 else 3.))%2-.5)*.47)
+	return clampi(ceili(float(units)*8./maxi(1,requested)),0,8)
+
 var nectar_destination:=Vector3.ZERO
 
 func world_tick(dt:float)->void:
@@ -1413,13 +1439,28 @@ func demand_target()->Vector3:
 	if treasury.amount>0 and (campaign.level==0 or treasury.amount>=100):return TREASURY
 	for k in freight_goal.size():
 		if freight_open() and truck_pause<=0 and loaded[k]<freight_goal[k] and game.player.count_kind(k)>0:return loading_point()
+	# Prefer a complete order. Within the same priority, walk to the nearest
+	# counter. With a full mixed basket a partial delivery can unblock a lane.
+	var best_score:=INF
+	var destination:=Vector3.INF
+	var full:bool=game.player.bundles.size()==game.player.CAPACITY
 	for k in shops.size():
 		if not shops[k].open:continue
+		var carried:int=game.player.count_kind(k)
 		for lane in shops[k].lanes:
 			if lane.is_empty():continue
 			var head=lane[0]
-			if not head.leaving and (game.player.count_kind(k)>0 and game.player.count_kind(k)+shops[k].stock>=head.order or shops[k].stock>=head.order and not service(k)):return desk(k)
-	return Vector3.INF
+			if head.leaving:continue
+			var missing:=maxi(0,head.order-int(shops[k].stock))
+			if missing==0 and service(k):continue
+			if missing>0 and (carried==0 or (carried<missing and not full)):continue
+			var site:=desk(k)
+			var score:float=game.player.position.distance_squared_to(site)
+			if carried<missing:score+=10000.
+			if score<best_score:
+				best_score=score
+				destination=site
+	return destination
 
 func festival_crowd()->void:
 	var spot:=facility_at("fountain")+Vector3.BACK*1.1

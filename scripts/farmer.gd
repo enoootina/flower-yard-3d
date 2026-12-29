@@ -90,10 +90,12 @@ func _physics_process(dt: float) -> void:
 		var item:=bundles[i]
 		var rack:=BASKET_ORIGIN+Art.basket_slot(i,int(item.get_meta("kind")))
 		var home:=look.to_global(rack)
+		var layer:=float(i/5)
+		home+=Vector3.UP*layer*.155+deflection.limit_length(.20)*(.15+.30*layer)
 		var age := minf(1.0,float(item.get_meta("flight"))+dt/.43)
 		item.set_meta("flight",age)
 		var start: Vector3 = item.get_meta("start")
-		item.global_position = start.lerp(home,age)+Vector3.UP*sin(age*PI)*.9
+		item.global_position = start.lerp(home,smoothstep(0.,1.,age))+Vector3.UP*sin(age*PI)*.9
 		item.basis = look.global_basis * Basis.from_euler(Art.basket_tilt(i))
 		item.rotate(Vector3.RIGHT,deflection.z*.22)
 		item.rotate(Vector3.BACK,-deflection.x*.22)
@@ -128,8 +130,11 @@ func unload(k:int,destination:Vector3) -> bool:
 		if int(item.get_meta("kind"))!=k:continue
 		bundles.remove_at(i)
 		var tween:=item.create_tween()
-		tween.tween_property(item,"global_position",destination+Vector3.UP*.48,.18)
-		tween.parallel().tween_property(item,"scale",Vector3.ONE,.18)
+		var start:=item.global_position
+		var end:=destination+Vector3.UP*.48
+		tween.tween_method(func(t:float):
+			item.global_position=start.lerp(end,t)+Vector3.UP*.40*sin(PI*t)
+			item.scale=Vector3.ONE*lerpf(1.,.74,t),0.,1.,.26)
 		tween.tween_callback(item.queue_free)
 		inventory_changed.emit(bundles.size())
 		return true

@@ -153,10 +153,10 @@ func bush_crown(kind: int, bud: bool) -> ArrayMesh:
 		var builder = get_script().new()
 		var blossom: ArrayMesh = builder.flower(kind)
 		arrays = blossom.surface_get_arrays(0)
-	var count:int=[6,9,5][kind]
+	var count:int=[9,12,8][kind]
 	for i in count:
 		var a := i*2.39996+kind*.51
-		var spread:=.69*sqrt((i+.5)/float(count))
+		var spread:=.85*sqrt((i+.5)/float(count))
 		var pt := Vector3(cos(a)*spread,.60+.26*(1.-spread)+.09*sin(a*2.),sin(a)*spread*.94)
 		shape("post",pt,Vector3(0.045,0.32,0.045),Color("#568357"))
 		if bud:

@@ -36,6 +36,10 @@ const ROW_SECTORS:=[0,0,1,3,4]
 var planted_rows:=0
 var guide:=Node3D.new()
 var guide_pin:MeshInstance3D
+var route_marks:Array[MeshInstance3D]=[]
+var route_cache:=PackedVector3Array()
+var route_start:=Vector3.INF
+var route_end:=Vector3.INF
 var guide_clock:=0.
 var guide_time:=0.
 
@@ -132,6 +136,15 @@ func _ready() -> void:
 	add_child(guide)
 	guide_pin=Models.instance(guide,marker.finish())
 	guide_pin.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var trail:=Models.new()
+	for side in [-1,1]:
+		trail.shape("box",Vector3(.085*side,0,0),Vector3(.085,.028,.29),Color("#fff0a8"),Vector3(0,-.55*side,0))
+	var arrow_mesh:=trail.finish()
+	for i in 3:
+		var step:=Models.instance(self,arrow_mesh)
+		step.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		step.hide()
+		route_marks.append(step)
 	guide.hide()
 
 func refresh_guide()->void:
@@ -168,6 +181,35 @@ func refresh_guide()->void:
 			var toward:=player.position.direction_to(destination)
 			guide.position=player.position+toward*1.35+Vector3.UP*.43
 			guide.rotation=Vector3(-PI*.5,atan2(toward.x,toward.z),0)
+
+	# Three ground arrows show the first turns around buildings. Cache until
+	# the player moves a metre or switches destinations.
+	var show_route:=guide.visible and task.is_finite() and best>9.
+	var map:=market.routes.get_navigation_map()
+	if show_route and NavigationServer3D.map_get_iteration_id(map)>0:
+		if destination!=route_end or player.position.distance_squared_to(route_start)>1.:
+			route_start=player.position
+			route_end=destination
+			route_cache=NavigationServer3D.map_get_path(map,route_start,route_end,true)
+	else:
+		route_cache.clear()
+		route_end=Vector3.INF
+	for i in route_marks.size():
+		var marker:=route_marks[i]
+		marker.hide()
+		var distance:=1.15+.76*i
+		var point:=player.position
+		for j in range(1,route_cache.size()):
+			var edge:=route_cache[j]-point
+			var length:=edge.length()
+			if length>distance:
+				var forward:=edge/length
+				marker.position=point+forward*distance+Vector3.UP*.11
+				marker.rotation.y=atan2(forward.x,forward.z)
+				marker.show()
+				break
+			distance-=length
+			point=route_cache[j]
 
 func make_light() -> void:
 	var sky_material:=ProceduralSkyMaterial.new()

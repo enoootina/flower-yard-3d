@@ -141,8 +141,13 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 		visitor.harvested.emit(kind)
 		cut()
 	var grown:=smoothstep(0.,REGROW,age)
+	# Compressed foliage springs back after the cut. Maturing heads unfurl
+	# independently of the harvest timer; a bud never becomes pickable early.
+	if crop_region==0:
+		var opening:=smoothstep(REGROW-.85,REGROW,age)
+		flowers.scale=Vector3(.79,.72,.79)*lerpf(.18,1.,opening)
 	leaves.scale=grown_scale*Vector3(.35+.65*grown,.15+.85*grown,.35+.65*grown)
 	buds.visible = crop_region==0 and age>=3.45 and age<REGROW
-	flowers.visible = age>=REGROW
+	flowers.visible = age>=REGROW-.85 if crop_region==0 else age>=REGROW
 	if buds.visible:
 		buds.scale=Vector3(.79,.72,.79)*lerpf(.72,1.0,(age-3.45)/5.55)
