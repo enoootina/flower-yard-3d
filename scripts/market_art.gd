@@ -89,6 +89,17 @@ func icon(key:String) -> void:
 			shape("post",Vector3.UP*.14,Vector3(.32,.27,.32),[Color("#bd3854"),HONEY,Color("#d2664b"),Color("#98becf")][clampi(k-4,0,3)])
 			shape("post",Vector3.UP*.15,Vector3(.326,.09,.326),CREAM)
 			shape("post",Vector3.UP*.30,Vector3(.35,.07,.35),HONEY)
+	elif key=="gate":
+		for side in [-1,1]:
+			shape("post",Vector3(side*.21,.22,0),Vector3(.09,.44,.09),CREAM)
+			shape("box",Vector3(side*.13,.24,.065),Vector3(.23,.18,.07),TEAL,Vector3(0,side*.58,0))
+		shape("box",Vector3.UP*.45,Vector3(.54,.075,.09),HONEY)
+	elif key=="fountain":
+		shape("post",Vector3.UP*.085,Vector3(.66,.13,.43),CREAM)
+		shape("post",Vector3.UP*.16,Vector3(.53,.04,.32),Color("#63c7cb"))
+		shape("post",Vector3.UP*.24,Vector3(.10,.24,.10),HONEY)
+		shape("round",Vector3.UP*.36,Vector3(.36,.09,.26),CREAM)
+		shape("round",Vector3.UP*.46,Vector3(.10,.18,.10),Color("#7adad7"))
 	elif key=="hat":
 		shape("round",Vector3.ZERO,Vector3(.78,.12,.68),HONEY)
 		shape("round",Vector3.UP*.12,Vector3(.49,.35,.43),CREAM)

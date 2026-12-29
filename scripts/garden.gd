@@ -11,7 +11,7 @@ var paving:MeshInstance3D
 var land:=Countryside.new()
 var truck:Node3D
 var hive:Node3D
-var spray:MeshInstance3D
+var spray:MultiMeshInstance3D
 var fountain_view:Node3D
 var sun:=DirectionalLight3D.new()
 var footprints:Array[Rect2]=[]
@@ -223,10 +223,10 @@ func make_light() -> void:
 	env.background_mode=Environment.BG_SKY
 	env.sky=sky
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("#dae6dd")
+	env.ambient_light_color=Color("#b9d1da")
 	env.ambient_light_energy=.31
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure=.86
+	env.tonemap_exposure=.83
 	env.fog_enabled=true
 	env.fog_light_color=Color("#f4cba3")
 	env.fog_density=.0019
@@ -237,7 +237,7 @@ func make_light() -> void:
 	env.ssao_intensity=1.62
 	env.ssao_detail=.35
 	env.adjustment_enabled=true
-	env.adjustment_saturation=1.12
+	env.adjustment_saturation=1.025
 	env.adjustment_contrast=1.035
 	env.glow_enabled=true
 	env.glow_intensity=.16
@@ -255,7 +255,7 @@ func make_light() -> void:
 	var fill:=DirectionalLight3D.new()
 	fill.rotation_degrees=Vector3(-53,132,0)
 	fill.light_color=Color("#beceda")
-	fill.light_energy=.22
+	fill.light_energy=.17
 	add_child(fill)
 
 func boundary(at: Vector3, dimensions: Vector3) -> void:
@@ -296,7 +296,6 @@ func set_wide_view(wide:bool,instant:=false)->void:
 func _process(dt: float) -> void:
 	if spray and fountain_view.visible:
 		spray.visible=market.campaign.fountain==3
-		spray.scale.y=1.+.045*sin(market.campaign.day*4.)
 	var opening:bool=market.campaign.level==0 and market.campaign.sold[0]==0
 	var target_focus:=player.position+(Vector3(.10,.65,.88) if opening else Vector3(.05,.65,-1.15))
 	target_focus+=player.velocity.limit_length(4.)*.20
@@ -330,7 +329,8 @@ func build_yard() -> void:
 			continue
 		if key=="fountain":
 			fountain_view=view
-			spray=Models.instance(view,Market.Props.new().fountain_spray())
+			spray=Market.Props.fountain_spray()
+			view.add_child(spray)
 			continue
 		var size:Vector3=Library.SIZE[key]
 		boundary(at+Vector3.UP*.6,Vector3(size.x*.89,1.2,size.z*.88))

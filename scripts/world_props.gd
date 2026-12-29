@@ -146,15 +146,31 @@ func plaza_walk()->ArrayMesh:
 		slab(Vector3(-12.1+col*1.03,.067,8.60+(.71 if col>=14 else 0.)+(.58 if col>=31 else 0.)),1.015,.15,.07,.045,CREAM,OAK)
 	return finish()
 
-func fountain_spray()->ArrayMesh:
+static func fountain_spray()->MultiMeshInstance3D:
+	var drop:=SphereMesh.new()
+	drop.radius=.041
+	drop.height=.115
+	drop.radial_segments=7
+	drop.rings=2
+	var water:=ShaderMaterial.new()
+	water.shader=preload("res://shaders/fountain_stream.gdshader")
+	drop.material=water
+	var jets:=MultiMesh.new()
+	jets.transform_format=MultiMesh.TRANSFORM_3D
+	jets.use_custom_data=true
+	jets.mesh=drop
+	jets.instance_count=60
 	for jet in 6:
-		var azimuth:=jet*TAU/6.
-		var outward:=Vector3(cos(azimuth),0,sin(azimuth))
-		for drop in 9:
-			var t:=drop/8.
-			var at:=outward*(.10+.64*t)+Vector3.UP*(.83+.58*sin(t*PI)-.44*t)
-			shape("round",at,Vector3(.069,.10,.069),Color("#a3eee3").lightened(.28*t))
-	return finish()
+		var angle:=TAU*jet/6.
+		for i in 10:
+			var n:=jet*10+i
+			jets.set_instance_transform(n,Transform3D.IDENTITY)
+			jets.set_instance_custom_data(n,Color((i+.37*(jet%2))/10.,.5+.5*cos(angle),.5+.5*sin(angle),1.))
+	var view:=MultiMeshInstance3D.new()
+	view.multimesh=jets
+	view.custom_aabb=AABB(Vector3(-.9,.26,-.9),Vector3(1.8,1.42,1.8))
+	view.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
 
 # Open counters leave the flowers and the customer's hands visible from above.
 func flower_counter(accent:Color)->ArrayMesh:

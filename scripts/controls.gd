@@ -101,7 +101,7 @@ func _draw() -> void:
 	var w := get_viewport_rect().size.x
 	var panel := Rect2(Vector2(w*.5-330,28+inset.y),Vector2(660,102))
 	var style := StyleBoxFlat.new()
-	style.bg_color=Color("#fff5db")
+	style.bg_color=Color("#204b43f5")
 	style.set_corner_radius_all(40)
 	style.shadow_color=Color("#374e3f40")
 	style.shadow_size=6
@@ -110,14 +110,14 @@ func _draw() -> void:
 	var center := panel.position+Vector2(70,50)
 	draw_circle(center,23,Color("#d49840"))
 	draw_circle(center-Vector2(2,3),18,Color("#ffcf66"))
-	label_at(center+Vector2(36,15),str(balance),43,Color("#38594d"))
+	label_at(center+Vector2(36,15),str(balance),43,Color("#fff1cc"))
 	center.x+=192
 	draw_colored_polygon(PackedVector2Array([center+Vector2(-24,-6),center+Vector2(-12,-19),center+Vector2(13,-19),center+Vector2(24,-6),center+Vector2(0,24)]),Color("#62b8c2"))
-	label_at(center+Vector2(36,15),str(market.campaign.profile.gems if market else 0),43,Color("#38594d"))
+	label_at(center+Vector2(36,15),str(market.campaign.profile.gems if market else 0),43,Color("#fff1cc"))
 	center.x+=167
 	draw_arc(center-Vector2(0,10),11,PI,TAU,12,Color("#8b6949"),5)
 	draw_rect(Rect2(center-Vector2(21,8),Vector2(42,31)),Color("#c79b61"))
-	label_at(center+Vector2(33,15),"%d / 15"%carried,43,Color("#38594d"))
+	label_at(center+Vector2(33,15),"%d / 15"%carried,43,Color("#fff1cc"))
 	var boost_height:=0.
 	if market and market.campaign.boost>0:
 		boost_height=60.

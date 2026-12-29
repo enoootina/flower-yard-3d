@@ -34,10 +34,12 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 			if entry:entry.kill()
 		item.reparent(get_parent(),true)
 		var start:=item.global_position
-		var end:=customer.global_position+Vector3(.32,.85,.16) if customer else start+Vector3.UP*.13
+		var receiver:WeakRef=weakref(customer) if customer else null
 		var flight:=item.create_tween()
 		flight.tween_interval(delay)
 		flight.tween_method(func(t:float):
+			var buyer:Node3D=receiver.get_ref() if receiver else null
+			var end:=buyer.to_global(Vector3(.40,.82,.16)) if buyer else start+Vector3.UP*.13
 			item.global_position=start.lerp(end,t)+Vector3.UP*sin(PI*t)*.46
 			item.scale=Vector3.ONE*lerpf(.88,.16,t),0.,1.,.32)
 		flight.tween_callback(item.queue_free)

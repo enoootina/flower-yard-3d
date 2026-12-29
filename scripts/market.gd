@@ -23,6 +23,7 @@ const ARTISAN_WAGES:={"mill":120,"jam":180,"kettle":250,"perfume":600}
 const ARTISAN_NAMES:={"mill":"Нанять флориста","jam":"Нанять варщика","kettle":"Нанять медовара","perfume":"Нанять парфюмера"}
 var boat:Node3D
 var lanterns:Array=[]
+var light_clock:=0.
 var region_menu
 var rare_nodes:Array=[null,null]
 const PRICES:=[5,5,5,35,50,45,65,120]
@@ -343,6 +344,9 @@ func open_booth(k:int)->void:
 	var model:=Models.instance(self,Props.new().flower_counter(booth_tints[k]),at)
 	model.scale=Vector3(.72+.08*(shops[k].width-1),.85,.78)
 	Models.instance(model,District.mesh_for("stall%d"%(0 if k<=2 else (1 if k<=6 else 2))))
+	var flags:=Models.instance(model,District.mesh_for("flags%d"%k),Vector3(0,1.89,-.21))
+	flags.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flags.material_override=District.cloth_material()
 	shop_views[k]=model
 	mark_queue(k)
 	var lamp:=Models.new()
@@ -739,7 +743,9 @@ func clients(dt:float)->void:
 			continue
 		if index>0:
 			var prev=queue[index-1]
-			if prev.entry_step<2:continue
+			if prev.entry_step<2:
+				c.skin.locomotion(0.)
+				continue
 			slot.z=maxf(slot.z,prev.position.z+LINE_GAP)
 		var arrived:bool=c.walk(slot,dt,2.2)
 		if arrived:c.position=slot
@@ -1078,10 +1084,10 @@ func apply_sector(reveal:=false)->void:
 		hull.shape("box",Vector3(-.25,.84,0),Vector3(1.,.62,.76),Color("#92dadd"))
 		hull.shape("box",Vector3(-.25,1.21,0),Vector3(1.17,.12,.92),Color("#fff1cc"))
 		boat=Models.instance(self,hull.finish())
-	var shade:Color=[Color("#62a332"),Color("#c59250"),Color("#98bfce")][campaign.region]
+	var shade:Color=[Color("#396d47"),Color("#b38455"),Color("#98bfce")][campaign.region]
 	game.land.ground_mat.set_shader_parameter("island",campaign.region==1)
 	game.land.ground_mat.set_shader_parameter("meadow_dark",shade)
-	game.land.ground_mat.set_shader_parameter("meadow_light",shade.lerp(Color("#a9cf57"),.75) if campaign.region==0 else shade.lightened(.47))
+	game.land.ground_mat.set_shader_parameter("meadow_light",shade.lerp(Color("#79aa5a"),.75) if campaign.region==0 else shade.lightened(.47))
 
 var freight_crates:Array[Node3D]=[]
 var bee_views:Array[Node3D]=[]
@@ -1150,10 +1156,19 @@ func world_tick(dt:float)->void:
 	var player=game.player
 	player.position.x=clampf(player.position.x,-12.24,campaign.EAST[campaign.sector]-.24)
 	player.position.z=minf(17.25,player.position.z)
-	var daylight:=smoothstep(145.,155.,campaign.day)*(1.-smoothstep(230.,240.,campaign.day))
-	game.sun.light_color=Color("#ffdeb1").lerp(Color("#efa184"),daylight)
-	game.sun.light_energy=1.04-daylight*.46-(.14 if campaign.weather=="Дождь" else 0.)
-	for lamp in lanterns:lamp.visible=daylight>.12 or campaign.region==2 or campaign.celebration>0
+	light_clock-=dt
+	if light_clock<=0.:
+		light_clock=.16
+		var daylight:=smoothstep(145.,155.,campaign.day)*(1.-smoothstep(230.,240.,campaign.day))
+		game.sun.light_color=Color("#ffead4").lerp(Color("#efa184"),daylight)
+		game.sun.light_energy=0.91-daylight*.37-(.14 if campaign.weather=="Дождь" else 0.)
+		var sky:Environment=game.get_world_3d().environment
+		if sky:
+			var haze:=Color("#bed4da") if campaign.weather=="Дождь" or campaign.region==2 else Color("#edd4af")
+			sky.fog_light_color=haze.lerp(Color("#d09895"),daylight*.64)
+			sky.ambient_light_color=Color("#b9d1da").lerp(Color("#9fa8c8"),daylight)
+			sky.fog_density=.0038 if campaign.weather=="Дождь" else .0019
+		for lamp in lanterns:lamp.visible=daylight>.12 or campaign.region==2 or campaign.celebration>0
 	for b in game.bushes:b.growth=campaign.growth()*(1.8 if campaign.region==2 and campaign.heat>0 and b.get_meta("nectar",false) else 1.)
 	treasury.radius=1.12+.32*campaign.profile.talents[0]
 	if campaign.boost>0 and campaign.boost_kind==2:treasury.radius=40.
@@ -1238,7 +1253,7 @@ func world_tick(dt:float)->void:
 		if rare_nodes[i]==null:
 			var art:=Models.new()
 			if i==0:
-				for side in [-1,1]:art.shape("round",Vector3(.13*side,0,0),Vector3(.27,.08,.28),Color.GOLD,Vector3(0,0,side*.4))
+				art.shape("round",Vector3.ZERO,Vector3(.06,.065,.30),Color("#81522f"))
 			else:art.flower_head(1,Vector3.ZERO,2.)
 			rare_nodes[i]=Models.instance(self,art.finish(),Vector3(-2.2+i*2.7,.8,-2.5))
 			if i==0:decorate_butterfly(rare_nodes[i])
@@ -1247,6 +1262,11 @@ func world_tick(dt:float)->void:
 		if i==0:
 			node.position.y=1.7
 			node.position.x=-2.2+sin(campaign.day*.65)*2.
+			node.position.z=-2.5+.68*sin(campaign.day*1.3)
+			node.rotation.y=atan2(1.30*cos(campaign.day*.65),.884*cos(campaign.day*1.3))
+			var flap:=.68+.54*sin(campaign.day*16.)
+			node.get_node("LeftWing").rotation.z=-flap
+			node.get_node("RightWing").rotation.z=flap
 		if Vector2(player.position.x,player.position.z).distance_squared_to(Vector2(node.position.x,node.position.z))<1.26:
 			if i==1:
 				campaign.rare_hold+=dt
@@ -1342,6 +1362,16 @@ func start_new_season(choice:int=0)->void:
 
 func decorate_butterfly(butterfly:MeshInstance3D)->void:
 	butterfly.scale=Vector3.ONE*2.8
+	for side in [-1,1]:
+		var art:=Models.new()
+		for lobe in 2:
+			var at:=Vector3(side*(.15 if lobe==0 else .094),0,.085 if lobe==0 else -.084)
+			var dims:=Vector3(.27,.045,.23) if lobe==0 else Vector3(.16,.038,.17)
+			art.shape("round",at,dims,Color("#af6437"))
+			art.shape("round",at+Vector3.UP*.009,dims*.86,Color("#ffcc48"))
+			art.shape("round",at+Vector3(side*.04,.025,.02),Vector3(.055,.014,.046),Color("#fff2ac"))
+		var wing:=Models.instance(butterfly,art.finish())
+		wing.name="LeftWing" if side<0 else "RightWing"
 	var sparkles:=Props.motes(Color("#ffcd4c"),true)
 	butterfly.add_child(sparkles)
 	var ring:=MeshInstance3D.new()

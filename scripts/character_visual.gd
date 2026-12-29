@@ -7,6 +7,9 @@ const CLOTHES:={"farmer":"#618e89","gatherer":"#809860","porter":"#637e9a","sell
 const CUSTOMER_COLORS:=["#4197ec","#efbd43","#eb77a1","#52b97a","#ac79df"]
 static var garments:Dictionary={}
 static var hat: Mesh
+var head_socket:BoneAttachment3D
+var cap:MeshInstance3D
+var vip_hat:MeshInstance3D
 var animator: AnimationPlayer
 var moving := false
 var acting := false
@@ -34,6 +37,20 @@ func dress(role: String,outfit:=-1) -> void:
 			straw.shape("post",Vector3.UP*.09,Vector3(1.04,.10,.95),Color("#ae674c"))
 			hat=straw.finish()
 		Models.instance(socket,hat,Vector3(0,.82,0))
+
+func vip_attire(enabled:bool)->void:
+	if not head_socket:return
+	if cap:cap.visible=not enabled
+	if enabled and not vip_hat:
+		if not garments.has("gold_boater"):
+			var straw:=Models.new()
+			straw.shape("round",Vector3.ZERO,Vector3(1.43,.14,1.30),Color("#c59240"))
+			straw.shape("post",Vector3.UP*.13,Vector3(.96,.27,.87),Color("#ffce69"))
+			straw.shape("post",Vector3.UP*.065,Vector3(.99,.10,.9),Color("#86527c"))
+			straw.shape("round",Vector3(.45,.095,.12),Vector3(.14,.14,.08),Color("#fff0b0"))
+			garments["gold_boater"]=straw.finish()
+		vip_hat=Models.instance(head_socket,garments["gold_boater"],Vector3(0,.83,0))
+	if vip_hat:vip_hat.visible=enabled
 
 func locomotion(speed: float) -> void:
 	moving=speed>.035
@@ -64,6 +81,7 @@ func work_clothes(rig:Node3D,role:String,outfit:int)->void:
 		if part.ends_with("_body") or part.contains("_leg"):piece.material_override=jacket
 	var face_rig:Skeleton3D=rig.find_children("*","Skeleton3D",true,false)[0]
 	var face_socket:=BoneAttachment3D.new()
+	head_socket=face_socket
 	face_rig.add_child(face_socket)
 	face_socket.bone_name="head"
 	var variant:int=outfit if role=="customer" else ["farmer","gatherer","porter","seller"].find(role)
@@ -98,7 +116,7 @@ func work_clothes(rig:Node3D,role:String,outfit:int)->void:
 			cap.shape("round",Vector3.ZERO,Vector3(1.02,.34,.97),shade)
 			cap.shape("round",Vector3(.02,-.085,.33),Vector3(.86,.09,.62),shade.darkened(.19))
 			garments[key]=cap.finish()
-		Models.instance(head,garments[key],Vector3(0,.83,0))
+		self.cap=Models.instance(head,garments[key],Vector3(0,.83,0))
 		return
 	var spine:=BoneAttachment3D.new()
 	var skeleton:Skeleton3D=rig.find_children("*","Skeleton3D",true,false)[0]

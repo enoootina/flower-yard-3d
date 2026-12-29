@@ -101,7 +101,7 @@ func terrain() -> ArrayMesh:
 		for col in 42:
 			var x := -12.2+col*.91+(row%2)*.40+rng.randf_range(-.035,.035)
 			var z := 1.28+row*.55+.20*sin(x*.62)+rng.randf_range(-.025,.025)
-			var color: Color=[Color("#dbc393"),Color("#e4d3ab"),Color("#d3bc94"),Color("#edd9b0")][rng.randi_range(0,3)]
+			var color: Color=[Color("#ad9f89"),Color("#bbaf97"),Color("#a99d88"),Color("#c8b99c")][rng.randi_range(0,3)]
 			slab(Vector3(x,.045+rng.randf_range(-.009,.008),z),rng.randf_range(.83,.88),rng.randf_range(.49,.53),.086,rng.randf_range(.065,.14),color,color.darkened(.22))
 	return finish()
 

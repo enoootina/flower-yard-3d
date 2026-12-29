@@ -9,6 +9,9 @@ var start_money:=0
 var workshop_time:=0.
 var workshop_shot:=false
 var active:=false
+var district_shot:=-1
+var shot_time:=0.
+var fixture:=""
 
 func _initialize()->void:
 	call_deferred("start")
@@ -37,6 +40,10 @@ func _physics_process(dt:float)->bool:
 	if not active:return false
 	elapsed+=dt
 	var m=garden.market
+	if district_shot>=0:
+		shot_time+=dt
+		if shot_time>1.75:next_district()
+		return false
 	if elapsed>25.:
 		push_error("Walkthrough did not finish")
 		quit(1)
@@ -49,7 +56,7 @@ func _physics_process(dt:float)->bool:
 				quit(1)
 			else:
 				print("PASS: harvest, retail sale, treasury collection and florist batch")
-				quit()
+				next_district()
 		return false
 	var delta:Vector3=route[leg]-garden.player.position
 	delta.y=0
@@ -74,3 +81,51 @@ func _physics_process(dt:float)->bool:
 		workshop_shot=true
 	else:leg+=1
 	return false
+
+# Load representative saved farms through the production loader. These are
+# visual QA stops, deliberately separate from the playable opening sequence.
+func next_district()->void:
+	district_shot+=1
+	shot_time=0.
+	if district_shot==7:
+		if FileAccess.file_exists(fixture):DirAccess.remove_absolute(fixture)
+		print("PASS: loaded campaign levels 3–7 and both expeditions for render")
+		quit()
+		return
+	var level:=mini(6,district_shot+2)
+	var region:=maxi(0,district_shot-4)
+	var sector:=mini(4,level)
+	var g=load("res://scenes/garden.tscn").instantiate()
+	var config:=ConfigFile.new()
+	fixture="user://walkthrough_%s.cfg"%OS.get_process_id()
+	var state:Dictionary={"level":level,"sector":sector,"day":172. if district_shot in [3,4,6] else 36.,"fountain":3 if level==6 else 0,"structures":{},"comb":6}
+	if level>=3:state.structures={"hive":true,"kettle":true}
+	if level>=4:state.structures["perfume"]=true
+	config.set_value("atlas","region",region)
+	config.set_value("farm","layout_version",2)
+	config.set_value("farm","campaign",state)
+	config.set_value("farm","florist",true)
+	config.set_value("farm","jam",true)
+	config.set_value("farm","goods",[5,4,6,4,2,4,0,1])
+	config.set_value("farm","loaded",[3,2,0,0,0,0,0,0])
+	var shops:Array=[]
+	for k in 8:shops.append([k<mini(8,level+3),2,false,4])
+	config.set_value("farm","shops",shops)
+	if config.save(fixture)!=OK:
+		push_error("Cannot prepare isolated regional save")
+		quit(1)
+		return
+	g.trade_save_path=fixture
+	garden.free()
+	garden=g
+	root.add_child(g)
+	var m=g.market
+	m.saving=false
+	var targets:Array=[m.FREIGHT,g.hive.position,m.facility_at("perfume"),m.stall(3),g.fountain_view.position,m.loading_point(),m.fixtures.glasshouse.position if region==2 else Vector3.ZERO]
+	var at:Vector3=targets[district_shot]
+	g.player.position=at+Vector3(.80,0,1.30)
+	g.focus=at+Vector3.UP*.8
+	g.position_camera()
+	if m.campaign.level!=level or m.campaign.region!=region:
+		push_error("Demo loaded wrong campaign slot")
+		quit(1)

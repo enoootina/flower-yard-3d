@@ -8,6 +8,13 @@ const BERRY:=Color("#c44957")
 const PLUM:=Color("#775d95")
 static var catalog:={}
 
+static var cloth:ShaderMaterial
+static func cloth_material()->ShaderMaterial:
+	if not cloth:
+		cloth=ShaderMaterial.new()
+		cloth.shader=preload("res://shaders/festival_cloth.gdshader")
+	return cloth
+
 static func mesh_for(id:String)->Mesh:
 	if not catalog.has(id):
 		var a=load("res://scripts/district_art.gd").new()
@@ -129,6 +136,14 @@ func build_piece(id:String)->void:
 		for i in 3:
 			shape("round",Vector3(.38+i*.19,.68,.20),Vector3(.18,.28,.18),PLUM if tall else HONEY)
 			shape("post",Vector3(.38+i*.19,.87,.20),Vector3(.09,.12,.09),CREAM)
+	elif id.begins_with("flags"):
+		var accent:Color=[BERRY,PLUM,COPPER,PINE,BERRY,HONEY,COPPER,PLUM][int(id.right(1))]
+		for i in 7:
+			var x:=(i-3)*.33
+			var y:=-.068*(1.-absf(x))
+			var tip:=Vector3(x+.023,y-.23,0)
+			triangle(Vector3(x-.13,y,0),Vector3(x+.13,y,0),tip,accent if i%2==0 else CREAM)
+			triangle(Vector3(x-.072,y-.076,.003),Vector3(x+.080,y-.076,.003),tip+Vector3(0,.046,.003),CREAM if i%2==0 else accent)
 	elif id.begins_with("stall"):
 		awning(0,2.05,-.52,2.68,[Color("#709c77"),Color("#c37c4a"),PLUM][int(id.right(1))])
 	elif id=="dock" or id=="pier":

@@ -20,6 +20,10 @@ var bundles: Array[Node3D] = []
 var cut_arc:=MeshInstance3D.new()
 var glints:MeshInstance3D
 var shimmer:=1.0
+var tracks:Array[MeshInstance3D]=[]
+var track_cursor:=0
+var stride_distance:=0.
+var last_step:=Vector3.INF
 var deflection := Vector3.ZERO
 var spring_speed := Vector3.ZERO
 
@@ -52,6 +56,17 @@ func _ready() -> void:
 		cut_arc.show()
 		glints.global_position=position+Vector3.UP*.35
 		glints.show())
+	# Reuse six impressions. Stamps fade by shrinking into the ground, with
+	# no transparent particles, allocation or growing trail during long runs.
+	var imprint:=Models.new()
+	imprint.shape("round",Vector3(0,0,.065),Vector3(.145,.012,.175),Color("#8c8467"))
+	imprint.shape("round",Vector3(0,0,-.074),Vector3(.115,.012,.075),Color("#8c8467"))
+	var mesh:=imprint.finish()
+	for i in 6:
+		var step:=Models.instance(get_parent(),mesh)
+		step.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		step.hide()
+		tracks.append(step)
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var collider := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -76,6 +91,27 @@ func _physics_process(dt: float) -> void:
 	if pace>0.01:
 		look.rotation.y = lerp_angle(look.rotation.y,atan2(direction.x,direction.z),1-exp(-14*dt))
 	body.locomotion(pace)
+	if last_step.is_finite():
+		var travelled:=position.distance_to(last_step)
+		if travelled<.5:stride_distance+=travelled
+	last_step=position
+	for stamp in tracks:
+		if stamp.visible:
+			var life:=float(stamp.get_meta("life"))-dt
+			stamp.set_meta("life",life)
+			stamp.visible=life>0.
+			stamp.scale=Vector3.ONE*maxf(.02,smoothstep(0.,.48,life))
+	if stride_distance>.64 and pace>.12:
+		stride_distance=0.
+		var stamp:=tracks[track_cursor]
+		var side:=1. if track_cursor%2==0 else -1.
+		track_cursor=(track_cursor+1)%tracks.size()
+		stamp.global_position=global_position+look.basis.x*.13*side-look.basis.z*.15
+		stamp.position.y=.095 if position.z>1. and position.z<9.95 else .025
+		stamp.rotation.y=look.rotation.y
+		stamp.scale=Vector3.ONE
+		stamp.set_meta("life",.84)
+		stamp.show()
 	var target := -get_real_velocity()*.058
 	spring_speed += ((target-deflection)*65.0-spring_speed*12.0)*dt
 	deflection += spring_speed*dt

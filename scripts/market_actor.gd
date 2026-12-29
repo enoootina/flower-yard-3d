@@ -25,7 +25,10 @@ var leaving:=false
 var entry_step:=0
 var exit_step:=0
 var patience:=0.
-var vip:=false
+var vip:=false:
+	set(value):
+		vip=value
+		if role=="customer":skin.vip_attire(value)
 static var paper_bag:Mesh
 var order_fill:MeshInstance3D
 var order_view:MeshInstance3D

@@ -67,6 +67,7 @@ func run()->void:
 	c.shop_id=0
 	c.order=2
 	c.vip=true
+	check(c.skin.vip_hat!=null and c.skin.vip_hat.visible,"VIP gold boater attached to head")
 	m.visitors.append(c)
 	m.shops[0].lanes[0].append(c)
 	m.spawn_clock=1000

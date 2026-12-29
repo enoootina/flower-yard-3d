@@ -29,6 +29,11 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	elif id=="store":key="crate"
 	elif id=="coffee":key="coffee"
 	elif id=="jam":key="cargo4"
+	elif id=="hive":key="cargo8"
+	elif id=="kettle":key="cargo5"
+	elif id=="perfume":key="cargo7"
+	elif id=="gate":key="gate"
+	elif id=="fountain":key="fountain"
 	emblem=Art.instance(self,Art.model(key),Vector3(0,.88,-.12))
 	emblem.scale=Vector3.ONE*(.64 if key=="crate" else (2.1 if key.begins_with("cargo") and key!="cargo4" else 1.15))
 	var nameplate:=Badge.new()
@@ -53,9 +58,7 @@ func tick(dt:float,player,market) -> void:
 	var offset:Vector3=player.position-position
 	var detailed:=offset.length_squared()<12.25
 	for sign_view in signs:sign_view.visible=detailed or code=="gate"
-	if code=="store":
-		signs[0].hide()
-		object_label.hide()
+
 	phase=fmod(phase+dt*2.,TAU)
 	emblem.position.y=.88+.044*sin(phase)
 	emblem.rotation.y=.27*sin(phase*.5)

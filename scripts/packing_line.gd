@@ -5,6 +5,7 @@ const Art = preload("res://scripts/market_art.gd")
 const District = preload("res://scripts/district_art.gd")
 var load_view := MeshInstance3D.new()
 var mesh_key := -1
+var flywheel:MeshInstance3D
 
 func _ready() -> void:
 	var bench := Art.new()
@@ -17,6 +18,13 @@ func _ready() -> void:
 	for side in [-1,1]:
 		bench.shape("box",Vector3(0,.68,side*.29),Vector3(1.95,.09,.055),Art.HONEY)
 	Art.instance(self,bench.finish())
+	var wheel:=Art.new()
+	wheel.shape("post",Vector3.ZERO,Vector3(.39,.085,.39),Art.WALNUT,Vector3(PI/2,0,0))
+	wheel.shape("post",Vector3(0,0,.052),Vector3(.32,.042,.32),Art.HONEY,Vector3(PI/2,0,0))
+	for spoke in 3:
+		wheel.shape("box",Vector3(0,0,.083),Vector3(.26,.044,.032),Art.TEAL,Vector3(0,0,spoke*PI/3.))
+	wheel.shape("round",Vector3(0,0,.11),Vector3(.084,.084,.06),Art.CREAM)
+	flywheel=Art.instance(self,wheel.finish(),Vector3(.61,.46,.32))
 	add_child(load_view)
 	load_view.hide()
 
@@ -24,6 +32,7 @@ func follow(fraction:float,raw:int,finished:int) -> void:
 	load_view.visible=fraction>=0.
 	if not load_view.visible:return
 	var t:=clampf(fraction,0.,1.)
+	flywheel.rotation.z=-TAU*t
 	var kind:=raw if t<.58 else finished
 	if mesh_key!=kind:
 		mesh_key=kind
