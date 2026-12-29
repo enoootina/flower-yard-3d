@@ -38,6 +38,7 @@ jobs:
           set -euo pipefail
           export ANDROID_AVD_HOME="$RUNNER_TEMP/yard-avd"
           mkdir -p "$ANDROID_AVD_HOME"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           "$sdk/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" >/dev/null
           echo no | "$sdk/avdmanager" create avd -n yard -k "system-images;android-34;google_apis;x86_64" --device pixel_6
