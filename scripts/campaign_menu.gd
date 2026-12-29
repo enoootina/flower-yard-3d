@@ -6,6 +6,7 @@ var heading:=Button.new()
 var award_dot:=Panel.new()
 var nav:=HBoxContainer.new()
 var modal:=PanelContainer.new()
+var scroll:=preload("res://scripts/touch_list.gd").new()
 var body:=VBoxContainer.new()
 var page:=""
 var tabs:=GridContainer.new()
@@ -95,7 +96,6 @@ func setup(m)->void:
 		var tab:=button(tabs,title,show_page.bind(title))
 		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	status.add_theme_font_size_override("font_size",32)
-	var scroll:=ScrollContainer.new()
 	rows.add_child(scroll)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
@@ -157,6 +157,7 @@ func close()->void:
 	market.hud.release()
 
 func show_page(title:String)->void:
+	if title!=page:scroll.scroll_vertical=0
 	page=title
 	market.hud.panel.hide()
 	market.hud.release()

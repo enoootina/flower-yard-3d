@@ -217,19 +217,26 @@ func bind_market(value)->void:
 	rows.add_child(notice)
 	notice.add_theme_font_size_override("font_size",34)
 	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var scroll:=preload("res://scripts/touch_list.gd").new()
+	rows.add_child(scroll)
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	var choices:=VBoxContainer.new()
+	scroll.add_child(choices)
+	choices.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	choices.add_theme_constant_override("separation",16)
 	for btn in [gather,porter,stride_button,planting,priority]:
 		if btn in [gather,stride_button]:
 			var section:=Label.new()
 			section.text="Найм работников" if btn==gather else "Развитие хозяйства"
 			section.add_theme_font_size_override("font_size",26)
-			rows.add_child(section)
-		rows.add_child(btn)
+			choices.add_child(section)
+		choices.add_child(btn)
 		btn.custom_minimum_size=Vector2(490,76)
 		btn.add_theme_font_size_override("font_size",29)
 	gather.icon=preload("res://art/gatherer.svg")
 	porter.icon=preload("res://art/porter.svg")
 	for btn in [gather,porter]:btn.add_theme_constant_override("icon_max_width",64)
-	rows.add_child(pet_button)
+	choices.add_child(pet_button)
 	pet_button.custom_minimum_size.y=74
 	pet_button.add_theme_font_size_override("font_size",29)
 	pet_button.pressed.connect(func():market.buy_dog();update_menu())

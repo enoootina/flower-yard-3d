@@ -49,6 +49,7 @@ jobs:
           godot --headless --script res://tests/stage_one.gd
           godot --headless --script res://tests/trade.gd
           godot --headless --script res://tests/campaign.gd
+          godot --headless --script res://tests/touch_list.gd
           godot --headless --script res://tests/season.gd
           godot --headless --script res://tests/yard_life.gd
           godot --headless --script res://tests/districts.gd

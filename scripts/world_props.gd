@@ -164,6 +164,9 @@ func flower_counter(accent:Color)->ArrayMesh:
 	slab(Vector3.UP*.80,2.76,1.52,.055,.16,BRASS,BRASS)
 	slab(Vector3.UP*.93,2.78,1.55,.13,.16,Color("#fff0cc"),CREAM)
 	slab(Vector3(-.25,.965,.18),1.69,.75,.035,.11,accent.lightened(.34),OAK)
+	# Two shallow steps expose the back rows of stock from the play camera.
+	for tier in [1,2]:
+		slab(Vector3(-.29,.98+tier*.15,.22-tier*.25),1.82,.25,.15,.035,OAK.lightened(.18),BRASS)
 	for i in 6:
 		board(-1.03+i*.41,.30,.736,.27,.25,.037,accent if i%2==0 else CREAM)
 	board(.94,.94,-.19,.47,.12,.43,lacquer)
