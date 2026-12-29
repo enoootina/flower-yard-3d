@@ -209,10 +209,14 @@ func rebuild()->void:
 			var current:Array=c.requirements()
 			summary.text="Уровень %d · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.NAMES[c.level],market.earned,c.challenge(c.GOALS[c.level]),current.count(true),current.size()])
 		body.add_child(summary)
-		var run_cost:int=market.run_upgrade_cost()
-		button(body,"Бег +25%% · Ур. %d/5 · %s"%[c.speed_tier,str(run_cost)+" монет" if run_cost>=0 else "Лимит"],buy_run).disabled=run_cost<0 or market.money<run_cost
 		for row in c.goals():
-			if not row.ok:button(body,row.label+"  ↗",mark.bind(row.at))
+			if row.has("resource"):
+				var k:int=row.resource
+				var tracker:=button(body,"",mark.bind(row.at))
+				task_readouts.append(func():
+					tracker.disabled=c.collected[k]>=c.COLLECTION_TARGETS[c.level][k]
+					tracker.text=c.collection_label(k)+("  ✓" if tracker.disabled else "  ↗"))
+			elif not row.ok:button(body,row.label+"  ↗",mark.bind(row.at))
 		if c.level==5 and not c.rush_won:
 			var rush:=button(body,"Начать час пик · 90 с",start_rush)
 			task_readouts.append(func():rush.disabled=c.rush_left>0;rush.text=rush_text() if c.rush_left>0 else "Начать час пик · 90 с")
@@ -248,6 +252,8 @@ func cycle_stock(k:int)->void:
 	rebuild()
 
 func operations()->void:
+	var run_cost:int=market.run_upgrade_cost()
+	button(body,"Бег +25%% · Ур. %d/5 · %s"%[c.speed_tier,str(run_cost)+" монет" if run_cost>=0 else "Лимит"],buy_run).disabled=run_cost<0 or market.money<run_cost
 	button(body,"Назначение товаров на складе",show_page.bind("Запасы"))
 	if market.saving:button(body,"Проверить FPS · заполненная площадь",benchmark)
 	if market.florist:

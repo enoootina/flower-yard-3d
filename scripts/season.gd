@@ -33,6 +33,33 @@ func snapshot()->Dictionary:
 func goal(rows:Array,label:String,ok:bool,at:Vector3)->void:
 	rows.append({"label":label,"ok":ok,"at":at})
 
+# Raw flowers, bouquet, jam, both honeys, perfume and honeycomb.
+const COLLECTION_TARGETS:=[
+	[12,8,0,0,0,0,0,0,0],
+	[20,16,8,4,0,0,0,0,0],
+	[24,20,18,6,5,0,0,0,0],
+	[30,22,24,8,7,5,0,0,6],
+	[36,30,30,12,8,8,4,5,12],
+	[45,36,36,14,10,10,6,7,16],
+	[60,48,48,20,15,14,10,10,24],
+]
+
+func record_collection(k:int,units:=1)->void:
+	var limit:int=COLLECTION_TARGETS[level][k]
+	if not free and collected[k]<limit:
+		collected[k]=mini(limit,int(collected[k])+units)
+		m.dirty=true
+
+func collection_site(k:int)->Vector3:
+	if k<3:
+		for bush in m.game.bushes:
+			if bush.kind==k and bush.visible and not m.protected_patch(bush):return bush.position
+		return m.DOCK
+	return m.workshop_location(["mill","jam","kettle","kettle","perfume","hive"][k-3])
+
+func collection_label(k:int)->String:
+	return "%s · %s %d/%d"%["Собрать" if k<3 or k==8 else "Изготовить","Соты" if k==8 else m.TYPES[k],collected[k],COLLECTION_TARGETS[level][k]]
+
 func goals()->Array:
 	var rows:Array=[]
 	for i in [2,4,5,6,8,8,8][level]:
@@ -55,6 +82,11 @@ func goals()->Array:
 			goal(rows,"Построить фонтан · %d/3"%fountain,fountain==3,m.facility_at("fountain"))
 			goal(rows,"Доставить королевский заказ",royal==[0,0,0],m.facility_at("fountain"))
 	if level<4:goal(rows,"Расширить территорию",sector>level,Vector3(EAST[sector]-.88,0,12.77))
+	for k in collected.size():
+		var target:int=COLLECTION_TARGETS[level][k]
+		if target>0:
+			goal(rows,collection_label(k),collected[k]>=target,collection_site(k))
+			rows.back().resource=k
 	return rows
 
 func requirements()->Array:return goals().map(func(row):return row.ok)

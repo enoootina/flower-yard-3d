@@ -237,7 +237,17 @@ func run()->void:
 			if not r.pads.has("hire_"+station):break
 			hiring_pad.tick(1./60.,r.game.player,r)
 		check(r.money==balance-hiring_pad.price and r.artisans.has(station),"Hiring charges exact price once")
-	check(r.artisans.size()==3 and r.campaign.snapshot().hired_artisans.size()==3,"Paid staff saved with region")
+	check(r.artisans.size()==4 and r.campaign.snapshot().hired_artisans.size()==4,"Paid staff saved with region")
+	r.goods[2]=3
+	r.jam_time=-1.
+	r.jam_input=0
+	r.jam_output=0
+	var jars:int=r.goods[4]
+	var counted:int=r.campaign.collected[4]
+	r.industry(1.25)
+	check(r.jam_output==1 and r.goods[2]==0 and r.campaign.collected[4]==counted+1,"Cook makes one jar from three poppies in 1.25 seconds")
+	r.industry(0.)
+	check(r.goods[4]==jars+1 and r.campaign.collected[4]==counted+1,"Storing jam does not duplicate progress")
 	r.goods=[6,4,0,0,0,0,0,0]
 	r.inputs=[0,0]
 	r.output=0

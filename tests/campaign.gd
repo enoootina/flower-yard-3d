@@ -68,6 +68,7 @@ func run():
 	check(m.earned==400 and m.money==430,"Treasury transfers cash only")
 	m.world_tick(.01)
 	check(m.pads.has("gate") and c.percent()<100,"Sector needs physical expansion")
+	for k in 2:c.record_collection(k,c.COLLECTION_TARGETS[0][k])
 	m.bought(m.pads.gate)
 	check(c.sector==1 and m.pads.has("mill") and c.percent()==100,"First border opens eastern garden")
 	var menu=m.region_menu
@@ -136,6 +137,8 @@ func run():
 	for k in [3,5,7]:m.goods[k]=3
 
 	for i in range(1,7):
+		check(c.collected.all(func(n):return n==0),"New stage starts a fresh collection")
+		for k in c.collected.size():c.record_collection(k,c.COLLECTION_TARGETS[i][k])
 		if i==5:
 			c.begin_rush()
 			for guest in 12:c.retail(guest%3,1)

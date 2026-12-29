@@ -171,6 +171,7 @@ func tick(w,dt:float)->void:
 				bush.cut()
 				var harvest:=mini(2,mini(w.CAPACITY-w.bag.size(),maxi(1,room(k)+shelf(k)-w.bag.count(k))))
 				for unit in harvest:w.bag.append(k)
+				market.campaign.record_collection(k,harvest)
 				moved=true
 		"store","sell","mill","truck":
 			if w.bag.has(k):

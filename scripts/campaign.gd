@@ -19,6 +19,7 @@ var speed_tier:=0
 var starting_difficulty:=1
 var prestige:=0
 var level:=0
+var collected:=[0,0,0,0,0,0,0,0,0]
 var sector:=0
 var income:=0
 var day:=0.
@@ -115,6 +116,7 @@ func advance()->void:
 		profile.mastered[region]=true
 	else:
 		level+=1
+		collected.fill(0)
 		m.money+=50*profile.talents[1]
 	m.refresh_pads()
 	m.save_game()
@@ -152,7 +154,7 @@ func transact(i:int)->void:
 	m.save_game()
 func snapshot()->Dictionary:
 	var d:={}
-	for key in ["victory_dismissed","speed_tier","starting_difficulty","prestige","level","sector","income","day","weather","forecast","duration","free","structures","hired_artisans","fountain","comb","perfume_reserved","industry_clocks","recipe","deals","active","remaining","remainder","rare_clocks","boost","boost_kind"]:d[key]=get(key)
+	for key in ["victory_dismissed","speed_tier","starting_difficulty","prestige","level","collected","sector","income","day","weather","forecast","duration","free","structures","hired_artisans","fountain","comb","perfume_reserved","industry_clocks","recipe","deals","active","remaining","remainder","rare_clocks","boost","boost_kind"]:d[key]=get(key)
 	return d
 func restore(d:Dictionary)->void:
 	for key in snapshot():

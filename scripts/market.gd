@@ -17,8 +17,8 @@ var hedge:=Node3D.new()
 var fixtures:={}
 var artisans:={}
 const ARTISAN_RATE:=2.0
-const ARTISAN_WAGES:={"mill":120,"kettle":250,"perfume":600}
-const ARTISAN_NAMES:={"mill":"Нанять флориста","kettle":"Нанять медовара","perfume":"Нанять парфюмера"}
+const ARTISAN_WAGES:={"mill":120,"jam":180,"kettle":250,"perfume":600}
+const ARTISAN_NAMES:={"mill":"Нанять флориста","jam":"Нанять варщика","kettle":"Нанять медовара","perfume":"Нанять парфюмера"}
 var boat:Node3D
 var lanterns:Array=[]
 var region_menu
@@ -241,9 +241,9 @@ func refresh_pads()->void:
 	if campaign.sector>=1 and not florist:add_pad("mill",MILL,"Стол флориста",80)
 	if campaign.level>=2 and not coffee and shops[2].open:add_pad("coffee",CAFE,"Кофемашина",450)
 	for station in ARTISAN_WAGES:
-		var built:bool=florist if station=="mill" else campaign.structures.has(station)
+		var built:bool=workshop_built(station)
 		if built and not campaign.hired_artisans.has(station):
-			var at:=MILL if station=="mill" else facility_at(station)
+			var at:=workshop_location(station)
 			add_pad("hire_"+station,at+Vector3(-.72,0,1.35),ARTISAN_NAMES[station],ARTISAN_WAGES[station])
 	for k in shops.size():
 		var s:Dictionary=shops[k]
@@ -290,7 +290,7 @@ func bought(pad)->void:
 	elif id.begins_with("hire_"):
 		var station:=id.trim_prefix("hire_")
 		campaign.hired_artisans[station]=true
-		staff_workshop(station,worktable if station=="mill" else fixtures[station])
+		staff_workshop(station,workshop_model(station))
 	elif id=="store":storage_tier+=1
 	elif id=="mill":florist=true
 	elif id=="jam":jam=true
@@ -374,16 +374,31 @@ func update_stock(k:int)->void:
 		child.queue_free()
 func product(parent:Node3D,k:int)->Node3D:
 	return preload("res://scripts/produce.gd").place(parent,k)
+func workshop_built(id:String)->bool:
+	if id=="jam":return jam
+	if id=="mill":return florist
+	return campaign.structures.has(id)
+
+func workshop_location(id:String)->Vector3:
+	if id=="jam":return KITCHEN
+	if id=="mill":return MILL
+	return facility_at(id)
+
+func workshop_model(id:String)->Node3D:
+	if id=="mill":return worktable
+	if id=="jam":return stove
+	return fixtures.get(id)
+
 func staff_workshop(id:String,station:Node3D)->void:
 	if artisans.has(id) or not campaign.hired_artisans.has(id):return
 	var person:=preload("res://scripts/character_visual.gd").new()
-	person.name={"mill":"Florist","kettle":"HoneyMaker","perfume":"Perfumer"}[id]
+	person.name={"mill":"Florist","jam":"JamCook","kettle":"HoneyMaker","perfume":"Perfumer"}[id]
 	add_child(person)
 	person.position=station.position+Vector3(-1.07,0,.38)
 	person.rotation.y=1.92
 	person.dress(id)
 	artisans[id]=person
-	var workpiece:=product(person,3 if id=="mill" else (5 if id=="kettle" else 7))
+	var workpiece:=product(person,{"mill":3,"jam":4,"kettle":5,"perfume":7}[id])
 	workpiece.name="Workpiece"
 	workpiece.position=Vector3(.27,.87,.27)
 	workpiece.scale=Vector3.ONE*.64
@@ -398,11 +413,11 @@ func work_gesture(id:String)->void:
 		if tool:
 			var tween:=tool.create_tween()
 			tool.rotation=Vector3.ZERO
-			tween.tween_property(tool,"rotation",Vector3(.18,.8,.44) if id=="mill" else (Vector3(.06,1.8,.12) if id=="kettle" else Vector3(.85,0,0)),.4)
+			tween.tween_property(tool,"rotation",Vector3(.18,.8,.44) if id=="mill" else (Vector3(.06,1.8,.12) if id in ["kettle","jam"] else Vector3(.85,0,0)),.4)
 			tween.tween_property(tool,"rotation",Vector3.ZERO,.28)
 
 func finish_product(id:String,k:int)->void:
-	var station:Node3D=worktable if id=="mill" else fixtures.get(id)
+	var station:Node3D=workshop_model(id)
 	if not station:return
 	var item:=product(self,k)
 	item.position=station.position+Vector3(.22,.82,.22)
@@ -440,6 +455,7 @@ func refresh_facilities()->void:
 		b.shape("round",Vector3.UP*.72,Vector3(.79,.48,.70),Color("#aa7752"))
 		b.shape("post",Vector3.UP*.89,Vector3(.64,.035,.61),Color("#ac3656"))
 		stove=Models.instance(self,b.finish(),KITCHEN+Vector3(0,0,-.92))
+		staff_workshop("jam",stove)
 		game.boundary(stove.position+Vector3.UP*.42,Vector3(.86,.84,.75))
 	if coffee and not coffeemaker:
 		var b:=Props.new()
@@ -454,16 +470,16 @@ func refresh_status()->void:
 	for pad in pads.values():
 		var delta:Vector3=game.player.position-pad.position
 		if pad.visible and absf(delta.x)<.72 and absf(delta.z)<.55:
-			hud.pad_title=({"hire_mill":"Автоподача · 2 → 1 с","hire_kettle":"Соты 6 → 3 с · мёд 2,5 → 1,25 с","hire_perfume":"Духи · 3 → 1,5 с"}.get(pad.code,pad.title))
+			hud.pad_title=({"hire_jam":"Автоподача · 2,5 → 1,25 с","hire_mill":"Автоподача · 2 → 1 с","hire_kettle":"Соты 6 → 3 с · мёд 2,5 → 1,25 с","hire_perfume":"Духи · 3 → 1,5 с"}.get(pad.code,pad.title))
 			break
 	hud.depot_near=game.player.position.distance_squared_to(DOCK)<1.55*1.55
 	if coffeemaker and not coffeemaker.has_meta("signed"):
 		sign_at(CAFE+Vector3(0,1.50,-.93),"Кофе",.005)
 		coffeemaker.set_meta("signed",true)
 	if hud.pad_title.is_empty():
-		for id in ["mill","hive","kettle","perfume"]:
-			if not (florist if id=="mill" else campaign.structures.has(id)):continue
-			var site:=MILL if id=="mill" else facility_at(id)
+		for id in ["mill","jam","hive","kettle","perfume"]:
+			if not workshop_built(id):continue
+			var site:=workshop_location(id)
 			if game.player.position.distance_to(site)<1.9:hud.pad_title=workshop_hint(id)
 	jam_sign.visible=jam
 	if jam:jam_sign.text="Варка • %d/3 М\nВаренье %d/6"%[jam_input,jam_output]
@@ -601,8 +617,9 @@ func transfer()->void:
 			if not player.unload(2,KITCHEN):goods[2]-=1
 			jam_input+=1
 			dirty=true
-		elif jam_output>0 and player.collect(4,KITCHEN):
-			jam_output-=1
+		elif (jam_output>0 or campaign.available(4)>0) and player.collect(4,KITCHEN):
+			if jam_output>0:jam_output-=1
+			else:goods[4]-=1
 			dirty=true
 	if freight_open() and truck_pause<=0 and player.position.distance_to(FREIGHT)<1.1:
 		for k in TYPES.size():
@@ -730,19 +747,33 @@ func industry(dt:float)->void:
 			crafting-=dt*artisan_rate("mill")*(1.+.2*campaign.profile.talents[3])
 			if crafting<=0:
 				output+=1
+				campaign.record_collection(3)
 				finish_product("mill",3)
 				crafting=-1.
 				dirty=true
+	if jam and campaign.hired_artisans.has("jam"):
+		var moved:=mini(jam_output,LIMIT[storage_tier]-int(goods[4]))
+		if moved>0:
+			jam_output-=moved
+			goods[4]+=moved
+			dirty=true
+		var missing:=maxi(0,3-jam_input)
+		if jam_output<6 and jam_time<0 and campaign.available(2,true)>=missing:
+			goods[2]-=missing
+			jam_input+=missing
 	if jam and jam_output<6:
 		if jam_time<0 and jam_input>=3:
 			jam_input-=3
 			audio.cue("craft")
+			work_gesture("jam")
 			jam_time=2.5
 			dirty=true
 		if jam_time>=0:
 			jam_time-=dt*artisan_rate("jam")*(1.+.2*campaign.profile.talents[3])
 			if jam_time<=0:
 				jam_output+=1
+				campaign.record_collection(4)
+				finish_product("jam",4)
 				jam_time=-1.
 				dirty=true
 	if not freight_open():return
@@ -893,6 +924,18 @@ func restore(d:ConfigFile)->void:
 		shops[k].width=clampi(slots[k][1],1,3)
 		shops[k].seller=slots[k][2]
 		shops[k].stock=clampi(slots[k][3],0,display_capacity(k))
+	if d.has_section_key("farm","goods") and not state.has("collected"):
+		# Older farms did not track production by level. Credit only stock still present.
+		for k in goods.size():campaign.record_collection(k,int(goods[k])+int(shops[k].stock))
+		for k in d.get_value("farm","bag",[]):campaign.record_collection(k)
+		for worker in d.get_value("farm","crew",[]):
+			for k in worker.get("bag",[]):campaign.record_collection(k)
+		campaign.record_collection(0,inputs[0])
+		campaign.record_collection(1,inputs[1])
+		campaign.record_collection(2,jam_input)
+		campaign.record_collection(3,output)
+		campaign.record_collection(4,jam_output)
+		campaign.record_collection(8,campaign.comb)
 	if not d.has_section_key("farm","campaign"):
 		campaign.sector=2 if jam or shops[4].open else (1 if florist or shops[2].open else 0)
 		campaign.income=earned
@@ -916,7 +959,10 @@ func delivery_anim(customer,k:int)->void:
 func manual_pick(k:int)->void:
 	audio.cue("pick")
 	campaign.record_stat(0)
-	if randf()<.1*campaign.profile.talents[2] and game.player.collect(k,game.player.position):campaign.record_stat(0)
+	campaign.record_collection(k)
+	if randf()<.1*campaign.profile.talents[2] and game.player.collect(k,game.player.position):
+		campaign.record_stat(0)
+		campaign.record_collection(k)
 
 func apply_sector()->void:
 	for child in hedge.get_children():child.free()
@@ -1001,6 +1047,7 @@ func world_tick(dt:float)->void:
 			campaign.industry_clocks[0]+=dt*artisan_rate("kettle")
 			if campaign.industry_clocks[0]>=6.:
 				campaign.comb+=1
+				campaign.record_collection(8)
 				campaign.industry_clocks[0]=0.
 	if campaign.structures.has("kettle"):
 		var k:=5+campaign.recipe
@@ -1019,6 +1066,7 @@ func world_tick(dt:float)->void:
 				goods[flower]-=1
 				audio.cue("craft")
 				goods[k]+=1
+				campaign.record_collection(k)
 				finish_product("kettle",k)
 				campaign.record_stat(5)
 				campaign.industry_clocks[1]=0.
@@ -1035,6 +1083,7 @@ func world_tick(dt:float)->void:
 			campaign.perfume_reserved=false
 			audio.cue("craft")
 			goods[7]+=1
+			campaign.record_collection(7)
 			finish_product("perfume",7)
 			campaign.record_stat(9)
 			campaign.industry_clocks[2]=0.
@@ -1062,7 +1111,10 @@ func world_tick(dt:float)->void:
 				campaign.rare_hold+=dt
 				if campaign.rare_hold<1.5:continue
 				campaign.change_gems(1)
-				while player.collect(randi_range(0,1 if campaign.sector==0 else 2),node.position):pass
+				while player.bundles.size()<player.CAPACITY:
+					var flower:=randi_range(0,1 if campaign.sector==0 else 2)
+					if not player.collect(flower,node.position):break
+					campaign.record_collection(flower)
 			else:
 				campaign.boost=25.
 				campaign.boost_kind=randi_range(0,2)
@@ -1212,6 +1264,11 @@ func workshop_hint(id:String)->String:
 			for i in 2:
 				if inputs[i]+campaign.available(i,true)<2:return "Не хватает: %s × %d"%[TYPES[i],2-inputs[i]-campaign.available(i,true)]
 			if not artisans.has(id):return "Загрузите 2 пиона и 2 фиалки"
+		"jam":
+			if jam_time>=0:return "Варенье через %.1f с"%(jam_time/(artisan_rate(id)*(1.+.2*campaign.profile.talents[3])))
+			if jam_output>=6:return "Заберите варенье · выдача заполнена"
+			if jam_input+campaign.available(2,true)<3:return "Не хватает: %s × %d"%[TYPES[2],3-jam_input-campaign.available(2,true)]
+			if not artisans.has(id):return "Загрузите сырьё · "+str(TYPES[2])
 		"kettle":
 			if goods[5+campaign.recipe]>=LIMIT[storage_tier]:return "Ячейка мёда заполнена"
 			if campaign.comb==0:return "Ждём соты · цветёт %d/5"%mini(blooms_now,5)
