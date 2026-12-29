@@ -20,6 +20,10 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 		elif kind>3:target=Vector3((column-2)*.245,.025+.13*layer,.24-layer*.19)
 		if i>=10 and get_meta("sidecase",false):
 			target=Vector3(-1.10+((i-10)%3-1)*.19,-.066,.18-floori((i-10)/3.)*.28)
+		if kind>=4:
+			var contact:=Art.new()
+			contact.shape("round",Vector3.ZERO,Vector3(.28,.011,.23),Color("#76694d"))
+			Models.instance(item,contact.finish())
 		item.position=target
 		item.scale=Vector3.ONE*size
 		if arrival and has_meta("arrival_origin"):
@@ -31,6 +35,8 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 			flight.tween_method(func(t:float):
 				item.position=origin.lerp(target,t)+Vector3.UP*.47*sin(t*PI)
 				if kind<=3 and District.region_of(self)==0:item.rotation.x=-1.15*t,0.,1.,.26)
+			flight.tween_property(item,"rotation:z",.085 if kind>=4 else -.12,.085)
+			flight.tween_property(item,"rotation:z",0.,.16)
 			item.set_meta("entry",flight)
 		elif arrival:
 			item.position+=Vector3(0,.27,-.28)

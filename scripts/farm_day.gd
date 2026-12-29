@@ -1,0 +1,653 @@
+extends Node3D
+## Local choices travel with the region. The train ledger belongs to the shared profile.
+const Art=preload("res://scripts/market_art.gd")
+const District=preload("res://scripts/district_art.gd")
+const Library=preload("res://scripts/model_library.gd")
+const GATE:=Vector3(19.2,0,-2.25)
+var m
+var state:={"feature":-1,"days":0,"ad_day":-1,"plant":-1,"gate":false,"silver":false,"silver_day":-1,"spicy":false,"special_jars":0,"cart":[],"trophies":[],"decor":-1}
+var watch:Node3D
+var watch_delivery:=false
+
+var auto_load:=0.
+var shelf_gesture:=false
+var cart:Node3D
+var towing:=false
+var depot_lock:=false
+var board:Label3D
+var context:=Button.new()
+var clock:=0.
+var previous_day:=0.
+var dispatch:Dictionary={}
+var custom_patch
+var silver_patch
+var firefly:Node3D
+var regulars:={}
+var shelves:Node3D
+var plaza:Node3D
+var train:Node3D
+var gate:Node3D
+var barriers:Array[Rect2]=[]
+var gatewall:StaticBody3D
+
+var photo_time:=0.
+var hold_kind:=-1
+var hold_clock:=0.
+var roof_parts:Array[GeometryInstance3D]=[]
+var awnings:Array[Node3D]=[]
+
+var water_props:Node3D
+var snow_glow:Node3D
+
+var cart_boxes:Array[Node3D]=[]
+var latest_photo:ImageTexture
+var dampness:=0.
+
+func setup(owner_market)->void:
+	m=owner_market
+	previous_day=m.campaign.day
+	board=m.sign_at(Vector3(-2.2,1.05,12.7),"",.006)
+	var easel:=Art.new()
+	for side in [-1,1]:easel.shape("box",Vector3(.34*side,.56,0),Vector3(.08,1.1,.09),Art.WALNUT,Vector3(0,0,.1*side))
+	easel.slab(Vector3(0,.84,0),1.2,.12,.76,.045,Color("#34584b"),Art.HONEY)
+	Art.instance(self,easel.finish(),Vector3(-2.2,0,12.7))
+	board.position+=Vector3.BACK*.13
+	shelves=Node3D.new()
+	add_child(shelves)
+	shelves.position=m.DOCK+Vector3(-1.6,0,.40)
+	var worn:=Art.new()
+	for i in 12:
+		var at:Vector3=m.DOCK+Vector3((i%2-.5)*.8,.019,.7+floori(i/2.)*.38)
+		worn.shape("round",at,Vector3(.11,.014,.56),Color("#978868"))
+	for i in 5:worn.shape("round",m.WELL+Vector3(.15+i*.13,.022,.78+.12*sin(i)),Vector3(.45,.018,.33),Color("#718e80"))
+	Art.instance(self,worn.finish())
+	m.hud.add_child(context)
+	context.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	context.offset_left=-325
+	context.offset_right=-24
+	context.offset_top=254
+	context.offset_bottom=327
+	context.add_theme_font_size_override("font_size",25)
+	context.pressed.connect(interact)
+	context.hide()
+	for n in m.game.get_tree().get_nodes_in_group("yard_roof"):
+		if n is GeometryInstance3D:roof_parts.append(n)
+		for mesh in n.find_children("*","MeshInstance3D",true,false):roof_parts.append(mesh)
+	draw_trophies()
+
+func fade_roof(r:MeshInstance3D,covered:bool)->void:
+	var level:=lerpf(float(r.get_meta("cut",0.)),.75 if covered else 0.,.55)
+	if level<.025:
+		if r.has_meta("roof_original"):
+			for i in r.mesh.get_surface_count():r.set_surface_override_material(i,r.get_meta("roof_original")[i])
+			r.material_override=r.get_meta("roof_top")[0]
+			r.remove_meta("roof_original")
+			r.remove_meta("roof_top")
+		r.set_meta("cut",0.)
+		return
+	if not r.has_meta("roof_original"):
+		var originals:Array=[]
+		var top:=r.material_override
+		r.set_meta("roof_top",[top])
+		r.material_override=null
+		for i in r.mesh.get_surface_count():
+			originals.append(r.get_surface_override_material(i))
+			var base:Material=top if top else r.get_active_material(i)
+			var mat:=ShaderMaterial.new()
+			mat.shader=preload("res://shaders/roof_cutaway.gdshader")
+			if base is BaseMaterial3D:
+				mat.set_shader_parameter("dye",base.albedo_color)
+				mat.set_shader_parameter("painted",base.vertex_color_use_as_albedo)
+				if base.albedo_texture:mat.set_shader_parameter("roof_print",base.albedo_texture)
+			else:mat.set_shader_parameter("painted",true)
+			r.set_surface_override_material(i,mat)
+		r.set_meta("roof_original",originals)
+	for i in r.mesh.get_surface_count():r.get_surface_override_material(i).set_shader_parameter("cut",level)
+	r.set_meta("cut",level)
+
+func booth(view:Node3D,k:int)->void:
+	display_materials(view,k)
+	var art:=Art.new()
+	var linen:Color=[Color("#557665"),Color("#e7d4a9"),Color("#647c73"),Art.CREAM,Art.WALNUT,Art.WALNUT,Art.WALNUT,Color("#424657")][k]
+	art.slab(Vector3(-.25,1.018,.16),1.66,.68,.018,.04,linen,linen.darkened(.13))
+	for i in 10:art.shape("box",Vector3(-1.+i*.16,1.008,.51),Vector3(.032,.032,.08),linen.lightened(.13))
+	if k in [4,5,6]:
+		art.shape("round",Vector3(.85,1.23,-.27),Vector3(.49,.44,.49),Color("#b77949"))
+		art.shape("post",Vector3(.85,1.54,-.27),Vector3(.15,.43,.15),Color("#805641"))
+	elif k==7:
+		for i in 3:art.shape("post",Vector3(.77+.115*i,1.30+i*.06,-.30),Vector3(.10,.51,.10),Color("#a3cee0"))
+	Art.instance(view,art.finish())
+	var awn:Node3D=view.get_child(0)
+	if m and awn is GeometryInstance3D:roof_parts.append(awn)
+	awn.add_to_group("yard_roof")
+	awnings.append(awn)
+
+func near(p:Vector3,r:=1.8)->bool:return m.game.player.position.distance_squared_to(p)<r*r
+
+func target_station()->String:
+	for id in ["mill","jam","kettle","perfume"]:
+		if m.workshop_built(id) and near(m.workshop_location(id)):return id
+	return "truck" if m.freight_open() and near(m.loading_point()) else ""
+
+func short_buyer():
+	for k in m.shops.size():
+		if not near(m.desk(k),1.2):continue
+		for lane in m.shops[k].lanes:
+			if lane.is_empty():continue
+			var c=lane[0]
+			if not c.vip and not c.leaving and c.entry_step>=2 and c.position.distance_to(m.queue_spot(c,0))<.38 and m.shops[k].stock>0 and m.shops[k].stock<c.order:return c
+	return null
+
+func interact()->void:
+	if m.hud.modal_open():return
+	var c=short_buyer()
+	if c:
+		c.order=m.shops[c.shop_id].stock
+		m.save_game()
+	elif towing and near(m.loading_point()):unload_cart()
+	elif cart and near(cart.position,2.) and not towing:
+		towing=true
+	elif towing:towing=false
+	elif not target_station().is_empty():send_porter(target_station())
+	else:m.region_menu.show_page("Двор")
+
+func send_porter(id:String)->void:
+	var best
+	var distance:=INF
+	for w in m.workers:
+		if w.role!="porter" or w.rest!="" or not w.bag.is_empty() or dispatch.has(w):continue
+		var d:float=w.position.distance_squared_to(m.DOCK)
+		if d<distance:
+			distance=d
+			best=w
+	if not best:return
+	var kinds:Array
+	match id:
+		"mill":kinds=[0,1]
+		"jam":kinds=[2]
+		"kettle":kinds=[0 if m.campaign.recipe==0 else 2]
+		"perfume":kinds=[3,6 if state.spicy else 5]
+		_:kinds=range(8)
+	for k in kinds:
+		var needed:=1
+		if id=="truck":needed=int(m.freight_goal[k])-int(m.loaded[k])
+		if id=="mill":needed=2-int(m.inputs[k])
+		if id=="jam":needed=3-m.jam_input
+		if needed<=0 or m.campaign.available(k,id!="truck")<=0:continue
+		best.job={}
+		dispatch[best]={"id":id,"k":k,"qty":mini(needed,best.CAPACITY),"taken":false}
+		return
+
+func courier(w,dt:float)->bool:
+	if not dispatch.has(w):return false
+	if w.rest!="":
+		dispatch.erase(w)
+		return false
+	var d:Dictionary=dispatch[w]
+	var k:int=d.k
+	var dest:Vector3=m.loading_point() if d.id=="truck" else m.workshop_location(d.id)
+	if w.walk(dest if d.taken else m.DOCK,dt,2.2*(1.+.15*m.stride)):
+		if not d.taken:
+			var qty:=mini(d.qty,m.campaign.available(k,d.id!="truck"))
+			if qty<=0:dispatch.erase(w);return false
+			m.goods[k]-=qty
+			for i in qty:w.bag.append(k)
+			d.taken=true
+		else:
+			var n:int=w.bag.count(k)
+			match d.id:
+				"truck":
+					n=mini(n,maxi(0,m.freight_goal[k]-m.loaded[k])) if m.truck_pause<=0 else 0
+					m.loaded[k]+=n
+				"mill":
+					n=mini(n,2-m.inputs[k])
+					m.inputs[k]+=n
+				"jam":
+					n=mini(n,3-m.jam_input)
+					m.jam_input+=n
+				_:
+					# These two processors draw from shared supply. Stage the delivered
+					# unit separately so retail cannot take it before the next batch.
+					var bin:Dictionary=state.get("supplies",{})
+					bin[k]=int(bin.get(k,0))+n
+					state["supplies"]=bin
+			for i in n:w.bag.erase(k)
+			dispatch.erase(w)
+			m.crew.record(w)
+		m.crew.show_pack(w)
+		m.dirty=true
+	return true
+
+func amount(k:int)->int:return m.campaign.available(k,true)+int(state.get("supplies",{}).get(k,0))
+func consume(k:int)->void:
+	if state.get("supplies",{}).get(k,0)>0:state.supplies[k]-=1
+	else:m.goods[k]-=1
+
+func withdraw(k:int)->bool:
+	if not near(m.DOCK) or m.campaign.available(k)<=0:return false
+	if not m.game.player.collect(k,m.DOCK+Vector3.UP*.8):return false
+	m.goods[k]-=1
+	depot_lock=true
+	m.dirty=true
+	return true
+
+func unload_cart()->void:
+	for k in state.cart.duplicate():
+		if m.truck_pause<=0 and m.loaded[k]<m.freight_goal[k]:
+			m.loaded[k]+=1
+			state.cart.erase(k)
+	m.save_game()
+
+func load_cart()->void:
+	if not m.freight_open() or not near(m.DOCK) or state.cart.size()>=12:return
+	for k in 8:
+		var n:=mini(4,mini(12-state.cart.size(),mini(m.campaign.available(k),m.freight_goal[k]-m.loaded[k]-state.cart.count(k))))
+		if n>0:
+			m.goods[k]-=n
+			for i in n:state.cart.append(k)
+			m.save_game()
+			return
+
+func title(menu,label:String,action:Callable,enabled:=true)->Button:
+	var btn:Button=menu.button(menu.body,label,action)
+	btn.disabled=not enabled
+	return btn
+
+func page(ui)->void:
+	var c=m.campaign
+	if ui.page=="Двор":
+		for item in ["Люди и доставка","Сад и торговля","Площадь и вокзал"]:title(ui,item,ui.show_page.bind(item))
+	elif ui.page=="Люди и доставка":
+		for w in m.workers:
+			if w.role=="gatherer":
+				title(ui,"Проследить за сборщиком · %d/%d"%[w.bag.size(),w.CAPACITY],func():watch=w;watch_delivery=false;ui.close())
+		for id in ["truck","mill","jam","kettle","perfume"]:
+			if (m.freight_open() if id=="truck" else m.workshop_built(id)):
+				var target:String=id
+				title(ui,"Один рейс · "+{"truck":"Фура","mill":"Флорист","jam":"Варка","kettle":"Медоварня","perfume":"Парфюмер"}[id],func():send_porter(target);ui.close())
+		if m.freight_open():title(ui,"Загрузить ящик · %d/12"%state.cart.size(),func():load_cart();ui.rebuild(),near(m.DOCK) and state.cart.size()<12)
+	elif ui.page=="Сад и торговля":
+		for k in 8:
+			if m.shops[k].open:
+				title(ui,"На доску дня · "+str(m.TYPES[k]),set_feature.bind(k,ui),state.ad_day!=state.days)
+		if c.sector>=1:
+			for k in 3:title(ui,"Посадить · "+str(m.TYPES[k]),sow.bind(k,ui),true)
+		if c.structures.has("perfume") and c.level>=4:
+			title(ui,"Аромат · "+("пряный" if state.spicy else "свежий"),func():state.spicy=not state.spicy;m.save_game();ui.rebuild(),not c.perfume_reserved)
+	elif ui.page=="Площадь и вокзал":
+		if c.structures.has("perfume") and not state.gate:title(ui,"Открыть восточную калитку · %d ●"%c.challenge(200),open_gate.bind(ui),m.money>=c.challenge(200))
+		if c.free:
+			title(ui,"Праздничное фото" if near(m.game.fountain_view.position,5.) else "К фонтану для фото",func():
+				if not near(m.game.fountain_view.position,5.):ui.mark(m.game.fountain_view.position+Vector3.BACK*2.7);return
+				ui.close()
+				photo_time=3.6
+				m.campaign.celebration=7.
+				m.festival_crowd()
+				m.hud.get_parent().hide())
+			if latest_photo:title(ui,"Посмотреть снимок",show_photo.bind(ui))
+			if c.fair_wins>0:
+				for i in 3:title(ui,["Длинный стол","Скамьи под цветами","Чайная площадка"][i],decorate.bind(i,ui))
+		if c.profile.mastered[2]:
+			var ledger:Array=c.profile.get("train",[0,0,0])
+			title(ui,"Королевский поезд · вагоны %d/3 · внести до 6 × %s"%[ledger.count(6),m.TYPES[[3,6,3][c.region]]],deliver_train.bind(ui),ledger[c.region]<6)
+		if not c.free and not c.structures.has("perfume") and not c.profile.mastered[2]:ui.info("Калитка открывается с парфюмерией, площадь — после фестиваля.")
+	title(ui,"К управлению",ui.show_page.bind("Управление"))
+
+func show_photo(ui)->void:
+	var view:=TextureRect.new()
+	ui.body.add_child(view)
+	view.texture=latest_photo
+	view.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	view.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	view.custom_minimum_size.y=640
+
+func set_feature(k:int,ui)->void:
+	if state.ad_day==state.days or not m.shops[k].open:return
+	state.feature=k
+	state.ad_day=state.days
+	m.save_game()
+	ui.close()
+
+func sow(k:int,ui)->void:
+	if not custom_patch:return
+	if state.plant>=0 and custom_patch.age>.5:
+		state["next_plant"]=k
+		m.save_game()
+		ui.close()
+		return
+	state.plant=k
+	replant(k)
+	m.save_game()
+	ui.close()
+
+func replant(k:int)->void:
+	var b=custom_patch
+	for child in b.get_children():child.free()
+	b.crop_region=0
+	b.thaw=null
+	b.sweep=null
+	b.cut_time=1.
+	b.infested=false
+	b.plant(k,m.game.bud_meshes[k],m.game.bloom_meshes[k])
+	b.regional_crop(m.campaign.region)
+	b.cut()
+
+func open_gate(ui)->void:
+	var price:int=m.campaign.challenge(200)
+	if state.gate or not m.campaign.structures.has("perfume") or m.money<price:return
+	m.change_money(-price)
+	state.gate=true
+	gate_layout()
+	m.save_game()
+	ui.close()
+
+func gate_layout()->void:
+	if gatewall:gatewall.queue_free();gatewall=null
+	if gate:gate.queue_free();gate=null
+	var a:=Art.new()
+	for side in [-1,1]:a.shape("post",Vector3(side*.96,.56,0),Vector3(.16,1.12,.16),Art.WALNUT)
+	a.shape("box",Vector3(.0,.68,0) if not state.gate else Vector3(-.97,.68,-.9),Vector3(1.9,.45,.12) if not state.gate else Vector3(.12,.45,1.9),Art.HONEY)
+	gate=Art.instance(self,a.finish(),GATE)
+	var obs:Array[Rect2]=barriers.duplicate()
+	if not state.gate:
+		gatewall=StaticBody3D.new()
+		add_child(gatewall)
+		gatewall.position=GATE
+		var sh:=CollisionShape3D.new()
+		var box:=BoxShape3D.new()
+		box.size=Vector3(2.,2.,.25)
+		sh.shape=box
+		gatewall.add_child(sh)
+		obs.append(Rect2(GATE.x-1.,GATE.z-.125,2.,.25))
+	m.routes.configure(obs)
+
+func decorate(i:int,ui)->void:
+	if not m.campaign.free or m.campaign.fair_wins<=0:return
+	state.decor=i
+	refresh_plaza()
+	m.save_game()
+	ui.close()
+
+func refresh_plaza()->void:
+	if plaza:plaza.free()
+	var art:=Art.new()
+	var wood:=Color("#946849")
+	var option:int=state.decor
+	for side in [-1,1]:
+		art.slab(Vector3(side*.7,.43,0),.38,1.8,.09,.04,wood,Art.WALNUT)
+		for z in [-.63,.63]:art.shape("post",Vector3(side*.7,.22,z),Vector3(.12,.45,.12),wood)
+	if option!=1:
+		art.slab(Vector3.UP*.76,1.05,1.95,.11,.08,Art.CREAM,wood)
+		for i in 3:art.shape("post",Vector3(.25,.87,(i-1)*.52),Vector3(.13,.14,.13),Color("#92b2ad"))
+	else:
+		art.shape("post",Vector3(0,1.,-.8),Vector3(.27,2.,.27),wood)
+		for i in 6:art.shape("round",Vector3(.62*cos(i),2.1+.2*sin(i),-.8+.56*sin(i)),Vector3(1.25,1.04,1.3),Color("#dfacb5"))
+	plaza=Art.instance(self,art.finish(),m.game.fountain_view.position+Vector3(-3.2,0,1.6))
+	if option==2:
+		var lamp:=OmniLight3D.new()
+		plaza.add_child(lamp)
+		lamp.position.y=1.6
+		lamp.omni_range=3.
+		lamp.light_color=Color("#ffce88")
+	var guest=m.Actor.Visual.new()
+	plaza.add_child(guest)
+	guest.dress("customer",3)
+	guest.position=Vector3(.97,0,.60)
+	guest.rotation.y=-PI/2
+	guest.action(&"Interact")
+
+func deliver_train(ui)->void:
+	var c=m.campaign
+	if not c.profile.mastered[2]:return
+	var counts:Array=c.profile.get("train",[0,0,0])
+	var k:int=[3,6,3][c.region]
+	var n:=mini(6-int(counts[c.region]),c.available(k))
+	if n<=0:return
+	m.goods[k]-=n
+	counts[c.region]+=n
+	c.profile["train"]=counts
+	m.save_game()
+	build_train()
+	if counts.count(6)==3:
+		train.create_tween().tween_property(train,"position:x",-30.,5.)
+	ui.close()
+
+func build_train()->void:
+	if train:train.free()
+	var art:=Art.new()
+	var counts:Array=m.campaign.profile.get("train",[0,0,0])
+	for i in 4:
+		var x:=i*1.35
+		var col:Color=[Art.TEAL,Color("#b45f79"),Color("#d49c49"),Color("#789a90")][i]
+		art.slab(Vector3(x,.48,0),1.22,.78,.28,.09,col,Art.WALNUT)
+		for s in [-1,1]:art.shape("round",Vector3(x+.37*s,.25,.36),Vector3(.34,.34,.12),Art.WALNUT)
+		if i==0:art.shape("post",Vector3(x-.3,.81,0),Vector3(.22,.62,.22),Art.HONEY)
+		elif counts[i-1]>0:
+			for j in counts[i-1]:art.shape("round",Vector3(x+(j%3-1)*.31,.69,.32*(j/3)-.14),Vector3(.32,.33,.32),col.lightened(.27))
+	train=Art.instance(self,art.finish(),Vector3(-7.,0,16.9))
+
+func draw_trophies()->void:
+	for child in shelves.get_children():child.free()
+	var art:=Art.new()
+	art.slab(Vector3.UP*.72,1.75,.48,.10,.045,Art.HONEY,Art.WALNUT)
+	for x in [-.74,.74]:art.shape("post",Vector3(x,.36,0),Vector3(.1,.72,.10),Art.WALNUT)
+	Art.instance(shelves,art.finish())
+	for k in state.trophies:
+		var obj:=Art.instance(shelves,District.goods(m,k),Vector3(-.63+.39*[3,4,5,6,7].find(k),.78,0))
+		obj.scale=Vector3.ONE*.78
+
+func finished(k:int)->void:
+	if not state.trophies.has(k):
+		state.trophies.append(k)
+		if shelves:draw_trophies()
+	if k==3 and state.silver:
+		state.silver=false
+		state["silver_sale"]=true
+	if k==7 and state.spicy:state.special_jars+=1
+
+func premium(k:int,n:int)->int:
+	if k==3 and state.get("silver_sale",false):
+		state["silver_sale"]=false
+		return 35
+	if k==7 and state.special_jars>0:
+		var sold:=mini(n,state.special_jars)
+		state.special_jars-=sold
+		return sold*40
+	return 0
+
+func stock_buttons(ui,k:int)->void:
+	var btn:Button=ui.button(ui.body,"Взять · "+str(m.TYPES[k]),func():pass)
+	btn.set_meta("hold_stock",true)
+	btn.button_down.connect(func():hold_clock=.45;hold_kind=k)
+	btn.button_up.connect(func():
+		if hold_kind==k and hold_clock>0 and not btn.get_meta("repeated",false) and not shelf_gesture:withdraw(k)
+		hold_kind=-1
+		btn.set_meta("repeated",false))
+	btn.set_meta("sku",k)
+	btn.add_to_group("stock_pulls")
+
+func picture()->void:
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree():return
+	var shot:=get_viewport().get_texture().get_image()
+	var filename:="flower-yard-%d.png"%int(Time.get_unix_time_from_system())
+	var pw:=mini(shot.get_width(),floori(shot.get_height()*9./16.))
+	var ph:=floori(pw*16./9.)
+	shot=shot.get_region(Rect2i((shot.get_width()-pw)/2,(shot.get_height()-ph)/2,pw,ph))
+	var err:=shot.save_png("user://"+filename)
+	if err==OK:
+		latest_photo=ImageTexture.create_from_image(shot)
+		state["photo"]=filename
+		m.save_game()
+	m.hud.get_parent().show()
+	m.region_menu.show_page("Площадь и вокзал")
+
+func tick(dt:float)->void:
+	var c=m.campaign
+	dampness=move_toward(dampness,1. if c.weather=="Дождь" else 0.,dt*(.24 if c.weather=="Дождь" else .042))
+	if not near(m.DOCK):depot_lock=false
+	if hold_kind>=0:
+		if m.region_menu.page!="Запасы" or not m.hud.modal_open():hold_kind=-1
+		else:
+			hold_clock-=dt
+			if hold_clock<=0:
+				for btn in get_tree().get_nodes_in_group("stock_pulls"):
+					if btn.get_meta("sku")==hold_kind and not shelf_gesture:
+						btn.set_meta("repeated",true)
+						withdraw(hold_kind)
+				hold_clock=.14
+	if photo_time>0:
+		photo_time-=dt
+		if photo_time<=0:picture()
+	if m.region_menu.page!="Запасы":hold_kind=-1
+	if is_instance_valid(watch):
+		if watch.delivering:watch_delivery=true
+		if m.game.player.motion_input.length()>.05 or (watch_delivery and watch.bag.is_empty()):watch=null
+	if previous_day>c.day:
+		state.days+=1
+		state.feature=-1
+		regulars.clear()
+	previous_day=c.day
+	if towing and cart:
+		auto_load-=dt
+		if near(m.DOCK) and auto_load<=0.:
+			load_cart()
+			auto_load=.55
+		var goal:Vector3=m.game.player.look.to_global(Vector3(0,0,-1.27))
+		goal.y=0
+		cart.position=cart.position.lerp(goal,1.-exp(-9.*dt))
+		cart.rotation.y=lerp_angle(cart.rotation.y,m.game.player.look.rotation.y,1.-exp(-7.*dt))
+	clock-=dt
+	if clock>0:return
+	clock=.15
+	if not latest_photo and state.has("photo") and FileAccess.file_exists("user://"+str(state.photo)):
+		var im:=Image.load_from_file("user://"+str(state.photo))
+		if im:latest_photo=ImageTexture.create_from_image(im)
+	if c.sector>=1 and not custom_patch:
+		m.game.plant_bush(maxi(0,state.plant),Vector3(3.35,0,-5.7),1)
+		custom_patch=m.game.bushes.back()
+		custom_patch.set_meta("custom",true)
+		custom_patch.cut()
+		custom_patch.age=clampf(state.get("bed_age",0.),0.,9.)
+	if custom_patch and custom_patch.age<.5 and state.has("next_plant"):
+		state.plant=state.next_plant
+		state.erase("next_plant")
+		replant(state.plant)
+		m.dirty=true
+	if c.structures.has("perfume") and not gate:gate_layout()
+	if custom_patch:state["bed_age"]=custom_patch.age
+	if state.decor>=0 and not plaza:refresh_plaza()
+	if c.profile.mastered[2] and not train and c.profile.get("train",[]).count(6)<3:build_train()
+	if m.freight_open() and not cart:
+		cart=Library.place(self,"barrow",m.DOCK+Vector3(.74,0,1.22))
+		for i in 3:
+			var box:=Art.instance(cart,District.mesh_for("crate"),Vector3(0,.51+i*.23,0))
+			box.scale=Vector3.ONE*.74
+			cart_boxes.append(box)
+	if cart:
+		for i in 3:cart_boxes[i].visible=i*4<state.cart.size()
+	board.text="Сегодня   "+m.order_icon(state.feature) if state.feature>=0 else "Витрина дня"
+	var choice:=""
+	if short_buyer():choice="Предложить остаток"
+	elif towing and near(m.loading_point()):choice="Выгрузить тележку"
+	elif towing:choice="Оставить тележку"
+	elif cart and near(cart.position,1.65):choice="Взять тележку"
+	elif not target_station().is_empty() and m.workers.any(func(w):return w.role=="porter" and w.rest=="" and not dispatch.has(w)):choice="Позвать грузчика"
+	elif near(board.position,2.2):choice="Витрина дня"
+	context.visible=not choice.is_empty() and not m.hud.modal_open()
+	context.text=choice
+	for r in roof_parts:
+		if not is_instance_valid(r):continue
+		var point:Vector3=m.game.player.global_position+Vector3.UP
+		var screen:Vector2=m.game.camera.unproject_position(point)
+		var center:Vector3=r.global_transform*r.get_aabb().get_center()
+		var covers:bool=m.game.camera.unproject_position(center).distance_to(screen)<m.game.get_viewport().get_visible_rect().size.y*.08 and center.distance_to(m.game.camera.global_position)<point.distance_to(m.game.camera.global_position)
+		fade_roof(r,covers)
+	for a in awnings:a.scale.z=lerpf(a.scale.z,1.34 if c.weather=="Дождь" else 1.,.2)
+	if c.evening() and state.days%3==0 and state.silver_day!=state.days and not silver_patch:
+		for b in m.game.bushes:
+			if b.visible and b.kind==1 and not b.infested:
+				silver_patch=b
+				var lights:=Art.new()
+				for i in 6:lights.shape("round",Vector3(.4*cos(i),.72+.1*sin(i*3),.4*sin(i)),Vector3(.075,.075,.075),Color("#fff7ae"))
+				lights.shape("round",Vector3.UP*.69,Vector3(.34,.13,.34),Color("#e2dafa"))
+				firefly=Art.instance(b,lights.finish())
+				break
+	if silver_patch:
+		firefly.rotation.y=c.day*1.6
+		firefly.position.y=.08*sin(c.day*2.)
+		if not c.evening() or state.silver_day==state.days:
+			firefly.queue_free()
+			silver_patch=null
+	if c.region==1 and m.boat:
+		if not water_props:
+			var art:=Art.new()
+			art.shape("round",Vector3.ZERO,Vector3(.36,.44,.36),Art.CREAM)
+			art.shape("post",Vector3.UP*.06,Vector3(.37,.13,.37),Color("#d56a52"))
+			water_props=Art.instance(self,art.finish(),m.FREIGHT+Vector3(-1.9,0,.8))
+			marina_details()
+		water_props.get_node("Reflection").global_position=m.boat.global_position+Vector3(.22,.015,.29)
+		water_props.get_node("Reflection").global_position.y=.017
+		get_node("PalmShade").rotation.y=.055*sin(c.day*.65)
+		water_props.position.y=.15+.11*sin(c.day*2.)
+		m.boat.rotation.z=.025*sin(c.day*1.7)
+	if c.region==2 and not snow_glow:
+		var art:=Art.new()
+		for p in [m.DOCK,m.MILL,m.KITCHEN]:
+			art.slab(p+Vector3(.44,.035,.16),.75,1.24,.015,.07,Color("#ffe6ad"),Color("#e7d19c"))
+		snow_glow=Art.instance(self,art.finish())
+
+func harvest(b)->void:
+	if silver_patch==b and m.campaign.evening():
+		state.silver=true
+		state.silver_day=state.days
+
+func visitor_kind()->int:
+	var c=m.campaign
+	if c.day<95 and m.shops[1].open and not regulars.has("post"):return 1
+	if c.evening() and m.shops[4].open and not regulars.has("cook"):return 4
+	return state.feature if randf()<.45 else -1
+
+func display_materials(parent:Node3D,k:int)->void:
+	var cloth:=Art.new()
+	var tone:Color=[Color("#789779"),Color("#c5b88d"),Color("#75999a"),Color("#a98798"),Color("#b87b62"),Color("#b59965"),Color("#ba956e"),Color("#827594")][k]
+	for i in 12:
+		var x:=(i-6)*.18
+		var p:=Vector3(x,1.93+.13*pow(absf(x),2.),-.41)
+		var q:=Vector3(x+.18,1.93+.13*pow(absf(x+.18),2.),-.41)
+		var fold:=Vector3(0,-.16-(i%2)*.028,.45)
+		cloth.triangle(p,q,q+fold,tone.lightened(.11*(i%2)))
+		cloth.triangle(p,q+fold,p+fold,tone)
+	var roof:=Art.instance(parent,cloth.finish())
+	var fabric:=ShaderMaterial.new()
+	fabric.shader=preload("res://shaders/yard_linen.gdshader")
+	roof.material_override=fabric
+	roof.add_to_group("yard_roof")
+	if m:roof_parts.append(roof)
+	var wear:=Art.new()
+	for i in 7:
+		var p:=Vector3((i%3-1)*.39,.104,1.59+(i/3)*.51)
+		wear.slab(p,.34,.22,.016,.06,Color("#c1b399"),Color("#ac9c85"))
+	Art.instance(parent,wear.finish())
+
+func spice_shelf(node:Node3D)->void:
+	var a:=Art.new()
+	a.shape("post",Vector3.UP*.15,Vector3(.32,.23,.27),Color("#995f50"))
+	a.shape("post",Vector3.UP*.30,Vector3(.15,.10,.13),Art.HONEY)
+	a.shape("round",Vector3.UP*.38,Vector3(.23,.075,.19),Color("#ba8756"))
+	Art.instance(node,a.finish())
+
+func marina_details()->void:
+	var film:=Art.new()
+	film.shape("round",Vector3.ZERO,Vector3(1.95,.016,.49),Color("#60aaa4"))
+	var reflected:=Art.instance(water_props,film.finish())
+	reflected.name="Reflection"
+	var palm:=Art.new()
+	for i in 7:
+		var a:=i*.87
+		var tip:=Vector3(cos(a),0,sin(a))
+		var side:=Vector3(-tip.z,0,tip.x)*.16
+		palm.triangle(Vector3.ZERO,tip*.85+side,tip*1.77,Color("#a69d70"))
+		palm.triangle(Vector3.ZERO,tip*1.77,tip*.85-side,Color("#a69d70"))
+	var shade:=Art.instance(self,palm.finish(),m.FREIGHT+Vector3(.12,.035,-1.23))
+	shade.name="PalmShade"

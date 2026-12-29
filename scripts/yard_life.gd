@@ -60,7 +60,7 @@ func active(id:String)->bool:
 		"mill":return market.crafting>=0 or market.inputs==[2,2]
 		"jam":return market.jam_time>=0 or market.jam_input>=3
 		"kettle":return market.campaign.comb>0 and market.campaign.available(0 if market.campaign.recipe==0 else 2,true)>0 and market.goods[5+market.campaign.recipe]<market.LIMIT[market.storage_tier]
-		"perfume":return market.campaign.perfume_reserved or (market.campaign.available(3,true)>0 and market.campaign.available(5,true)>0 and market.goods[7]<market.LIMIT[market.storage_tier])
+		"perfume":return market.campaign.perfume_reserved or (market.daylife.amount(3)>0 and market.daylife.amount(6 if market.daylife.state.spicy else 5)>0 and market.goods[7]<market.LIMIT[market.storage_tier])
 	return false
 
 func tick(dt:float)->void:
@@ -89,7 +89,7 @@ func tick(dt:float)->void:
 			"perfume":
 				raw=3
 				finished=7
-				if c.perfume_reserved:t=c.industry_clocks[2]/3.
+				if c.perfume_reserved:t=c.industry_clocks[2]/(4.5 if market.daylife.state.spicy else 3.)
 		lines[id].follow(t,raw,finished)
 	if c.level>=2:
 		c.family_clock-=dt
@@ -197,7 +197,7 @@ func update_bins(id:String)->void:
 		"kettle":
 			kinds=[0 if c.recipe==0 else 2,8];stock=[mini(1,c.available(kinds[0],true)),mini(1,c.comb)];out_kind=5+c.recipe;out_count=mini(6,c.available(out_kind))
 		_:
-			kinds=[3,5];stock=[mini(1,c.available(3,true)),mini(1,c.available(5,true))];out_kind=7;out_count=mini(6,c.available(7))
+			kinds=[3,6 if market.daylife.state.spicy else 5];stock=[mini(1,market.daylife.amount(3)),mini(1,market.daylife.amount(kinds[1]))];out_kind=7;out_count=mini(6,c.available(7))
 	if not lines.has(id):
 		var line:=preload("res://scripts/packing_line.gd").new()
 		add_child(line)

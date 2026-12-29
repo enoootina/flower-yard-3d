@@ -123,7 +123,7 @@ func foliage(_kind: int) -> ArrayMesh:
 
 func flower(kind: int) -> ArrayMesh:
 	var main: Color = PETALS[kind]
-	var petals:int=[9,5,5][kind]
+	var petals:int=[11,5,4][kind]
 	for layer in (3 if kind==0 else 1):
 		for i in petals:
 			var a:=i*TAU/petals+layer*.42
@@ -144,7 +144,7 @@ func flower(kind: int) -> ArrayMesh:
 			triangle(root,rib,edge[0],tint.darkened(.12))
 			triangle(root,edge[6],rib,tint)
 
-	shape("round",Vector3.UP*0.12,Vector3(0.12,0.10,0.12),Color("#633c38") if kind==2 else Color("#ffc767"))
+	shape("round",Vector3.UP*0.12,Vector3(0.12,0.10,0.12),Color("#633c38") if kind==2 else (Color("#b85d78") if kind==0 else Color("#ffc767")))
 	return finish()
 
 func bush_crown(kind: int, bud: bool) -> ArrayMesh:
@@ -153,7 +153,7 @@ func bush_crown(kind: int, bud: bool) -> ArrayMesh:
 		var builder = get_script().new()
 		var blossom: ArrayMesh = builder.flower(kind)
 		arrays = blossom.surface_get_arrays(0)
-	var count:int=[13,19,10][kind]
+	var count:int=[8,23,7][kind]
 	for i in count:
 		var a := i*2.39996+kind*.51
 		var spread:=1.05*sqrt((i+.5)/float(count))

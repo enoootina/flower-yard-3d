@@ -163,6 +163,12 @@ func show_page(title:String)->void:
 	market.hud.release()
 	modal.show()
 	market.hud.sync_modal()
+	var wide:=get_viewport_rect().size.x/get_viewport_rect().size.y>.76
+	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT if wide else Control.PRESET_CENTER)
+	modal.offset_left=-812 if wide else -400
+	modal.offset_right=-12 if wide else 400
+	modal.offset_top=-480
+	modal.offset_bottom=480
 	rebuild()
 
 func rebuild()->void:
@@ -240,8 +246,11 @@ func rebuild()->void:
 				btn.disabled=c.level<1 or (c.active>=0 and (c.active!=i or shipment.is_empty()))
 				if c.expired_slot==i and c.active<0:btn.text="Время вышло · новый заказ\n"+btn.text)
 		button(body,"Резерв для заказа · "+("вкл" if c.reserve_order else "выкл"),toggle_policy.bind("reserve_order"))
+	elif page in ["Двор","Люди и доставка","Сад и торговля","Площадь и вокзал"]:
+		market.daylife.page(self)
 	elif page=="Запасы":
 		for k in market.TYPES.size():
+			if market.daylife.near(market.DOCK):market.daylife.stock_buttons(self,k)
 			var cell:=button(body,"",cycle_stock.bind(k))
 			task_readouts.append(func():cell.text="%s · всего %d · резерв %d · свободно %d\n%s"%[market.TYPES[k],market.goods[k],market.goods[k]-c.available(k),c.available(k),["Продажа","Производство · запас 2","Заказ со склада"][c.policies.get(k,0)]])
 		button(body,"Сводка дня",report)
@@ -393,7 +402,7 @@ func buy_cart()->void:
 
 func operations()->void:
 	if page=="Управление":
-		for group in ["Производство","Поставки","Лавки"]:button(body,group,show_page.bind(group))
+		for group in ["Двор","Производство","Поставки","Лавки"]:button(body,group,show_page.bind(group))
 	else:button(body,"Назад к управлению",show_page.bind("Управление"))
 	if page=="Управление":
 		button(body,"Сводка дня",report)

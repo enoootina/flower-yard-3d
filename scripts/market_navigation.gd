@@ -4,6 +4,7 @@ extends NavigationRegion3D
 const CELL:=.38
 const ORIGIN:=Vector2(-12.17,-11.20)
 func configure(obstacles: Array[Rect2]) -> void:
+	floor_cells.clear()
 	var nav:=NavigationMesh.new()
 	var verts:=PackedVector3Array()
 	const WIDTH:=100

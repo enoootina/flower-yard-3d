@@ -43,8 +43,8 @@ func infest() -> void:
 			b.shape("round",Vector3(side*.045,.047,0),Vector3(.083,.065,.17),Color("#f2994e"))
 		beetle_mesh=b.finish()
 	for i in 3:
-		var angle:=TAU*i/3
-		var bug:=Models.instance(swarm,beetle_mesh,Vector3(cos(angle)*.42,.66,sin(angle)*.42))
+		var angle:=.25+i*.55
+		var bug:=Models.instance(swarm,beetle_mesh,Vector3(cos(angle)*.82,.73,sin(angle)*.73))
 		bug.rotation.y=-angle
 	if not pin_texture:
 		var art:=Image.new()
@@ -134,10 +134,34 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	flowers.scale=Vector3(.79,.72,.79)
 	buds.visible = false
 
+var cut_time:=1.
+var sweep:MeshInstance3D
+func sweep_cut(visitor:Farmer)->void:
+	var crown:=flowers as MeshInstance3D
+	if crown and crown.mesh and not get_parent().market.campaign.profile.calm:
+		if not sweep:
+			sweep=Models.instance(self,crown.mesh)
+			var ink:=ShaderMaterial.new()
+			ink.shader=preload("res://shaders/harvest_wave.gdshader")
+			sweep.material_override=ink
+		sweep.mesh=crown.mesh
+		sweep.scale=crown.scale
+		var local:=to_local(visitor.global_position)
+		sweep.material_override.set_shader_parameter("approach",Vector2(local.x,local.z).normalized())
+		sweep.material_override.set_shader_parameter("phase",0.)
+		sweep.show()
+		cut_time=0.
+
 func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
+	if cut_time<1. and sweep:
+		cut_time=minf(1.,cut_time+dt/.23)
+		sweep.material_override.set_shader_parameter("phase",cut_time)
+		sweep.visible=cut_time<1.
+		leaves.rotation.x=.09*sin(cut_time*TAU)
 	if thaw:thaw.visible=watered
 	if infested:
-		swarm.rotation.y+=dt*1.45
+		swarm.rotation.y=.26*sin(pest_time*3.)
+		leaves.rotation.z=.035*sin(pest_time*11.)
 		pest_time+=dt
 		pest_pin.position.y=1.42+.035*sin(pest_time*3.)
 		clearing=clearing+dt if position.distance_to(visitor.position)<1.12 else 0.0
@@ -145,6 +169,7 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 			infested=false
 			clearing=0
 			bugs.queue_free()
+			leaves.rotation.z=0.
 			age=REGROW
 			flowers.visible=true
 			buds.visible=false
@@ -152,6 +177,8 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 		return
 	age = minf(REGROW,age+dt*growth*(1.5 if watered else 1.0))
 	if can_pick and age>=REGROW and global_position.distance_squared_to(visitor.global_position)<2.1 and visitor.collect(kind,global_position+Vector3.UP*.8):
+		sweep_cut(visitor)
+		get_parent().market.daylife.harvest(self)
 		visitor.harvested.emit(kind)
 		cut()
 	stubble.visible=crop_region==0 and age<3.45

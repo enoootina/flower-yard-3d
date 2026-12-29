@@ -57,12 +57,12 @@ func flower_head(k:int,at:Vector3,s:float) -> void:
 	for i in 5:
 		var a:=i*TAU/5.0
 		shape("round",at+Vector3(cos(a)*.12,0,sin(a)*.12)*s,Vector3(.27,.105,.13)*s,Color("#349660"),Vector3(0,-a,0))
-	for layer in 2:
-		var n:=7-layer*2
+	for layer in (3 if k==0 else 1):
+		var n:=(10-layer*2) if k==0 else (5 if k==1 else 4)
 		for i in n:
 			var a:=i*TAU/n+layer*.47
-			var r:=.135-layer*.058
-			shape("round",at+Vector3(cos(a)*r,.06+layer*.059,sin(a)*r)*s,Vector3(.208,.10,.176)*s,t.lightened(.10*(i%2)+.18*layer),Vector3(0,-a,.33))
+			var r:=.14-layer*.044
+			shape("round",at+Vector3(cos(a)*r,.06+layer*.059,sin(a)*r)*s,Vector3(.24 if k==2 else .208,.05 if k==2 else .10,.21 if k==2 else .176)*s,t.lightened(.10*(i%2)+.18*layer),Vector3(0,-a,.33))
 	shape("round",at+Vector3.UP*.163*s,Vector3(.128,.096,.128)*s,CREAM if k!=2 else WALNUT)
 
 func icon(key:String) -> void:
@@ -93,6 +93,7 @@ func icon(key:String) -> void:
 			shape("post",Vector3.UP*.14,Vector3(.32,.27,.32),[Color("#bd3854"),HONEY,Color("#d2664b"),Color("#98becf")][clampi(k-4,0,3)])
 			shape("post",Vector3.UP*.15,Vector3(.326,.09,.326),CREAM)
 			shape("post",Vector3.UP*.30,Vector3(.35,.07,.35),HONEY)
+			shape("round",Vector3(-.092,.21,.122),Vector3(.026,.12,.018),Color("#fff6cd"))
 	elif key=="gate":
 		for side in [-1,1]:
 			shape("post",Vector3(side*.21,.22,0),Vector3(.09,.44,.09),CREAM)

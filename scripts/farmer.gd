@@ -22,6 +22,9 @@ var glints:MeshInstance3D
 var shimmer:=1.0
 var gather_bend:=Vector2.ZERO
 var settle_time:=0.
+var harvest_arms:Array[SkeletonIK3D]=[]
+var harvest_tip:=Marker3D.new()
+var reach_time:=0.
 var support_arm:=SkeletonIK3D.new()
 var tracks:Array[MeshInstance3D]=[]
 var track_cursor:=0
@@ -85,6 +88,15 @@ func _ready() -> void:
 	look.add_child(rim)
 	rim.position=BASKET_ORIGIN+Vector3(.44,.40,.22)
 	var bones:Skeleton3D=body.find_children("*","Skeleton3D",true,false)[0]
+	look.add_child(harvest_tip)
+	for side in ["l","r"]:
+		var arm:=SkeletonIK3D.new()
+		arm.root_bone="upperarm."+side
+		arm.tip_bone="hand."+side
+		bones.add_child(arm)
+		arm.override_tip_basis=false
+		arm.target_node=arm.get_path_to(harvest_tip)
+		harvest_arms.append(arm)
 	support_arm.root_bone="upperarm.l"
 	support_arm.tip_bone="hand.l"
 	bones.add_child(support_arm)
@@ -97,7 +109,10 @@ func recalculate_player_speed()->float:
 
 func _physics_process(dt: float) -> void:
 	var direction := Vector3(motion_input.x,0,motion_input.y).rotated(Vector3.UP,camera_yaw)
-	velocity = direction * recalculate_player_speed()
+	var desired:=direction*recalculate_player_speed()
+	if get_parent().market.daylife.towing:
+		velocity=velocity.move_toward(desired*.78,dt*8.)
+	else:velocity=desired
 	move_and_slide()
 	var pace := direction.length()
 	if pace>0.01:
@@ -133,6 +148,11 @@ func _physics_process(dt: float) -> void:
 		stamp.scale=Vector3.ONE
 		stamp.set_meta("life",.84)
 		stamp.show()
+	reach_time=maxf(0.,reach_time-dt)
+	for arm in harvest_arms:
+		if arm.is_running():
+			arm.interpolation=.75*sin(PI*reach_time/.32)
+			if reach_time<=0.:arm.stop()
 	var target := -get_real_velocity()*.058
 	spring_speed += ((target-deflection)*65.0-spring_speed*12.0)*dt
 	deflection += spring_speed*dt
@@ -161,8 +181,19 @@ func collect(kind: int, from: Vector3) -> bool:
 	if bundles.size()>=CAPACITY:
 		return false
 	var reach:=look.to_local(from)
+	if kind<3:
+		harvest_tip.position=Vector3(clampf(reach.x,-.77,.77),.79,clampf(reach.z,-.22,.65))
+		var hand:=0 if reach.x<0 else 1
+		harvest_arms[1-hand].stop()
+		harvest_arms[hand].start()
+		reach_time=.32
 	gather_bend=Vector2(reach.x,reach.z).limit_length(1.)*.32
 	var item:=Models.instance(get_parent(),District.goods(self,kind,true))
+	if kind==7:
+		var frame:=Art.new()
+		frame.slab(Vector3.UP*.018,.36,.28,.05,.035,Art.HONEY,Art.WALNUT)
+		for edge in [-1,1]:frame.shape("box",Vector3(edge*.17,.08,0),Vector3(.024,.14,.27),Art.WALNUT)
+		Models.instance(item,frame.finish())
 	item.global_position = from
 	item.set_meta("kind",kind)
 	item.set_meta("start",from)

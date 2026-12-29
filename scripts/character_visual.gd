@@ -48,6 +48,7 @@ func dress(role: String,outfit:=-1) -> void:
 			straw.shape("round",Vector3.ZERO,Vector3(1.56,.14,1.43),Color("#e9b766"))
 			straw.shape("round",Vector3.UP*.14,Vector3(1.03,.50,.91),Color("#f9d991"))
 			straw.shape("post",Vector3.UP*.09,Vector3(1.04,.10,.95),Color("#ae674c"))
+			straw.shape("round",Vector3(.58,.062,-.14),Vector3(.45,.095,.85),Color("#edc47d"),Vector3(0,0,.29))
 			hat=straw.finish()
 		Models.instance(socket,hat,Vector3(0,.82,0))
 
@@ -147,6 +148,24 @@ func work_clothes(rig:Node3D,role:String,outfit:int)->void:
 		bib.shape("box",Vector3(0,-.16,.22),Vector3(.51,.68 if role=="seller" else .45,.10),fabric)
 		for side in [-1,1]:
 			bib.shape("box",Vector3(side*.17,.09,.19),Vector3(.08,.27,.12),fabric)
+		if role=="porter":
+			bib.shape("box",Vector3(0,0,-.23),Vector3(.14,.72,.07),Color("#daa25f"),Vector3(0,0,-.61))
+		if role=="farmer":
+			bib.slab(Vector3(0,-.35,.17),.61,.17,.27,.055,Color("#b28a60"),Color("#826847"))
+			for side in [-1,1]:bib.shape("round",Vector3(.32*side,.10,0),Vector3(.24,.25,.30),Color("#a8c6b7"))
+		if role=="mill":
+			for i in 2:bib.shape("box",Vector3(.22+i*.035,-.19,-.22),Vector3(.074,.36,.04),Color("#efa676"),Vector3(0,0,.19+i*.20))
+		if role=="kettle":
+			for i in 5:bib.shape("box",Vector3((i-2)*.10,.04,-.26),Vector3(.055,.37,.056),Color("#ded5ab"))
 		bib.shape("box",Vector3(0,-.19,.28),Vector3(.23,.14,.025),fabric.lightened(.14))
 		garments[role]=bib.finish()
 	Models.instance(spine,garments[role])
+
+func regular_uniform(post:bool)->void:
+	var art:=Models.new()
+	if post:
+		art.shape("box",Vector3(.32,.68,.03),Vector3(.31,.28,.18),Color("#8e6043"),Vector3(0,0,-.13))
+		art.shape("box",Vector3(.03,1.,.17),Vector3(.08,.60,.06),Color("#956a45"),Vector3(0,0,-.56))
+	else:
+		art.shape("round",Vector3.UP*1.77,Vector3(.61,.32,.54),Color("#fff0d6"))
+	Models.instance(self,art.finish())

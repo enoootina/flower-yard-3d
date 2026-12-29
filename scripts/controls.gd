@@ -56,6 +56,12 @@ func update_insets() -> void:
 		for b in [audio_button,zoom_button]:
 			b.offset_top=38+inset.y
 			b.offset_bottom=118+inset.y
+		var wide:=get_viewport_rect().size.x/get_viewport_rect().size.y>.76
+		panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT if wide else Control.PRESET_CENTER)
+		panel.offset_left=-662 if wide else -325
+		panel.offset_right=-12 if wide else 325
+		panel.offset_top=-420
+		panel.offset_bottom=420
 		if market and market.region_menu:
 			var menu=market.region_menu
 			menu.nav.offset_top=-126-end_inset.y
@@ -77,6 +83,7 @@ func stick_value() -> Vector2:
 func _input(e: InputEvent) -> void:
 	if market!=null:
 		if modal_open():return
+		if (e is InputEventScreenTouch or e is InputEventMouseButton) and market.daylife.context.visible and market.daylife.context.get_global_rect().has_point(e.position):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and ((market.life.help_button.visible and market.life.help_button.get_global_rect().has_point(e.position)) or (market.life.day_button.visible and market.life.day_button.get_global_rect().has_point(e.position))):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (zoom_button.get_global_rect().has_point(e.position) or audio_button.get_global_rect().has_point(e.position)):return
 		if market.region_menu and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (market.region_menu.heading.get_global_rect().has_point(e.position) or market.region_menu.nav.get_global_rect().has_point(e.position)):return
@@ -258,6 +265,11 @@ func bind_market(value)->void:
 	gather.icon=preload("res://art/gatherer.svg")
 	porter.icon=preload("res://art/porter.svg")
 	for btn in [gather,porter]:btn.add_theme_constant_override("icon_max_width",64)
+	var follow:=Button.new()
+	choices.add_child(follow)
+	follow.text="Маршруты и поручения"
+	follow.custom_minimum_size.y=74
+	follow.pressed.connect(func():market.region_menu.show_page("Люди и доставка"))
 	choices.add_child(wake_button)
 	wake_button.text="Показать спящего работника"
 	wake_button.custom_minimum_size.y=74

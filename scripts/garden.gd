@@ -313,7 +313,9 @@ func _process(dt: float) -> void:
 	if opening:
 		var yard_center:=Vector3(-8.1,.65,1.75)
 		target_focus=target_focus.lerp(yard_center,.35*(1.-smoothstep(3.,7.,player.position.distance_to(yard_center))))
-	target_focus+=player.velocity.limit_length(4.)*.20
+	var screen:=get_viewport().get_visible_rect().size
+	target_focus+=player.velocity.limit_length(4.)*(.46 if screen.x/screen.y<.56 else .20)
+	if is_instance_valid(market.daylife.watch):target_focus=market.daylife.watch.position+Vector3.UP*.8
 	if overview:
 		var east:float=market.campaign.EAST[market.campaign.sector]
 		var span:=Vector3(east+14.,4.,30.)
@@ -328,6 +330,9 @@ func _process(dt: float) -> void:
 		target_focus=target_focus.lerp(fountain_view.position+Vector3(0,1.,1.4),mix_amount)
 		target_camera_size=lerpf(NORMAL_CAMERA_SIZE,23.,mix_amount)
 	if market.campaign.celebration<=0 and not overview:target_camera_size=NORMAL_CAMERA_SIZE/(.75 if market.campaign.profile.wide_view else 1.)
+	if market.daylife.photo_time>0:
+		target_focus=fountain_view.position+Vector3.BACK*2.
+		target_camera_size=17.
 	if has_meta("filming"):target_camera_size=12.8
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
@@ -341,6 +346,7 @@ func build_yard() -> void:
 	for key in scenery:
 		var at:Vector3=scenery[key]
 		var view:=Library.place(self,key,at)
+		if key=="warehouse":view.add_to_group("yard_roof")
 		if key=="delivery_truck":
 			truck=view
 			truck.rotation.y=PI/2

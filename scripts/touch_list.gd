@@ -2,6 +2,7 @@ extends ScrollContainer
 ## Own touch gestures before a row button can capture them. Mouse wheel,
 ## scrollbar and keyboard keep ScrollContainer's native behaviour.
 const SLOP := 12.0
+var held_stock:Button
 var finger := -1
 var start := Vector2.ZERO
 var initial_scroll := 0
@@ -32,6 +33,12 @@ func _input(event: InputEvent) -> void:
 		var bar := get_v_scroll_bar()
 		if not bar.visible or bar.get_rect().has_point(point):
 			return
+		held_stock=null
+		for btn in get_tree().get_nodes_in_group("stock_pulls"):
+			if btn.is_visible_in_tree() and btn.get_global_rect().has_point(event.position):
+				held_stock=btn
+				btn.button_down.emit()
+				break
 		finger = event.index
 		start = point
 		initial_scroll = scroll_vertical
@@ -41,11 +48,19 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		if start.distance_to(point) > SLOP:
 			dragging = true
+			if is_instance_valid(held_stock):
+				held_stock.set_meta("repeated",true)
+				held_stock.button_up.emit()
+				held_stock=null
 		if dragging:
 			scroll_vertical = initial_scroll + roundi(start.y - point.y)
 	else:
 		finger = -1
-		if not event.canceled and not dragging and start.distance_to(point) <= SLOP:
+		if is_instance_valid(held_stock):
+			if event.canceled:held_stock.set_meta("repeated",true)
+			held_stock.button_up.emit()
+			held_stock=null
+		elif not event.canceled and not dragging and start.distance_to(point) <= SLOP:
 			# Deliver a genuine GUI click only once the gesture is known to be a tap.
 			for down in [true, false]:
 				var click := InputEventMouseButton.new()
