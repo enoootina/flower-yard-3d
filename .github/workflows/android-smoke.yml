@@ -119,9 +119,36 @@ jobs:
           print(int(.87*w),ys[len(ys)//2])
           PY
           )
-          adb shell input tap $point
-          sleep 3
-          adb exec-out screencap -p >result/menu.png
+          # A running process and a delivered tap don't prove the menu appeared.
+          # Some SwiftShader hosts need several seconds for the first UI frame.
+          menu_open=false
+          for retry in 1 2; do
+            adb shell input tap $point
+            for wait in 3 5 8 12; do
+              sleep "$wait"
+              adb exec-out screencap -p >result/menu.png
+              if python - <<'PY'
+          from PIL import Image
+          im=Image.open("result/menu.png").convert("RGB")
+          w,h=im.size
+          surface=[im.getpixel((x,y)) for y in range(int(.34*h),int(.67*h),3)
+                   for x in range(int(.2*w),int(.8*w),3)]
+          dark=sum(max(abs(c-v) for c,v in zip(px,(20,63,57)))<14 for px in surface)
+          print("Menu panel coverage",round(dark/len(surface),3))
+          raise SystemExit(0 if dark>.30*len(surface) else 1)
+          PY
+              then
+                menu_open=true
+                break 2
+              fi
+              adb shell pidof "$PKG"
+            done
+          done
+          if [[ "$menu_open" != true ]]; then
+            adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
+            echo "Menu panel not visible after two attempts"
+            exit 1
+          fi
           adb shell input swipe 210 422 210 258 410
           sleep 2
           adb shell pidof "$PKG"
