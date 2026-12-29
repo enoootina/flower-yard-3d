@@ -148,7 +148,7 @@ func _physics_process(dt: float) -> void:
 		var rack:=BASKET_ORIGIN+Art.basket_slot(i,int(item.get_meta("kind")))
 		var home:=look.to_global(rack)-Vector3.UP*.105*settle
 		var layer:=float(i/5)
-		home+=Vector3.UP*layer*.155+deflection.limit_length(.20)*(.15+.30*layer)
+		home+=deflection.limit_length(.20)*(.15+.30*layer)
 		var age := minf(1.0,float(item.get_meta("flight"))+dt/.43)
 		item.set_meta("flight",age)
 		var start: Vector3 = item.get_meta("start")

@@ -422,7 +422,7 @@ func operations()->void:
 			var locked:bool=c.shipments==0 or market.loaded.any(func(n):return n>0)
 			var manifest_label:=Label.new()
 			body.add_child(manifest_label)
-			task_readouts.append(func():manifest_label.text=market.manifest())
+			task_readouts.append(func():manifest_label.text=market.manifest()+("\n"+market.boat_preview() if c.region==1 else ""))
 			for premium in [false,true]:
 				button(body,"Смешанная · %s / %s"%[market.TYPES[3],market.TYPES[4]] if premium else "Быстрая · %s / %s"%[market.TYPES[0],market.TYPES[1]],freight.bind(premium)).disabled=locked or (premium and not market.jam)
 	if page=="Производство":

@@ -12,6 +12,7 @@ var land:=Countryside.new()
 var truck:Node3D
 var hive:Node3D
 var spray:MultiMeshInstance3D
+var upper_jets:Array[Node3D]=[]
 var fountain_view:Node3D
 var sun:=DirectionalLight3D.new()
 var footprints:Array[Rect2]=[]
@@ -171,7 +172,7 @@ func refresh_guide()->void:
 			if distance<best:
 				best=distance
 				destination=bush.position
-	guide.visible=destination.is_finite() and best>2.1 and not overview and not controls.modal_open()
+	guide.visible=not has_meta("filming") and destination.is_finite() and best>2.1 and not overview and not controls.modal_open()
 	if guide.visible:
 		var high:=destination+Vector3.UP*1.28
 		if camera.is_position_in_frustum(high):
@@ -299,13 +300,21 @@ func set_wide_view(wide:bool,instant:=false)->void:
 func _process(dt: float) -> void:
 	if spray and fountain_view.visible:
 		spray.visible=market.campaign.fountain==3
+		var burst:=float(market.campaign.celebration)
+		var phase:=7.-burst
+		spray.scale=Vector3(1.,.32+.68*smoothstep(.3,2.5,phase),1.) if burst>0. else Vector3.ONE
+		for i in upper_jets.size():
+			var jet:Node3D=upper_jets[i]
+			var rise:=smoothstep(1.6+i*.8,2.6+i*.8,phase) if burst>0 else 1.
+			jet.visible=spray.visible and rise>.01
+			jet.scale=Vector3(.68-i*.22,(.89+i*.20)*maxf(.02,rise),.68-i*.22)
 	var opening:bool=market.campaign.level==0 and market.campaign.sold[0]==0
 	var target_focus:=player.position+(Vector3(.10,.65,.88) if opening else Vector3(.05,.65,-1.15))
 	if opening:
 		var yard_center:=Vector3(-8.1,.65,1.75)
 		target_focus=target_focus.lerp(yard_center,.35*(1.-smoothstep(3.,7.,player.position.distance_to(yard_center))))
 	target_focus+=player.velocity.limit_length(4.)*.20
-	if overview or market.campaign.celebration>0:
+	if overview:
 		var east:float=market.campaign.EAST[market.campaign.sector]
 		var span:=Vector3(east+14.,4.,30.)
 		var viewport_size:=get_viewport().get_visible_rect().size
@@ -313,7 +322,13 @@ func _process(dt: float) -> void:
 		var height:=camera.basis.y.abs().dot(span)
 		target_camera_size=minf(78.,maxf(height*1.14,width*viewport_size.y/maxf(viewport_size.x,1.)*1.04))
 		target_focus=Vector3((east-14.)*.5,2.,3.)
+	if market.campaign.celebration>0:
+		var t:=7.-float(market.campaign.celebration)
+		var mix_amount:=smoothstep(0.,1.1,t)*(1.-smoothstep(5.5,7.,t))
+		target_focus=target_focus.lerp(fountain_view.position+Vector3(0,1.,1.4),mix_amount)
+		target_camera_size=lerpf(NORMAL_CAMERA_SIZE,23.,mix_amount)
 	if market.campaign.celebration<=0 and not overview:target_camera_size=NORMAL_CAMERA_SIZE/(.75 if market.campaign.profile.wide_view else 1.)
+	if has_meta("filming"):target_camera_size=12.8
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()
@@ -337,6 +352,11 @@ func build_yard() -> void:
 			fountain_view=view
 			spray=Market.Props.fountain_spray()
 			view.add_child(spray)
+			for i in 2:
+				var tier:=Market.Props.fountain_spray()
+				view.add_child(tier)
+				tier.position.y=.38+i*.42
+				upper_jets.append(tier)
 			continue
 		var size:Vector3=Library.SIZE[key]
 		boundary(at+Vector3.UP*.6,Vector3(size.x*.89,1.2,size.z*.88))

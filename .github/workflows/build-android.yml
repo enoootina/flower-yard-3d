@@ -68,8 +68,8 @@ jobs:
         run: |
           set -euo pipefail
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --rendering-method gl_compatibility --resolution 360x640 --fixed-fps 20 --write-movie "$RUNNER_TEMP/yard.avi" --script res://tests/market_walkthrough.gd
-          ffmpeg -loglevel error -i "$RUNNER_TEMP/yard.avi" -an -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart build/market-walkthrough.mp4
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 20 --write-movie "$RUNNER_TEMP/yard.avi" --script res://tests/market_walkthrough.gd -- --no-hud
+          ffmpeg -loglevel error -i "$RUNNER_TEMP/yard.avi" -c:a aac -b:a 96k -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart build/market-walkthrough.mp4
       - uses: actions/upload-artifact@v4
         if: contains(github.event.head_commit.message, '[walkthrough]')
         with:
@@ -82,4 +82,4 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52535393851'
+      previous: '52542296545'

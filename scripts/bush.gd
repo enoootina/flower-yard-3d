@@ -12,6 +12,7 @@ var infested:=false
 var clearing:=0.0
 var bugs:Node3D
 signal cleared
+var thaw:MeshInstance3D
 func water() -> void:
 	watered=true
 func cut() -> void:
@@ -66,6 +67,14 @@ var crop_region:=0
 func regional_crop(r:int)->void:
 	if r==0 or r==crop_region:return
 	crop_region=r
+	if r==2:
+		var soil:=Models.new()
+		soil.shape("round",Vector3.UP*.034,Vector3(1.7,.065,1.42),Color("#678978"))
+		for i in 8:
+			var a:=i*2.4
+			soil.shape("round",Vector3(.66*cos(a),.12,.52*sin(a)),Vector3(.21,.17,.10),Color("#a3cb7c"),Vector3(0,-a,.53))
+		thaw=Models.instance(self,soil.finish())
+		thaw.visible=watered
 	leaves.free()
 	flowers.free()
 	leaves=Models.instance(self,District.mesh_for("crop_%d_%d_0"%[r,kind]))
@@ -126,6 +135,7 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	buds.visible = false
 
 func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
+	if thaw:thaw.visible=watered
 	if infested:
 		swarm.rotation.y+=dt*1.45
 		pest_time+=dt

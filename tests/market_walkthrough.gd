@@ -12,6 +12,8 @@ var active:=false
 var district_shot:=-1
 var shot_time:=0.
 var fixture:=""
+var clean_reel:=OS.get_cmdline_user_args().has("--no-hud")
+var closing:=0.
 
 func _initialize()->void:
 	call_deferred("start")
@@ -22,6 +24,10 @@ func start()->void:
 	garden.persist_trade=false
 	root.add_child(garden)
 	var m=garden.market
+	if clean_reel:
+		garden.controls.get_parent().hide()
+		garden.controls.modal_layer.hide()
+		garden.set_meta("filming",true)
 	start_money=m.money
 	garden.player.position=garden.bushes[0].position+Vector3.LEFT*1.6
 	garden.focus=garden.player.position+Vector3.UP*.6
@@ -31,7 +37,7 @@ func start()->void:
 	active=true
 
 func steer(delta:Vector3)->void:
-	var input:=delta.normalized().rotated(Vector3.UP,-garden.player.camera_yaw)
+	var input:=delta.normalized().rotated(Vector3.UP,-garden.player.camera_yaw)*(.65 if clean_reel else 1.)
 	for pair in [["ui_right",input.x],["ui_left",-input.x],["ui_down",input.z],["ui_up",-input.z]]:
 		if pair[1]>.005:Input.action_press(pair[0],pair[1])
 		else:Input.action_release(pair[0])
@@ -40,11 +46,18 @@ func _physics_process(dt:float)->bool:
 	if not active:return false
 	elapsed+=dt
 	var m=garden.market
+	if clean_reel and leg==5 and m.money>start_money:
+		steer(Vector3.ZERO)
+		closing+=dt
+		if closing>1.4:
+			print("PASS: continuous HUD-free harvest, sale and treasury collection")
+			quit()
+		return false
 	if district_shot>=0:
 		shot_time+=dt
 		if shot_time>2.25:next_district()
 		return false
-	if elapsed>25.:
+	if elapsed>(55. if clean_reel else 25.):
 		push_error("Walkthrough did not finish")
 		quit(1)
 		return false
@@ -66,7 +79,7 @@ func _physics_process(dt:float)->bool:
 	steer(Vector3.ZERO)
 	if leg==4:
 		at_till+=dt
-		if m.treasury.amount==0 or at_till<1.6:return false
+		if m.treasury.amount==0 or at_till<(3. if clean_reel else 1.6):return false
 	if leg==5:
 		if m.money<=start_money:return false
 		m.campaign.level=1

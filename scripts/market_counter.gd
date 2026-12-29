@@ -11,12 +11,13 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 		var i:=get_child_count()
 		var item:=display_item()
 		var layer:=floori(i/5.)
-		var target:=Vector3((i%5-2)*.245,.045+.13*layer,.27-layer*.19)
+		var column:int=[2,0,4,1,3][i%5]
+		var target:=Vector3((column-2)*.245,.045+.13*layer,.27-layer*.19)
 		var size:=1.03 if kind<3 else .72
 		if kind<=3 and District.region_of(self)==0:item.rotation=Vector3(-1.15,(i%5-2)*.046,0)
 		if kind==3:
-			target=Vector3((i%5-2)*.245,.045+layer*.13,.24-layer*.19)
-		elif kind>3:target=Vector3((i%5-2)*.245,.025+.13*layer,.24-layer*.19)
+			target=Vector3((column-2)*.245,.045+layer*.13,.24-layer*.19)
+		elif kind>3:target=Vector3((column-2)*.245,.025+.13*layer,.24-layer*.19)
 		if i>=10 and get_meta("sidecase",false):
 			target=Vector3(-1.10+((i-10)%3-1)*.19,-.066,.18-floori((i-10)/3.)*.28)
 		item.position=target
@@ -46,14 +47,17 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 			if entry:entry.kill()
 		item.reparent(get_parent(),true)
 		var start:=item.global_position
+		var counter_edge:=global_position+Vector3(.28,.34,-.16)
 		var receiver:WeakRef=weakref(customer) if customer else null
 		var flight:=item.create_tween()
-		flight.tween_interval(delay)
+		flight.tween_interval(.12+delay)
 		flight.tween_method(func(t:float):
 			var buyer:Node3D=receiver.get_ref() if receiver else null
 			var end:=buyer.to_global(Vector3(.40,.82,.16)) if buyer else start+Vector3.UP*.13
-			item.global_position=start.lerp(end,t)+Vector3.UP*sin(PI*t)*.46
-			item.scale=Vector3.ONE*lerpf(.88,.16,t),0.,1.,.32)
+			var handoff:=smoothstep(.32,1.,t)
+			var picked:=start.lerp(counter_edge,smoothstep(0.,.32,t))
+			item.global_position=picked.lerp(end,handoff)+Vector3.UP*sin(PI*handoff)*.30
+			item.scale=Vector3.ONE*lerpf(.93,.22,handoff),0.,1.,.44)
 		flight.tween_callback(item.queue_free)
 		delay+=.043
 
