@@ -28,6 +28,9 @@ var pest_time:=0.
 static var pin_texture:ImageTexture
 static var beetle_mesh:Mesh
 static var bed_mesh:Mesh
+static var garden_rosette:Mesh
+static var shrub_ink:ShaderMaterial
+var bed:MeshInstance3D
 
 func infest() -> void:
 	if infested:return
@@ -67,6 +70,7 @@ var crop_region:=0
 func regional_crop(r:int)->void:
 	if r==0 or r==crop_region:return
 	crop_region=r
+	if bed:bed.mesh=bed_mesh
 	if r==2:
 		var soil:=Models.new()
 		soil.shape("round",Vector3.UP*.034,Vector3(1.7,.065,1.42),Color("#678978"))
@@ -117,8 +121,24 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 			soil.triangle(stem,rib+side,tip,Color("#4e854a"))
 			soil.triangle(stem,tip,rib-side,Color("#629650"))
 		bed_mesh=soil.finish()
-	Models.instance(self,bed_mesh).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Keep the registered import, including replacement shrubs, and only
+	# re-tint the bundled leaf atlas. Leave the shared wind material intact.
+	if not garden_rosette:garden_rosette=Models.new().foliage(0)
+	bed=Models.instance(self,garden_rosette)
+	bed.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	leaves=Library.place(self,"bush_base",Vector3.ZERO,true)
+	var base:=Library.imported("bush_base")
+	if base and base.resource_path==Library.DIR+"bush_base.glb":
+		for part in leaves.find_children("*","MeshInstance3D",true,false):
+			if not part.mesh or not part.mesh.get_surface_count():continue
+			var wind:=part.get_active_material(0) as ShaderMaterial
+			if not wind:continue
+			var pigment:=wind.get_shader_parameter("pigment") as Texture2D
+			if not pigment or not pigment.resource_path.contains("bush_base_Leaves_TwistedTree_C"):continue
+			if not shrub_ink:
+				shrub_ink=wind.duplicate() as ShaderMaterial
+				shrub_ink.set_shader_parameter("tint",Color("#abffdd"))
+			part.set_surface_override_material(0,shrub_ink)
 	# The library has already normalised this model. A low rosette leaves
 	# individual flowers and the space between neighbouring plants readable.
 	grown_scale=Vector3(.96,[.55,.29,.48][kind],.82) * (1.+.055*sin(position.x*2.+position.z))

@@ -15,6 +15,8 @@ signal inventory_changed(count: int)
 var motion_input := Vector2.ZERO
 var camera_yaw := 0.0
 var look := Node3D.new()
+var basket:MeshInstance3D
+var foot_phase:=0.
 var body := Visual.new()
 var bundles: Array[Node3D] = []
 var cut_arc:=MeshInstance3D.new()
@@ -103,7 +105,7 @@ func _ready() -> void:
 	bones.add_child(support_arm)
 	support_arm.override_tip_basis=false
 	support_arm.target_node=support_arm.get_path_to(rim)
-	Models.instance(look,Art.model("basket"),BASKET_ORIGIN)
+	basket=Models.instance(look,Visual.basket_model(),BASKET_ORIGIN)
 
 func recalculate_player_speed()->float:
 	return BASE_MOVE_SPEED * (1.0 + 0.25 * speed_tier) * (1.8 if has_speed_boost else 1.0)
@@ -159,6 +161,10 @@ func _physics_process(dt: float) -> void:
 		if arm.is_running():
 			arm.interpolation=.75*sin(PI*reach_time/.48)
 			if reach_time<=0.:arm.stop()
+	foot_phase=fmod(foot_phase+minf(6.,get_real_velocity().length())*dt*3.65,TAU)
+	var load_ratio:=float(bundles.size())/CAPACITY
+	basket.position=BASKET_ORIGIN+Vector3.UP*(.023*pace*sin(foot_phase)-.039*settle-.029*load_ratio)
+	basket.rotation.z=.036*pace*sin(foot_phase*.5)*cos(foot_phase*.5)
 	var target := -get_real_velocity()*.058
 	spring_speed += ((target-deflection)*65.0-spring_speed*12.0)*dt
 	deflection += spring_speed*dt
@@ -171,7 +177,7 @@ func _physics_process(dt: float) -> void:
 		cut_arc.visible=shimmer<.78
 	for i in bundles.size():
 		var item:=bundles[i]
-		var rack:=BASKET_ORIGIN+Art.basket_slot(i,int(item.get_meta("kind")))
+		var rack:=basket.transform*Art.basket_slot(i,int(item.get_meta("kind")))
 		var home:=look.to_global(rack)-Vector3.UP*.105*settle
 		var layer:=float(i/5)
 		home+=deflection.limit_length(.20)*(.15+.30*layer)
@@ -189,7 +195,7 @@ func collect(kind: int, from: Vector3) -> bool:
 	var reach:=look.to_local(from)
 	if kind<3:
 		harvest_tip.position=Vector3(clampf(reach.x,-.77,.77),.79,clampf(reach.z,-.22,.65))
-		var hand:=0 if reach.x<0 else 1
+		var hand:=0 if reach.x>0 else 1
 		harvest_arms[1-hand].stop()
 		harvest_arms[hand].start()
 		cut_origin=harvest_tip.position

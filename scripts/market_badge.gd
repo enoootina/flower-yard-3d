@@ -15,11 +15,13 @@ func setup(parent:Node3D,at:Vector3,width:float,height:float,value:String,ink_si
 	pixel_size=.01
 	scale=Vector3(width/3.6,height/1.28,1)
 	render_priority=2
+	no_depth_test=true
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(lettering)
 	lettering.position=at
 	lettering.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	lettering.render_priority=3
+	lettering.no_depth_test=true
 	lettering.font_size=64
 	lettering.pixel_size=ink_size/64.
 	lettering.outline_size=0

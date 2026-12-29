@@ -60,7 +60,12 @@ func has_unclaimed()->bool:
 		if rank<3 and profile.stats[i]>=RANKS[i][rank]:return true
 	return false
 
-func challenge(n:int)->int:return roundi(n*pow(2.,starting_difficulty+prestige)*(2.5 if region==1 else 1.))
+# Keep the introductory and first prestige seasons identical. Future seasons
+# add one starting season's prices instead of compounding every unlock.
+func season_price(n:int,season:int)->int:
+	return roundi(n*pow(2.,starting_difficulty)*(1+season)*(2.5 if region==1 else 1.))
+func challenge(n:int)->int:return season_price(n,prestige)
+func next_challenge(n:int)->int:return season_price(n,prestige+1)
 func evening()->bool:return day>=150.
 func growth()->float:return (.75 if region==2 else 1.)*(2. if weather=="Дождь" else (.75 if weather=="Зной" else 1.))*(3. if boost>0 and boost_kind==1 else 1.)
 func traffic()->float:return RATE[level]*(1.5 if evening() else 1.)*(.75 if weather=="Дождь" else (1.4 if weather=="Зной" else 1.))
@@ -147,10 +152,12 @@ func transact(i:int)->void:
 		for k in need.keys():
 			var n:=mini(need[k],contract_stock(k))
 			m.goods[k]-=n
+			if k==7:m.daylife.move_jars(n,"store","contract")
 			if n>0:m.record_use(k,"заказ")
 			need[k]-=n
 			if need[k]==0:need.erase(k)
 		if need.is_empty():
+			m.daylife.clear_jars("contract")
 			m.change_money(deals[i].gold)
 			on_contract_paid(deals[i].gold)
 			change_gems(deals[i].gems)

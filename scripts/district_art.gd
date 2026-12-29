@@ -43,6 +43,7 @@ static func region_of(node:Node)->int:
 
 static func goods(node:Node,k:int,stem:=false)->Mesh:
 	var region:=region_of(node)
+	if k in [4,5,6,7]:return load("res://scripts/heirloom.gd").piece("bottle",region,k)
 	if region==0 or k==8:return model(("sheaf%d" if stem and k<3 else "cargo%d")%k)
 	return mesh_for("unit_%d_%d"%[region,k])
 

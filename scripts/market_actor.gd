@@ -2,7 +2,15 @@ extends Node3D
 const District=preload("res://scripts/district_art.gd")
 const Visual=preload("res://scripts/character_visual.gd")
 const CAPACITY:=8
-var cart:=false
+var tray:MeshInstance3D
+var carrying_arms:Array[SkeletonIK3D]=[]
+var cart:=false:
+	set(value):
+		cart=value
+		if tray:tray.visible=not cart
+		for arm in carrying_arms:
+			if cart:arm.stop()
+			else:arm.start()
 var cart_view:Node3D
 var delivering:=false
 var outfit:=-1
@@ -29,6 +37,7 @@ var vip:=false:
 	set(value):
 		vip=value
 		if role=="customer":skin.vip_attire(value)
+var order_seconds:Label3D
 var order_fill:MeshInstance3D
 var order_view:MeshInstance3D
 var parcel:Node3D
@@ -55,7 +64,7 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 	badge.outline_modulate=Color("#554451")
 	badge.visible=false
 	var card:=QuadMesh.new()
-	card.size=Vector2(1.58,.60)
+	card.size=Vector2(.94,.59) if role=="customer" else Vector2(1.58,.60)
 	paper.albedo_texture=preload("res://art/trade_bubble.svg")
 	paper.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
 	paper.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -63,18 +72,37 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 	paper.render_priority=1
 	card.material=paper
 	bubble.mesh=card
-	bubble.position.y=2.04
+	bubble.position.y=2.53 if role=="customer" else 2.04
 	bubble.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	badge.render_priority=2
+	if role=="customer":badge.position.y=2.60
 	badge.font_size=48
 	badge.pixel_size=.005
 	add_child(bubble)
 	bubble.hide()
 	skin.add_child(pack)
 	pack.position=Vector3(0,.49,-.56)
-	if role in ["gatherer","porter"]:
-		var basket:=preload("res://scripts/market_art.gd").model("basket")
-		preload("res://scripts/procedural_meshes.gd").instance(skin,basket,Vector3(0,.49,-.56))
+	if role=="gatherer":
+		tray=Visual.Models.instance(skin,Visual.basket_model(),pack.position)
+	elif role=="porter":
+		pack.position=Vector3(0,.389,.484)
+		tray=Visual.Models.instance(skin,Visual.basket_model(true),pack.position)
+		tray.scale=Vector3(.83,.82,.83)
+		pack.scale=tray.scale
+		var bones:Skeleton3D=skin.head_socket.get_parent()
+		for s in [-1,1]:
+			var tip:=Marker3D.new()
+			tray.add_child(tip)
+			tip.position=Vector3(s*.54,.374,-.154)
+			var suffix:=".l" if s==1 else ".r"
+			var arm:=SkeletonIK3D.new()
+			arm.root_bone="upperarm"+suffix
+			arm.tip_bone="hand"+suffix
+			bones.add_child(arm)
+			arm.override_tip_basis=false
+			arm.target_node=arm.get_path_to(tip)
+			arm.start()
+			carrying_arms.append(arm)
 
 var idle_time:=0.
 func wait_in_line(index:int,dt:float)->void:
@@ -82,9 +110,13 @@ func wait_in_line(index:int,dt:float)->void:
 	var beat:=fmod(idle_time+outfit*.9,6.8)
 	var glance:=.42*sin(PI*clampf((beat-1.2)/2.2,0.,1.))
 	rotation.y=lerp_angle(rotation.y,PI+glance*(1. if index%2 else -.65),1.-exp(-4.*dt))
-	var front_lean:=.23 if index==0 else .015
+	var impatient:=patience>0. and patience<5.
+	var nod:=maxf(0.,sin(beat*2.9))*.05 if index==0 else 0.
+	var front_lean:=(.15+nod if index==0 else .015)+(.091 if impatient else 0.)
+	skin.expression("sad" if impatient else "smile")
 	skin.rotation.x=lerpf(skin.rotation.x,front_lean,1.-exp(-5.*dt))
-	var peek:=.15 if index==1 else 0.
+	var peek:=.122*(1. if lane%2==0 else -1.) if index==1 else 0.
+	if impatient:peek+=.069*sin(beat*7.)
 	skin.rotation.z=lerpf(skin.rotation.z,peek+.016*sin(idle_time*1.6+outfit),1.-exp(-5.*dt))
 	if index==0 and beat<dt:skin.action(&"Interact")
 
@@ -108,16 +140,32 @@ func walk(goal:Vector3,dt:float,speed:float) -> bool:
 	else: skin.locomotion(0)
 	return position.distance_to(goal)<.23
 
-func order_goods(k:int,stock:int)->void:
+# The projected lane pitch is 1.015 world units at a 28 degree yaw.
+# Keep front cards below that width and second-row cards below the row pitch.
+func order_goods(k:int,stock:int,width:=1)->void:
 	var cam:=get_viewport().get_camera_3d()
 	if not cam:return
+	var w:=1.29 if width==1 else .94
+	var timed:=patience>0.
+	var h:=.78 if timed else .63
+	var anchor:=global_position+Vector3.UP*(2.63 if timed else 2.54)
+	var right:=cam.global_basis.x
+	var up:=cam.global_basis.y
+	var out:=cam.global_basis.z
+	bubble.global_position=anchor
+	var face:=bubble.mesh as QuadMesh
+	var box:=Vector2(w,h)
+	if face.size!=box:face.size=box
+	var y:=.175 if timed else .091
+	badge.global_position=anchor+right*w*.165+up*y+out*.047
+	badge.pixel_size=.00564 if order>=10 else .0067
 	if not order_view:
 		order_view=MeshInstance3D.new()
 		order_view.mesh=District.goods(self,k)
 		add_child(order_view)
 		order_view.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var rail:=QuadMesh.new()
-		rail.size=Vector2(1.02,.067)
+		rail.size=Vector2(.69,.047)
 		var ink:=StandardMaterial3D.new()
 		ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		ink.albedo_color=Color("#419970")
@@ -126,47 +174,135 @@ func order_goods(k:int,stock:int)->void:
 		order_fill.mesh=rail
 		order_fill.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(order_fill)
+	if timed:
+		if not order_seconds:
+			order_seconds=Label3D.new()
+			order_seconds.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+			order_seconds.font_size=42
+			order_seconds.pixel_size=.0052
+			order_seconds.outline_size=0
+			order_seconds.render_priority=3
+			add_child(order_seconds)
+		order_seconds.global_position=anchor-up*.104+out*.052
+		order_seconds.text="%d с"%ceili(patience)
+		order_seconds.modulate=Color("#b43425") if patience<5. else Color("#573e30")
+		order_seconds.show()
+	elif order_seconds:order_seconds.hide()
 	var fill:=clampf(float(stock)/maxi(1,order),0.,1.)
 	order_fill.visible=fill>0.
-	order_fill.global_basis=cam.global_basis * Basis.from_scale(Vector3(maxf(.01,fill),1,1))
-	order_fill.global_position=global_position+Vector3.UP*2.08+cam.global_basis.x*(fill-1.)*.51-cam.global_basis.y*.17+cam.global_basis.z*.18
+	order_fill.global_basis=cam.global_basis*Basis.from_scale(Vector3(maxf(.01,w*fill),1,1))
+	order_fill.global_position=anchor+right*(fill-1.)*.345*w-up*(.001 if timed else .096)+out*.079
 	order_view.show()
-	order_view.global_position=global_position+Vector3.UP*2.08-cam.global_basis.x*.45+cam.global_basis.z*.38
-	order_view.global_basis=Basis.IDENTITY.scaled(Vector3.ONE*1.1)
+	var bounds:=order_view.mesh.get_aabb()
+	var scale_factor:=minf(.339/maxf(.04,bounds.size.x),.261/maxf(.04,(bounds.size.y+bounds.size.z)*.707))
+	order_view.global_basis=Basis.IDENTITY.scaled(Vector3.ONE*scale_factor)
+	order_view.global_position=anchor-right*w*.221+up*y+out*.26-bounds.get_center()*scale_factor
 
-func tag(value:String,tint:Color,show_order:=false) -> void:
-	if order_view and not show_order:
-		order_view.hide()
-		order_fill.hide()
+func tag(value:String,tint:Color,show_order:=false)->void:
+	if not show_order:
+		if order_view:
+			order_view.hide()
+			order_fill.hide()
+		if order_seconds:order_seconds.hide()
+		if role=="customer" and not value.is_empty():
+			badge.position=Vector3.UP*2.623
+			badge.pixel_size=.00472
+			bubble.position=Vector3.UP*2.55
+			(bubble.mesh as QuadMesh).size=Vector2(.91,.514)
 	if value==badge.text and badge.visible==not value.is_empty():return
 	badge.text=value
 	bubble.visible=not value.is_empty()
-	paper.albedo_color=Color("#b099fc") if value=="Zzz!" else Color.WHITE
-	badge.modulate=tint.darkened(.44) if role=="customer" else Color.WHITE
-	badge.outline_size=2 if role=="customer" else 7
+	paper.albedo_color=Color("#b099fc") if value=="Zzz!" else (Color("#89f5dc") if has_meta("special_guest") else (Color("#ffdb84") if vip else Color.WHITE))
+	badge.modulate=Color("#423228") if role=="customer" else Color.WHITE
+	badge.outline_size=0 if role=="customer" else 7
 	badge.outline_modulate=Color("#fff7dd") if role=="customer" else Color("#675198")
 	badge.visible=not value.is_empty()
 
+# A restored paid order already left the display. Rebuild exactly the same
+# number of pieces and the same wrapping, without triggering a second sale.
 func carry_purchase(kind:int)->void:
 	purchased=true
-	var item:=preload("res://scripts/procedural_meshes.gd").instance(self,District.goods(self,kind,true))
-	item.scale=Vector3.ONE*.90
-	receive_item(item)
+	for i in order:
+		var item:=Visual.Models.instance(self,District.goods(self,kind,true))
+		receive_item(item)
+
+static var wrapping:Dictionary={}
+var received:=0
+var parcel_swing:=0.
+var reaction:=0.
+
+func paper_wrap(flowers:bool)->Mesh:
+	if wrapping.has(flowers):return wrapping[flowers]
+	var a:=Visual.Tailor.new()
+	var paper_color:=Color("#ffe9b0")
+	if flowers:
+		a.form(Vector3.ZERO,[[-.145,.093,.092],[-.016,.071,.071],[.275,.246,.228],[.32,.26,.24]],paper_color)
+		a.shape("post",Vector3.UP*.021,Vector3(.191,.069,.179),Visual.TOMATO)
+		a.bow(Vector3(0,.026,.097),.397,Visual.TOMATO)
+	else:
+		a.slab(Vector3.UP*.183,.461,.36,.359,.039,paper_color,Color("#d99248"))
+		a.slab(Vector3.UP*.206,.479,.372,.062,.047,Visual.IVORY,Color("#f9c477"))
+		a.puff(Vector3(0,.037,.179),Vector3(.189,.16,.031),Visual.TOMATO)
+		for j in 8:
+			var t:=TAU*j/8.
+			a.puff(Vector3(.092*sin(t),.037+.081*cos(t),.194),Vector3(.056,.055,.021),Visual.IVORY)
+		a.puff(Vector3(0,.037,.201),Vector3(.078,.08,.019),Visual.GOLD)
+	wrapping[flowers]=a.finish()
+	return wrapping[flowers]
 
 func receive_item(item:Node3D)->void:
-	if parcel:
-		item.queue_free()
-		return
-	parcel=item
-	var grip:=skin.shopping_hand
-	item.reparent(grip,true)
+	var flowers:=District.region_of(self)==0 and shop_id<=3
+	if not parcel:
+		parcel=Node3D.new()
+		parcel.name="Purchase"
+		skin.shopping_hand.add_child(parcel)
+		skin.has_package=true
+		if not skin.acting:skin.locomotion(skin.speed_hint)
+		if order>1:
+			var wrap:=Visual.Models.instance(parcel,paper_wrap(flowers))
+			wrap.name="Wrapping"
+			wrap.scale=Vector3.ONE*(1.13 if order>3 else 1.)
+		skin.expression("joy")
+		reaction=2.15
+	# Keep every unit in the order. The first row rests at the rim, larger
+	# purchases fill the centre as well. A single item needs no wrapping.
+	item.reparent(parcel,false)
+	item.rotation=Vector3.ZERO
+	item.scale=Vector3.ONE*.92
 	item.position=Vector3.ZERO
-	# Keep the merchandise upright as the animated wrist swings.
-	item.set_meta("carry_scale",item.global_transform.basis.get_scale().abs())
+	if order>1:
+		var ring:=mini(order,7)
+		var a:=TAU*received/ring
+		var r:=.089 if order<4 else (.125 if received<ring else .057)
+		if flowers:
+			item.position=Vector3(.034*cos(a),.002 if received<ring else .113,.034*sin(a))
+			item.rotation=Vector3(.201*sin(a),0,-.201*cos(a))
+			item.scale=Vector3.ONE*.815
+		else:
+			item.position=Vector3(r*cos(a),.061 if received<ring else .129,r*sin(a))
+			item.scale=Vector3.ONE*(.64 if order<4 else .504)
+	elif not flowers:item.position.y=-.087
+	received+=1
+	parcel.set_meta("units",received)
+	pose_parcel()
 
-func _process(_dt:float)->void:
+func pose_parcel()->void:
+	var flowers:=District.region_of(self)==0 and shop_id<=3
+	var swing:=sin(parcel_swing)
+	parcel.global_basis=global_basis*Basis.from_euler(Vector3(.11+swing*.067,.14,.322 if flowers else .064))
+	parcel.global_position=skin.shopping_hand.global_position+global_basis*Vector3(-.07,.008,.077)
+
+func _process(dt:float)->void:
 	if is_instance_valid(parcel):
-		parcel.global_basis=global_basis*Basis.from_euler(Vector3(-.14,.12,-.50))*Basis.from_scale(parcel.get_meta("carry_scale"))
+		if reaction>0:
+			reaction=maxf(0.,reaction-dt)
+			if reaction==0.:skin.expression("smile")
+		if skin.animator.active:
+			parcel_swing=fmod(parcel_swing+dt*(6. if skin.moving else 2.8),TAU)
+			pose_parcel()
 
 func admire_purchase()->void:
-	if parcel:skin.action(&"Interact")
+	if parcel:
+		reaction=1.34
+		skin.expression("joy")
+		skin.action(&"Interact")

@@ -1,6 +1,36 @@
 extends RefCounted
 const District=preload("res://scripts/district_art.gd")
 var market
+const NAMES:=["Ася","Лев","Ира","Мирон","Соня","Марк","Тома","Федя","Вера","Макс","Зоя","Тимур","Лиза","Пётр","Яна","Глеб","Аня","Стас","Варя","Коля"]
+const ROLES:={"gatherer":"Сборщик","porter":"Грузчик","seller":"Продавец"}
+const SKILLS:=["Скороход · шаг +15%","Проворство · пауза −25%","Выносливость · +15 дел"]
+func introduce(w,index:int,data:Dictionary={})->void:
+	var label:String=NAMES[index%NAMES.size()]
+	w.set_meta("worker_name",data.get("worker_name",label))
+	var options:Array=[1,2] if w.role=="seller" else [0,1,2]
+	var choice:int=data.get("skill",options[index%options.size()])
+	w.set_meta("skill",choice if choice in options else options[0])
+	w.set_meta("cargo_id","worker%d"%index)
+
+func worker_info(w)->String:
+	var skill:int=w.get_meta("skill",0)
+	var job:String=ROLES.get(w.role,"Мастер")
+	if w.role=="seller":job+=" · "+str(market.TYPES[w.shop_id])
+	return "%s · %s\n%s"%[w.get_meta("worker_name",""),job,SKILLS[skill]]
+
+func rotate_skill(w)->void:
+	if not market.workers.has(w):return
+	var next:int=(int(w.get_meta("skill",0))+1)%3
+	if w.role=="seller" and next==0:next=1
+	w.set_meta("skill",next)
+	market.dirty=true
+	market.save_game()
+
+func walk_rate(w)->float:
+	return 2.2*(1.+.15*market.stride)*(1.5 if market.campaign.exhibition(2) else 1.)*(1.15 if w.get_meta("skill",0)==0 else 1.)
+func delay(w,seconds:float)->float:
+	return seconds*(.75 if w and w.get_meta("skill",0)==1 else 1.)
+
 func job(verb:String,kind:int,at:Vector3,index:=-1)->Dictionary:
 	return {"verb":verb,"k":kind,"at":at,"index":index}
 func pending(w,verb:String,k:int)->int:
@@ -65,8 +95,7 @@ func committed(w,task:String,k:int)->int:
 	return units
 
 func outbound_stock(w,k:int,task:String)->int:
-	var available:int=market.campaign.available(k,task=="mill")
-	if task!="mill":available=mini(available,maxi(0,int(market.goods[k])-market.protected_input(k)))
+	var available:int=market.campaign.available(k,true) if task=="mill" else market.retail_stock(k)
 	for other in market.workers:
 		if other!=w and other.job.get("verb","")=="take" and other.job.k==k:
 			available-=other.job.units
@@ -76,7 +105,7 @@ func porter(w)->Dictionary:
 	if market.mode==0:
 		tasks=["sell","mill","truck"]
 		for i in w.turn%3:tasks.push_back(tasks.pop_front())
-	if market.mode==2 and w.bag.is_empty() and market.campaign.structures.has("perfume") and market.goods[3]<2 and ready(3)>pending(w,"output",3) and room(3)>0:return job("output",3,market.MILL)
+	if market.mode==2 and w.bag.is_empty() and market.campaign.structures.has("perfume") and market.campaign.contract_stock(3)<2 and ready(3)>pending(w,"output",3) and room(3)>0:return job("output",3,market.MILL)
 	if w.bag.is_empty():w.delivering=false
 	if not w.bag.is_empty():
 		if w.cart and w.delivering:
@@ -145,14 +174,14 @@ func wake(w)->void:
 func record(w)->void:
 	w.actions+=1
 	w.skin.action(&"Interact")
-	if w.actions>=55+market.stride*15:
+	if w.actions>=55+market.stride*15+(15 if w.get_meta("skill",0)==2 else 0):
 		w.rest="coffee" if market.coffee else "sleep"
 		w.cooldown=0
 		w.job={}
 	market.dirty=true
 func tick(w,dt:float)->void:
 	if rest_tick(w,dt):return
-	var speed:float=2.2*(1.+.15*market.stride)*(1.5 if market.campaign.exhibition(2) else 1.)
+	var speed:float=walk_rate(w)
 	if w.cart:speed*=1.15
 	if w.role=="seller":
 		w.walk(market.desk(w.shop_id),dt,speed)
@@ -214,6 +243,7 @@ func tick(w,dt:float)->void:
 							market.loaded[k]+=1
 							moved=true
 				if moved:
+					if k==7:market.daylife.move_jars(1,w.get_meta("cargo_id"),task.verb)
 					if task.verb!="store" or w.role!="gatherer":w.bag.erase(k)
 					w.turn+=1
 		"load_cart":
@@ -226,6 +256,7 @@ func tick(w,dt:float)->void:
 					var left:int=market.freight_goal[kind]-market.loaded[kind]-committed(w,"truck",kind)-w.bag.count(kind)
 					if left<=0:continue
 					market.goods[kind]-=1
+					if kind==7:market.daylife.move_jars(1,"store",w.get_meta("cargo_id"))
 					market.record_use(kind,"поставка")
 					w.bag.append(kind)
 					moved=true
@@ -238,6 +269,7 @@ func tick(w,dt:float)->void:
 					w.job={}
 					return
 				market.goods[k]-=units
+				if k==7:market.daylife.move_jars(units,"store",w.get_meta("cargo_id"))
 				market.record_use(k,"поставка" if task.dest=="truck" else "витрина")
 				for i in units:w.bag.append(k)
 				moved=true
@@ -249,7 +281,7 @@ func tick(w,dt:float)->void:
 				for i in units:w.bag.append(k)
 				moved=true
 	w.job={}
-	w.cooldown=.20
+	w.cooldown=delay(w,.20)
 	if moved:
 		record(w)
 		show_pack(w)

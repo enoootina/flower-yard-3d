@@ -15,7 +15,7 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 		var column:int=[2,0,4,1,3][i%5]
 		var target:=Vector3((column-2)*.245,.045+.13*layer,.27-layer*.19)
 		var size:=1.03 if kind<3 else .72
-		if kind<=3 and District.region_of(self)==0:item.rotation=Vector3(-.96,(i%5-2)*.075+.13,0)
+		if kind<=3 and District.region_of(self)==0:item.rotation=Vector3(-.54,(i%5-2)*.075+.13,0)
 		if kind==3:
 			target=Vector3((column-2)*.245,.045+layer*.13,.24-layer*.19)
 		elif kind>3:target=Vector3((column-2)*.245,.025+.13*layer,.24-layer*.19)
@@ -35,7 +35,7 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 			var flight:=item.create_tween()
 			flight.tween_method(func(t:float):
 				item.position=origin.lerp(target,t)+Vector3.UP*.47*sin(t*PI)
-				if kind<=3 and District.region_of(self)==0:item.rotation.x=-.96*t,0.,1.,.26)
+				if kind<=3 and District.region_of(self)==0:item.rotation.x=-.54*t,0.,1.,.26)
 			flight.tween_property(item,"rotation:z",.085 if kind>=4 else -.12,.085)
 			flight.tween_property(item,"rotation:z",0.,.16)
 			item.set_meta("entry",flight)
@@ -55,23 +55,26 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 			if entry:entry.kill()
 		item.reparent(get_parent(),true)
 		var start:=item.global_position
-		var counter_edge:=to_global(Vector3(-.57,.33,.64))
+		# This tray is off-centre and can be rotated. Resolve the buyer's
+		# actual queue mark in tray space before routing the sale.
+		var side:=clampf(to_local(customer.global_position).x,-.74,1.00) if customer else 0.
+		var counter_edge:=to_global(Vector3(side,.28,.64))
 		var receiver:WeakRef=weakref(customer) if customer else null
 		var flight:=item.create_tween()
 		flight.tween_interval(.12+delay)
 		flight.tween_method(func(t:float):
 			var buyer:Node3D=receiver.get_ref() if receiver else null
 			var end:Vector3=buyer.skin.shopping_hand.global_position if buyer else start+Vector3.UP*.13
-			var handoff:=smoothstep(.48,1.,t)
-			var picked:=start.lerp(counter_edge,smoothstep(0.,.38,t))
-			item.global_position=picked.lerp(end,handoff)+Vector3.UP*sin(PI*handoff)*.30
-			item.scale=Vector3.ONE*lerpf(.98,.90,handoff)
-			item.rotation.z=lerpf(0.,-.50,handoff),0.,1.,.67)
+			var handoff:=smoothstep(.41,1.,t)
+			var picked:=start.lerp(counter_edge,smoothstep(0.,.39,t))
+			item.global_position=picked.lerp(end,handoff)+Vector3.UP*(.20*sin(PI*handoff)+.12*sin(PI*t))
+			item.scale=Vector3.ONE*lerpf(.98,.65 if buyer and buyer.order>1 else .90,handoff)
+			item.rotation.z=lerpf(0.,-.33,handoff),0.,1.,.56)
 		flight.tween_callback(func():
 			var buyer:Node3D=receiver.get_ref() if receiver else null
 			if is_instance_valid(buyer):buyer.receive_item(item)
 			else:item.queue_free())
-		delay+=.043
+		delay+=.036
 
 func display_item()->Node3D:
 	if District.region_of(self)>0:return Models.instance(self,District.goods(self,kind))

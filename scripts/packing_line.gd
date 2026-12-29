@@ -8,6 +8,8 @@ var mesh_key := -1
 var flywheel:MeshInstance3D
 
 func _ready() -> void:
+	# Fit the roller between the input and output drawers.
+	scale=Vector3(.474,.842,.671)
 	var bench := Art.new()
 	bench.slab(Vector3(0,.61,0),1.96,.61,.12,.08,Color("#294f4a"),Art.WALNUT)
 	for x in [-.81,.81]:
@@ -38,4 +40,4 @@ func follow(fraction:float,raw:int,finished:int) -> void:
 		mesh_key=kind
 		load_view.mesh=District.goods(self,kind)
 	load_view.position=Vector3(lerpf(-.78,.78,t),.73+.025*sin(t*PI),0)
-	load_view.scale=Vector3.ONE*(1.15+.18*smoothstep(.45,.70,t))
+	load_view.scale=Vector3(1./scale.x,1./scale.y,1./scale.z)*(.71+.125*smoothstep(.45,.70,t))

@@ -45,9 +45,18 @@ static func place(parent: Node3D, key: String, at := Vector3.ZERO, windy := fals
 	var anchor := Node3D.new()
 	parent.add_child(anchor)
 	anchor.position=at
-	var scene := imported(key)
+	var handmade:=key in ["fountain","well","delivery_truck","fence","gate","canopy_oak","canopy_birch","tree_oak","tree_fir"]
+	# Preserve caller-installed PackedScene replacements, including modded prototypes.
+	if scenes.get(key)!=null and scenes[key].resource_path!=DIR+key+".glb":handmade=false
+	var scene:PackedScene=null if handmade else imported(key)
 	var model: Node3D
-	if scene:
+	if handmade:
+		var yard=preload("res://scripts/heirloom.gd")
+		var k:=["canopy_oak","canopy_birch","tree_oak","tree_fir"].find(key)
+		var fresh:=MeshInstance3D.new()
+		fresh.mesh=yard.piece("oak" if k>=0 else key,yard.region_of(parent),maxi(0,k))
+		model=fresh
+	elif scene:
 		model=scene.instantiate() as Node3D
 	if not model:
 		model=MeshInstance3D.new()

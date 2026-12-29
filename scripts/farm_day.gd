@@ -45,6 +45,9 @@ var dampness:=0.
 
 func setup(owner_market)->void:
 	m=owner_market
+	regulars=state.get("regulars",{})
+	state["regulars"]=regulars
+	restore_jars()
 	previous_day=m.campaign.day
 	board=m.sign_at(Vector3(-2.2,1.05,12.7),"",.006)
 	var easel:=Art.new()
@@ -65,13 +68,14 @@ func setup(owner_market)->void:
 	context.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	context.offset_left=-325
 	context.offset_right=-24
-	context.offset_top=254
-	context.offset_bottom=327
+	context.offset_top=357
+	context.offset_bottom=443
 	context.add_theme_font_size_override("font_size",25)
 	context.pressed.connect(interact)
 	context.hide()
+	m.hud.polish_button(context,true)
 	for n in m.game.get_tree().get_nodes_in_group("yard_roof"):
-		if n is GeometryInstance3D:roof_parts.append(n)
+		if n is GeometryInstance3D and not roof_parts.has(n):roof_parts.append(n)
 		for mesh in n.find_children("*","MeshInstance3D",true,false):roof_parts.append(mesh)
 	draw_trophies()
 
@@ -105,21 +109,9 @@ func fade_roof(r:MeshInstance3D,covered:bool)->void:
 	for i in r.mesh.get_surface_count():r.get_surface_override_material(i).set_shader_parameter("cut",level)
 	r.set_meta("cut",level)
 
-func booth(view:Node3D,k:int)->void:
-	display_materials(view,k)
-	var art:=Art.new()
-	var linen:Color=[Color("#557665"),Color("#e7d4a9"),Color("#647c73"),Art.CREAM,Art.WALNUT,Art.WALNUT,Art.WALNUT,Color("#424657")][k]
-	art.slab(Vector3(-.25,1.018,.16),1.66,.68,.018,.04,linen,linen.darkened(.13))
-	for i in 10:art.shape("box",Vector3(-1.+i*.16,1.008,.51),Vector3(.032,.032,.08),linen.lightened(.13))
-	if k in [4,5,6]:
-		art.shape("round",Vector3(.85,1.23,-.27),Vector3(.49,.44,.49),Color("#b77949"))
-		art.shape("post",Vector3(.85,1.54,-.27),Vector3(.15,.43,.15),Color("#805641"))
-	elif k==7:
-		for i in 3:art.shape("post",Vector3(.77+.115*i,1.30+i*.06,-.30),Vector3(.10,.51,.10),Color("#a3cee0"))
-	Art.instance(view,art.finish())
-	var awn:Node3D=view.get_child(0)
-	if m and awn is GeometryInstance3D:roof_parts.append(awn)
-	awn.add_to_group("yard_roof")
+func booth(view:Node3D,_k:int)->void:
+	var awn:MeshInstance3D=view.get_child(0)
+	if m and not roof_parts.has(awn):roof_parts.append(awn)
 	awnings.append(awn)
 
 func near(p:Vector3,r:=1.8)->bool:return m.game.player.position.distance_squared_to(p)<r*r
@@ -186,11 +178,12 @@ func courier(w,dt:float)->bool:
 	var d:Dictionary=dispatch[w]
 	var k:int=d.k
 	var dest:Vector3=m.loading_point() if d.id=="truck" else m.workshop_location(d.id)
-	if w.walk(dest if d.taken else m.DOCK,dt,2.2*(1.+.15*m.stride)):
+	if w.walk(dest if d.taken else m.DOCK,dt,m.crew.walk_rate(w)):
 		if not d.taken:
 			var qty:=mini(d.qty,m.campaign.available(k,d.id!="truck"))
 			if qty<=0:dispatch.erase(w);return false
 			m.goods[k]-=qty
+			if k==7:move_jars(qty,"store",w.get_meta("cargo_id"))
 			for i in qty:w.bag.append(k)
 			d.taken=true
 		else:
@@ -199,6 +192,7 @@ func courier(w,dt:float)->bool:
 				"truck":
 					n=mini(n,maxi(0,m.freight_goal[k]-m.loaded[k])) if m.truck_pause<=0 else 0
 					m.loaded[k]+=n
+					if k==7:move_jars(n,w.get_meta("cargo_id"),"truck")
 				"mill":
 					n=mini(n,2-m.inputs[k])
 					m.inputs[k]+=n
@@ -227,6 +221,7 @@ func withdraw(k:int)->bool:
 	if not near(m.DOCK) or m.campaign.available(k)<=0:return false
 	if not m.game.player.collect(k,m.DOCK+Vector3.UP*.8):return false
 	m.goods[k]-=1
+	if k==7:move_jars(1,"store","basket")
 	depot_lock=true
 	m.dirty=true
 	return true
@@ -235,7 +230,19 @@ func unload_cart()->void:
 	for k in state.cart.duplicate():
 		if m.truck_pause<=0 and m.loaded[k]<m.freight_goal[k]:
 			m.loaded[k]+=1
+			if k==7:move_jars(1,"cart","truck")
 			state.cart.erase(k)
+	m.save_game()
+
+func return_cart()->void:
+	if not near(m.DOCK) or state.cart.is_empty():return
+	towing=false
+	for k in state.cart.duplicate():
+		if m.goods[k]>=m.LIMIT[m.storage_tier]:continue
+		m.goods[k]+=1
+		if k==7:move_jars(1,"cart","store")
+		state.cart.erase(k)
+	m.dirty=true
 	m.save_game()
 
 func load_cart()->void:
@@ -244,6 +251,7 @@ func load_cart()->void:
 		var n:=mini(4,mini(12-state.cart.size(),mini(m.campaign.available(k),m.freight_goal[k]-m.loaded[k]-state.cart.count(k))))
 		if n>0:
 			m.goods[k]-=n
+			if k==7:move_jars(n,"store","cart")
 			for i in n:state.cart.append(k)
 			m.save_game()
 			return
@@ -258,14 +266,24 @@ func page(ui)->void:
 	if ui.page=="Двор":
 		for item in ["Люди и доставка","Сад и торговля","Площадь и вокзал"]:title(ui,item,ui.show_page.bind(item))
 	elif ui.page=="Люди и доставка":
+		if m.freight_open():
+			title(ui,"Загрузить ящик · %d/12"%state.cart.size(),func():load_cart();ui.rebuild(),near(m.DOCK) and state.cart.size()<12)
+			if not state.cart.is_empty():
+				var fits:bool=state.cart.any(func(k):return m.goods[k]<m.LIMIT[m.storage_tier])
+				title(ui,"Вернуть груз на склад" if near(m.DOCK) else "Показать склад",func():
+					if not near(m.DOCK):ui.mark(m.DOCK);return
+					return_cart()
+					ui.rebuild(),fits or not near(m.DOCK))
+				if not fits:ui.info("Освободите место на складе, чтобы вернуть груз.")
+		if not m.workers.is_empty():ui.info("Нажмите на имя, чтобы сменить навык.")
 		for w in m.workers:
+			title(ui,m.crew.worker_info(w),func():m.crew.rotate_skill(w);ui.rebuild())
 			if w.role=="gatherer":
-				title(ui,"Проследить за сборщиком · %d/%d"%[w.bag.size(),w.CAPACITY],func():watch=w;watch_delivery=false;ui.close())
+				title(ui,"Следить · %s · %d/%d"%[w.get_meta("worker_name"),w.bag.size(),w.CAPACITY],func():watch=w;watch_delivery=false;ui.close())
 		for id in ["truck","mill","jam","kettle","perfume"]:
 			if (m.freight_open() if id=="truck" else m.workshop_built(id)):
 				var target:String=id
 				title(ui,"Один рейс · "+{"truck":"Фура","mill":"Флорист","jam":"Варка","kettle":"Медоварня","perfume":"Парфюмер"}[id],func():send_porter(target);ui.close())
-		if m.freight_open():title(ui,"Загрузить ящик · %d/12"%state.cart.size(),func():load_cart();ui.rebuild(),near(m.DOCK) and state.cart.size()<12)
 	elif ui.page=="Сад и торговля":
 		for k in 8:
 			if m.shops[k].open:
@@ -289,7 +307,17 @@ func page(ui)->void:
 				for i in 3:title(ui,["Длинный стол","Скамьи под цветами","Чайная площадка"][i],decorate.bind(i,ui))
 		if c.profile.mastered[2]:
 			var ledger:Array=c.profile.get("train",[0,0,0])
-			title(ui,"Королевский поезд · вагоны %d/3 · внести до 6 × %s"%[ledger.count(6),m.TYPES[[3,6,3][c.region]]],deliver_train.bind(ui),ledger[c.region]<6)
+			ui.info("Королевский поезд · %d/3 вагонов"%ledger.count(6))
+			for r in 3:
+				ui.info("%s · %s %d/6"%[c.REGIONS[r],c.GOODS[r][TRAIN_GOODS[r]],ledger[r]])
+			if ledger.count(6)==3:
+				ui.info("Поезд отправлен! Получено %d 💎 за три региона."%TRAIN_PRIZE)
+			else:
+				var k:int=TRAIN_GOODS[c.region]
+				var n:=mini(6-int(ledger[c.region]),c.available(k))
+				ui.info("За полный состав +%d 💎 один раз."%TRAIN_PRIZE)
+				if ledger[c.region]==6:ui.info("Ваш вагон готов. Остальные загрузите в экспедициях.")
+				else:title(ui,"Погрузить · %s × %d"%[m.TYPES[k],n] if n>0 else "На складе нет свободного товара",deliver_train.bind(ui),n>0)
 		if not c.free and not c.structures.has("perfume") and not c.profile.mastered[2]:ui.info("Калитка открывается с парфюмерией, площадь — после фестиваля.")
 	title(ui,"К управлению",ui.show_page.bind("Управление"))
 
@@ -346,8 +374,10 @@ func gate_layout()->void:
 	if gate:gate.queue_free();gate=null
 	var a:=Art.new()
 	for side in [-1,1]:a.shape("post",Vector3(side*.96,.56,0),Vector3(.16,1.12,.16),Art.WALNUT)
-	a.shape("box",Vector3(.0,.68,0) if not state.gate else Vector3(-.97,.68,-.9),Vector3(1.9,.45,.12) if not state.gate else Vector3(.12,.45,1.9),Art.HONEY)
+	for side in [-1,1]:a.shape("round",Vector3(side*.96,1.16,0),Vector3(.30,.26,.30),Art.HONEY)
 	gate=Art.instance(self,a.finish(),GATE)
+	var door:=Library.place(gate,"gate",Vector3(-.967,0,-.93) if state.gate else Vector3.ZERO)
+	door.rotation.y=0. if state.gate else PI/2
 	var obs:Array[Rect2]=barriers.duplicate()
 	if not state.gate:
 		gatewall=StaticBody3D.new()
@@ -396,20 +426,37 @@ func refresh_plaza()->void:
 	guest.rotation.y=-PI/2
 	guest.action(&"Interact")
 
+const TRAIN_GOODS:=[3,6,3]
+const TRAIN_PRIZE:=15
+func reward_train()->bool:
+	var c=m.campaign
+	if c.profile.get("train_rewarded",false) or c.profile.get("train",[]).count(6)!=3:return false
+	c.profile["train_rewarded"]=true
+	c.change_gems(TRAIN_PRIZE)
+	c.announce("Поезд отправлен · +%d 💎"%TRAIN_PRIZE)
+	m.dirty=true
+	return true
+
 func deliver_train(ui)->void:
 	var c=m.campaign
 	if not c.profile.mastered[2]:return
 	var counts:Array=c.profile.get("train",[0,0,0])
-	var k:int=[3,6,3][c.region]
+	var k:int=TRAIN_GOODS[c.region]
 	var n:=mini(6-int(counts[c.region]),c.available(k))
 	if n<=0:return
 	m.goods[k]-=n
 	counts[c.region]+=n
 	c.profile["train"]=counts
+	var complete:=reward_train()
 	m.save_game()
 	build_train()
-	if counts.count(6)==3:
-		train.create_tween().tween_property(train,"position:x",-30.,5.)
+	if complete:
+		m.audio.cue("win")
+		for worker in m.workers:
+			if worker.rest=="":worker.skin.action(&"Cheer")
+		var departure:=train.create_tween()
+		departure.tween_property(train,"position:x",-30.,5.).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		departure.tween_callback(train.queue_free)
 	ui.close()
 
 func build_train()->void:
@@ -443,16 +490,43 @@ func finished(k:int)->void:
 	if k==3 and state.silver:
 		state.silver=false
 		state["silver_sale"]=true
-	if k==7 and state.spicy:state.special_jars+=1
+	if k==7 and state.spicy:
+		state.special_jars+=1
+		state.jars["store"]=int(state.jars.get("store",0))+1
 
-func premium(k:int,n:int)->int:
+# The old counter did not distinguish a bottle on the shelf from one already
+# sent by boat. Allocate legacy bottles only to stock that physically exists.
+func restore_jars()->void:
+	if state.has("jars"):return
+	state["jars"]={}
+	var left:=maxi(0,int(state.special_jars))
+	var slots:={"sell":m.shops[7].stock,"truck":m.loaded[7],"cart":state.cart.count(7),"basket":m.game.player.count_kind(7),"store":m.goods[7]}
+	for w in m.workers:slots[w.get_meta("cargo_id")]=w.bag.count(7)
+	for key in slots:
+		var n:=mini(left,slots[key])
+		if n>0:state.jars[key]=n
+		left-=n
+	state.special_jars-=left
+
+# Always move the spiced portion first within a stack. Empty destinations are
+# consumption, including unremunerated shipments and the royal order.
+func move_jars(n:int,origin:String,destination:String)->int:
+	var shipped:=mini(n,int(state.jars.get(origin,0)))
+	if shipped<=0:return 0
+	state.jars[origin]-=shipped
+	if state.jars[origin]==0:state.jars.erase(origin)
+	if destination.is_empty():state.special_jars-=shipped
+	else:state.jars[destination]=int(state.jars.get(destination,0))+shipped
+	return shipped
+
+func clear_jars(origin:String)->void:
+	move_jars(int(state.jars.get(origin,0)),origin,"")
+
+func premium(k:int,n:int,origin:="store")->int:
 	if k==3 and state.get("silver_sale",false):
 		state["silver_sale"]=false
 		return 35
-	if k==7 and state.special_jars>0:
-		var sold:=mini(n,state.special_jars)
-		state.special_jars-=sold
-		return sold*40
+	if k==7:return move_jars(n,origin,"")*40
 	return 0
 
 func stock_buttons(ui,k:int)->void:
@@ -607,28 +681,6 @@ func visitor_kind()->int:
 	if c.day<95 and m.shops[1].open and not regulars.has("post"):return 1
 	if c.evening() and m.shops[4].open and not regulars.has("cook"):return 4
 	return state.feature if randf()<.45 else -1
-
-func display_materials(parent:Node3D,k:int)->void:
-	var cloth:=Art.new()
-	var tone:Color=[Color("#789779"),Color("#c5b88d"),Color("#75999a"),Color("#a98798"),Color("#b87b62"),Color("#b59965"),Color("#ba956e"),Color("#827594")][k]
-	for i in 12:
-		var x:=(i-6)*.18
-		var p:=Vector3(x,1.93+.13*pow(absf(x),2.),-.41)
-		var q:=Vector3(x+.18,1.93+.13*pow(absf(x+.18),2.),-.41)
-		var fold:=Vector3(0,-.16-(i%2)*.028,.45)
-		cloth.triangle(p,q,q+fold,tone.lightened(.11*(i%2)))
-		cloth.triangle(p,q+fold,p+fold,tone)
-	var roof:=Art.instance(parent,cloth.finish())
-	var fabric:=ShaderMaterial.new()
-	fabric.shader=preload("res://shaders/yard_linen.gdshader")
-	roof.material_override=fabric
-	roof.add_to_group("yard_roof")
-	if m:roof_parts.append(roof)
-	var wear:=Art.new()
-	for i in 7:
-		var p:=Vector3((i%3-1)*.39,.104,1.59+(i/3)*.51)
-		wear.slab(p,.34,.22,.016,.06,Color("#c1b399"),Color("#ac9c85"))
-	Art.instance(parent,wear.finish())
 
 func spice_shelf(node:Node3D)->void:
 	var a:=Art.new()

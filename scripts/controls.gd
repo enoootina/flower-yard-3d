@@ -46,8 +46,14 @@ func update_insets() -> void:
 	if pixels.x>0 and pixels.y>0 and OS.get_name()=="Android":
 		var safe := DisplayServer.get_display_safe_area()
 		var ratio:=get_viewport_rect().size/Vector2(pixels)
-		inset=Vector2(safe.position)*ratio
-		end_inset=Vector2(pixels-safe.end)*ratio
+		if safe.has_area():
+			# Some Android letterboxed windows report the cutout in physical display coordinates.
+			var clip:=safe.intersection(Rect2i(DisplayServer.window_get_position(),pixels))
+			if clip.has_area():
+				inset=Vector2(clip.position-DisplayServer.window_get_position())*ratio
+				end_inset=Vector2(pixels+DisplayServer.window_get_position()-clip.end)*ratio
+				if inset.y>get_viewport_rect().size.y*.12:inset.y=52.
+				if end_inset.y>get_viewport_rect().size.y*.15:end_inset.y=52.
 	if toggle.is_inside_tree():
 		toggle.offset_top=-124-end_inset.y
 		toggle.offset_bottom=-40-end_inset.y
@@ -84,7 +90,7 @@ func stick_value() -> Vector2:
 func _input(e: InputEvent) -> void:
 	if market!=null:
 		if modal_open():return
-		if (e is InputEventScreenTouch or e is InputEventMouseButton) and market.daylife.context.visible and market.daylife.context.get_global_rect().has_point(e.position):return
+		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and market.daylife.context.visible and market.daylife.context.get_global_rect().has_point(e.position):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and ((market.life.help_button.visible and market.life.help_button.get_global_rect().has_point(e.position)) or (market.life.day_button.visible and market.life.day_button.get_global_rect().has_point(e.position))):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (zoom_button.get_global_rect().has_point(e.position) or audio_button.get_global_rect().has_point(e.position)):return
 		if market.region_menu and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (market.region_menu.heading.get_global_rect().has_point(e.position) or market.region_menu.nav.get_global_rect().has_point(e.position)):return
@@ -124,6 +130,11 @@ func set_count(n: int) -> void:
 	carried=n
 	queue_redraw()
 
+func short_number(value:int)->String:
+	if value>=1000000:return "%.1fМ"%(value/1000000.)
+	if value>=10000:return "%.1fк"%(value/1000.)
+	return str(value)
+
 func label_at(pos: Vector2, value: String, height: int, color: Color) -> void:
 	draw_string(ThemeDB.fallback_font,pos,value,HORIZONTAL_ALIGNMENT_LEFT,-1,height,color)
 
@@ -131,7 +142,9 @@ func _draw() -> void:
 	var w := get_viewport_rect().size.x
 	var panel := Rect2(Vector2(w*.5-330,28+inset.y),Vector2(660,102))
 	var style := StyleBoxFlat.new()
-	style.bg_color=Color("#204b43f5")
+	style.bg_color=Color("#194e45fa")
+	style.border_color=Color("#ffe6a5")
+	style.set_border_width_all(3)
 	style.set_corner_radius_all(40)
 	style.shadow_color=Color("#374e3f40")
 	style.shadow_size=6
@@ -140,10 +153,11 @@ func _draw() -> void:
 	var center := panel.position+Vector2(70,50)
 	draw_circle(center,23,Color("#d49840"))
 	draw_circle(center-Vector2(2,3),18,Color("#ffcf66"))
-	label_at(center+Vector2(36,15),str(balance),43,Color("#fff1cc"))
+	draw_circle(center-Vector2(6,9),5,Color("#fff5c3"))
+	label_at(center+Vector2(34,14),short_number(balance),36,Color("#fff1cc"))
 	center.x+=192
 	draw_colored_polygon(PackedVector2Array([center+Vector2(-24,-6),center+Vector2(-12,-19),center+Vector2(13,-19),center+Vector2(24,-6),center+Vector2(0,24)]),Color("#62b8c2"))
-	label_at(center+Vector2(36,15),str(market.campaign.profile.gems if market else 0),43,Color("#fff1cc"))
+	label_at(center+Vector2(36,15),short_number(market.campaign.profile.gems if market else 0),36,Color("#fff1cc"))
 	center.x+=167
 	draw_arc(center-Vector2(0,10),11,PI,TAU,12,Color("#8b6949"),5)
 	draw_rect(Rect2(center-Vector2(21,8),Vector2(42,31)),Color("#c79b61"))
@@ -272,7 +286,11 @@ func bind_market(value)->void:
 		btn.add_theme_font_size_override("font_size",29)
 	gather.icon=preload("res://art/gatherer.svg")
 	porter.icon=preload("res://art/porter.svg")
-	for btn in [gather,porter]:btn.add_theme_constant_override("icon_max_width",64)
+	for btn in [gather,porter]:
+		btn.add_theme_constant_override("icon_max_width",64)
+		btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var follow:=Button.new()
 	choices.add_child(follow)
 	follow.text="Маршруты и поручения"
@@ -308,7 +326,36 @@ func bind_market(value)->void:
 	porter.pressed.connect(func():market.buy_staff(1);update_menu())
 	planting.pressed.connect(func():market.buy_planting();update_menu())
 	stride_button.pressed.connect(func():market.buy_stride();update_menu())
+	for button in [gather,porter,planting,stride_button,follow,wake_button,pet_button,close]:
+		polish_button(button,button==close)
+	for btn in [toggle,audio_button,zoom_button]:
+		polish_button(btn,true)
 	panel.hide()
+
+func polish_button(btn:Button,bright:bool=false)->void:
+	var base:=StyleBoxFlat.new()
+	base.set_corner_radius_all(23)
+	base.set_border_width_all(2)
+	base.border_width_bottom=6
+	for side in [SIDE_TOP,SIDE_BOTTOM]:base.set_content_margin(side,10)
+	for side in [SIDE_LEFT,SIDE_RIGHT]:base.set_content_margin(side,10)
+	for state in ["normal","hover","pressed","disabled"]:
+		var look:=base.duplicate() as StyleBoxFlat
+		var letters:=Color("#fff6e2")
+		look.bg_color=Color("#286459")
+		look.border_color=Color("#16483e")
+		if bright:
+			look.bg_color=Color("#fff1cc")
+			look.border_color=Color("#cd9152")
+			letters=Color("#254f47")
+		if state=="pressed":look.bg_color=look.bg_color.darkened(.13)
+		elif state=="disabled":
+			look.bg_color=Color("#2b4842")
+			look.border_color=Color("#34564f")
+			letters=Color("#c1d5cd")
+		btn.add_theme_stylebox_override(state,look)
+		btn.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",letters)
+
 func update_menu()->void:
 	if market==null or not panel.visible:return
 	notice.text="Бригада   •   %d монет"%market.money

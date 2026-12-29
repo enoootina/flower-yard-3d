@@ -42,6 +42,7 @@ var route_cache:=PackedVector3Array()
 var route_start:=Vector3.INF
 var route_end:=Vector3.INF
 var guide_clock:=0.
+var showers:=Node3D.new()
 var guide_time:=0.
 
 
@@ -72,6 +73,11 @@ func plant_rows(tier:int)->void:
 		planted_rows+=1
 
 func _ready() -> void:
+	# Initialise the region before constructing roofs, seasonal trees and fences.
+	if persist_trade:
+		var region_save:=ConfigFile.new()
+		if region_save.load(trade_save_path)==OK:set_meta("yard_region",region_save.get_value("atlas","region",0))
+	call_deferred("apply_quality")
 	make_light()
 	add_child(land)
 	paving=Models.instance(self,Models.new().terrain())
@@ -100,6 +106,7 @@ func _ready() -> void:
 			plant_bush(i%3,at,sector)
 	build_yard()
 	land.garden_walks(Market.DOCK,Market.WELL)
+	make_showers()
 	add_child(player)
 	player.position=Vector3(-7.65,0,1.12)
 	player.camera_yaw=deg_to_rad(YAW)
@@ -172,7 +179,7 @@ func refresh_guide()->void:
 			if distance<best:
 				best=distance
 				destination=bush.position
-	guide.visible=not has_meta("filming") and destination.is_finite() and best>2.1 and not overview and not controls.modal_open()
+	guide.visible=not has_meta("filming") and destination.is_finite() and best>(.17 if market.campaign.focus.is_finite() else 2.1) and not overview and not controls.modal_open()
 	if guide.visible:
 		var high:=destination+Vector3.UP*1.28
 		if camera.is_position_in_frustum(high):
@@ -225,9 +232,9 @@ func make_light() -> void:
 	env.sky=sky
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#b9d1da")
-	env.ambient_light_energy=.31
+	env.ambient_light_energy=.36
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure=.83
+	env.tonemap_exposure=.86
 	env.fog_enabled=true
 	env.fog_light_color=Color("#f4cba3")
 	env.fog_density=.0019
@@ -238,8 +245,8 @@ func make_light() -> void:
 	env.ssao_intensity=1.62
 	env.ssao_detail=.35
 	env.adjustment_enabled=true
-	env.adjustment_saturation=1.025
-	env.adjustment_contrast=1.035
+	env.adjustment_saturation=1.115
+	env.adjustment_contrast=1.06
 	env.glow_enabled=true
 	env.glow_intensity=.16
 	env.glow_hdr_threshold=1.15
@@ -292,12 +299,58 @@ func _physics_process(dt: float) -> void:
 	guide_pin.position.y=.14*sin(guide_time*3.6)
 	guide_pin.rotation.y=0.
 
+func apply_quality()->void:
+	var prefs:Dictionary=market.campaign.profile
+	var quality:=clampi(int(prefs.get("detail",1)),0,2)
+	var limit:=int(prefs.get("fps",60))
+	if limit not in [30,60,90,120]:limit=60
+	if not has_meta("filming") and DisplayServer.get_name()!="headless":Engine.max_fps=limit
+	var viewport:=get_viewport()
+	viewport.scaling_3d_scale=[.75,.9,1.][quality]
+	viewport.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
+	sun.shadow_enabled=quality>0
+	sun.directional_shadow_max_distance=[25.,43.,58.][quality]
+	sun.shadow_blur=1.45 if quality<2 else 1.8
+
+func make_showers()->void:
+	add_child(showers)
+	showers.hide()
+	var stone:=preload("res://scripts/heirloom.gd").new()
+	var sky:=Color("#80b8c5")
+	stone.orb(Vector3.ZERO,1.47,.012,.741,sky)
+	stone.orb(Vector3(.403,0,.108),.841,.015,.673,sky.lightened(.03))
+	stone.orb(Vector3(-.461,.006,.029),.277,.009,.071,Color("#d7eef6"))
+	var surface:=stone.finish()
+	var ring:=TorusMesh.new()
+	ring.inner_radius=.275
+	ring.outer_radius=.302
+	ring.rings=18
+	ring.ring_segments=4
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=Color("#d0effc")
+	mat.roughness=.18
+	ring.material=mat
+	for i in 12:
+		var patch:=Models.instance(showers,surface,Vector3(-10.68+3.1*i,.071,2.1+fposmod(i*1.78,1.68)))
+		patch.rotation.y=.27*sin(i*2.35)
+		patch.scale=Vector3.ONE*(.64+.35*absf(sin(i)))
+		patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var ripple:=Models.instance(patch,ring,Vector3(.18,.012,0))
+		ripple.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 func set_wide_view(wide:bool,instant:=false)->void:
 	overview=wide and market.campaign.sector>=3 and market.campaign.profile.overview
 	target_camera_size=NORMAL_CAMERA_SIZE/(.75 if wide else 1.)
 	if instant:camera.size=target_camera_size
 
 func _process(dt: float) -> void:
+	showers.visible=market.campaign.weather=="Дождь" and market.campaign.region!=2 and not market.campaign.profile.calm
+	if showers.visible:
+		for i in showers.get_child_count():
+			var ripple:=showers.get_child(i).get_child(0) as Node3D
+			var a:=fposmod(1.67*market.campaign.day+i*.428,1.)
+			ripple.scale=Vector3(.02+a,.19,.02+a)
+			ripple.visible=a<.91
 	if spray and fountain_view.visible:
 		spray.visible=market.campaign.fountain==3
 		var burst:=float(market.campaign.celebration)
@@ -333,10 +386,13 @@ func _process(dt: float) -> void:
 	if market.daylife.photo_time>0:
 		target_focus=fountain_view.position+Vector3.BACK*2.
 		target_camera_size=17.
-	if has_meta("filming"):target_camera_size=12.8
+	if has_meta("filming"):
+		target_camera_size=get_meta("shot_size",12.8)
+		if has_meta("shot_focus"):target_focus=get_meta("shot_focus")
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()
+	market.fit_manifest()
 
 func build_yard() -> void:
 	var scenery := {
@@ -345,14 +401,21 @@ func build_yard() -> void:
 		"delivery_truck":Vector3(-13.49,0,Countryside.TRUCK_Z)}
 	for key in scenery:
 		var at:Vector3=scenery[key]
+		# The region is loaded after collision layout. Keep the barn footprint
+		# here and attach its custom exterior and the hive after restore.
+		if key=="warehouse":
+			var bounds:Vector3=Library.SIZE[key]
+			boundary(at+Vector3.UP*.6,Vector3(bounds.x*.89,1.2,bounds.z*.88))
+			continue
+		if key=="apiary_hive":
+			hive=Node3D.new()
+			add_child(hive)
+			hive.position=at
+			continue
 		var view:=Library.place(self,key,at)
-		if key=="warehouse":view.add_to_group("yard_roof")
 		if key=="delivery_truck":
 			truck=view
 			truck.rotation.y=PI/2
-			continue
-		if key=="apiary_hive":
-			hive=view
 			continue
 		if key=="fountain":
 			fountain_view=view
@@ -366,16 +429,6 @@ func build_yard() -> void:
 			continue
 		var size:Vector3=Library.SIZE[key]
 		boundary(at+Vector3.UP*.6,Vector3(size.x*.89,1.2,size.z*.88))
-	var porch:=Models.new()
-	for i in 9:
-		var cloth:=Color("#57a49b") if i%2==0 else Color("#ffdfaa")
-		porch.shape("box",Vector3(-5.65+(i-4)*.27,1.40,-4.96),Vector3(.274,.085,.67),cloth,Vector3(.22,0,0))
-		porch.shape("round",Vector3(-5.65+(i-4)*.27,1.26,-4.63),Vector3(.29,.22,.11),cloth)
-	var barn_shift:=Market.DOCK-Vector3(-5.65,0,-4.51)
-	Models.instance(self,porch.finish(),barn_shift)
-	Library.place(self,"barrow",Vector3(-3.85,0,-6.78)+barn_shift).rotation.y=-.67
-	Library.place(self,"garden_barrel",Vector3(-7.12,0,-5.27)+barn_shift)
-	Library.place(self,"garden_barrel",Vector3(-7.23,0,-5.96)+barn_shift).scale=Vector3.ONE*.86
 
 func mark_nectar_strip()->void:
 	var plots:=bushes.duplicate()

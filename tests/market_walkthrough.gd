@@ -35,11 +35,11 @@ func start()->void:
 	for i in 3:m.client_spawn(true)
 	route=[garden.bushes[0].position,garden.bushes[2].position,garden.bushes[5].position,garden.bushes[3].position,m.desk(0),m.TREASURY]
 	if clean_reel:
-		for index in [6,8,11,9]:route.insert(route.size()-2,garden.bushes[index].position)
+		for index in [6,8,9]:route.insert(route.size()-2,garden.bushes[index].position)
 	active=true
 
 func steer(delta:Vector3)->void:
-	var input:=delta.normalized().rotated(Vector3.UP,-garden.player.camera_yaw)*(.65 if clean_reel else 1.)
+	var input:=delta.normalized().rotated(Vector3.UP,-garden.player.camera_yaw)*(.86 if clean_reel else 1.)
 	for pair in [["ui_right",input.x],["ui_left",-input.x],["ui_down",input.z],["ui_up",-input.z]]:
 		if pair[1]>.005:Input.action_press(pair[0],pair[1])
 		else:Input.action_release(pair[0])
@@ -107,20 +107,22 @@ func _physics_process(dt:float)->bool:
 func next_district()->void:
 	district_shot+=1
 	shot_time=0.
-	if district_shot==7:
+	if district_shot==14:
 		if FileAccess.file_exists(fixture):DirAccess.remove_absolute(fixture)
 		garden.market.audio.set_enabled(false)
 		print("PASS: loaded campaign levels 3–7 and both expeditions for render")
 		quit()
 		return
 	var level:=mini(6,district_shot+2)
-	var region:=maxi(0,district_shot-4)
+	var region:int=[0,0,0,0,0,1,2,0,0,0,0,0,0,1][district_shot]
 	var sector:=mini(4,level)
 	var g=load("res://scenes/garden.tscn").instantiate()
 	var config:=ConfigFile.new()
 	fixture="user://walkthrough_%s.cfg"%OS.get_process_id()
-	var state:Dictionary={"level":level,"sector":sector,"day":172. if district_shot in [3,4,6] else 36.,"fountain":3 if level==6 else 0,"structures":{},"comb":6}
-	if clean_reel and district_shot==2:state["hired_artisans"]={"perfume":true}
+	var state:Dictionary={"level":level,"sector":sector,"day":172. if district_shot in [3,4,6,11] else 36.,"fountain":3 if level==6 else 0,"structures":{},"comb":6}
+	if clean_reel and district_shot in [1,2,9,10]:
+		state["hired_artisans"]={"kettle":true,"perfume":true,"mill":true,"jam":true}
+	if district_shot==13:state["weather"]="Дождь"
 	state["shelves"]={3:true} if level>=4 else {}
 	config.set_value("farm","storage",mini(5,level))
 	if level>=3:state.structures={"hive":true,"kettle":true}
@@ -150,7 +152,7 @@ func next_district()->void:
 		g.controls.modal_layer.hide()
 		g.set_meta("filming",true)
 		g.camera.size=12.8
-	var targets:Array=[m.FREIGHT,m.facility_at("kettle"),m.facility_at("perfume"),m.stall(3),g.fountain_view.position,m.loading_point(),m.facility_at("perfume") if region==2 else Vector3.ZERO]
+	var targets:Array=[m.FREIGHT,m.facility_at("kettle"),m.facility_at("perfume"),m.stall(3),g.fountain_view.position,m.loading_point(),m.stall(0),m.DOCK,m.facility_at("hive"),m.MILL,m.KITCHEN,m.stall(5),m.stall(7),m.stall(1)]
 	var at:Vector3=targets[district_shot]
 	g.player.position=at+Vector3(.80,0,1.30)
 	if clean_reel:
@@ -179,7 +181,19 @@ func next_district()->void:
 				at=m.stall(0)
 				g.player.position=m.desk(0)
 				for i in 20:m.client_spawn(true)
+			9:m.inputs=[2,2]
+			10:m.jam_input=3
+			11,12,13:
+				var stall:int=[5,7,1][district_shot-11]
+				g.player.position=m.desk(stall)
+				for i in 23:m.client_spawn(true)
+				if district_shot==13:m.campaign.weather="Дождь"
 	g.focus=at+Vector3.UP*.8
+	if clean_reel and district_shot not in [0,4,5]:
+		g.focus=at+Vector3(0,.84,-.63 if district_shot in [7,8,9,10,1,2] else .24)
+		g.camera.size=10.4 if district_shot in [3,6,7,11,12,13] else 8.6
+		g.set_meta("shot_size",g.camera.size)
+		g.set_meta("shot_focus",g.focus)
 	g.position_camera()
 	if m.campaign.level!=level or m.campaign.region!=region:
 		push_error("Demo loaded wrong campaign slot")

@@ -28,6 +28,14 @@ var rush_left:=0.
 var rush_sales:=0
 var rush_shops:={}
 var rush_won:=false
+var rush_bonus:=0
+var rush_time:=0
+var visitor_clock:=110.
+var visitor_count:=0
+var visitor_sales:=0
+var event_note:=""
+var event_left:=0.
+var fair_number:=0
 var rush_attempts:=0
 var royal:=[3,3,2]
 var royal_priority:=true
@@ -50,7 +58,7 @@ const FAIRS:=["Медовый фестиваль","Цветочный бум","�
 
 func snapshot()->Dictionary:
 	var d:=super.snapshot()
-	for key in ["refunds","expired_slot","fair_report","fair_goods","level_seconds","revenue_wait","stage_history","lots","family_clock","family_need","family_total","shortage","idle","missed","yesterday","sold","shipments","meadow","reserve","reserve_order","alternate","shelves","policies","rush_left","rush_sales","rush_shops","rush_won","rush_attempts","royal_priority","festival_priority","festival_orders","last_use","freight_receipt","royal","legacy_choice","fair_clock","fair_left","fair_kind","fair_income","fair_wins","heat"]:d[key]=get(key)
+	for key in ["rush_time","rush_bonus","visitor_clock","visitor_count","visitor_sales","fair_number","refunds","expired_slot","fair_report","fair_goods","level_seconds","revenue_wait","stage_history","lots","family_clock","family_need","family_total","shortage","idle","missed","yesterday","sold","shipments","meadow","reserve","reserve_order","alternate","shelves","policies","rush_left","rush_sales","rush_shops","rush_won","rush_attempts","royal_priority","festival_priority","festival_orders","last_use","freight_receipt","royal","legacy_choice","fair_clock","fair_left","fair_kind","fair_income","fair_wins","heat"]:d[key]=get(key)
 	return d
 
 func goal(rows:Array,label:String,ok:bool,at:Vector3)->void:
@@ -83,28 +91,39 @@ func collection_site(k:int)->Vector3:
 func collection_label(k:int)->String:
 	return "%s · %s %d/%d"%["Получить" if k==8 else ("Собрать" if k<3 else "Изготовить"),"Соты" if k==8 else m.TYPES[k],collected[k],COLLECTION_TARGETS[level][k]]
 
+func district_name()->String:
+	if region==0:return NAMES[level]
+	var names:Array=[["Фруктовый сад","Островная лавка","Морской причал","Ванильная роща","Остров эликсиров","Рыночный марафон","Праздник лагуны"],["Зимний сад","Мастерская венков","Снежная доставка","Хвойная пасека","Дом бальзамов","Зимний марафон","Праздник огней"]]
+	return names[region-1][level]
+
 func goals()->Array:
 	var rows:Array=[]
 	for i in [2,4,5,6,8,8,8][level]:
 		goal(rows,"Открыть лавку · "+str(m.TYPES[i]),m.shops[i].open,m.stall(i))
+		rows.back()["pad"]="open%d"%i
 	if level>=1:goal(rows,"Мастерская · "+str(m.TYPES[3]),m.florist,m.MILL)
 	if level>=2:goal(rows,"Мастерская · "+str(m.TYPES[4]),m.jam,m.KITCHEN)
 	if level>=3:
 		for id in ["hive","kettle"]:
-			goal(rows,"Открыть "+("пасеку" if id=="hive" else "медоварню"),structures.has(id),m.facility_at(id))
+			var title:String=("пасеку" if id=="hive" else "медоварню")
+			if region==1:title="ванильную пасеку" if id=="hive" else "мастерскую нектара"
+			goal(rows,"Открыть "+title,structures.has(id),m.facility_at(id))
+			rows.back()["pad"]=id
 	if level>=4:goal(rows,"Фабрика · "+str(m.TYPES[7]),structures.has("perfume"),m.facility_at("perfume"))
 	if level==1 or level>=4:goal(rows,"Нанять сборщика · Бригада",m.workers.any(func(w):return w.role=="gatherer"),m.DOCK)
 	if level>=4:goal(rows,"Нанять грузчика · Бригада",m.workers.any(func(w):return w.role=="porter"),m.DOCK)
 	match level:
-		1:goal(rows,("Продать · "+str(m.TYPES[3])+" · %d/3")%mini(sold[3],3),sold[3]>=3,m.stall(3))
+		1:goal(rows,("Продать · "+str(m.TYPES[3])+" · %d/3")%mini(sold[3],3),sold[3]>=3,m.desk(3))
 		2:goal(rows,"Отправить полную поставку",shipments>0,m.loading_point())
-		3:goal(rows,("Продать · "+str(m.TYPES[5])+" / "+str(m.TYPES[6])+" · %d/3")%mini(sold[5]+sold[6],3),sold[5]+sold[6]>=3,m.stall(5))
-		4:goal(rows,("Продать · "+str(m.TYPES[7])+" · %d/5")%mini(sold[7],5),sold[7]>=5,m.stall(7))
-		5:goal(rows,"Рыночный марафон · 12 клиентов в 3 лавках",rush_won,m.stall(3))
+		3:goal(rows,("Продать · "+str(m.TYPES[5])+" / "+str(m.TYPES[6])+" · %d/3")%mini(sold[5]+sold[6],3),sold[5]+sold[6]>=3,m.desk(5))
+		4:goal(rows,("Продать · "+str(m.TYPES[7])+" · %d/5")%mini(sold[7],5),sold[7]>=5,m.desk(7))
+		5:goal(rows,"Рыночный марафон · 12 клиентов в 3 лавках",rush_won,m.desk(3))
 		6:
 			goal(rows,"Построить фонтан · %d/3"%fountain,fountain==3,m.facility_at("fountain"))
 			goal(rows,"Доставить королевский заказ",royal==[0,0,0],m.facility_at("fountain"))
-	if level<4:goal(rows,"Расширить территорию",sector>level,Vector3(EAST[sector]-.88,0,12.77))
+	if level<4:
+		goal(rows,"Расширить территорию",sector>level,Vector3(EAST[sector]-.88,0,12.77))
+		rows.back()["pad"]="gate"
 	for k in collected.size():
 		var target:int=COLLECTION_TARGETS[level][k]
 		if target>0:
@@ -134,6 +153,10 @@ func retail(k:int,n:int)->void:
 		rush_shops[k]=true
 		if rush_sales>=12 and rush_shops.size()>=3:
 			rush_won=true
+			rush_time=ceili(90.-rush_left)
+			rush_bonus=3 if rush_time<=45 else (2 if rush_time<=60 else 1)
+			change_gems(rush_bonus)
+			announce("Марафон за %d с · +%d 💎"%[rush_time,rush_bonus])
 			rush_left=0.
 			m.dirty=true
 
@@ -146,9 +169,13 @@ func on_revenue(n:int)->void:
 			fair_left=0.
 			fair_wins+=1
 			fair_report=exhibition_report(true)
-			change_gems(3)
+			change_gems(fair_prize())
+			announce(fair_report)
+			m.dirty=true
 
 func tick(dt:float)->void:
+	event_left=maxf(0.,event_left-dt)
+	if level>=2:visitor_clock=maxf(0.,visitor_clock-dt)
 	var prev:=day
 	var prior_fair:=fair_left
 	if not free:level_seconds+=dt
@@ -164,13 +191,54 @@ func tick(dt:float)->void:
 	if free:
 		fair_clock-=dt
 		fair_left=maxf(0.,fair_left-dt)
-		if prior_fair>0 and fair_left<=0:fair_report=exhibition_report(false)
+		if prior_fair>0 and fair_left<=0:
+			fair_report=exhibition_report(false)
+			announce(fair_report)
 		if fair_clock<=0:
 			fair_goods.clear()
 			fair_clock=240.
 			fair_left=90.
-			fair_kind=(fair_kind+randi_range(1,2))%3
+			fair_number+=1
+			# Each cycle features all three events. Shift the order so that
+			# the double-prize celebration rotates through the three themes.
+			var jump:=2 if fair_number>1 and fair_number%3==1 else 1
+			fair_kind=(fair_kind+jump)%FAIRS.size()
 			fair_income=0
+			announce(fair_name()+" · "+fair_effect()+" · +%d 💎"%fair_prize())
+			m.dirty=true
+
+func announce(message:String)->void:
+	event_note=message
+	event_left=7.
+
+func fair_prize()->int:return 6 if fair_number>0 and fair_number%3==0 else 3
+func fair_name()->String:
+	if fair_kind<0:return "Ярмарка"
+	if fair_prize()==6:return "Праздник двора · "+str(FAIRS[fair_kind])
+	return FAIRS[fair_kind]
+func fair_effect()->String:
+	if fair_kind==0:return "%s и %s ×3"%[m.TYPES[5],m.TYPES[6]]
+	if fair_kind==1:return "Рост и заказы ×2"
+	return "Команда на 50% быстрее"
+
+const GUESTS:=["Ботаник","Кондитер","Парфюмер"]
+func guest_name()->String:return GUESTS[visitor_count%GUESTS.size()]
+func guest_kind()->int:
+	if level<2 or visitor_clock>0:return -1
+	var priorities:Array=[[3,1,0],[4,2,1],[7,5,3]][visitor_count%GUESTS.size()]
+	for k in priorities:
+		if not m.shops[k].open:continue
+		for i in m.shops[k].width:
+			if m.shops[k].lanes[i].size()<m.LANE_CAPACITY:return k
+	return -1
+
+func event_line()->String:
+	if event_left>0:return event_note
+	for v in m.visitors:
+		if not v.leaving and v.has_meta("special_guest"):
+			return "%s · %s × %d · %d с · +2 💎"%[v.get_meta("special_guest"),m.TYPES[v.shop_id],v.order,ceili(v.patience)]
+	if fair_left>0:return change_fair_score()
+	return ""
 
 func exhibition(id:int)->bool:return free and fair_left>0 and fair_kind==id
 func growth()->float:return super.growth()*(2. if exhibition(1) else 1.)
@@ -199,6 +267,7 @@ func expire_offer()->void:
 	for k in d.get("initial",{}):
 		var paid:=int(d.initial[k])-int(d.need.get(k,0))
 		if paid>0:refunds[k]=int(refunds.get(k,0))+paid
+		if k==7:m.daylife.move_jars(paid,"contract","refund")
 	replace_offer(active)
 	return_goods()
 	m.dirty=true
@@ -207,6 +276,7 @@ func return_goods()->void:
 	for k in refunds.keys():
 		var n:=mini(refunds[k],maxi(0,m.LIMIT[m.storage_tier]-int(m.goods[k])))
 		m.goods[k]+=n
+		if k==7:m.daylife.move_jars(n,"refund","store")
 		refunds[k]-=n
 		if refunds[k]==0:refunds.erase(k)
 
@@ -214,7 +284,7 @@ func exhibition_report(won:bool)->String:
 	var top:=-1
 	for k in fair_goods:
 		if top<0 or fair_goods[k]>fair_goods[top]:top=k
-	return "%s · %s%s"%[FAIRS[fair_kind],"+3 💎" if won else "не хватило %d монет"%maxi(0,challenge(550)-fair_income)," · хит: "+str(m.TYPES[top]) if top>=0 else ""]
+	return "%s · %s%s"%[fair_name(),"+%d 💎"%fair_prize() if won else "не хватило %d монет"%maxi(0,challenge(550)-fair_income)," · хит: "+str(m.TYPES[top]) if top>=0 else ""]
 
 func advance()->void:
 	if free or percent()<100:return
@@ -240,6 +310,7 @@ func ship_festival()->void:
 		var k:int=ROYAL_SKUS[i]
 		var n:int=festival_need()[i]
 		m.goods[k]-=n
+		if k==7:value+=m.daylife.premium(7,n)
 		m.record_use(k,"фестиваль")
 		value+=n*int(m.PRICES[k])
 	festival_orders+=1
@@ -253,6 +324,7 @@ func submit_royal()->void:
 		var k:int=ROYAL_SKUS[i]
 		var moved:=mini(royal[i],m.goods[k])
 		m.goods[k]-=moved
+		if k==7:m.daylife.move_jars(moved,"store","")
 		if moved>0:m.record_use(k,"королевский заказ")
 		royal[i]-=moved
 	m.save_game()
@@ -282,7 +354,7 @@ func on_contract_paid(amount:int)->void:
 
 func offer_count()->int:return 4 if prestige>0 and legacy_choice==2 else 3
 func change_fair_score()->String:
-	return "%s · %d с · %d/%d"%[FAIRS[fair_kind],ceili(fair_left),fair_income,challenge(550)] if fair_left>0 else "Выставки 🏆 %d"%fair_wins
+	return "%s · %d с · %d/%d · +%d 💎"%[fair_name(),ceili(fair_left),fair_income,challenge(550),fair_prize()] if fair_left>0 else "Выставки 🏆 %d"%fair_wins
 
 func day_report()->String:
 	var top=-1

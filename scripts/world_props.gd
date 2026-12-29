@@ -142,8 +142,8 @@ func plaza_walk()->ArrayMesh:
 		var rows:=10+(2 if x>2. else 0)+(1 if x>19.6 else 0)
 		for row in rows:
 			var p:=Vector3(x+(row%2)*.22,.041,4.07+row*.47)
-			var tone:=(Color("#bc9a73") if row in [2,3] else Color("#b8ac98")).lightened(.008*((row*7+col*3)%5))
-			slab(p,.676,.467,.060,.026,tone,tone.darkened(.07))
+			var tone:=(Color("#e2ac73") if row in [2,3] else Color("#e2c29f")).lightened(.008*((row*7+col*3)%5))
+			slab(p,.673,.464,.060,.061,tone,tone.darkened(.16))
 	return finish()
 
 static func fountain_spray()->MultiMeshInstance3D:

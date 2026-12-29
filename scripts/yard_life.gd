@@ -47,6 +47,8 @@ func setup(m)->void:
 		elif by_perfume():m.region_menu.show_page("Производство")
 		else:m.region_menu.show_page("Запасы"))
 	day_button.hide()
+	m.hud.polish_button(day_button,true)
+	m.hud.polish_button(help_button)
 
 func by_perfume()->bool:return market.workshop_built("perfume") and market.game.player.position.distance_to(market.workshop_location("perfume"))<2.1
 
@@ -127,7 +129,7 @@ func tick(dt:float)->void:
 		update_bins(id)
 	day_button.visible=(market.hud.depot_near or at_festival() or by_perfume()) and not market.hud.modal_open()
 	day_button.text="Щит фестиваля" if at_festival() else ("Резерв сырья" if by_perfume() else "Открыть склад")
-	day_button.offset_top=254 if by_perfume() else 165
+	day_button.offset_top=260 if by_perfume() else 165
 	day_button.offset_bottom=day_button.offset_top+82
 	day_button.disabled=false
 	help_button.visible=not help_station.is_empty() and not market.hud.modal_open()
@@ -176,6 +178,7 @@ func deliver_family()->void:
 	if c.family_need.is_empty() or market.game.player.position.distance_to(FAMILY_AT)>1.35:return
 	for k in c.family_need.keys():
 		if not market.game.player.unload(k,FAMILY_AT):continue
+		if k==7:market.daylife.move_jars(1,"basket","")
 		c.family_need[k]-=1
 		if c.family_need[k]<=0:c.family_need.erase(k)
 		if c.family_need.is_empty():
@@ -206,37 +209,32 @@ func update_bins(id:String)->void:
 	if not lines.has(id):
 		var line:=preload("res://scripts/packing_line.gd").new()
 		add_child(line)
-		line.position=market.workshop_location(id)+Vector3(0,0,.47)
+		line.position=market.workshop_location(id)+Vector3(0,0,-.365)
 		lines[id]=line
 	if not bins.has(id):
 		var rack:=Node3D.new()
 		add_child(rack)
-		rack.position=market.workshop_location(id)+Vector3(.34,.72,1.08)
-		rack.rotation.y=.22
-		var art:=Art.new()
-		for x in [-.88,.88]:
-			art.slab(Vector3(x,0,0),.95,.72,.080,.035,Art.HONEY,Art.WALNUT)
-			for side in [-1,1]:art.shape("box",Vector3(x+side*.46,.07,0),Vector3(.04,.12,.72),Art.WALNUT)
-			for dx in [-.20,.20]:art.shape("post",Vector3(x+dx,-.36,0),Vector3(.07,.72,.07),Art.WALNUT)
-		if id=="perfume":
-			art.shape("box",Vector3(.88,.09,-.30),Vector3(.86,.12,.08),Color("#ffe09a"))
-		if id=="mill":
-			art.shape("post",Vector3(-.84,.12,-.20),Vector3(.20,.20,.20),Art.CREAM)
-		Models.instance(rack,art.finish())
+		rack.position=market.workshop_location(id)+Vector3(0,0,-.365)
+		var art:=preload("res://scripts/atelier.gd").new()
+		Models.instance(rack,art.bake("drawers",c.region))
+		var cargo:=Node3D.new()
+		cargo.name="Cargo"
+		rack.add_child(cargo)
 		bins[id]=rack
 	var rack:Node3D=bins[id]
 	var signature:=str(kinds,stock,out_kind,out_count)
 	if rack.get_meta("counts","")==signature:return
 	rack.set_meta("counts",signature)
-	while rack.get_child_count()>1:rack.get_child(-1).free()
+	var cargo:=rack.get_node("Cargo") as Node3D
+	for child in cargo.get_children():child.free()
 	for i in kinds.size():
 		for j in mini(stock[i],3):
 			var k:int=kinds[i]
-			var prop:=Models.instance(rack,District.goods(self,k,true))
-			prop.scale=Vector3.ONE*.79
-			prop.position=Vector3(-1.16+j*.22+i*.14,.06+i*.095,.16)
-			if k<3:prop.rotation.x=-1.38
+			var load_mesh:Mesh=preload("res://scripts/atelier.gd").new().bake("sample",c.region,k) if k<3 else District.goods(self,k)
+			var prop:=Models.instance(cargo,load_mesh)
+			prop.scale=Vector3.ONE*(.741 if k<3 else .547)
+			prop.position=Vector3(-.88+.224*i if kinds.size()>1 else -.77,.576+.043*j,.112-.119*j)
 	for j in mini(out_count,6):
-		var prop:=Models.instance(rack,District.goods(self,out_kind))
-		prop.position=Vector3(.57+(j%3)*.30,.07,.17-floori(j/3.)*.30)
-		prop.scale=Vector3.ONE*.97
+		var prop:=Models.instance(cargo,District.goods(self,out_kind))
+		prop.position=Vector3(.651+(j%2)*.223,.508+.046*floori(j/2.),.143-floori(j/2.)*.143)
+		prop.scale=Vector3.ONE*.558
