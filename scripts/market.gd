@@ -15,6 +15,8 @@ var campaign:=preload("res://scripts/campaign.gd").new()
 var TYPES:Array=campaign.GOODS[0]
 var hedge:=Node3D.new()
 var fixtures:={}
+var artisans:={}
+const ARTISAN_RATE:=2.0
 var boat:Node3D
 var lanterns:Array=[]
 var region_menu
@@ -362,6 +364,19 @@ func update_stock(k:int)->void:
 		child.queue_free()
 func product(parent:Node3D,k:int)->Node3D:
 	return preload("res://scripts/produce.gd").place(parent,k)
+func staff_workshop(id:String,station:Node3D)->void:
+	if artisans.has(id):return
+	var person:=preload("res://scripts/character_visual.gd").new()
+	person.name={"mill":"Florist","kettle":"HoneyMaker","perfume":"Perfumer"}[id]
+	add_child(person)
+	person.position=station.position+Vector3(-1.07,0,.38)
+	person.rotation.y=1.92
+	person.dress(id)
+	artisans[id]=person
+
+func work_gesture(id:String)->void:
+	if artisans.has(id):artisans[id].action(&"Interact")
+
 func refresh_facilities()->void:
 	if storage_tier!=int(room_art.get_meta("tier",-1)):
 		for child in room_art.get_children():child.free()
@@ -382,6 +397,7 @@ func refresh_facilities()->void:
 	if florist and not worktable:
 		worktable=Models.instance(self,Props.new().market_kiosk(Color("#e89a9d")),MILL+Vector3(0,0,-1.10))
 		worktable.scale=Vector3(.65,.65,.65)
+		staff_workshop("mill",worktable)
 		game.boundary(worktable.position+Vector3.UP*.4,Vector3(1.65,.8,1.08))
 	if jam and not stove:
 		var b:=Props.new()
@@ -533,8 +549,9 @@ func transfer()->void:
 				fed=true
 				dirty=true
 				break
-		if not fed and output>0 and player.collect(3,MILL):
-			output-=1
+		if not fed and (output>0 or goods[3]>0) and player.collect(3,MILL):
+			if output>0:output-=1
+			else:goods[3]-=1
 			dirty=true
 	if jam and player.position.distance_to(KITCHEN)<.96:
 		if jam_input<3 and (player.count_kind(2)>0 or goods[2]>0):
@@ -642,15 +659,26 @@ func clients(dt:float)->void:
 				if seller:crew.record(seller)
 		else:c.tag("",Color.WHITE)
 func industry(dt:float)->void:
+	if florist and output>0 and goods[3]<LIMIT[storage_tier]:
+		var moved:=mini(output,LIMIT[storage_tier]-int(goods[3]))
+		output-=moved
+		goods[3]+=moved
+		dirty=true
 	if florist and output<6:
+		if crafting<0 and int(goods[0])+int(inputs[0])>=2 and int(goods[1])+int(inputs[1])>=2:
+			for k in 2:
+				var missing:=maxi(0,2-int(inputs[k]))
+				goods[k]-=missing
+				inputs[k]+=missing
 		if crafting<0 and inputs[0]>=2 and inputs[1]>=2:
 			inputs[0]-=2
 			inputs[1]-=2
 			audio.cue("craft")
+			work_gesture("mill")
 			crafting=2.
 			dirty=true
 		if crafting>=0:
-			crafting-=dt*(1.+.2*campaign.profile.talents[3])
+			crafting-=dt*ARTISAN_RATE*(1.+.2*campaign.profile.talents[3])
 			if crafting<=0:
 				output+=1
 				crafting=-1.
@@ -838,6 +866,7 @@ func apply_sector()->void:
 		if campaign.structures.has(id) and not fixtures.has(id):
 			fixtures[id]=Models.instance(self,Props.new().market_kiosk(Color("#e9a43e") if id=="kettle" else Color("#af8cc2")),facility_at(id)+Vector3.FORWARD*.93)
 			fixtures[id].scale=Vector3.ONE*.65
+			staff_workshop(id,fixtures[id])
 			sign_at(facility_at(id)+Vector3.UP*1.35,"Медоварня" if id=="kettle" else "Парфюмерия",.005)
 	if campaign.region==1 and not boat:
 		var hull:=Models.new()
@@ -877,7 +906,7 @@ func world_tick(dt:float)->void:
 		for b in game.bushes:
 			if b.visible and not b.infested and b.age>=b.REGROW:blooms+=1
 		if blooms>=5:
-			campaign.industry_clocks[0]+=dt
+			campaign.industry_clocks[0]+=dt*(ARTISAN_RATE if campaign.structures.has("kettle") else 1.)
 			if campaign.industry_clocks[0]>=6.:
 				campaign.comb+=1
 				campaign.industry_clocks[0]=0.
@@ -885,7 +914,8 @@ func world_tick(dt:float)->void:
 		var k:=5+campaign.recipe
 		var flower:=0 if k==5 else 2
 		if campaign.comb>0 and goods[flower]>0 and goods[k]<LIMIT[storage_tier]:
-			campaign.industry_clocks[1]+=speed
+			if campaign.industry_clocks[1]==0.:work_gesture("kettle")
+			campaign.industry_clocks[1]+=speed*ARTISAN_RATE
 			if campaign.industry_clocks[1]>=2.5:
 				campaign.comb-=1
 				goods[flower]-=1
@@ -893,11 +923,16 @@ func world_tick(dt:float)->void:
 				goods[k]+=1
 				campaign.record_stat(5)
 				campaign.industry_clocks[1]=0.
-	if campaign.structures.has("perfume") and goods[3]>0 and goods[5]>0 and goods[7]<LIMIT[storage_tier]:
-		campaign.industry_clocks[2]+=speed
+	if campaign.structures.has("perfume") and goods[7]<LIMIT[storage_tier] and not campaign.perfume_reserved and goods[3]>0 and goods[5]>0:
+		goods[3]-=1
+		goods[5]-=1
+		campaign.perfume_reserved=true
+		work_gesture("perfume")
+		dirty=true
+	if campaign.perfume_reserved and goods[7]<LIMIT[storage_tier]:
+		campaign.industry_clocks[2]+=speed*ARTISAN_RATE
 		if campaign.industry_clocks[2]>=3.:
-			goods[3]-=1
-			goods[5]-=1
+			campaign.perfume_reserved=false
 			audio.cue("craft")
 			goods[7]+=1
 			campaign.record_stat(9)
@@ -905,7 +940,7 @@ func world_tick(dt:float)->void:
 	Props.workshop_motion(worktable,crafting>=0,campaign.day,1.9,Color("#ffe09c"))
 	Props.workshop_motion(stove,jam_time>=0,campaign.day,1.0,Color("#ffcfb4"))
 	Props.workshop_motion(fixtures.get("kettle"),campaign.comb>0 and goods[0 if campaign.recipe==0 else 2]>0 and goods[5+campaign.recipe]<LIMIT[storage_tier],campaign.day,1.9,Color("#ffe9bb"))
-	Props.workshop_motion(fixtures.get("perfume"),goods[3]>0 and goods[5]>0 and goods[7]<LIMIT[storage_tier],campaign.day,1.9,Color("#e7d4ff"))
+	Props.workshop_motion(fixtures.get("perfume"),campaign.perfume_reserved and goods[7]<LIMIT[storage_tier],campaign.day,1.9,Color("#e7d4ff"))
 	for i in 2:
 		campaign.rare_clocks[i]-=dt
 		if campaign.rare_clocks[i]>0:continue

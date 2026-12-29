@@ -220,6 +220,26 @@ func run()->void:
 	r.dog.position=r.TREASURY
 	r.pickup()
 	check(r.treasury.amount==0 and r.money==25,"Dog banks pooled revenue")
+	r.florist=true
+	r.campaign.structures.merge({"kettle":true,"perfume":true},true)
+	r.refresh_facilities()
+	r.apply_sector()
+	check(r.artisans.size()==3,"Three specialists report to built workshops")
+	r.goods=[6,4,0,0,0,0,0,0]
+	r.inputs=[0,0]
+	r.output=0
+	r.crafting=-1.
+	r.campaign.recipe=0
+	r.campaign.comb=2
+	r.campaign.industry_clocks=[0.,0.,0.]
+	r.campaign.profile.talents[3]=0
+	r.industry(1.)
+	r.industry(0.)
+	r.world_tick(1.25)
+	check(r.campaign.perfume_reserved and r.goods[3]==0 and r.goods[5]==0,"Perfumer reserves the florist's bouquet and fresh honey without a delivery")
+	check(r.campaign.snapshot().perfume_reserved,"In-progress ingredients survive a save")
+	r.world_tick(.25)
+	check(r.goods[7]==1 and not r.campaign.perfume_reserved,"First perfume bottled after 1.5 seconds of work")
 	r.saving=false
 	m.saving=false
 	DirAccess.remove_absolute(m.save_path)

@@ -3,7 +3,7 @@ extends Node3D
 const Models := preload("res://scripts/procedural_meshes.gd")
 # The bare-headed rig keeps the original KayKit face, hands and animation skeleton.
 const CIVILIAN:=preload("res://assets/models/characters/Rogue.glb")
-const CLOTHES:={"farmer":"#618e89","gatherer":"#809860","porter":"#637e9a","seller":"#ad7762"}
+const CLOTHES:={"farmer":"#618e89","gatherer":"#809860","porter":"#637e9a","seller":"#ad7762","mill":"#669278","kettle":"#d99b48","perfume":"#a77cac"}
 const CUSTOMER_COLORS:=["#4197ec","#efbd43","#eb77a1","#52b97a","#ac79df"]
 static var garments:Dictionary={}
 static var hat: Mesh
@@ -67,6 +67,7 @@ func work_clothes(rig:Node3D,role:String,outfit:int)->void:
 	face_rig.add_child(face_socket)
 	face_socket.bone_name="head"
 	var variant:int=outfit if role=="customer" else ["farmer","gatherer","porter","seller"].find(role)
+	if role in ["mill","kettle","perfume"]:variant=["mill","kettle","perfume"].find(role)+1
 	var key_face:="face%d"%variant
 	if not garments.has(key_face):
 		var face:=Models.new()

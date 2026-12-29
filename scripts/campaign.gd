@@ -29,6 +29,7 @@ var free:=false
 var structures:={}
 var fountain:=0
 var comb:=0
+var perfume_reserved:=false
 var industry_clocks:=[0.,0.,0.]
 var recipe:=0
 var deals:Array=[]
@@ -148,7 +149,7 @@ func transact(i:int)->void:
 	m.save_game()
 func snapshot()->Dictionary:
 	var d:={}
-	for key in ["victory_dismissed","speed_tier","prestige","level","sector","income","day","weather","forecast","duration","free","structures","fountain","comb","industry_clocks","recipe","deals","active","remaining","remainder","rare_clocks","boost","boost_kind"]:d[key]=get(key)
+	for key in ["victory_dismissed","speed_tier","prestige","level","sector","income","day","weather","forecast","duration","free","structures","fountain","comb","perfume_reserved","industry_clocks","recipe","deals","active","remaining","remainder","rare_clocks","boost","boost_kind"]:d[key]=get(key)
 	return d
 func restore(d:Dictionary)->void:
 	for key in snapshot():
