@@ -144,14 +144,6 @@ func plaza_walk()->ArrayMesh:
 			var p:=Vector3(x+(row%2)*.22,.041,4.07+row*.47)
 			var tone:=(Color("#bc9a73") if row in [2,3] else Color("#b8ac98")).lightened(.008*((row*7+col*3)%5))
 			slab(p,.676,.467,.060,.026,tone,tone.darkened(.07))
-	for k in 8:
-		var x:float=[-9.,-4.65,-.30,4.35,8.70,13.05,17.4,22.64][k]
-		var z:=6.272 if k<3 else (6.99 if k<7 else 7.57)
-		# Low clipped islands flank the public edge, clear of the queues and exit aisles.
-		if k>0:
-			var center:=Vector3(x-1.95,.11,z+1.01)
-			slab(center,.62,.97,.15,.12,STONE,OAK)
-			shape("round",center+Vector3.UP*.22,Vector3(.58,.41,.88),Color("#548756"))
 	return finish()
 
 static func fountain_spray()->MultiMeshInstance3D:

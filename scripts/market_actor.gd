@@ -82,7 +82,10 @@ func wait_in_line(index:int,dt:float)->void:
 	var beat:=fmod(idle_time+outfit*.9,6.8)
 	var glance:=.42*sin(PI*clampf((beat-1.2)/2.2,0.,1.))
 	rotation.y=lerp_angle(rotation.y,PI+glance*(1. if index%2 else -.65),1.-exp(-4.*dt))
-	skin.rotation.z=.022*sin(idle_time*1.6+outfit)
+	var front_lean:=.17 if index==0 else .015
+	skin.rotation.x=lerpf(skin.rotation.x,front_lean,1.-exp(-5.*dt))
+	var peek:=.15 if index==1 else 0.
+	skin.rotation.z=lerpf(skin.rotation.z,peek+.016*sin(idle_time*1.6+outfit),1.-exp(-5.*dt))
 	if index==0 and beat<dt:skin.action(&"Interact")
 
 func walk(goal:Vector3,dt:float,speed:float) -> bool:
@@ -94,6 +97,7 @@ func walk(goal:Vector3,dt:float,speed:float) -> bool:
 	if not target.is_finite() or target.distance_squared_to(goal)>.015:
 		target=goal
 		nav.target_position=goal
+	skin.rotation.x=lerpf(skin.rotation.x,0.,minf(1.,dt*7.))
 	skin.rotation.z=lerpf(skin.rotation.z,0.,minf(1.,dt*7.))
 	var next:=nav.get_next_path_position()
 	var step:=next-position

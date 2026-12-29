@@ -9,7 +9,7 @@ func pending(w,verb:String,k:int)->int:
 		if other!=w and other.job.get("verb","")==verb and other.job.get("k",-1)==k:count+=1
 	return count
 func room(k:int)->int:return market.LIMIT[market.storage_tier]-market.goods[k]
-func shelf(k:int)->int:return market.display_capacity(k)-market.shops[k].stock if market.shops[k].open else 0
+func shelf(k:int)->int:return market.display_capacity(k)-market.shops[k].stock if market.shops[k].open and market.stocks[k].restock_pause<=0. else 0
 func booked(w,k:int)->int:
 	var count:=pending(w,"pick",k)
 	for other in market.workers:

@@ -34,6 +34,8 @@ func start()->void:
 	garden.position_camera()
 	for i in 3:m.client_spawn(true)
 	route=[garden.bushes[0].position,garden.bushes[2].position,garden.bushes[5].position,garden.bushes[3].position,m.desk(0),m.TREASURY]
+	if clean_reel:
+		for index in [6,8,11,9]:route.insert(route.size()-2,garden.bushes[index].position)
 	active=true
 
 func steer(delta:Vector3)->void:
@@ -46,7 +48,7 @@ func _physics_process(dt:float)->bool:
 	if not active:return false
 	elapsed+=dt
 	var m=garden.market
-	if clean_reel and leg==5 and m.money>start_money:
+	if clean_reel and leg==route.size()-1 and m.money>start_money:
 		steer(Vector3.ZERO)
 		closing+=dt
 		if closing>1.4:
@@ -77,10 +79,10 @@ func _physics_process(dt:float)->bool:
 		steer(delta)
 		return false
 	steer(Vector3.ZERO)
-	if leg==4:
+	if leg==route.size()-2:
 		at_till+=dt
 		if m.treasury.amount==0 or at_till<(3. if clean_reel else 1.6):return false
-	if leg==5:
+	if leg==route.size()-1:
 		if m.money<=start_money:return false
 		m.campaign.level=1
 		m.campaign.sector=1

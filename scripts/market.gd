@@ -419,6 +419,8 @@ func mark_queue(k:int)->void:
 		var x:float=-apron_width*.5-.16-.22*pow(float(i)/(LANE_CAPACITY-1),2.)
 		painter.slab(Vector3(x,.21,z),.31,.86,.16,.07,Color("#b68656"),Color("#976d47"))
 		painter.slab(Vector3(x,.42,z),.37,.91,.22,.11,Color("#94bb64"),Color("#54824d"))
+		painter.slab(Vector3(x,.21,z+LINE_GAP*.35),.32,LINE_GAP*.72,.16,.07,Color("#a98155"),Color("#826244"))
+		painter.shape("round",Vector3(x,.35,z+.42),Vector3(.49,.31,.84),Color("#69985b"))
 		for j in 3:
 			painter.shape("round",Vector3(x+.045*sin(i+j),.44,z+(j-1)*.20),Vector3(.12,.085,.12),booth_tints[k].lightened(.28))
 	var slot_mesh:=Models.new()
@@ -619,7 +621,7 @@ func saved_treasury(cfg:ConfigFile)->int:
 func drop_cash(at:Vector3,value:int)->void:
 	var receipt:=campaign.sale(value)
 	campaign.on_revenue(receipt)
-	treasury.deposit(at,receipt)
+	treasury.deposit(at,receipt,0. if at==FREIGHT else .88)
 	dirty=true
 
 func pickup()->void:
@@ -709,7 +711,7 @@ func transfer()->void:
 	var player=game.player
 	for k in shops.size():
 		if not shops[k].open:continue
-		if shops[k].stock<display_capacity(k):
+		if stocks[k].restock_pause<=0. and shops[k].stock<display_capacity(k):
 			var by_hand:bool=minf(player.position.distance_to(desk(k)),player.position.distance_to(stall(k)+Vector3.BACK*1.12))<1.08 and player.unload(k,stall(k)+Vector3.UP*.55,stocks[k])
 			if by_hand or (service(k) and campaign.available(k)>0 and goods[k]>protected_input(k)):
 				if not by_hand:goods[k]-=1
@@ -823,6 +825,8 @@ func queue_spot(c,index:int)->Vector3:
 	var x:float=(float(c.lane)-.5*(shops[c.shop_id].width-1))*1.15
 	return stall(c.shop_id)+Vector3(x,0,1.65+LINE_GAP*index)
 func clients(dt:float)->void:
+	for display in stocks:
+		if display:display.restock_pause=maxf(0.,display.restock_pause-dt)
 	spawn_clock-=dt
 	if spawn_clock<=0:
 		var lanes:=0
@@ -838,8 +842,9 @@ func clients(dt:float)->void:
 			var pause_at:=Vector3(side_x-.62,0,14.68) if viewing else Vector3(side_x,0,15.46)
 			var path:=[Vector3(c.position.x,0,stall(k).z+.98),Vector3(side_x,0,stall(k).z+.98),pause_at,Vector3(.72,0,15.46),Vector3(.72,0,20.)]
 			if c.cooldown>0:
+				if c.purchased and c.exit_step==0:c.skin.rotation.x=lerpf(c.skin.rotation.x,0.,minf(1.,dt*5.))
 				c.cooldown-=dt
-				if c.purchased and c.exit_step==0 and c.cooldown<.40:c.rotation.y=lerp_angle(c.rotation.y,.55,1.-exp(-6.*dt))
+				if c.purchased and c.exit_step==0 and c.cooldown<.45:c.rotation.y=lerp_angle(c.rotation.y,.55,1.-exp(-6.*dt))
 			elif c.walk(path[c.exit_step],dt,2.8):
 				if c.exit_step==0:queue.erase(c)
 				c.exit_step+=1
@@ -911,7 +916,7 @@ func clients(dt:float)->void:
 				campaign.record_stat(1)
 				if c.vip:campaign.change_gems(1)
 				c.leaving=true
-				c.cooldown=1.12
+				c.cooldown=1.65
 				c.skin.action(&"Interact")
 				c.tag("",Color.WHITE)
 				var seller=available_seller(k)

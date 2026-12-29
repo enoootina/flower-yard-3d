@@ -93,10 +93,13 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	kind = variety
 	if not cut_stems:
 		var cuttings:=Models.new()
-		for i in 12:
+		for i in 7:
 			var a:=i*2.4
-			var r:=.68*sqrt((i+.5)/12.)
+			var r:=.68*sqrt((i+.5)/7.)
 			var p:=Vector3(cos(a)*r,.088,sin(a)*r*.77)
+			for side in [-1,1]:
+				var offset:Vector3=Vector3(cos(a),0,sin(a))*.09*side
+				cuttings.shape("round",p+offset,Vector3(.34,.10,.17),Color("#569250") if side>0 else Color("#81aa58"),Vector3(0,-a,.27*side))
 			cuttings.shape("post",p,Vector3(.041,.176,.041),Color("#759656"))
 			cuttings.shape("round",p+Vector3.UP*.090,Vector3(.050,.021,.050),Color("#cdd68a"))
 		cut_stems=cuttings.finish()

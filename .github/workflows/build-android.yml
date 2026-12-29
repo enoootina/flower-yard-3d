@@ -83,4 +83,4 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52558229012'
+      previous: '52569583216'

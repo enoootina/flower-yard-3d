@@ -5,6 +5,7 @@ const Art=preload("res://scripts/market_art.gd")
 const Models=preload("res://scripts/procedural_meshes.gd")
 const Produce=preload("res://scripts/produce.gd")
 var kind:=0
+var restock_pause:=0.0
 static var bouquet:Mesh
 func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 	while get_child_count()<count:
@@ -45,6 +46,7 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 			entry.tween_property(item,"position",target,.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			entry.tween_property(item,"scale",Vector3.ONE*size,.24)
 			item.set_meta("entry",entry)
+	if customer:restock_pause=.90
 	var delay:=0.
 	while get_child_count()>count:
 		var item:=get_child(-1) as Node3D
@@ -53,18 +55,18 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 			if entry:entry.kill()
 		item.reparent(get_parent(),true)
 		var start:=item.global_position
-		var counter_edge:=global_position+Vector3(.28,.34,-.16)
+		var counter_edge:=to_global(Vector3(-.57,.33,.64))
 		var receiver:WeakRef=weakref(customer) if customer else null
 		var flight:=item.create_tween()
 		flight.tween_interval(.12+delay)
 		flight.tween_method(func(t:float):
 			var buyer:Node3D=receiver.get_ref() if receiver else null
 			var end:Vector3=buyer.skin.shopping_hand.global_position if buyer else start+Vector3.UP*.13
-			var handoff:=smoothstep(.32,1.,t)
-			var picked:=start.lerp(counter_edge,smoothstep(0.,.32,t))
+			var handoff:=smoothstep(.48,1.,t)
+			var picked:=start.lerp(counter_edge,smoothstep(0.,.38,t))
 			item.global_position=picked.lerp(end,handoff)+Vector3.UP*sin(PI*handoff)*.30
 			item.scale=Vector3.ONE*lerpf(.98,.90,handoff)
-			item.rotation.z=lerpf(0.,-.50,handoff),0.,1.,.49)
+			item.rotation.z=lerpf(0.,-.50,handoff),0.,1.,.67)
 		flight.tween_callback(func():
 			var buyer:Node3D=receiver.get_ref() if receiver else null
 			if is_instance_valid(buyer):buyer.receive_item(item)

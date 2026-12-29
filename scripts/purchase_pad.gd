@@ -23,8 +23,10 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	remaining=cost
 	if id.begins_with("open"):
 		var stake:=Art.new()
-		stake.shape("post",Vector3.UP*.35,Vector3(.09,.70,.09),Art.WALNUT)
-		stake.slab(Vector3.UP*.05,.75,.44,.08,.08,Art.HONEY,Art.WALNUT)
+		for i in 7:
+			var a:=i*2.4
+			stake.shape("round",Vector3(cos(a)*.24,.15,sin(a)*.14),Vector3(.44,.20,.27),Color("#68965b"),Vector3(0,-a,.2))
+		stake.slab(Vector3.UP*.09,.86,.54,.08,.10,Color("#967454"),Art.WALNUT)
 		Art.instance(self,stake.finish())
 	else:Art.instance(self,Art.model("platform"))
 	var key:="cargo3"
@@ -46,7 +48,8 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	if id.begins_with("seller"):short_title="Продавец"
 	if id.begins_with("lane"):short_title="Очередь"
 	var ink:=minf(.225,2.50/maxi(1,short_title.length()))
-	nameplate.setup(self,Vector3(0,1.52,-.12),1.59,.34,short_title,ink)
+	var sign_pos:=Vector3(.78,2.38,-.25) if id.begins_with("seller") else Vector3(0,1.52,-.12)
+	nameplate.setup(self,sign_pos,1.59,.34,short_title,ink)
 	object_label=nameplate.lettering
 	var badge:=Badge.new()
 	badge.setup(self,Vector3(0,.42,.42),1.25,.48,"",.37)
@@ -65,7 +68,7 @@ func tick(dt:float,player,market) -> void:
 	for sign_view in signs:sign_view.visible=detailed or code=="gate"
 
 	phase=fmod(phase+dt*2.,TAU)
-	emblem.position.y=.88+.044*sin(phase)
+	emblem.position.y=(.27 if code.begins_with("open") else .88)+.044*sin(phase)
 	emblem.rotation.y=.27*sin(phase*.5)
 	if absf(offset.x)>.60 or absf(offset.z)>.40:
 		hold=0

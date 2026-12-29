@@ -106,7 +106,7 @@ func awning(x:float,y:float,z:float,width:float,accent:Color)->void:
 	for side in [-1,1]:shape("post",Vector3(x+side*(width*.5-.09),y*.49,z-.26),Vector3(.075,y,.075),WALNUT)
 	for i in 8:
 		var at:=Vector3(x+(i-3.5)*width/8.,y,z)
-		var col:=accent if i%2==0 else CREAM
+		var col:=accent.lerp(Color("#a9ac8c"),.24) if i%2==0 else Color("#c4c6a9")
 		shape("box",at,Vector3(width/8.+.01,.07,.63),col,Vector3(.14,0,0))
 		shape("round",at+Vector3(0,-.08,.29),Vector3(width/8.,.18,.075),col)
 

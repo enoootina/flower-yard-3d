@@ -85,20 +85,24 @@ func set_amount(value:int)->void:
 	coins.visible_instance_count=mini(coins.instance_count,ceili(amount/5.0))
 	label.text="Общая казна" if amount==0 else "Казна · %d"%amount
 
-func fly(start:Vector3,target:Node3D,offset:Vector3,rise:float,duration:float)->void:
+func fly(start:Vector3,target:Node3D,offset:Vector3,rise:float,duration:float,delay:=0.)->void:
 	var token:=Art.instance(self,coin,to_local(start))
 	token.scale=Vector3.ONE*(4.1 if target==self else 2.45)
 	var tween:=token.create_tween()
+	if delay>0.:
+		token.hide()
+		tween.tween_interval(delay)
+		tween.tween_callback(token.show)
 	tween.tween_method(func(t:float):
 		if not is_instance_valid(target):return
 		token.global_position=start.lerp(target.global_position+offset,t)+Vector3.UP*(4.*t*(1.-t)*rise)
 		token.rotation=Vector3(.44+t*PI*2.,t*PI,0),0.,1.,duration)
 	tween.tween_callback(token.queue_free)
 
-func deposit(origin:Vector3,value:int)->void:
+func deposit(origin:Vector3,value:int,delay:=0.)->void:
 	if value<=0:return
 	set_amount(amount+value)
-	fly(origin+Vector3.UP*.8,self,slot(coins.visible_instance_count-1),2.15,.88)
+	fly(origin+Vector3.UP*.8,self,slot(coins.visible_instance_count-1),1.60,.78,delay)
 
 func collect(collector:Node3D)->int:
 	if amount<=0 or global_position.distance_to(collector.global_position)>radius:return 0
