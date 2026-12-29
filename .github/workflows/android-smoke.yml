@@ -23,13 +23,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.previous || '52520416438' }}
+          run-id: ${{ inputs.previous || '52523770989' }}
           name: flower-yard-3d-debug
           path: before
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.candidate || '52523770989' }}
+          run-id: ${{ inputs.candidate || '52528658585' }}
           name: flower-yard-3d-debug
           path: after
       - name: Boot phone and exercise signed update
@@ -85,14 +85,30 @@ jobs:
             sleep 2
           fi
           adb exec-out screencap -p >result/farm.png
-          adb shell input tap 375 735
+          # Android can letterbox the surface; find the painted Menu button in
+          # actual screenshot coordinates instead of assuming it is at y=735.
+          python -m pip -q install Pillow
+          point=$(python - <<'PY'
+          from PIL import Image
+          im=Image.open("result/farm.png").convert("RGB")
+          w,h=im.size
+          ys=[]
+          for y in range(int(.6*h),h):
+              row=[im.getpixel((x,y)) for x in range(int(.79*w),int(.96*w))]
+              if sum(max(abs(c-v) for c,v in zip(px,(36,83,70)))<12 for px in row)>.65*len(row):
+                  ys.append(y)
+          assert ys, "Menu button not detected on farm screenshot"
+          print(int(.87*w),ys[len(ys)//2])
+          PY
+          )
+          adb shell input tap $point
           sleep 3
           adb exec-out screencap -p >result/menu.png
           adb shell input swipe 210 422 210 258 410
           sleep 2
           adb shell pidof "$PKG"
           adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
-          if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR' result/game.log; then cat result/game.log; exit 1; fi
+          if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR' result/game.log; then cat result/game.log; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
