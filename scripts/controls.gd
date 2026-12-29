@@ -72,6 +72,7 @@ func update_insets() -> void:
 			menu.progress.offset_top=196+inset.y
 			menu.progress.offset_bottom=206+inset.y
 			menu.rush_hud.offset_top=211+inset.y
+			if menu.modal.visible:menu.arrange_modal()
 	queue_redraw()
 
 func stick_value() -> Vector2:
@@ -155,7 +156,14 @@ func _draw() -> void:
 		draw_style_box(style,pill)
 		var boost_text:String=market.campaign.BOOST_NAMES[market.campaign.boost_kind]+" · %d с"%ceili(market.campaign.boost)
 		draw_string(ThemeDB.fallback_font,pill.position+Vector2(0,37),boost_text,HORIZONTAL_ALIGNMENT_CENTER,pill.size.x,30,Color("#fff5c3"))
-	if depot_near and market and not self.panel.visible:
+	if market and market.campaign.rare_hold>0. and not modal_open():
+		var meter:=Rect2(Vector2(w*.5-260,panel.end.y+92+boost_height),Vector2(520,64))
+		style.bg_color=Color("#193e36f2")
+		style.set_corner_radius_all(18)
+		draw_style_box(style,meter)
+		draw_string(ThemeDB.fallback_font,meter.position+Vector2(0,37),"Кристальный цветок · стойте рядом",HORIZONTAL_ALIGNMENT_CENTER,meter.size.x,26,Color("#e4fffc"))
+		draw_rect(Rect2(meter.position+Vector2(17,48),Vector2(486*clampf(market.campaign.rare_hold/1.5,0.,1.),7)),Color("#68e2db"))
+	elif depot_near and market and not self.panel.visible:
 		var strip:=Rect2(Vector2(w*.5-303,panel.end.y+92+boost_height),Vector2(606,60))
 		style.bg_color=Color("#193e36f2")
 		draw_style_box(style,strip)

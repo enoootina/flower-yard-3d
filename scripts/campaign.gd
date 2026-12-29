@@ -1,7 +1,7 @@
 extends RefCounted
 signal rewards_changed
 
-const NAMES:=["Садовый дворик","Логистический узел","Оптовый рынок","Медовая пасека","Парфюмерный дом","Час пик","Королевский фестиваль"]
+const NAMES:=["Садовый дворик","Логистический узел","Оптовый рынок","Медовая пасека","Парфюмерный дом","Рыночный марафон","Королевский фестиваль"]
 const GOALS:=[200,600,1400,3000,6500,12000,25000]
 const RATE:=[1.,1.2,1.35,1.5,1.65,2.4,2.6]
 const COST:=[1.,1.,1.,1.15,1.4,1.75,2.]
@@ -147,6 +147,7 @@ func transact(i:int)->void:
 		for k in need.keys():
 			var n:=mini(need[k],contract_stock(k))
 			m.goods[k]-=n
+			if n>0:m.record_use(k,"заказ")
 			need[k]-=n
 			if need[k]==0:need.erase(k)
 		if need.is_empty():

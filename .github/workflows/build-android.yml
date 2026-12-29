@@ -47,9 +47,18 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
-          for suite in stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions; do
-            godot --headless --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
-            if grep -Fq 'SCRIPT ERROR:' "$RUNNER_TEMP/$suite.log"; then exit 1; fi
+          for suite in stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save; do
+            timeout 120 godot --headless --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
+            grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
+            # Godot 4.3's headless dummy renderer reports an empty mesh on disposal.
+            # Accept only this exact pair. Script errors must fail even after PASS.
+            awk '
+              /^ERROR: Parameter "m" is null[.]$/ {
+                if ((getline line) > 0 && line ~ /mesh_get_surface_count .*rendering\/dummy\/storage\/mesh_storage[.]h:120/) next
+                exit 1
+              }
+              /SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAILED/ { exit 1 }
+            ' "$RUNNER_TEMP/$suite.log"
           done
           godot --headless --export-debug Android build/flower-yard-3d-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs build/flower-yard-3d-debug.apk | tee "$RUNNER_TEMP/apk-cert.txt"
@@ -59,15 +68,38 @@ jobs:
           name: flower-yard-3d-debug
           path: build/flower-yard-3d-debug.apk
           if-no-files-found: error
+
+  walkthrough:
+    if: contains(github.event.head_commit.message, '[walkthrough]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Godot 4.3 for the gameplay recording
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          editor=Godot_v4.3-stable_linux.x86_64
+          for asset in "$editor.zip" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 "$base/$asset" -o "$asset"
+          done
+          grep -F "$editor.zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor.zip"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Record in-engine market walkthrough
-        if: contains(github.event.head_commit.message, '[walkthrough]')
         run: |
           set -euo pipefail
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 20 --write-movie "$RUNNER_TEMP/yard.avi" --script res://tests/market_walkthrough.gd -- --no-hud
+          godot --headless --editor --import
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 20 --write-movie "$RUNNER_TEMP/yard.avi" --script res://tests/market_walkthrough.gd -- --no-hud 2>&1 | tee "$RUNNER_TEMP/recording.log"
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:' "$RUNNER_TEMP/recording.log"; then exit 1; fi
+          grep -q "^PASS: loaded campaign" "$RUNNER_TEMP/recording.log"
           ffmpeg -loglevel error -i "$RUNNER_TEMP/yard.avi" -c:a aac -b:a 96k -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart build/market-walkthrough.mp4
       - uses: actions/upload-artifact@v4
-        if: contains(github.event.head_commit.message, '[walkthrough]')
         with:
           name: market-walkthrough
           path: build/market-walkthrough.mp4

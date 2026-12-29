@@ -148,7 +148,7 @@ func start(owner_game,enable_save:bool) -> void:
 	jam_sign=sign_at(KITCHEN+Vector3(0,1.52,-.65),"",.005)
 	workshop_sign=sign_at(MILL+Vector3(0,1.7,-.68),"",.0054)
 	var freight_board:=Badge.new()
-	freight_board.setup(self,FREIGHT+Vector3(.34,1.64,.35),2.65,.85,"",.22)
+	freight_board.setup(self,FREIGHT+Vector3(.34,1.64,.35),3.10,.85,"",.22)
 	truck_sign=freight_board.lettering
 	truck_sign.set_meta("board",freight_board)
 	plaza_surface=Models.instance(self,Props.new().plaza_walk())
@@ -605,8 +605,15 @@ func refresh_status()->void:
 	truck_sign.get_meta("board").visible=truck_sign.visible
 	if freight_open():truck_sign.text=("%s · %d с\n%s"%["Катер" if campaign.region==1 else "Фура",ceili(freight_clock),visual_manifest()]) if truck_pause<=0 else ("Следующий рейс · %d с"%ceili(truck_pause))
 	if freight_open() and truck_pause>0 and not campaign.freight_receipt.is_empty():truck_sign.text+="\n"+campaign.freight_receipt
-	if campaign.region==1 and freight_open() and game.player.position.distance_to(loading_point())<3.6:
-		truck_sign.text+="\n"+boat_preview()
+	if freight_open() and game.player.position.distance_to(loading_point())<3.6:
+		if truck_pause<=0 and loaded.any(func(n):return n>0):truck_sign.text+="\nОплата за полный груз"
+		elif campaign.region==1 and truck_pause<=0:truck_sign.text+="\n"+boat_preview()
+	if freight_open():
+		var rows:=truck_sign.text.count("\n")+1
+		truck_sign.get_meta("board").scale.y=(.20+rows*.32)/1.28
+		var longest:=0
+		for line in truck_sign.text.split("\n"):longest=maxi(longest,line.length())
+		truck_sign.pixel_size=minf(.22,4.7/maxi(1,longest))/64.
 	hud.balance=money
 	hud.queue_redraw()
 	hud.update_menu()
@@ -852,7 +859,6 @@ func clients(dt:float)->void:
 				c.leaving=true
 				c.exit_step=1 if c.position.z<stall(k).z+2. else 2
 				c.tag("",Color.WHITE)
-			else:c.tag("★ %d с"%ceili(c.patience),Color("#eaa337"))
 		if c.leaving:
 			var side_x:float=stall(k).x+2.10
 			var viewing:bool=c.purchased and campaign.shelves.has(k)
@@ -874,6 +880,8 @@ func clients(dt:float)->void:
 			continue
 		var index:=queue.find(c)
 		var slot:=queue_spot(c,index)
+		if c.vip and (index>0 or c.entry_step<2):
+			c.tag("★ %d с"%ceili(c.patience),Color("#eaa337"))
 		if c.entry_step==1 and c.get_meta("board_pause",0.)>0.:
 			c.set_meta("board_pause",maxf(0.,float(c.get_meta("board_pause"))-dt))
 			c.rotation.y=atan2(daylife.board.position.x-c.position.x,daylife.board.position.z-c.position.z)
@@ -916,7 +924,7 @@ func clients(dt:float)->void:
 					c.tag("",Color.WHITE)
 					continue
 			c.order_goods(k,shops[k].stock)
-			c.tag(("    × %d"%c.order)+(" ★" if c.vip else "")+(" · %d"%ceili(c.patience) if c.patience>0 else ""),booth_tints[k])
+			c.tag(("    × %d"%c.order)+(" ★" if c.vip else "")+(" · %d"%ceili(c.patience) if c.patience>0 else ""),booth_tints[k],true)
 			if shops[k].stock>=c.order and service(k):
 				if not c.has_meta("choosing"):
 					c.set_meta("choosing",0.)
@@ -944,6 +952,7 @@ func clients(dt:float)->void:
 					seller.skin.action(&"Interact")
 					crew.record(seller)
 		elif not c.vip:c.tag("",Color.WHITE)
+		elif index==0:c.tag("★ %d с"%ceili(c.patience),Color("#eaa337"))
 func industry(dt:float)->void:
 	if florist and campaign.hired_artisans.has("mill") and output>0 and goods[3]<LIMIT[storage_tier]:
 		var moved:=mini(output,LIMIT[storage_tier]-int(goods[3]))
@@ -1558,7 +1567,7 @@ func world_tick(dt:float)->void:
 			var art:=Art.new()
 			if i==0:
 				art.shape("round",Vector3.ZERO,Vector3(.06,.065,.30),Color("#81522f"))
-			else:art.flower_head(1,Vector3.ZERO,2.)
+			else:art.crystal_bloom()
 			var spot:=event_meadow()
 			if not spot.is_finite():
 				campaign.rare_clocks[i]=5.
@@ -1566,8 +1575,16 @@ func world_tick(dt:float)->void:
 			rare_nodes[i]=Models.instance(self,art.finish(),spot+Vector3.UP*.8)
 			rare_nodes[i].set_meta("origin",spot)
 			if i==0:decorate_butterfly(rare_nodes[i])
+			elif not campaign.profile.calm:
+				var glints:=Props.motes(Color("#69ffef"))
+				glints.position.y=.6
+				glints.name="Glints"
+				rare_nodes[i].add_child(glints)
 		var node:Node3D=rare_nodes[i]
 		node.position.y=.8+.1*sin(campaign.day*3.)
+		if i==1:
+			if node.has_node("Glints"):node.get_node("Glints").emitting=not campaign.profile.calm
+			if not campaign.profile.calm:node.rotation.y=campaign.day*.9
 		if i==0:
 			node.position.y=1.7
 			var origin:Vector3=node.get_meta("origin")
@@ -1583,6 +1600,7 @@ func world_tick(dt:float)->void:
 				if campaign.rare_hold<1.5:continue
 				campaign.rare_hold=0.
 				campaign.change_gems(1)
+				audio.cue("coin")
 				while player.bundles.size()<player.CAPACITY:
 					var flower:=randi_range(0,1 if campaign.sector==0 else 2)
 					if not player.collect(flower,node.position):break
@@ -1720,11 +1738,14 @@ func widen_display(k:int)->void:
 	add_sidecase(k)
 	save_game()
 
+func freight_plan(premium:bool)->Array:
+	if premium and campaign.structures.has("perfume") and daylife.state.spicy:return [0,0,0,2,0,0,0,3]
+	if campaign.region==1:return [0,0,0,8,6,0,0,0] if premium and jam else [18,14,0,0,0,0,0,0]
+	return [0,0,0,4,3,0,0,0] if premium and jam else [12,10,0,0,0,0,0,0]
+
 func choose_freight(premium:bool)->void:
 	if campaign.shipments==0 or loaded.any(func(n):return n>0):return
-	if premium and campaign.structures.has("perfume") and daylife.state.spicy:freight_goal=[0,0,0,2,0,0,0,3]
-	elif campaign.region==1:freight_goal=[0,0,0,8,6,0,0,0] if premium and jam else [18,14,0,0,0,0,0,0]
-	else:freight_goal=[0,0,0,4,3,0,0,0] if premium and jam else [12,10,0,0,0,0,0,0]
+	freight_goal=freight_plan(premium)
 	save_game()
 
 func visual_manifest()->String:
@@ -1777,8 +1798,10 @@ func workshop_hint(id:String)->String:
 		"perfume":
 			if goods[7]>=LIMIT[storage_tier]:return "Ячейка заполнена · %s"%TYPES[7]
 			if campaign.perfume_reserved:return "%s через %.1f с"%[TYPES[7],((4.5 if daylife.state.spicy else 3.)-campaign.industry_clocks[2])/(artisan_rate(id)*(1.+.2*campaign.profile.talents[3]))]
+			if daylife.amount(3)==0 and campaign.delivery_reserve(3)>0 and goods[3]>0:return "Резерв фестиваля · %s"%TYPES[3]
 			if daylife.amount(3)==0:return "Ждём %s · последнее: %s"%[TYPES[3],campaign.last_use.get(3,"—")]
 			var honey:=6 if daylife.state.spicy else 5
+			if daylife.amount(honey)==0 and campaign.delivery_reserve(honey)>0 and goods[honey]>0:return "Резерв фестиваля · %s"%TYPES[honey]
 			if daylife.amount(honey)==0:return "Ждём %s · последнее: %s"%[TYPES[honey],campaign.last_use.get(honey,"—")]
 	return "Готов к работе"
 
@@ -1877,10 +1900,13 @@ func next_boat_manifest()->Array:
 
 func boat_preview()->String:
 	var next:=next_boat_manifest() if truck_pause<=0 else freight_goal
+	return "Следующий катер · "+plan_text(next)
+
+func plan_text(next:Array)->String:
 	var parts:=PackedStringArray()
 	for k in next.size():
 		if next[k]>0:parts.append("%s × %d"%[TYPES[k],next[k]])
-	return "Следующий катер · "+" + ".join(parts)
+	return " + ".join(parts)
 
 
 func build_landmark_path(id:String)->void:

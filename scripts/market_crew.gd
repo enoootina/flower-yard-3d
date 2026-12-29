@@ -83,9 +83,10 @@ func porter(w)->Dictionary:
 			for k in w.bag:
 				if freight(k):return job("truck",k,market.loading_point())
 			w.delivering=false
-		if market.mode==2:
-			for k in w.bag:
-				if k in [3,5] and market.campaign.structures.has("perfume") and market.goods[k]<2 and room(k)>0:return job("store",k,market.DOCK)
+		for k in w.bag:
+			if room(k)<=0:continue
+			if market.goods[k]<market.campaign.delivery_reserve(k):return job("store",k,market.DOCK)
+			if (market.mode==2 or market.campaign.reserve) and k in [3,market.perfume_honey()] and market.campaign.structures.has("perfume") and market.campaign.contract_stock(k)<2:return job("store",k,market.DOCK)
 		for task in tasks:
 			for k in w.bag:
 				if task=="truck" and freight(k):return job(task,k,market.loading_point())
@@ -225,17 +226,19 @@ func tick(w,dt:float)->void:
 					var left:int=market.freight_goal[kind]-market.loaded[kind]-committed(w,"truck",kind)-w.bag.count(kind)
 					if left<=0:continue
 					market.goods[kind]-=1
+					market.record_use(kind,"поставка")
 					w.bag.append(kind)
 					moved=true
 				if previous==w.bag.size():break
 			if moved:w.delivering=true
 		"take":
 			if market.goods[k]>0:
-				var units:=mini(task.units,mini(market.campaign.available(k,task.dest=="mill"),8-w.bag.size()))
+				var units:=mini(task.units,mini(outbound_stock(w,k,task.dest),8-w.bag.size()))
 				if units<=0:
 					w.job={}
 					return
 				market.goods[k]-=units
+				market.record_use(k,"поставка" if task.dest=="truck" else "витрина")
 				for i in units:w.bag.append(k)
 				moved=true
 		"output":

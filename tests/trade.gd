@@ -11,6 +11,7 @@ func run()->void:
 	root.add_child(g)
 	g.set_physics_process(false)
 	var m=g.market
+	m.audio.set_enabled(false)
 	for _t in 4:await physics_frame
 	check(not m.pads.has("open2") and not m.pads.has("mill"),"Future sectors start closed")
 	m.campaign.starting_difficulty=0 # Exercise the economy of an existing farm.
@@ -207,6 +208,7 @@ func run()->void:
 	root.add_child(restored)
 	restored.set_physics_process(false)
 	var r=restored.market
+	r.audio.set_enabled(false)
 	check(restored.player.position.is_equal_approx(r.TREASURY),"Old player position maps to expanded treasury")
 	check(r.workers.all(func(worker):return worker.position.is_equal_approx(r.DOCK)),"Crew positions migrated")
 	r.save_game()

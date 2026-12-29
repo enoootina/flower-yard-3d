@@ -12,6 +12,7 @@ func test() -> void:
 	var game = load("res://scenes/garden.tscn").instantiate()
 	game.persist_trade=false
 	root.add_child(game)
+	game.market.audio.set_enabled(false)
 	await process_frame
 	var visuals = game.find_children("*","AnimationPlayer",true,false)
 	check(not visuals.is_empty(),"Animated KayKit farmer")

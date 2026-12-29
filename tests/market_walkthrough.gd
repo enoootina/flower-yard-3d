@@ -48,16 +48,21 @@ func _physics_process(dt:float)->bool:
 	if not active:return false
 	elapsed+=dt
 	var m=garden.market
-	if clean_reel and leg==route.size()-1 and m.money>start_money:
+	if clean_reel and district_shot<0 and leg==route.size()-1 and m.money>start_money:
 		steer(Vector3.ZERO)
 		closing+=dt
 		if closing>1.4:
 			print("PASS: continuous HUD-free harvest, sale and treasury collection")
-			quit()
+			next_district()
 		return false
 	if district_shot>=0:
 		shot_time+=dt
-		if shot_time>2.25:next_district()
+		if shot_time>(3.1 if district_shot in [0,2,4] else 2.45):
+			if clean_reel and district_shot==0 and m.campaign.profile.stats[8]!=1:
+				push_error("Missing crystal flower reward")
+				quit(1)
+				return false
+			next_district()
 		return false
 	if elapsed>(55. if clean_reel else 25.):
 		push_error("Walkthrough did not finish")
@@ -104,6 +109,7 @@ func next_district()->void:
 	shot_time=0.
 	if district_shot==7:
 		if FileAccess.file_exists(fixture):DirAccess.remove_absolute(fixture)
+		garden.market.audio.set_enabled(false)
 		print("PASS: loaded campaign levels 3–7 and both expeditions for render")
 		quit()
 		return
@@ -114,6 +120,7 @@ func next_district()->void:
 	var config:=ConfigFile.new()
 	fixture="user://walkthrough_%s.cfg"%OS.get_process_id()
 	var state:Dictionary={"level":level,"sector":sector,"day":172. if district_shot in [3,4,6] else 36.,"fountain":3 if level==6 else 0,"structures":{},"comb":6}
+	if clean_reel and district_shot==2:state["hired_artisans"]={"perfume":true}
 	state["shelves"]={3:true} if level>=4 else {}
 	config.set_value("farm","storage",mini(5,level))
 	if level>=3:state.structures={"hive":true,"kettle":true}
@@ -138,9 +145,40 @@ func next_district()->void:
 	root.add_child(g)
 	var m=g.market
 	m.saving=false
+	if clean_reel:
+		g.controls.get_parent().hide()
+		g.controls.modal_layer.hide()
+		g.set_meta("filming",true)
+		g.camera.size=12.8
 	var targets:Array=[m.FREIGHT,m.facility_at("kettle"),m.facility_at("perfume"),m.stall(3),g.fountain_view.position,m.loading_point(),m.facility_at("perfume") if region==2 else Vector3.ZERO]
 	var at:Vector3=targets[district_shot]
 	g.player.position=at+Vector3(.80,0,1.30)
+	if clean_reel:
+		match district_shot:
+			0:
+				m.campaign.rare_clocks[1]=0.
+				m.world_tick(.01)
+				if not m.rare_nodes[1]:
+					push_error("No crystal flower in the meadow")
+					quit(1)
+					return
+				at=m.rare_nodes[1].get_meta("origin")
+				g.player.position=at+Vector3(.96,0,.26)
+			3:
+				g.player.position=m.desk(3)
+				for i in 22:m.client_spawn(true)
+				for customer in m.shops[3].lanes[0]:
+					customer.vip=true
+					customer.order=1
+					customer.patience=25.
+			4:m.campaign.celebration=5.8
+			5:
+				m.loaded=m.freight_goal.duplicate()
+				m.freight_clock=1.
+			6:
+				at=m.stall(0)
+				g.player.position=m.desk(0)
+				for i in 20:m.client_spawn(true)
 	g.focus=at+Vector3.UP*.8
 	g.position_camera()
 	if m.campaign.level!=level or m.campaign.region!=region:

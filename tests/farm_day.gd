@@ -11,6 +11,7 @@ func run():
 	root.add_child(g)
 	g.set_physics_process(false)
 	var m=g.market
+	m.audio.set_enabled(false)
 	var d=m.daylife
 	var c=m.campaign
 	c.sector=4
@@ -41,10 +42,13 @@ func run():
 	d.courier(w,.2)
 	check(m.inputs[0]==2 and w.bag.is_empty() and not d.dispatch.has(w),"Courier delivers exact missing batch")
 	d.state.spicy=true
-	m.goods[3]=1
+	m.goods[3]=3
 	m.goods[6]=1
+	m.world_tick(.1)
+	check(c.royal_priority and not c.perfume_reserved and m.goods[3]==3 and m.goods[6]==1,"Default royal reserve protects the last three bouquets")
+	m.goods[3]+=1
 	m.world_tick(3.1)
-	check(c.perfume_reserved and m.goods[7]==0,"Spicy perfume takes longer")
+	check(c.perfume_reserved and m.goods[3]==3 and m.goods[6]==0 and m.goods[7]==0,"Spicy perfume takes longer and uses only the surplus")
 	m.world_tick(1.5)
 	check(m.goods[7]==1 and d.state.trophies.has(7) and d.premium(7,1)==40,"Finish, keepsake and premium")
 	var ui=m.region_menu

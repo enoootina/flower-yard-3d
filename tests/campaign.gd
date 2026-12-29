@@ -168,4 +168,7 @@ func run():
 	c.restore(snap)
 	check(c.sector==4 and c.free,"Regional campaign restore")
 	print("PASS: territory, seven levels, talent, contract, weather, slots and expedition permit" if not failed else "FAILED")
+	m.audio.set_enabled(false)
+	await process_frame
+	await process_frame
 	quit(1 if failed else 0)

@@ -54,7 +54,12 @@ func run()->void:
 	check(c.royal==[0,0,0] and m.goods[5]==0,"Royal delivery consumes protected batch")
 	var batch:Array=c.festival_need().duplicate()
 	for i in 3:m.goods[c.ROYAL_SKUS[i]]=batch[i]
+	c.reserve=true
+	c.festival_priority=true
+	check(c.available(5,true)==0 and c.contract_stock(3)==0,"Protect requested festival stock from production and orders")
+	check(c.festival_ready(),"Board can use its own reserved goods")
 	c.ship_festival()
+	check(not c.festival_priority,"A shipment releases priority")
 	c.ship_festival()
 	check(c.festival_orders==1,"Paid batch cannot be shipped twice")
 	var snap:Dictionary=c.snapshot().duplicate(true)
@@ -62,4 +67,7 @@ func run()->void:
 	c.restore(snap)
 	check(c.festival_orders==1 and c.royal_priority,"Festival progress restored")
 	print("FAILED" if failed else "PASS: rare flower, rear VIP, royal reserves and festival orders")
+	m.audio.set_enabled(false)
+	await process_frame
+	await process_frame
 	quit(1 if failed else 0)

@@ -134,8 +134,8 @@ func order_goods(k:int,stock:int)->void:
 	order_view.global_position=global_position+Vector3.UP*2.08-cam.global_basis.x*.45+cam.global_basis.z*.38
 	order_view.global_basis=Basis.IDENTITY.scaled(Vector3.ONE*1.1)
 
-func tag(value:String,tint:Color) -> void:
-	if order_view and value.is_empty():
+func tag(value:String,tint:Color,show_order:=false) -> void:
+	if order_view and not show_order:
 		order_view.hide()
 		order_fill.hide()
 	if value==badge.text and badge.visible==not value.is_empty():return

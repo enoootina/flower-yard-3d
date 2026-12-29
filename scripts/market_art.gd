@@ -66,6 +66,18 @@ func flower_head(k:int,at:Vector3,s:float) -> void:
 			shape("round",at+Vector3(cos(a)*r,.06+layer*.059,sin(a)*r)*s,Vector3(.24 if k==2 else .208,.05 if k==2 else .10,.21 if k==2 else .176)*s,t.lightened(.10*(i%2)+.18*layer),Vector3(0,-a,.33))
 	shape("round",at+Vector3.UP*.163*s,Vector3(.128,.096,.128)*s,CREAM if k!=2 else WALNUT)
 
+func crystal_bloom()->void:
+	flower_head(1,Vector3.ZERO,2.)
+	# A faceted turquoise crystal stands above the petals, even with particles off.
+	var center:=Vector3.UP*.58
+	for i in 6:
+		var a:=i*TAU/6.
+		var b:=(i+1)*TAU/6.
+		var p:=center+Vector3(cos(a),0,sin(a))*.22
+		var q:=center+Vector3(cos(b),0,sin(b))*.22
+		triangle(center+Vector3.UP*.18,p,q,Color("#8bfffc").lightened((i%3)*.14))
+		triangle(center-Vector3.UP*.26,q,p,Color("#199ebd").lightened((i%3)*.22))
+
 func icon(key:String) -> void:
 	if key.begins_with("sheaf"):
 		var k:=key.trim_prefix("sheaf").to_int()

@@ -33,7 +33,7 @@ func _ready()->void:
 	for i in 6:
 		m.hire("porter")
 		m.hire("gatherer")
-	for guest in m.visitors:guest.patience=0.
+	for guest in m.visitors:guest.vip=false;guest.patience=0.
 	m.spawn_clock=1000.
 	farm.player.position=Vector3(4,0,6)
 	farm.controls.get_parent().hide()
@@ -64,7 +64,10 @@ func _process(_dt:float)->void:
 	if done:return
 	var now:=Time.get_ticks_usec()
 	var elapsed:=(now-start)/1000000.
-	if farm.market.visitors.size()<144 and farm.market.client_spawn(true):farm.market.visitors.back().patience=0.
+	if farm.market.visitors.size()<144 and farm.market.client_spawn(true):
+		var guest=farm.market.visitors.back()
+		guest.vip=false
+		guest.patience=0.
 	if elapsed>2. and (elapsed<11. or elapsed>=890.):frame_ms.append((now-previous)/1000.)
 	previous=now
 	if elapsed>5. and write_ms==0.:

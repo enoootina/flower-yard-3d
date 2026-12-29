@@ -88,14 +88,24 @@ func setup(m)->void:
 	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:skin.set_content_margin(side,24.)
 	modal.add_theme_stylebox_override("panel",skin)
 	var rows:=VBoxContainer.new()
+	rows.add_theme_constant_override("separation",14)
 	modal.add_child(rows)
 	rows.add_child(status)
 	rows.add_child(tabs)
 	tabs.columns=5
+	tabs.add_theme_constant_override("h_separation",8)
 	for title in ["Таланты 💎","Достижения 🏆","Заказы 📜","Экспедиции","Управление"]:
 		var tab:=button(tabs,str({"Таланты 💎":"Таланты","Достижения 🏆":"Награды","Заказы 📜":"Заказы","Экспедиции":"Карта","Управление":"Двор"}[title]),show_page.bind(title))
-		tab.add_theme_font_size_override("font_size",22)
+		tab.set_meta("page",title)
+		tab.toggle_mode=true
+		tab.add_theme_font_size_override("font_size",24)
+		var active:StyleBoxFlat=tab.get_theme_stylebox("normal").duplicate()
+		active.bg_color=Color("#ffdb91")
+		for state in ["pressed","hover_pressed"]:tab.add_theme_stylebox_override(state,active)
+		for state in ["font_pressed_color","font_hover_pressed_color"]:tab.add_theme_color_override(state,Color("#1c4239"))
 		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	status.add_theme_color_override("font_color",Color("#fff2cf"))
 	status.add_theme_font_size_override("font_size",32)
 	rows.add_child(scroll)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -139,7 +149,17 @@ func button(parent:Control,title:String,action:Callable)->Button:
 	b.add_theme_color_override("font_color",Color("#fff1d2"))
 	b.add_theme_color_override("font_disabled_color",Color("#bccdc1"))
 	b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	b.custom_minimum_size.y=74
+	b.custom_minimum_size.y=84
+	if parent==body:
+		for side in [SIDE_TOP,SIDE_BOTTOM]:face.set_content_margin(side,13.)
+		for side in [SIDE_LEFT,SIDE_RIGHT]:face.set_content_margin(side,15.)
+		var unavailable:StyleBoxFlat=face.duplicate()
+		unavailable.border_color=Color("#45675b")
+		unavailable.bg_color=Color("#1f403a")
+		b.add_theme_stylebox_override("disabled",unavailable)
+		var pressed:StyleBoxFlat=face.duplicate()
+		pressed.bg_color=Color("#397661")
+		b.add_theme_stylebox_override("pressed",pressed)
 	b.add_theme_font_size_override("font_size",26)
 	parent.add_child(b)
 	b.pressed.connect(action)
@@ -164,13 +184,17 @@ func show_page(title:String)->void:
 	market.hud.release()
 	modal.show()
 	market.hud.sync_modal()
-	var wide:=get_viewport_rect().size.x/get_viewport_rect().size.y>.76
-	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT if wide else Control.PRESET_CENTER)
-	modal.offset_left=-812 if wide else -400
-	modal.offset_right=-12 if wide else 400
-	modal.offset_top=-640
-	modal.offset_bottom=640
+	arrange_modal()
 	rebuild()
+
+func arrange_modal()->void:
+	var wide:=get_viewport_rect().size.x/get_viewport_rect().size.y>.76
+	var half:=460 if page.begins_with("Таланты") or page in ["Настройки","Поставки","Производство","Двор","Щит фестиваля","С возвращением"] else 640
+	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT if wide else Control.PRESET_CENTER)
+	modal.offset_left=-862-market.hud.end_inset.x if wide else -425
+	modal.offset_right=-12-market.hud.end_inset.x if wide else 425
+	modal.offset_top=-half
+	modal.offset_bottom=half
 
 func rebuild()->void:
 	task_readouts.clear()
@@ -179,6 +203,9 @@ func rebuild()->void:
 		child.queue_free()
 	return_button.visible=page!="Новый сезон"
 	tabs.visible=page not in ["Кампания","Новый сезон"]
+	for tab in tabs.get_children():
+		var selected:bool=tab.get_meta("page")==page
+		tab.set_pressed_no_signal(selected)
 	next_level_button.visible=page=="Кампания" and not c.free and c.percent()==100
 	next_level_button.text="Открыть фестиваль (+5 💎)" if c.level==6 else "Следующий уровень (+5 💎)"
 	status.text="%s     ·     %d 💎"%[page,c.profile.gems]
@@ -239,10 +266,11 @@ func rebuild()->void:
 				var initial:Dictionary=d.get("initial",d.need)
 				for k in initial:
 					var left:int=d.need.get(k,0)
-					var take:=mini(left,market.goods[k])
+					var take:=mini(left,c.contract_stock(k))
 					if take>0:shipment.append("%s × %d"%[market.TYPES[k],take])
 					parts.append("%s · сдано %d/%d · не хватает %d"%[market.TYPES[k],initial[k]-left,initial[k],left-take])
-				btn.text=("● Активный · " if c.active==i else "")+["Лёгкий","Средний","Сложный","Наследие"][i]+" · %d с"%(180+60*i)+"\n"+"\n".join(parts)+"\nНаграда   %d ●    %d 💎"%[d.gold,d.gems]
+				var seconds:=ceili(c.remaining) if c.active==i else 180+60*i
+				btn.text=("● Активный · " if c.active==i else "")+["Лёгкий","Средний","Сложный","Наследие"][i]+" · %d с"%seconds+"\n"+"\n".join(parts)+"\nНаграда   %d ●    %d 💎"%[d.gold,d.gems]
 				btn.text+=(("\nСдать: "+", ".join(shipment) if not shipment.is_empty() else "\nЖдём товар") if c.active==i else ("\nПринять" if c.level>=1 else "\nСо 2 уровня"))
 				btn.disabled=c.level<1 or (c.active>=0 and (c.active!=i or shipment.is_empty()))
 				if c.expired_slot==i and c.active<0:btn.text="Время вышло · новый заказ\n"+btn.text)
@@ -298,12 +326,29 @@ func rebuild()->void:
 		task_readouts.append(func():ledger.text="Фонтан %d/3 · выручка %d/%d\nКоролевский заказ: %s"%[c.fountain,market.earned,c.challenge(c.GOALS[6]),royal_text()])
 		if c.royal!=[0,0,0]:
 			button(body,"Отложить для королевского заказа · "+("вкл" if c.royal_priority else "выкл"),toggle_policy.bind("royal_priority"))
-			button(body,"Сдать со склада",submit_royal)
+			var deliver:=button(body,"Сдать со склада",submit_royal)
+			task_readouts.append(func():
+				var batch:=PackedStringArray()
+				for i in 3:
+					var k:int=c.ROYAL_SKUS[i]
+					var count:=mini(c.royal[i],market.goods[k])
+					if count>0:batch.append("%s × %d"%[market.TYPES[k],count])
+				deliver.disabled=batch.is_empty()
+				deliver.text="На складе пока нет нужных товаров" if batch.is_empty() else "Сдать со склада\n"+", ".join(batch))
 		elif c.fountain==3:
 			var n:Array=c.festival_need()
-			info("Праздничная партия · тройная цена\n%s × %d · %s × %d · %s × %d"%[market.TYPES[3],n[0],market.TYPES[5],n[1],market.TYPES[7],n[2]])
+			var stock:=info("")
+			task_readouts.append(func():
+				var lines:=PackedStringArray(["Праздничная партия · тройная цена"])
+				for i in 3:
+					var k:int=c.ROYAL_SKUS[i]
+					lines.append("%s · собрано %d из %d"%[market.TYPES[k],mini(c.festival_stock(k),n[i]),n[i]])
+				stock.text="\n".join(lines))
+			button(body,"Приоритет этой партии · "+("вкл" if c.festival_priority else "выкл"),toggle_policy.bind("festival_priority"))
 			var ship:=button(body,"Отправить партию",func():c.ship_festival();rebuild())
 			task_readouts.append(func():ship.disabled=not c.festival_ready())
+			button(body,"Управлять резервами",show_page.bind("Производство"))
+		else:info("Завершите фонтан, чтобы отправлять праздничные партии.")
 	else:
 		var summary:=Label.new()
 		summary.add_theme_font_size_override("font_size",27)
@@ -350,9 +395,6 @@ func rebuild()->void:
 			var rush:=button(body,"Начать марафон · 90 с",start_rush)
 			task_readouts.append(func():rush.disabled=c.rush_left>0;rush.text=rush_text() if c.rush_left>0 else "Начать марафон · 90 с")
 
-		if c.free:
-			button(body,"Остаться на ферме",close)
-			button(body,"Начать новый сезон · Престиж",show_page.bind("Новый сезон"))
 	for callback in task_readouts:callback.call()
 
 func ready_shops()->String:
@@ -442,6 +484,9 @@ func operations()->void:
 		button(body,"Назначение товаров на складе",show_page.bind("Запасы"))
 		button(body,"Настройки",show_page.bind("Настройки"))
 	if page=="Производство":
+		if c.structures.has("perfume"):
+			var state:=info("")
+			task_readouts.append(func():state.text=market.workshop_hint("perfume"))
 		if market.florist:
 			button(body,("Для %s: резерв по 2 × %s / %s · "%[market.TYPES[7],market.TYPES[3],market.TYPES[market.perfume_honey()]])+("вкл" if c.reserve else "выкл"),toggle_policy.bind("reserve"))
 		if c.structures.has("hive"):
@@ -451,12 +496,19 @@ func operations()->void:
 			button(body,"Рецепт · "+label,recipe).disabled=c.level<4
 	if page=="Поставки":
 		if market.freight_open():
-			var locked:bool=c.shipments==0 or market.loaded.any(func(n):return n>0)
-			var manifest_label:=Label.new()
-			body.add_child(manifest_label)
-			task_readouts.append(func():manifest_label.text=market.manifest()+("\n"+market.boat_preview() if c.region==1 else ""))
+			var manifest_label:=info("")
+			task_readouts.append(func():
+				manifest_label.text=market.manifest()+("\n"+market.boat_preview() if c.region==1 else "")
+				if not c.freight_receipt.is_empty():manifest_label.text+="\nПрошлый рейс · "+str(c.freight_receipt))
+			info("На погрузку 60 с. Неполный груз уедет без оплаты.",24)
 			for premium in [false,true]:
-				button(body,"Смешанная · %s / %s"%[market.TYPES[3],market.TYPES[4]] if premium else "Быстрая · %s / %s"%[market.TYPES[0],market.TYPES[1]],freight.bind(premium)).disabled=locked or (premium and not market.jam)
+				var route:=button(body,"",freight.bind(premium))
+				task_readouts.append(func():
+					var plan:Array=market.freight_plan(premium)
+					route.disabled=c.shipments==0 or market.loaded.any(func(n):return n>0) or (premium and not market.jam and plan[7]==0)
+					route.text=("Смешанная · " if premium else "Быстрая · ")+(market.plan_text(plan) if not premium or plan[0]==0 else "откроется после варки"))
+			if c.shipments==0:info("Для выбора маршрута завершите первую полную поставку.",24)
+		else:info("Откройте третью лавку и расширьте территорию до третьего сектора.")
 	if page=="Производство":
 		if c.region==2:
 			button(body,"Теплица · %d с"%ceili(c.heat) if c.heat>0 else "Обогреть теплицу · 2 цветка · 120 с",warm).disabled=c.heat>0
