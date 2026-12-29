@@ -7,6 +7,7 @@ const CLOTHES:={"farmer":"#618e89","gatherer":"#809860","porter":"#637e9a","sell
 const CUSTOMER_COLORS:=["#4197ec","#efbd43","#eb77a1","#52b97a","#ac79df"]
 static var garments:Dictionary={}
 static var hat: Mesh
+static var shadow_mesh:PlaneMesh
 var head_socket:BoneAttachment3D
 var cap:MeshInstance3D
 var vip_hat:MeshInstance3D
@@ -15,6 +16,15 @@ var moving := false
 var acting := false
 
 func dress(role: String,outfit:=-1) -> void:
+	if RenderingServer.get_current_rendering_method()=="mobile":
+		if not shadow_mesh:
+			shadow_mesh=PlaneMesh.new()
+			shadow_mesh.size=Vector2(.86,.61)
+			var ink:=ShaderMaterial.new()
+			ink.shader=preload("res://shaders/contact_shadow.gdshader")
+			shadow_mesh.material=ink
+		var shade:=Models.instance(self,shadow_mesh,Vector3(0,.10,0))
+		shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rig:Node3D=CIVILIAN.instantiate()
 	add_child(rig)
 	rig.scale=Vector3.ONE*.80
