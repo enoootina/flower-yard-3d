@@ -291,6 +291,7 @@ func bought(pad)->void:
 		elif id.begins_with("lane"):
 			shops[k].width+=1
 			shop_views[k].scale.x=.72+.08*(shops[k].width-1)
+			mark_queue(k)
 		else:
 			shops[k].seller=true
 			hire("seller",k)
@@ -306,12 +307,13 @@ func open_booth(k:int)->void:
 	var offset:Vector3=game.player.position-at
 	if absf(offset.x)<1.40 and absf(offset.z)<1.0:
 		game.player.position=desk(k)
-	var model:=Models.instance(self,Props.new().market_kiosk(booth_tints[k]),at)
+	var model:=Models.instance(self,Props.new().flower_counter(booth_tints[k]),at)
 	model.scale=Vector3(.72+.08*(shops[k].width-1),.85,.78)
 	shop_views[k]=model
+	mark_queue(k)
 	var lamp:=Models.new()
 	lamp.shape("round",Vector3.ZERO,Vector3(.22,.31,.22),Color("#ffe3a2"))
-	var lantern:=Models.instance(self,lamp.finish(),at+Vector3(.78,1.42,.58))
+	var lantern:=Models.instance(self,lamp.finish(),at+Vector3(-.89,1.12,-.45))
 	var mat:=StandardMaterial3D.new()
 	mat.albedo_color=Color("#ffdd8a")
 	mat.emission=Color("#ffb85b")
@@ -320,20 +322,40 @@ func open_booth(k:int)->void:
 	lantern.material_override=mat
 	lanterns.append(lantern)
 	game.boundary(at+Vector3.UP*.50,Vector3(2.21,1.,1.35))
-	var label:=sign_at(at+Vector3(0,1.65,-.08),TYPES[k],.0058)
+	var label:=sign_at(at+Vector3(-.22,1.34,-.51),TYPES[k],.0058)
 	label.modulate=booth_tints[k]
 	var display:=Node3D.new()
 	add_child(display)
-	display.position=at+Vector3(-.55,.78,.47)
+	display.position=at+Vector3(-.64,.86,.27)
 	stocks[k]=display
 	update_stock(k)
+func mark_queue(k:int)->void:
+	var booth:Node3D=shop_views[k]
+	var marks:=booth.get_node_or_null("QueueInlay") as MeshInstance3D
+	if not marks:
+		marks=MeshInstance3D.new()
+		marks.name="QueueInlay"
+		booth.add_child(marks)
+		marks.top_level=true
+		marks.global_transform=Transform3D(Basis.IDENTITY,stall(k))
+		marks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var painter:=Models.new()
+	for lane in shops[k].width:
+		var x:float=(float(lane)-.5*(shops[k].width-1))*1.15
+		for i in LANE_CAPACITY:
+			var z:=1.65+LINE_GAP*i
+			painter.slab(Vector3(x,.084,z),.84,.93,.025,.15,Color("#a9be88") if i%2 else Color("#b4c793"),Color("#82966e"))
+			for side in [-1,1]:
+				painter.shape("round",Vector3(x+side*.13,.09,z),Vector3(.09,.012,.17),Color("#dbe3ab"))
+	marks.mesh=painter.finish()
+
 func update_stock(k:int)->void:
 	var node:Node3D=stocks[k]
 	while node.get_child_count()<shops[k].stock:
 		var i:=node.get_child_count()
 		var item:=product(node,k)
 		item.position=Vector3((i%5)*.24,.05+floori(i/5.)*.17,.08*(i%2))
-		item.scale=Vector3.ONE*.6
+		item.scale=Vector3.ONE*.86
 	while node.get_child_count()>shops[k].stock:
 		var child:=node.get_child(-1)
 		node.remove_child(child)
@@ -606,6 +628,7 @@ func clients(dt:float)->void:
 			c.tag(("%s × %d"%[TYPES[k],c.order])+(" ★" if c.vip else "")+(" · %d"%ceili(c.patience) if c.patience>0 else ""),booth_tints[k])
 			if shops[k].stock>=c.order and service(k):
 				delivery_anim(c,k)
+				c.carry_purchase(k)
 				shops[k].stock-=c.order
 				update_stock(k)
 				drop_cash(stall(k),c.order*PRICES[k]*(3 if c.vip else 1))
@@ -917,7 +940,7 @@ func world_tick(dt:float)->void:
 func guest_snapshot()->Array:
 	var rows:Array=[]
 	for c in visitors:
-		var d:Dictionary={"position":c.position,"outfit":c.outfit}
+		var d:Dictionary={"position":c.position,"outfit":c.outfit,"purchased":c.purchased}
 		for key in ["shop_id","lane","order","leaving","cooldown","entry_step","exit_step","patience","vip"]:d[key]=c.get(key)
 		rows.append(d)
 	return rows
@@ -928,8 +951,9 @@ func restore_guests(rows:Array)->void:
 		add_child(c)
 		c.setup("customer",expanded_position(d.position) if legacy_layout else d.position,d.get("outfit",-1))
 		for key in d:
-			if key not in ["position","outfit"]:c.set(key,d[key])
+			if key not in ["position","outfit","purchased"]:c.set(key,d[key])
 		visitors.append(c)
+		if d.get("purchased",false):c.carry_purchase(c.shop_id)
 		if not c.leaving or c.exit_step==0:shops[c.shop_id].lanes[c.lane].append(c)
 
 func travel(index:int)->void:

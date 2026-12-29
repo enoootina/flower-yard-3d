@@ -67,7 +67,7 @@ func set_amount(value:int)->void:
 
 func fly(start:Vector3,target:Node3D,offset:Vector3,rise:float,duration:float)->void:
 	var token:=Art.instance(self,coin,to_local(start))
-	token.scale=Vector3.ONE*1.35
+	token.scale=Vector3.ONE*(4.1 if target==self else 2.45)
 	var tween:=token.create_tween()
 	tween.tween_method(func(t:float):
 		if not is_instance_valid(target):return
@@ -78,7 +78,7 @@ func fly(start:Vector3,target:Node3D,offset:Vector3,rise:float,duration:float)->
 func deposit(origin:Vector3,value:int)->void:
 	if value<=0:return
 	set_amount(amount+value)
-	fly(origin+Vector3.UP*.8,self,slot(coins.visible_instance_count-1),1.85,.68)
+	fly(origin+Vector3.UP*.8,self,slot(coins.visible_instance_count-1),2.15,.88)
 
 func collect(collector:Node3D)->int:
 	if amount<=0 or global_position.distance_to(collector.global_position)>radius:return 0

@@ -134,13 +134,13 @@ func market_kiosk(tint:Color)->ArrayMesh:
 
 func plaza_walk()->ArrayMesh:
 	for col in 37:
-		for row in 2:
+		for row in 4:
 			var x:float=-12.1+col*1.03
-			var z:float=7.31+row*.63
+			var z:float=6.27+row*.63
 			var tone:=Color("#d9c79d").lightened(.035*((row+col)%3))
 			slab(Vector3(x,.056,z),1.01,.61,.06,.10,tone,STONE)
 	for col in 37:
-		slab(Vector3(-12.1+col*1.03,.067,8.32),1.015,.15,.07,.045,CREAM,OAK)
+		slab(Vector3(-12.1+col*1.03,.067,8.60),1.015,.15,.07,.045,CREAM,OAK)
 	return finish()
 
 func fountain_spray()->ArrayMesh:
@@ -151,4 +151,19 @@ func fountain_spray()->ArrayMesh:
 			var t:=drop/8.
 			var at:=outward*(.10+.64*t)+Vector3.UP*(.83+.58*sin(t*PI)-.44*t)
 			shape("round",at,Vector3(.069,.10,.069),Color("#a3eee3").lightened(.28*t))
+	return finish()
+
+# Open counters leave the flowers and the customer's hands visible from above.
+func flower_counter(accent:Color)->ArrayMesh:
+	var lacquer:=Color("#286e83")
+	slab(Vector3.UP*.15,2.77,1.56,.14,.18,CREAM,OAK)
+	slab(Vector3.UP*.75,2.68,1.48,.61,.16,lacquer.lightened(.10),lacquer)
+	slab(Vector3.UP*.80,2.76,1.52,.055,.16,BRASS,BRASS)
+	slab(Vector3.UP*.93,2.78,1.55,.13,.16,Color("#fff0cc"),CREAM)
+	slab(Vector3(-.25,.965,.18),1.69,.75,.035,.11,accent.lightened(.34),OAK)
+	for i in 6:
+		board(-1.03+i*.41,.30,.736,.27,.25,.037,accent if i%2==0 else CREAM)
+	board(.94,.94,-.19,.47,.12,.43,lacquer)
+	shape("box",Vector3(.94,1.18,-.21),Vector3(.44,.33,.13),lacquer,Vector3(-.20,0,0))
+	shape("box",Vector3(.94,1.18,-.13),Vector3(.32,.20,.035),Color("#a8e8d1"),Vector3(-.20,0,0))
 	return finish()

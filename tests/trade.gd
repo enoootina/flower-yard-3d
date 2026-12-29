@@ -56,10 +56,13 @@ func run()->void:
 	m.visitors.append(c)
 	m.shops[0].lanes[0].append(c)
 	m.spawn_clock=1000
+	var purchase_seen:=false
 	for i in 1200:
 		m.clients(.033)
+		if is_instance_valid(c) and c.leaving and c.purchased:purchase_seen=true
 		if i%6==0:await physics_frame
 		if m.visitors.is_empty():break
+	check(purchase_seen,"Paying customer carries a parcel on the way out")
 	check(m.visitors.is_empty() and m.shops[0].stock==6,"Customer navigates, purchases and exits")
 	check(m.treasury.amount==30 and m.campaign.profile.gems==1,"VIP pays triple and awards one crystal once")
 	m.pickup()

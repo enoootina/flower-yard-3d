@@ -62,6 +62,30 @@ func work_clothes(rig:Node3D,role:String,outfit:int)->void:
 		for accessory in ["sword","knife","shield","quiver","horn","crossbow","helmet","cape"]:
 			if part.contains(accessory):piece.hide()
 		if part.ends_with("_body") or part.contains("_leg"):piece.material_override=jacket
+	var face_rig:Skeleton3D=rig.find_children("*","Skeleton3D",true,false)[0]
+	var face_socket:=BoneAttachment3D.new()
+	face_rig.add_child(face_socket)
+	face_socket.bone_name="head"
+	var variant:int=outfit if role=="customer" else ["farmer","gatherer","porter","seller"].find(role)
+	var key_face:="face%d"%variant
+	if not garments.has(key_face):
+		var face:=Models.new()
+		var skin_tone:Color=[Color("#efb68a"),Color("#bb8060"),Color("#f1c49b"),Color("#d69a72"),Color("#ab7459")][variant]
+		var hair:Color=[Color("#704635"),Color("#413340"),Color("#ab6641"),Color("#795242"),Color("#413733")][variant]
+		face.shape("round",Vector3(0,.40,0),Vector3(.91,.91,.85),skin_tone)
+		face.shape("round",Vector3(0,.64,-.07),Vector3(.94,.51,.86),hair)
+		for side in [-1,1]:
+			face.shape("round",Vector3(side*.43,.37,0),Vector3(.15,.23,.17),skin_tone)
+			face.shape("round",Vector3(side*.155,.43,.383),Vector3(.074,.10,.045),Color("#43323a"))
+			face.shape("round",Vector3(side*.17,.53,.36),Vector3(.13,.035,.055),hair)
+		face.shape("round",Vector3(0,.34,.408),Vector3(.14,.14,.13),skin_tone.lightened(.08))
+		face.shape("round",Vector3(-.20,.64,.32),Vector3(.39,.19,.28),hair)
+		if variant in [1,3]:face.shape("round",Vector3(0,.46,-.44),Vector3(.37,.40,.32),hair)
+		garments[key_face]=face.finish()
+	for piece in rig.find_children("*","MeshInstance3D",true,false):
+		if String(piece.name).to_lower().ends_with("_head"):piece.hide()
+	Models.instance(face_socket,garments[key_face])
+	if role=="customer" and outfit in [1,3]:return
 	if role=="customer":
 		var head:=BoneAttachment3D.new()
 		var bones:Skeleton3D=rig.find_children("*","Skeleton3D",true,false)[0]

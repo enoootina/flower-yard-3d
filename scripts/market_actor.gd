@@ -23,6 +23,8 @@ var entry_step:=0
 var exit_step:=0
 var patience:=0.
 var vip:=false
+static var paper_bag:Mesh
+var purchased:=false
 var turn:=0
 var pack:=Node3D.new()
 var pack_key:=""
@@ -93,3 +95,17 @@ func tag(value:String,tint:Color) -> void:
 	badge.outline_size=2 if role=="customer" else 7
 	badge.outline_modulate=Color("#fff7dd") if role=="customer" else Color("#675198")
 	badge.visible=not value.is_empty()
+
+func carry_purchase(kind:int)->void:
+	if purchased:return
+	purchased=true
+	if not paper_bag:
+		var bag:=preload("res://scripts/market_art.gd").new()
+		bag.slab(Vector3(0,.18,0),.35,.27,.30,.055,Color("#f7d8a2"),Color("#bd8352"))
+		for x in [-.10,.10]:
+			bag.shape("post",Vector3(x,.23,0),Vector3(.026,.15,.026),Color("#855638"))
+		bag.shape("box",Vector3(0,.30,0),Vector3(.22,.03,.03),Color("#855638"))
+		paper_bag=bag.finish()
+	var parcel:=preload("res://scripts/procedural_meshes.gd").instance(skin,paper_bag,Vector3(.40,.54,.16))
+	var item:=preload("res://scripts/market_art.gd").model("cargo%d"%kind)
+	preload("res://scripts/procedural_meshes.gd").instance(parcel,item,Vector3(0,.19,.015)).scale=Vector3.ONE*.85
