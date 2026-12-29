@@ -47,15 +47,10 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
-          godot --headless --script res://tests/stage_one.gd
-          godot --headless --script res://tests/trade.gd
-          godot --headless --script res://tests/campaign.gd
-          godot --headless --script res://tests/touch_list.gd
-          godot --headless --script res://tests/season.gd
-          godot --headless --script res://tests/campaign_polish.gd
-          godot --headless --script res://tests/yard_life.gd
-          godot --headless --script res://tests/districts.gd
-          godot --headless --script res://tests/farm_day.gd
+          for suite in stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions; do
+            godot --headless --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
+            if grep -Fq 'SCRIPT ERROR:' "$RUNNER_TEMP/$suite.log"; then exit 1; fi
+          done
           godot --headless --export-debug Android build/flower-yard-3d-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs build/flower-yard-3d-debug.apk | tee "$RUNNER_TEMP/apk-cert.txt"
           grep -Fx "Signer #1 certificate SHA-256 digest: 38c5d07de3adbfd4017eb99429ef6fc78d4fa4877a58bb85c6b9fc743a13992a" "$RUNNER_TEMP/apk-cert.txt"
@@ -83,4 +78,4 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52569583216'
+      previous: '52595111329'

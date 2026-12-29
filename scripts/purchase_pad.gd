@@ -29,6 +29,12 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 		stake.slab(Vector3.UP*.09,.86,.54,.08,.10,Color("#967454"),Art.WALNUT)
 		Art.instance(self,stake.finish())
 	else:Art.instance(self,Art.model("platform"))
+	if id=="open1":
+		var plan:=Art.new()
+		for x in [-.53,.53]:
+			plan.shape("post",Vector3(x,.41,-.26),Vector3(.055,.77,.055),Art.WALNUT)
+		plan.slab(Vector3(0,.81,-.26),1.30,.42,.055,.05,Color("#ae9fc4"),Art.CREAM)
+		Art.instance(self,plan.finish())
 	var key:="cargo3"
 	if id.begins_with("open"):key="cargo"+id.trim_prefix("open")
 	elif id.begins_with("seller") or id.begins_with("hire_"):key="hat"

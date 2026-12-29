@@ -161,7 +161,7 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 		sweep.material_override.set_shader_parameter("phase",cut_time)
 		sweep.visible=cut_time<1.
 		leaves.rotation.x=.09*sin(cut_time*TAU)
-	if thaw:thaw.visible=watered
+	if thaw:thaw.visible=watered or (get_meta("nectar",false) and get_parent().market.campaign.heat>0)
 	if infested:
 		swarm.rotation.y=.26*sin(pest_time*3.)
 		leaves.rotation.z=.035*sin(pest_time*11.)

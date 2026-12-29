@@ -67,6 +67,7 @@ func run()->void:
 	c.shop_id=0
 	c.order=2
 	c.vip=true
+	c.patience=25.
 	check(c.skin.vip_hat!=null and c.skin.vip_hat.visible,"VIP gold boater attached to head")
 	m.visitors.append(c)
 	m.shops[0].lanes[0].append(c)
@@ -138,7 +139,8 @@ func run()->void:
 	b.advance(.02,g.player)
 	check(not b.infested and m.money==before+10,"Pest cleared and paid once")
 	m.florist=true
-	m.shops[2].open=true
+	m.refresh_pads()
+	m.bought(m.pads.open2)
 	var p=m.hire("porter")
 	p.bag=[0]
 	m.set_mode(1)

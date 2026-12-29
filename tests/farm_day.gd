@@ -17,7 +17,8 @@ func run():
 	c.level=6
 	c.fountain=3
 	c.structures={"perfume":true,"kettle":true,"hive":true}
-	m.shops[2].open=true
+	m.refresh_pads()
+	m.bought(m.pads.open2)
 	m.jam=true
 	m.florist=true
 	m.apply_sector()

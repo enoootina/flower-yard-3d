@@ -145,7 +145,7 @@ func transact(i:int)->void:
 	elif active==i:
 		var need:Dictionary=deals[i].need
 		for k in need.keys():
-			var n:=mini(need[k],m.goods[k])
+			var n:=mini(need[k],contract_stock(k))
 			m.goods[k]-=n
 			need[k]-=n
 			if need[k]==0:need.erase(k)
@@ -162,5 +162,7 @@ func snapshot()->Dictionary:
 func restore(d:Dictionary)->void:
 	for key in snapshot():
 		if d.has(key):set(key,d[key])
+
+func contract_stock(k:int)->int:return m.goods[k]
 
 func on_contract_paid(_amount:int)->void:pass

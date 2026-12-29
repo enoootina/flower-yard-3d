@@ -30,6 +30,12 @@ var rush_shops:={}
 var rush_won:=false
 var rush_attempts:=0
 var royal:=[3,3,2]
+var royal_priority:=false
+var festival_orders:=0
+var last_use:Dictionary={}
+var freight_receipt:=""
+const ROYAL_SKUS:=[3,5,7]
+const FESTIVAL_BATCHES:=[[5,3,2],[4,2,3],[3,4,3]]
 var legacy_choice:=0
 var fair_clock:=240.
 var fair_left:=0.
@@ -43,7 +49,7 @@ const FAIRS:=["Медовый фестиваль","Цветочный бум","�
 
 func snapshot()->Dictionary:
 	var d:=super.snapshot()
-	for key in ["refunds","expired_slot","fair_report","fair_goods","level_seconds","revenue_wait","stage_history","lots","family_clock","family_need","family_total","shortage","idle","missed","yesterday","sold","shipments","meadow","reserve","reserve_order","alternate","shelves","policies","rush_left","rush_sales","rush_shops","rush_won","rush_attempts","royal","legacy_choice","fair_clock","fair_left","fair_kind","fair_income","fair_wins","heat"]:d[key]=get(key)
+	for key in ["refunds","expired_slot","fair_report","fair_goods","level_seconds","revenue_wait","stage_history","lots","family_clock","family_need","family_total","shortage","idle","missed","yesterday","sold","shipments","meadow","reserve","reserve_order","alternate","shelves","policies","rush_left","rush_sales","rush_shops","rush_won","rush_attempts","royal_priority","festival_orders","last_use","freight_receipt","royal","legacy_choice","fair_clock","fair_left","fair_kind","fair_income","fair_wins","heat"]:d[key]=get(key)
 	return d
 
 func goal(rows:Array,label:String,ok:bool,at:Vector3)->void:
@@ -74,7 +80,7 @@ func collection_site(k:int)->Vector3:
 	return m.workshop_location(["mill","jam","kettle","kettle","perfume","hive"][k-3])
 
 func collection_label(k:int)->String:
-	return "%s · %s %d/%d"%["Собрать" if k<3 or k==8 else "Изготовить","Соты" if k==8 else m.TYPES[k],collected[k],COLLECTION_TARGETS[level][k]]
+	return "%s · %s %d/%d"%["Получить" if k==8 else ("Собрать" if k<3 else "Изготовить"),"Соты" if k==8 else m.TYPES[k],collected[k],COLLECTION_TARGETS[level][k]]
 
 func goals()->Array:
 	var rows:Array=[]
@@ -93,7 +99,7 @@ func goals()->Array:
 		2:goal(rows,"Отправить полную поставку",shipments>0,m.FREIGHT)
 		3:goal(rows,("Продать · "+str(m.TYPES[5])+" / "+str(m.TYPES[6])+" · %d/3")%mini(sold[5]+sold[6],3),sold[5]+sold[6]>=3,m.stall(5))
 		4:goal(rows,("Продать · "+str(m.TYPES[7])+" · %d/5")%mini(sold[7],5),sold[7]>=5,m.stall(7))
-		5:goal(rows,"Час пик · 12 клиентов в 3 лавках",rush_won,m.stall(3))
+		5:goal(rows,"Рыночный марафон · 12 клиентов в 3 лавках",rush_won,m.stall(3))
 		6:
 			goal(rows,"Построить фонтан · %d/3"%fountain,fountain==3,m.facility_at("fountain"))
 			goal(rows,"Доставить королевский заказ",royal==[0,0,0],m.facility_at("fountain"))
@@ -168,11 +174,18 @@ func tick(dt:float)->void:
 func exhibition(id:int)->bool:return free and fair_left>0 and fair_kind==id
 func growth()->float:return super.growth()*(2. if exhibition(1) else 1.)
 func traffic()->float:return super.traffic()*(1.4 if rush_left>0 else 1.)
+func royal_reserve(k:int)->int:
+	if level==6 and royal_priority and not free and ROYAL_SKUS.has(k):
+		return int(royal[ROYAL_SKUS.find(k)])
+	return 0
+
+func contract_stock(k:int)->int:return maxi(0,int(m.goods[k])-royal_reserve(k))
+
 func available(k:int,for_production:=false)->int:
 	var held:=0
-	if not for_production and ((reserve and k in [3,5]) or policies.get(k,0)==1):held=2
+	if not for_production and ((reserve and k in [3,m.perfume_honey()]) or policies.get(k,0)==1):held=2
 	if (reserve_order or policies.get(k,0)==2) and active>=0:held+=int(deals[active].need.get(k,0))
-	return maxi(0,int(m.goods[k])-held)
+	return maxi(0,contract_stock(k)-held)
 
 func expire_offer()->void:
 	var d:Dictionary=deals[active]
@@ -203,6 +216,25 @@ func advance()->void:
 	level_seconds=0.
 	revenue_wait=0.
 	super.advance()
+
+func festival_need()->Array:return FESTIVAL_BATCHES[festival_orders%FESTIVAL_BATCHES.size()]
+func festival_ready()->bool:
+	if level!=6 or free or royal!=[0,0,0] or fountain<3:return false
+	for i in 3:
+		if available(ROYAL_SKUS[i])<festival_need()[i]:return false
+	return true
+
+func ship_festival()->void:
+	if not festival_ready():return
+	var value:=0
+	for i in 3:
+		var k:int=ROYAL_SKUS[i]
+		var n:int=festival_need()[i]
+		m.goods[k]-=n
+		value+=n*int(m.PRICES[k])
+	festival_orders+=1
+	m.drop_cash(m.facility_at("fountain"),value*3)
+	m.save_game()
 
 func submit_royal()->void:
 	if level!=6 or free:return

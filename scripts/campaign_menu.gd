@@ -80,8 +80,8 @@ func setup(m)->void:
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	modal.offset_left=-400
 	modal.offset_right=400
-	modal.offset_top=-480
-	modal.offset_bottom=480
+	modal.offset_top=-640
+	modal.offset_bottom=640
 	var skin:=StyleBoxFlat.new()
 	skin.bg_color=Color("#234a41")
 	skin.set_corner_radius_all(30)
@@ -91,9 +91,10 @@ func setup(m)->void:
 	modal.add_child(rows)
 	rows.add_child(status)
 	rows.add_child(tabs)
-	tabs.columns=2
+	tabs.columns=5
 	for title in ["Таланты 💎","Достижения 🏆","Заказы 📜","Экспедиции","Управление"]:
-		var tab:=button(tabs,title,show_page.bind(title))
+		var tab:=button(tabs,str({"Таланты 💎":"Таланты","Достижения 🏆":"Награды","Заказы 📜":"Заказы","Экспедиции":"Карта","Управление":"Двор"}[title]),show_page.bind(title))
+		tab.add_theme_font_size_override("font_size",22)
 		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	status.add_theme_font_size_override("font_size",32)
 	rows.add_child(scroll)
@@ -167,8 +168,8 @@ func show_page(title:String)->void:
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT if wide else Control.PRESET_CENTER)
 	modal.offset_left=-812 if wide else -400
 	modal.offset_right=-12 if wide else 400
-	modal.offset_top=-480
-	modal.offset_bottom=480
+	modal.offset_top=-640
+	modal.offset_bottom=640
 	rebuild()
 
 func rebuild()->void:
@@ -186,8 +187,8 @@ func rebuild()->void:
 		button(body,"Забрать монеты",func():market.claim_offline();close())
 	elif page=="Новый сезон":
 		info(c.REGIONS[c.region],36)
-		info("Ферма начнёт с первого уровня. Кристаллы, таланты и достижения сохранятся. Цены и цели удвоятся, доход вырастет на 25%.")
-		info("Уровень 1 · цель %d · доход ×%.2f"%[2*c.challenge(c.GOALS[0]),(1.+.25*(c.starting_difficulty+c.prestige+1))*[1.,2.5,4.][c.region]])
+		info("Ферма начнёт с первого уровня. Кристаллы, таланты и достижения сохранятся. Цены и цели удвоятся.")
+		info("Уровень 1 · цель %d · доход ×%.2f → ×%.2f"%[2*c.challenge(c.GOALS[0]),(1.+.25*(c.starting_difficulty+c.prestige))*[1.,2.5,4.][c.region],(1.+.25*(c.starting_difficulty+c.prestige+1))*[1.,2.5,4.][c.region]])
 		info("Другие регионы сохранятся. Выберите наследие:")
 		legacy_picker=OptionButton.new()
 		body.add_child(legacy_picker)
@@ -285,6 +286,24 @@ func rebuild()->void:
 			card.add_theme_constant_override("icon_max_width",112)
 			card.disabled=i==c.region or not allowed or price>c.profile.gems
 
+	elif page=="Кампания" and c.free:
+		info("Фестиваль открыт · "+str(c.REGIONS[c.region]),36)
+		info("Фонтан 3/3 · Выставок выиграно: %d"%c.fair_wins)
+		var fair:=info("")
+		task_readouts.append(func():fair.text=c.change_fair_score() if c.fair_left>0 else "До следующей выставки · %d с"%ceili(c.fair_clock))
+		button(body,"Экспедиции",show_page.bind("Экспедиции"))
+		button(body,"Новый сезон · Престиж",show_page.bind("Новый сезон"))
+	elif page=="Щит фестиваля":
+		var ledger:=info("")
+		task_readouts.append(func():ledger.text="Фонтан %d/3 · выручка %d/%d\nКоролевский заказ: %s"%[c.fountain,market.earned,c.challenge(c.GOALS[6]),royal_text()])
+		if c.royal!=[0,0,0]:
+			button(body,"Отложить для королевского заказа · "+("вкл" if c.royal_priority else "выкл"),toggle_policy.bind("royal_priority"))
+			button(body,"Сдать со склада",submit_royal)
+		elif c.fountain==3:
+			var n:Array=c.festival_need()
+			info("Праздничная партия · тройная цена\n%s × %d · %s × %d · %s × %d"%[market.TYPES[3],n[0],market.TYPES[5],n[1],market.TYPES[7],n[2]])
+			var ship:=button(body,"Отправить партию",func():c.ship_festival();rebuild())
+			task_readouts.append(func():ship.disabled=not c.festival_ready())
 	else:
 		var summary:=Label.new()
 		summary.add_theme_font_size_override("font_size",27)
@@ -299,7 +318,7 @@ func rebuild()->void:
 				info("Фонтан   %d / 3"%c.fountain)
 				if not c.free:button(body,"К щиту фестиваля · "+royal_text(),mark.bind(market.game.fountain_view.position+Vector3.BACK*2.9))
 			else:
-				info("%s + %s → %s\nСвободно %d / %d · резерв %d / %d · продано %d/5"%[market.TYPES[3],market.TYPES[5],market.TYPES[7],c.available(3,true),c.available(5,true),market.goods[3]-c.available(3),market.goods[5]-c.available(5),mini(5,c.sold[7])])
+				info("%s + %s → %s\nСвободно %d / %d · резерв %d / %d · продано %d/5"%[market.TYPES[3],market.TYPES[market.perfume_honey()],market.TYPES[7],market.daylife.amount(3),market.daylife.amount(market.perfume_honey()),market.goods[3]-c.available(3),market.goods[market.perfume_honey()]-c.available(market.perfume_honey()),mini(5,c.sold[7])])
 		if c.level==0 and c.sold[0]==0:
 			info("Соберите 2 × %s, отнесите на первый прилавок и заберите выручку у амбара."%market.TYPES[0])
 		var trackers:Array=[]
@@ -328,8 +347,8 @@ func rebuild()->void:
 		if c.level==5 and not c.rush_won:
 			var readiness:=info("",25)
 			task_readouts.append(func():readiness.text=ready_shops())
-			var rush:=button(body,"Начать час пик · 90 с",start_rush)
-			task_readouts.append(func():rush.disabled=c.rush_left>0;rush.text=rush_text() if c.rush_left>0 else "Начать час пик · 90 с")
+			var rush:=button(body,"Начать марафон · 90 с",start_rush)
+			task_readouts.append(func():rush.disabled=c.rush_left>0;rush.text=rush_text() if c.rush_left>0 else "Начать марафон · 90 с")
 
 		if c.free:
 			button(body,"Остаться на ферме",close)
@@ -374,7 +393,11 @@ func toggle_policy(key:String)->void:
 	market.save_game()
 	rebuild()
 
-func rush_text()->String:return "Час пик · %d с · гости %d/12 · лавки %d/3"%[ceili(c.rush_left),c.rush_sales,c.rush_shops.size()]
+func rush_text()->String:
+	var marks:=PackedStringArray()
+	for k in c.rush_shops:marks.append(market.order_icon(k))
+	while marks.size()<3:marks.append("○")
+	return "Марафон · %d с · %d/12 · %s"%[ceili(c.rush_left),c.rush_sales," ".join(marks)]
 
 func start_rush()->void:
 	c.begin_rush()
@@ -420,7 +443,7 @@ func operations()->void:
 		button(body,"Настройки",show_page.bind("Настройки"))
 	if page=="Производство":
 		if market.florist:
-			button(body,("Для %s: резерв по 2 × %s / %s · "%[market.TYPES[7],market.TYPES[3],market.TYPES[5]])+("вкл" if c.reserve else "выкл"),toggle_policy.bind("reserve"))
+			button(body,("Для %s: резерв по 2 × %s / %s · "%[market.TYPES[7],market.TYPES[3],market.TYPES[market.perfume_honey()]])+("вкл" if c.reserve else "выкл"),toggle_policy.bind("reserve"))
 		if c.structures.has("hive"):
 			button(body,"Медоносная полоса · "+("сохранить цветы ✓" if c.meadow else "отдать пчёлам 6 кустов"),toggle_policy.bind("meadow"))
 		if c.structures.has("kettle"):

@@ -25,7 +25,8 @@ func run()->void:
 	check(display.get_child_count()==12 and display.get_child(0).basis.y.z<0,"Fresh cut ends point away from the seller")
 	var purchased=display.get_child(-1)
 	m.shops[0].stock-=2
-	m.update_stock(0,g.player)
+	m.client_spawn(true)
+	m.update_stock(0,m.visitors.back())
 	check(display.get_child_count()==10 and purchased.get_parent()==m,"Paid stems leave their real display slots")
 	var porter=m.hire("porter")
 	m.buy_cart()

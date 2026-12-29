@@ -82,7 +82,7 @@ func wait_in_line(index:int,dt:float)->void:
 	var beat:=fmod(idle_time+outfit*.9,6.8)
 	var glance:=.42*sin(PI*clampf((beat-1.2)/2.2,0.,1.))
 	rotation.y=lerp_angle(rotation.y,PI+glance*(1. if index%2 else -.65),1.-exp(-4.*dt))
-	var front_lean:=.17 if index==0 else .015
+	var front_lean:=.23 if index==0 else .015
 	skin.rotation.x=lerpf(skin.rotation.x,front_lean,1.-exp(-5.*dt))
 	var peek:=.15 if index==1 else 0.
 	skin.rotation.z=lerpf(skin.rotation.z,peek+.016*sin(idle_time*1.6+outfit),1.-exp(-5.*dt))

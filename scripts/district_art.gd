@@ -160,6 +160,11 @@ func build_piece(id:String)->void:
 		for i in 5:
 			shape("box",Vector3(-.96+i*.48,1.34,-.81),Vector3(.44,1.62,.08),[AQUA,PLUM,Color("#d6979d")][i%3])
 	elif id=="mill":
+		for i in 7:
+			var angle:=(i-3)*.17
+			var tip:=Vector3(-.72+sin(angle)*.95,1.72+cos(angle)*.85,.15)
+			shape("post",tip-Vector3(sin(angle),cos(angle),0)*.39,Vector3(.056,.8,.056),PINE,Vector3(0,0,-angle))
+			flower_head(i%3,tip,.89)
 		for x in [-1.37,1.37]:
 			for z in [-.87,.46]:
 				shape("post",Vector3(x,1.08,z),Vector3(.135,2.16,.135),WALNUT)
@@ -174,6 +179,13 @@ func build_piece(id:String)->void:
 		for i in 3:flower_head(i,Vector3(.64+(i-1)*.12,1.03,.22),.6)
 	elif id=="jam" or id=="kettle" or id=="perfume":
 		var tall:=id=="perfume"
+		if tall:
+			shape("round",Vector3(-.82,1.58,-.38),Vector3(.76,.91,.76),Color("#9adbcf"))
+			shape("post",Vector3(-.82,2.3,-.38),Vector3(.15,.80,.15),AQUA)
+			shape("box",Vector3(-.52,2.69,-.38),Vector3(.76,.10,.10),COPPER)
+		elif id=="kettle":
+			shape("round",Vector3(-.66,1.23,.12),Vector3(1.05,1.18,1.02),COPPER)
+			shape("post",Vector3(-.66,1.76,.12),Vector3(.93,.09,.93),HONEY)
 		if tall:
 			for i in 5:
 				shape("post",Vector3(-1.20+i*.48,1.34,-.80),Vector3(.064,1.70,.064),COPPER)
@@ -201,6 +213,19 @@ func build_piece(id:String)->void:
 			var tip:=Vector3(x+.023,y-.23,0)
 			triangle(Vector3(x-.13,y,0),Vector3(x+.13,y,0),tip,accent if i%2==0 else CREAM)
 			triangle(Vector3(x-.072,y-.076,.003),Vector3(x+.080,y-.076,.003),tip+Vector3(0,.046,.003),CREAM if i%2==0 else accent)
+	elif id=="islandstall":
+		awning(0,2.18,-.78,2.72,AQUA)
+		for j in 13:leaf(Vector3((j-6)*.20,2.24,-.80),PI*.5,.92,.16,-.26,PINE.lightened(.045*(j%3)))
+		slab(Vector3(-1.16,.52,.52),.61,.50,.26,.055,HONEY,WALNUT)
+		for j in 4:fruit(1,j%3,Vector3(-1.28+.19*(j%2),.57,.43+.17*floori(j/2.)),.43)
+	elif id=="winterstall":
+		awning(0,2.24,-.78,2.72,PLUM)
+		slab(Vector3(0,2.33,-.77),2.79,.72,.10,.10,SNOW,Color("#b2ced4"))
+		for j in 9:cone(Vector3((j-4)*.31,2.23,-.46),.08,-.14-.035*(j%3),Color("#c1e3ee"))
+		for side in [-1,1]:
+			shape("round",Vector3(1.22*side,1.87,-.57),Vector3(.25,.33,.23),Color("#ffd77c"))
+	elif id=="islandwalk":
+		for j in 12:slab(Vector3(0,.085,j*.32),1.16,.307,.055,.04,HONEY.lightened(.04*(j%3)),WALNUT)
 	elif id.begins_with("stall"):
 		awning(0,2.27,-.78,2.68,[Color("#709c77"),Color("#c37c4a"),PLUM][int(id.right(1))])
 	elif id=="dock" or id=="pier":
