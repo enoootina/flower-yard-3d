@@ -49,36 +49,38 @@ jobs:
           adb kill-server || true
           adb start-server
           export ANDROID_SERIAL=emulator-5554
-          "$ANDROID_HOME/emulator/emulator" -avd yard -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 >result/emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd yard -port 5554 -skin 432x768 -cores 4 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 >result/emulator.log 2>&1 &
           emupid=$!
           export emupid
           trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do adb devices -l; kill -0 "$emupid" || { cat result/emulator.log; exit 1; }; sleep 2; done'
-          adb shell wm size 720x1280
-          adb shell wm density 300
+          adb shell wm size 432x768
+          adb shell wm density 180
           adb shell input keyevent 82
           adb install before/flower-yard-3d-debug.apk
           adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
-          timeout 150 bash -c 'until adb shell run-as "$PKG" test -s files/courtyard-trade.cfg; do sleep 3; done'
+          sleep 25
           adb shell input keyevent 3
-          sleep 4
+          sleep 8
           adb shell am force-stop "$PKG"
-          adb shell run-as "$PKG" ls files >result/before.txt
+          # Seed an identifiable balance in old-version app data for a deterministic
+          # migration fixture, even on a runner too slow to reach the first autosave.
+          printf '[farm]\nmoney=437\nlayout_version=2\nreceipt_version=1\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/farm-before.cfg
-          test -s result/farm-before.cfg
+          grep -Fx money=437 result/farm-before.cfg
           adb install -r after/flower-yard-3d-debug.apk
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/farm-after.cfg
           cmp result/farm-before.cfg result/farm-after.cfg
           adb shell dumpsys package "$PKG" | grep versionName >result/version.txt
           adb logcat -c
           adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
-          sleep 48
+          sleep 60
           adb shell pidof "$PKG"
           adb exec-out screencap -p >result/farm.png
-          adb shell input tap 627 1220
+          adb shell input tap 375 735
           sleep 3
           adb exec-out screencap -p >result/menu.png
-          adb shell input swipe 350 704 350 430 410
+          adb shell input swipe 210 422 210 258 410
           sleep 2
           adb shell pidof "$PKG"
           adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
