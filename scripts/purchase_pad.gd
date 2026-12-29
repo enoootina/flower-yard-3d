@@ -23,7 +23,7 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	Art.instance(self,Art.model("platform"))
 	var key:="cargo3"
 	if id.begins_with("open"):key="cargo"+id.trim_prefix("open")
-	elif id.begins_with("seller"):key="hat"
+	elif id.begins_with("seller") or id.begins_with("hire_"):key="hat"
 	elif id.begins_with("lane"):key="cart"
 	elif id=="store":key="crate"
 	elif id=="coffee":key="coffee"

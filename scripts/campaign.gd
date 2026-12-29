@@ -16,6 +16,7 @@ var region:=0
 var profile:={"overview":false,"wide_view":false,"sound_on":true,"gems":0,"talents":[0,0,0,0],"stats":[0,0,0,0,0,0,0,0,0,0],"ranks":[0,0,0,0,0,0,0,0,0,0],"unlocked":[true,false,false],"mastered":[false,false,false],"pet":false}
 var slots:={}
 var speed_tier:=0
+var starting_difficulty:=1
 var prestige:=0
 var level:=0
 var sector:=0
@@ -27,6 +28,7 @@ var duration:=0.
 var remainder:=0.
 var free:=false
 var structures:={}
+var hired_artisans:={}
 var fountain:=0
 var comb:=0
 var perfume_reserved:=false
@@ -57,12 +59,12 @@ func has_unclaimed()->bool:
 		if rank<3 and profile.stats[i]>=RANKS[i][rank]:return true
 	return false
 
-func challenge(n:int)->int:return roundi(n*pow(2.,prestige)*(2.5 if region==1 else 1.))
+func challenge(n:int)->int:return roundi(n*pow(2.,starting_difficulty+prestige)*(2.5 if region==1 else 1.))
 func evening()->bool:return day>=150.
 func growth()->float:return (.75 if region==2 else 1.)*(2. if weather=="Дождь" else (.75 if weather=="Зной" else 1.))*(3. if boost>0 and boost_kind==1 else 1.)
 func traffic()->float:return RATE[level]*(1.5 if evening() else 1.)*(.75 if weather=="Дождь" else (1.4 if weather=="Зной" else 1.))
 func sale(n:int)->int:
-	var exact:float=n*(1.+prestige*.25)*[1.,2.5,4.][region]*(1.25 if evening() else 1.)+remainder
+	var exact:float=n*(1.+(starting_difficulty+prestige)*.25)*[1.,2.5,4.][region]*(1.25 if evening() else 1.)+remainder
 	var result:=floori(exact)
 	remainder=exact-result
 	record_stat(6,result)
@@ -149,7 +151,7 @@ func transact(i:int)->void:
 	m.save_game()
 func snapshot()->Dictionary:
 	var d:={}
-	for key in ["victory_dismissed","speed_tier","prestige","level","sector","income","day","weather","forecast","duration","free","structures","fountain","comb","perfume_reserved","industry_clocks","recipe","deals","active","remaining","remainder","rare_clocks","boost","boost_kind"]:d[key]=get(key)
+	for key in ["victory_dismissed","speed_tier","starting_difficulty","prestige","level","sector","income","day","weather","forecast","duration","free","structures","hired_artisans","fountain","comb","perfume_reserved","industry_clocks","recipe","deals","active","remaining","remainder","rare_clocks","boost","boost_kind"]:d[key]=get(key)
 	return d
 func restore(d:Dictionary)->void:
 	for key in snapshot():

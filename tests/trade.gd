@@ -13,6 +13,7 @@ func run()->void:
 	var m=g.market
 	for _t in 4:await physics_frame
 	check(not m.pads.has("open2") and not m.pads.has("mill"),"Future sectors start closed")
+	m.campaign.starting_difficulty=0 # Exercise the economy of an existing farm.
 	m.campaign.sector=4
 	m.campaign.level=2
 	m.apply_sector()
@@ -224,7 +225,19 @@ func run()->void:
 	r.campaign.structures.merge({"kettle":true,"perfume":true},true)
 	r.refresh_facilities()
 	r.apply_sector()
-	check(r.artisans.size()==3,"Three specialists report to built workshops")
+	r.refresh_pads()
+	check(r.artisans.is_empty() and r.artisan_rate("mill")==1.,"Building workshops does not hire staff")
+	r.money=5000
+	for station in r.ARTISAN_WAGES:
+		var hiring_pad=r.pads["hire_"+station]
+		var balance:int=r.money
+		r.game.player.motion_input=Vector2.ZERO
+		r.game.player.position=hiring_pad.position
+		for frame in 180:
+			if not r.pads.has("hire_"+station):break
+			hiring_pad.tick(1./60.,r.game.player,r)
+		check(r.money==balance-hiring_pad.price and r.artisans.has(station),"Hiring charges exact price once")
+	check(r.artisans.size()==3 and r.campaign.snapshot().hired_artisans.size()==3,"Paid staff saved with region")
 	r.goods=[6,4,0,0,0,0,0,0]
 	r.inputs=[0,0]
 	r.output=0

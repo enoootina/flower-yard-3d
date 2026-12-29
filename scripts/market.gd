@@ -17,6 +17,8 @@ var hedge:=Node3D.new()
 var fixtures:={}
 var artisans:={}
 const ARTISAN_RATE:=2.0
+const ARTISAN_WAGES:={"mill":120,"kettle":250,"perfume":600}
+const ARTISAN_NAMES:={"mill":"Нанять флориста","kettle":"Нанять медовара","perfume":"Нанять парфюмера"}
 var boat:Node3D
 var lanterns:Array=[]
 var region_menu
@@ -239,6 +241,11 @@ func refresh_pads()->void:
 	if campaign.sector>=2 and shops[2].open and not jam:add_pad("jam",KITCHEN,"Варка варенья",150)
 	if campaign.sector>=1 and not florist:add_pad("mill",MILL,"Стол флориста",80)
 	if campaign.level>=2 and not coffee and shops[2].open:add_pad("coffee",CAFE,"Кофемашина",450)
+	for station in ARTISAN_WAGES:
+		var built:bool=florist if station=="mill" else campaign.structures.has(station)
+		if built and not campaign.hired_artisans.has(station):
+			var at:=MILL if station=="mill" else facility_at(station)
+			add_pad("hire_"+station,at+Vector3(-.72,0,1.35),ARTISAN_NAMES[station],ARTISAN_WAGES[station])
 	for k in shops.size():
 		var s:Dictionary=shops[k]
 		if not s.open:
@@ -281,6 +288,10 @@ func bought(pad)->void:
 	elif id in ["hive","kettle","perfume"]:
 		campaign.structures[id]=true
 		apply_sector()
+	elif id.begins_with("hire_"):
+		var station:=id.trim_prefix("hire_")
+		campaign.hired_artisans[station]=true
+		staff_workshop(station,worktable if station=="mill" else fixtures[station])
 	elif id=="store":storage_tier+=1
 	elif id=="mill":florist=true
 	elif id=="jam":jam=true
@@ -365,7 +376,7 @@ func update_stock(k:int)->void:
 func product(parent:Node3D,k:int)->Node3D:
 	return preload("res://scripts/produce.gd").place(parent,k)
 func staff_workshop(id:String,station:Node3D)->void:
-	if artisans.has(id):return
+	if artisans.has(id) or not campaign.hired_artisans.has(id):return
 	var person:=preload("res://scripts/character_visual.gd").new()
 	person.name={"mill":"Florist","kettle":"HoneyMaker","perfume":"Perfumer"}[id]
 	add_child(person)
@@ -373,6 +384,9 @@ func staff_workshop(id:String,station:Node3D)->void:
 	person.rotation.y=1.92
 	person.dress(id)
 	artisans[id]=person
+
+func artisan_rate(id:String)->float:
+	return ARTISAN_RATE if campaign.hired_artisans.has(id) else 1.0
 
 func work_gesture(id:String)->void:
 	if artisans.has(id):artisans[id].action(&"Interact")
@@ -659,13 +673,13 @@ func clients(dt:float)->void:
 				if seller:crew.record(seller)
 		else:c.tag("",Color.WHITE)
 func industry(dt:float)->void:
-	if florist and output>0 and goods[3]<LIMIT[storage_tier]:
+	if florist and campaign.hired_artisans.has("mill") and output>0 and goods[3]<LIMIT[storage_tier]:
 		var moved:=mini(output,LIMIT[storage_tier]-int(goods[3]))
 		output-=moved
 		goods[3]+=moved
 		dirty=true
 	if florist and output<6:
-		if crafting<0 and int(goods[0])+int(inputs[0])>=2 and int(goods[1])+int(inputs[1])>=2:
+		if campaign.hired_artisans.has("mill") and crafting<0 and int(goods[0])+int(inputs[0])>=2 and int(goods[1])+int(inputs[1])>=2:
 			for k in 2:
 				var missing:=maxi(0,2-int(inputs[k]))
 				goods[k]-=missing
@@ -678,7 +692,7 @@ func industry(dt:float)->void:
 			crafting=2.
 			dirty=true
 		if crafting>=0:
-			crafting-=dt*ARTISAN_RATE*(1.+.2*campaign.profile.talents[3])
+			crafting-=dt*artisan_rate("mill")*(1.+.2*campaign.profile.talents[3])
 			if crafting<=0:
 				output+=1
 				crafting=-1.
@@ -783,7 +797,9 @@ func save_game()->void:
 	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:dirty=false
 func restore(d:ConfigFile)->void:
 	game.plant_rows(clampi(d.get_value("farm","planted_rows",0),0,PLANT_COST.size()))
-	campaign.restore(d.get_value("farm","campaign",{}))
+	var state:Dictionary=d.get_value("farm","campaign",{})
+	if d.has_section("farm"):campaign.starting_difficulty=int(state.get("starting_difficulty",0))
+	campaign.restore(state)
 	game.player.position=d.get_value("farm","player",game.player.position)
 	legacy_layout=d.get_value("farm","layout_version",1)<2
 	if legacy_layout and d.has_section_key("farm","player"):game.player.position=expanded_position(game.player.position)
@@ -906,7 +922,7 @@ func world_tick(dt:float)->void:
 		for b in game.bushes:
 			if b.visible and not b.infested and b.age>=b.REGROW:blooms+=1
 		if blooms>=5:
-			campaign.industry_clocks[0]+=dt*(ARTISAN_RATE if campaign.structures.has("kettle") else 1.)
+			campaign.industry_clocks[0]+=dt*artisan_rate("kettle")
 			if campaign.industry_clocks[0]>=6.:
 				campaign.comb+=1
 				campaign.industry_clocks[0]=0.
@@ -915,7 +931,7 @@ func world_tick(dt:float)->void:
 		var flower:=0 if k==5 else 2
 		if campaign.comb>0 and goods[flower]>0 and goods[k]<LIMIT[storage_tier]:
 			if campaign.industry_clocks[1]==0.:work_gesture("kettle")
-			campaign.industry_clocks[1]+=speed*ARTISAN_RATE
+			campaign.industry_clocks[1]+=speed*artisan_rate("kettle")
 			if campaign.industry_clocks[1]>=2.5:
 				campaign.comb-=1
 				goods[flower]-=1
@@ -930,7 +946,7 @@ func world_tick(dt:float)->void:
 		work_gesture("perfume")
 		dirty=true
 	if campaign.perfume_reserved and goods[7]<LIMIT[storage_tier]:
-		campaign.industry_clocks[2]+=speed*ARTISAN_RATE
+		campaign.industry_clocks[2]+=speed*artisan_rate("perfume")
 		if campaign.industry_clocks[2]>=3.:
 			campaign.perfume_reserved=false
 			audio.cue("craft")
@@ -1038,7 +1054,7 @@ func start_new_season()->void:
 	cfg.set_value("atlas","profile",campaign.profile)
 	cfg.set_value("atlas","slots",slots)
 	cfg.set_value("farm","money",30+50*campaign.profile.talents[1])
-	cfg.set_value("farm","campaign",{"prestige":campaign.prestige+1})
+	cfg.set_value("farm","campaign",{"prestige":campaign.prestige+1,"starting_difficulty":campaign.starting_difficulty})
 	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:
 		saving=false
 		get_tree().reload_current_scene.call_deferred()

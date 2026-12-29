@@ -60,7 +60,8 @@ func run():
 	m.region_menu.claim(0)
 	check(not m.region_menu.award_dot.visible and c.profile.gems==2,"Claim clears badge immediately")
 	m.bought(m.pads.open1)
-	m.change_money(200)
+	check(c.prestige==0 and c.challenge(200)==400 and m.money==30,"New farm starts at first-season difficulty without prestige unlocks")
+	m.change_money(400)
 	m.world_tick(.01)
 	check(m.pads.has("gate") and c.percent()<100,"Sector needs physical expansion")
 	m.bought(m.pads.gate)
@@ -87,7 +88,7 @@ func run():
 	check(c.active==-1 and c.profile.gems==7,"Stock consumed and contract paid once")
 	c.day=149.99
 	m.world_tick(.1)
-	check(c.evening() and c.sale(20)==25,"Evening bonus")
+	check(c.evening() and c.sale(20)==31,"Evening bonus")
 	c.weather="Дождь"
 	c.duration=60.
 	check(c.growth()==2. and c.traffic()<c.RATE[1]*1.5,"Rain alters growth and footfall")
