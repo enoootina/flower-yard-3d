@@ -24,6 +24,7 @@ var gather_bend:=Vector2.ZERO
 var settle_time:=0.
 var harvest_arms:Array[SkeletonIK3D]=[]
 var harvest_tip:=Marker3D.new()
+var cut_origin:=Vector3.ZERO
 var reach_time:=0.
 var support_arm:=SkeletonIK3D.new()
 var tracks:Array[MeshInstance3D]=[]
@@ -149,9 +150,14 @@ func _physics_process(dt: float) -> void:
 		stamp.set_meta("life",.84)
 		stamp.show()
 	reach_time=maxf(0.,reach_time-dt)
+	if reach_time>0.:
+		var tuck:=smoothstep(.38,1.,1.-reach_time/.48)
+		harvest_tip.position=cut_origin.lerp(BASKET_ORIGIN+Vector3(signf(cut_origin.x)*.39,.46,0),tuck)
+		body.rotation.y=signf(cut_origin.x)*.22*sin(PI*reach_time/.48)
+	else:body.rotation.y=lerp_angle(body.rotation.y,0.,minf(1.,dt*10.))
 	for arm in harvest_arms:
 		if arm.is_running():
-			arm.interpolation=.75*sin(PI*reach_time/.32)
+			arm.interpolation=.75*sin(PI*reach_time/.48)
 			if reach_time<=0.:arm.stop()
 	var target := -get_real_velocity()*.058
 	spring_speed += ((target-deflection)*65.0-spring_speed*12.0)*dt
@@ -186,7 +192,8 @@ func collect(kind: int, from: Vector3) -> bool:
 		var hand:=0 if reach.x<0 else 1
 		harvest_arms[1-hand].stop()
 		harvest_arms[hand].start()
-		reach_time=.32
+		cut_origin=harvest_tip.position
+		reach_time=.48
 	gather_bend=Vector2(reach.x,reach.z).limit_length(1.)*.32
 	var item:=Models.instance(get_parent(),District.goods(self,kind,true))
 	if kind==7:

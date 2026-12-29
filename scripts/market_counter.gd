@@ -14,7 +14,7 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 		var column:int=[2,0,4,1,3][i%5]
 		var target:=Vector3((column-2)*.245,.045+.13*layer,.27-layer*.19)
 		var size:=1.03 if kind<3 else .72
-		if kind<=3 and District.region_of(self)==0:item.rotation=Vector3(-1.15,(i%5-2)*.046,0)
+		if kind<=3 and District.region_of(self)==0:item.rotation=Vector3(-.96,(i%5-2)*.075+.13,0)
 		if kind==3:
 			target=Vector3((column-2)*.245,.045+layer*.13,.24-layer*.19)
 		elif kind>3:target=Vector3((column-2)*.245,.025+.13*layer,.24-layer*.19)
@@ -34,7 +34,7 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 			var flight:=item.create_tween()
 			flight.tween_method(func(t:float):
 				item.position=origin.lerp(target,t)+Vector3.UP*.47*sin(t*PI)
-				if kind<=3 and District.region_of(self)==0:item.rotation.x=-1.15*t,0.,1.,.26)
+				if kind<=3 and District.region_of(self)==0:item.rotation.x=-.96*t,0.,1.,.26)
 			flight.tween_property(item,"rotation:z",.085 if kind>=4 else -.12,.085)
 			flight.tween_property(item,"rotation:z",0.,.16)
 			item.set_meta("entry",flight)
@@ -59,12 +59,16 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 		flight.tween_interval(.12+delay)
 		flight.tween_method(func(t:float):
 			var buyer:Node3D=receiver.get_ref() if receiver else null
-			var end:=buyer.to_global(Vector3(.40,.82,.16)) if buyer else start+Vector3.UP*.13
+			var end:Vector3=buyer.skin.shopping_hand.global_position if buyer else start+Vector3.UP*.13
 			var handoff:=smoothstep(.32,1.,t)
 			var picked:=start.lerp(counter_edge,smoothstep(0.,.32,t))
 			item.global_position=picked.lerp(end,handoff)+Vector3.UP*sin(PI*handoff)*.30
-			item.scale=Vector3.ONE*lerpf(.93,.22,handoff),0.,1.,.44)
-		flight.tween_callback(item.queue_free)
+			item.scale=Vector3.ONE*lerpf(.98,.90,handoff)
+			item.rotation.z=lerpf(0.,-.50,handoff),0.,1.,.49)
+		flight.tween_callback(func():
+			var buyer:Node3D=receiver.get_ref() if receiver else null
+			if is_instance_valid(buyer):buyer.receive_item(item)
+			else:item.queue_free())
 		delay+=.043
 
 func display_item()->Node3D:

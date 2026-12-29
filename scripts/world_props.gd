@@ -142,8 +142,8 @@ func plaza_walk()->ArrayMesh:
 		var rows:=10+(2 if x>2. else 0)+(1 if x>19.6 else 0)
 		for row in rows:
 			var p:=Vector3(x+(row%2)*.22,.041,4.07+row*.47)
-			var tone:=Color("#ae9f89").lightened(.017*((row*7+col*3)%5))
-			slab(p,.667,.461,.060,.045,tone,tone.darkened(.14))
+			var tone:=(Color("#bc9a73") if row in [2,3] else Color("#b8ac98")).lightened(.008*((row*7+col*3)%5))
+			slab(p,.676,.467,.060,.026,tone,tone.darkened(.07))
 	for k in 8:
 		var x:float=[-9.,-4.65,-.30,4.35,8.70,13.05,17.4,22.64][k]
 		var z:=6.272 if k<3 else (6.99 if k<7 else 7.57)
@@ -186,11 +186,13 @@ func flower_counter(accent:Color)->ArrayMesh:
 	slab(Vector3.UP*.15,2.77,1.56,.14,.18,CREAM,OAK)
 	slab(Vector3.UP*.75,2.68,1.48,.61,.16,lacquer.lightened(.10),lacquer)
 	slab(Vector3.UP*.80,2.76,1.52,.055,.16,BRASS,BRASS)
-	slab(Vector3.UP*.93,2.78,1.55,.13,.16,Color("#fff0cc"),CREAM)
-	slab(Vector3(-.25,.965,.18),1.69,.75,.035,.11,accent.lightened(.34),OAK)
+	slab(Vector3.UP*.93,2.78,1.55,.13,.16,Color("#9a7958"),OAK)
+	slab(Vector3(-.25,.965,.18),1.69,.75,.035,.11,Color("#684f40"),OAK)
+	for end in [-1,1]:
+		board(-.26+end*.88,.97,.16,.045,.095,.84,OAK)
 	# Two shallow steps expose the back rows of stock from the play camera.
 	for tier in [1,2]:
-		slab(Vector3(-.29,.98+tier*.15,.22-tier*.25),1.82,.25,.15,.035,OAK.lightened(.18),BRASS)
+		slab(Vector3(-.29,.98+tier*.15,.22-tier*.25),1.82,.25,.15,.035,Color("#735645"),OAK)
 	for i in 6:
 		board(-1.03+i*.41,.30,.736,.27,.25,.037,accent if i%2==0 else CREAM)
 	board(.94,.94,-.19,.47,.12,.43,lacquer)

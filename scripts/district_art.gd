@@ -202,7 +202,7 @@ func build_piece(id:String)->void:
 			triangle(Vector3(x-.13,y,0),Vector3(x+.13,y,0),tip,accent if i%2==0 else CREAM)
 			triangle(Vector3(x-.072,y-.076,.003),Vector3(x+.080,y-.076,.003),tip+Vector3(0,.046,.003),CREAM if i%2==0 else accent)
 	elif id.begins_with("stall"):
-		awning(0,2.05,-.52,2.68,[Color("#709c77"),Color("#c37c4a"),PLUM][int(id.right(1))])
+		awning(0,2.27,-.78,2.68,[Color("#709c77"),Color("#c37c4a"),PLUM][int(id.right(1))])
 	elif id=="dock" or id=="pier":
 		for i in 14:slab(Vector3(0,.16,(i-6.5)*.23),1.30,.215,.16,.03,HONEY,WALNUT)
 		for side in [-1,1]:

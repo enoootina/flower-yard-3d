@@ -18,11 +18,12 @@ static func model(key:String) -> Mesh:
 
 func basket() -> void:
 	slab(Vector3.UP*.04,1.05,.68,.09,.07,WALNUT,WALNUT)
+	slab(Vector3.UP*.17,.97,.60,.115,.07,Color("#684931"),WALNUT)
 	for row in 6:
 		var y:=.075+row*.085
 		var w:=1.00+row*.036
 		var d:=.65+row*.023
-		var cane:=CREAM if row==5 else HONEY.lightened(.1*(row%2))
+		var cane:=HONEY.lightened(.20) if row==5 else HONEY.darkened(.13+.08*(row%2))
 		for side in [-1,1]:
 			shape("box",Vector3(0,y*(.58 if side<0 else 1.),side*d*.5),Vector3(w,.088 if side<0 else .073,.065),cane)
 			shape("box",Vector3(side*w*.5,y,0),Vector3(.06,.073,d),cane.darkened(.13))
@@ -38,7 +39,7 @@ static func basket_slot(i:int,kind:int=0) -> Vector3:
 	var x:float=[-.37,0.,.37,-.20,.20][bunch]
 	var z:float=[-.14,-.12,-.14,.16,.17][bunch]
 	var side:=float(i%3-1)
-	return Vector3(x+side*.095,(.39 if kind>=3 else .18)+.035*(i%3)+.045*bunch+.19*floori(i/15.),z+.06*absf(side))
+	return Vector3(x+side*.095,(.39 if kind>=3 else .23)+.035*(i%3)+.045*bunch+.19*floori(i/15.),z+.06*absf(side))
 
 static func basket_tilt(i:int) -> Vector3:
 	var slot:=basket_slot(i)
@@ -72,7 +73,11 @@ func icon(key:String) -> void:
 		shape("post",Vector3.UP*.28,Vector3(.034,.56,.034),stem)
 		for side in [-1,1]:
 			shape("round",Vector3(side*.050,.32+side*.05,0),Vector3(.13,.058,.068),stem.lightened(.20),Vector3(0,0,side*.48))
-		flower_head(k,Vector3.UP*.56,.49)
+		flower_head(k,Vector3.UP*.55,.69)
+		for side in [-1,1]:
+			var bud:=Vector3(side*.096,.47,side*.048)
+			shape("post",bud-Vector3(side*.04,.12,0),Vector3(.022,.28,.022),stem,Vector3(0,0,-side*.33))
+			flower_head(k,bud,.38)
 	elif key.begins_with("cargo"):
 		var k:=int(key.trim_prefix("cargo"))
 		if k<3:

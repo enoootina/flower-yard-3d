@@ -361,7 +361,7 @@ func open_booth(k:int)->void:
 	var model:=Models.instance(self,Props.new().flower_counter(booth_tints[k]),at)
 	model.scale=Vector3(.72+.08*(shops[k].width-1),.85,.78)
 	Models.instance(model,District.mesh_for("stall%d"%(0 if k<=2 else (1 if k<=6 else 2))))
-	var flags:=Models.instance(model,District.mesh_for("flags%d"%k),Vector3(0,1.89,-.21))
+	var flags:=Models.instance(model,District.mesh_for("flags%d"%k),Vector3(0,2.13,-.45))
 	flags.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flags.material_override=District.cloth_material()
 	if k==0:model.rotation.y=.20
@@ -410,16 +410,17 @@ func mark_queue(k:int)->void:
 	var apron_width:float=1.48+1.15*(shops[k].width-1)
 	var depth:=1.52+LINE_GAP*(LANE_CAPACITY-1)
 	var middle:=1.65+LINE_GAP*(LANE_CAPACITY-1)*.5
-	painter.slab(Vector3(0,.044,middle),apron_width+.18,depth+.16,.07,.28,Color("#aa8866"),Color("#947655"))
-	painter.slab(Vector3(0,.06,middle),apron_width,depth,.025,.24,Color("#ded0aa"),Color("#caba90"))
+	for tile in LANE_CAPACITY*2:
+		var tile_z:=middle-depth*.5+(tile+.5)*depth/(LANE_CAPACITY*2)
+		painter.slab(Vector3(0,.052,tile_z),apron_width,depth/(LANE_CAPACITY*2)-.009,.025,.034,Color("#bdab8f").lightened(.014*(tile%2)),Color("#ac987d"))
 	# One planted edge frames the queue. The other side is the exit aisle.
 	for i in LANE_CAPACITY:
 		var z:=1.65+LINE_GAP*i
-		var x:float=-apron_width*.5-.13
+		var x:float=-apron_width*.5-.16-.22*pow(float(i)/(LANE_CAPACITY-1),2.)
 		painter.slab(Vector3(x,.21,z),.31,.86,.16,.07,Color("#b68656"),Color("#976d47"))
 		painter.slab(Vector3(x,.42,z),.37,.91,.22,.11,Color("#94bb64"),Color("#54824d"))
 		for j in 3:
-			painter.shape("round",Vector3(x+.045*sin(i+j),.44,z+(j-1)*.20),Vector3(.078,.06,.085),booth_tints[k].lightened(.28))
+			painter.shape("round",Vector3(x+.045*sin(i+j),.44,z+(j-1)*.20),Vector3(.12,.085,.12),booth_tints[k].lightened(.28))
 	var slot_mesh:=Models.new()
 	slot_mesh.slab(Vector3(0,.084,0),.64,.63,.025,.13,Color("#d4c997"),Color("#caba90"))
 	for side in [-1,1]:slot_mesh.shape("round",Vector3(side*.11,.10,0),Vector3(.09,.014,.17),Color("#b9b08a"))
@@ -838,7 +839,7 @@ func clients(dt:float)->void:
 			var path:=[Vector3(c.position.x,0,stall(k).z+.98),Vector3(side_x,0,stall(k).z+.98),pause_at,Vector3(.72,0,15.46),Vector3(.72,0,20.)]
 			if c.cooldown>0:
 				c.cooldown-=dt
-				if c.purchased and c.exit_step==0:c.rotation.y=lerp_angle(c.rotation.y,.55,1.-exp(-6.*dt))
+				if c.purchased and c.exit_step==0 and c.cooldown<.40:c.rotation.y=lerp_angle(c.rotation.y,.55,1.-exp(-6.*dt))
 			elif c.walk(path[c.exit_step],dt,2.8):
 				if c.exit_step==0:queue.erase(c)
 				c.exit_step+=1
@@ -901,9 +902,8 @@ func clients(dt:float)->void:
 				if campaign.level==0 and campaign.sold[0]==0 and k==0:
 					first_sale_guest=c
 					first_sale_left=.85
-				c.carry_purchase(k)
+				c.purchased=true
 				audio.cue("wrap")
-				c.admire_purchase()
 				shops[k].stock-=c.order
 				update_stock(k,c)
 				drop_cash(stall(k),daylife.premium(k,c.order)+c.order*PRICES[k]*(3 if c.vip else 1)*(3 if k in [5,6] and campaign.exhibition(0) else 1))
@@ -911,8 +911,8 @@ func clients(dt:float)->void:
 				campaign.record_stat(1)
 				if c.vip:campaign.change_gems(1)
 				c.leaving=true
-				c.cooldown=.7
-				c.skin.action(&"Cheer")
+				c.cooldown=1.12
+				c.skin.action(&"Interact")
 				c.tag("",Color.WHITE)
 				var seller=available_seller(k)
 				if seller:

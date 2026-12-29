@@ -29,7 +29,6 @@ var vip:=false:
 	set(value):
 		vip=value
 		if role=="customer":skin.vip_attire(value)
-static var paper_bag:Mesh
 var order_fill:MeshInstance3D
 var order_view:MeshInstance3D
 var parcel:Node3D
@@ -145,38 +144,25 @@ func tag(value:String,tint:Color) -> void:
 	badge.visible=not value.is_empty()
 
 func carry_purchase(kind:int)->void:
-	if purchased:return
 	purchased=true
-	if not paper_bag:
-		var bag:=preload("res://scripts/market_art.gd").new()
-		bag.slab(Vector3(0,.18,0),.35,.27,.30,.055,Color("#f7d8a2"),Color("#bd8352"))
-		for x in [-.10,.10]:
-			bag.shape("post",Vector3(x,.23,0),Vector3(.026,.15,.026),Color("#855638"))
-		bag.shape("box",Vector3(0,.30,0),Vector3(.22,.03,.03),Color("#855638"))
-		paper_bag=bag.finish()
-	parcel=preload("res://scripts/procedural_meshes.gd").instance(skin,paper_bag,Vector3(.40,.54,.16))
-	if kind<=3:
-		parcel.mesh=District.goods(self,kind,true)
-		parcel.rotation.z=-.49
-	elif kind==7:
-		var box:=preload("res://scripts/market_art.gd").new()
-		box.slab(Vector3.UP*.14,.38,.29,.26,.04,Color("#99799e"),Color("#765975"))
-		box.shape("box",Vector3.UP*.28,Vector3(.06,.018,.30),Color("#efc888"))
-		parcel.mesh=box.finish()
-	parcel.scale=Vector3.ONE*.01
-	var receive:=parcel.create_tween()
-	receive.tween_interval(.24)
-	receive.tween_property(parcel,"scale",Vector3.ONE,.14).set_trans(Tween.TRANS_SINE)
-	if kind<=3 or kind==7:return
-	var item:=District.goods(self,kind,kind<3)
-	preload("res://scripts/procedural_meshes.gd").instance(parcel,item,Vector3(0,.13,.015)).rotation.z=-.18
+	var item:=preload("res://scripts/procedural_meshes.gd").instance(self,District.goods(self,kind,true))
+	item.scale=Vector3.ONE*.90
+	receive_item(item)
+
+func receive_item(item:Node3D)->void:
+	if parcel:
+		item.queue_free()
+		return
+	parcel=item
+	var grip:=skin.shopping_hand
+	item.reparent(grip,true)
+	item.position=Vector3.ZERO
+	# Keep the merchandise upright as the animated wrist swings.
+	item.set_meta("carry_scale",item.global_transform.basis.get_scale().abs())
+
+func _process(_dt:float)->void:
+	if is_instance_valid(parcel):
+		parcel.global_basis=global_basis*Basis.from_euler(Vector3(-.14,.12,-.50))*Basis.from_scale(parcel.get_meta("carry_scale"))
 
 func admire_purchase()->void:
-	if not parcel:return
-	skin.locomotion(0.)
-	skin.action(&"Interact")
-	var home:=parcel.position
-	var t:=parcel.create_tween()
-	t.tween_property(parcel,"position",Vector3(.24,1.03,.30),.30).set_trans(Tween.TRANS_SINE)
-	t.tween_interval(.47)
-	t.tween_property(parcel,"position",home,.32).set_trans(Tween.TRANS_SINE)
+	if parcel:skin.action(&"Interact")

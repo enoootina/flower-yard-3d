@@ -9,6 +9,7 @@ static var garments:Dictionary={}
 static var hat: Mesh
 static var shadow_mesh:PlaneMesh
 var head_socket:BoneAttachment3D
+var shopping_hand:BoneAttachment3D
 var cap:MeshInstance3D
 var vip_hat:MeshInstance3D
 var animator: AnimationPlayer
@@ -29,7 +30,7 @@ func dress(role: String,outfit:=-1) -> void:
 	add_child(rig)
 	rig.scale=Vector3.ONE*.80
 	if role=="customer":
-		var height:float=[1.05,.95,1.00,1.08,.91][outfit]
+		var height:float=[1.10,.93,1.0,1.15,.88][outfit]
 		rig.scale*=Vector3(2.-height,height,2.-height)
 	work_clothes(rig,role,outfit)
 	animator=rig.find_children("*","AnimationPlayer",true,false)[0]
@@ -45,10 +46,10 @@ func dress(role: String,outfit:=-1) -> void:
 		socket.bone_name="head"
 		if not hat:
 			var straw:=Models.new()
-			straw.shape("round",Vector3.ZERO,Vector3(1.56,.14,1.43),Color("#e9b766"))
+			straw.shape("round",Vector3(0,0,.08),Vector3(1.36,.10,1.14),Color("#e9b766"))
 			straw.shape("round",Vector3.UP*.14,Vector3(1.03,.50,.91),Color("#f9d991"))
 			straw.shape("post",Vector3.UP*.09,Vector3(1.04,.10,.95),Color("#ae674c"))
-			straw.shape("round",Vector3(.58,.062,-.14),Vector3(.45,.095,.85),Color("#edc47d"),Vector3(0,0,.29))
+			straw.shape("round",Vector3(.51,.062,.025),Vector3(.28,.074,.54),Color("#edc47d"),Vector3(0,0,.29))
 			hat=straw.finish()
 		Models.instance(socket,hat,Vector3(0,.82,0))
 
@@ -88,12 +89,19 @@ func work_clothes(rig:Node3D,role:String,outfit:int)->void:
 	var jacket:=StandardMaterial3D.new()
 	jacket.albedo_color=shade
 	jacket.roughness=.92
+	var trousers:=jacket.duplicate() as StandardMaterial3D
+	trousers.albedo_color=Color("#455970") if role!="seller" else Color("#675648")
 	for piece in rig.find_children("*","MeshInstance3D",true,false):
 		var part:=String(piece.name).to_lower()
 		for accessory in ["sword","knife","shield","quiver","horn","crossbow","helmet","cape"]:
 			if part.contains(accessory):piece.hide()
-		if part.ends_with("_body") or part.contains("_leg"):piece.material_override=jacket
+		if part.ends_with("_body"):piece.material_override=jacket
+		elif part.contains("_leg"):piece.material_override=trousers
 	var face_rig:Skeleton3D=rig.find_children("*","Skeleton3D",true,false)[0]
+	if role=="customer":
+		shopping_hand=BoneAttachment3D.new()
+		face_rig.add_child(shopping_hand)
+		shopping_hand.bone_name="hand.r"
 	var face_socket:=BoneAttachment3D.new()
 	head_socket=face_socket
 	face_rig.add_child(face_socket)
@@ -113,7 +121,9 @@ func work_clothes(rig:Node3D,role:String,outfit:int)->void:
 			face.shape("round",Vector3(side*.17,.53,.36),Vector3(.13,.035,.055),hair)
 		face.shape("round",Vector3(0,.34,.408),Vector3(.14,.14,.13),skin_tone.lightened(.08))
 		face.shape("round",Vector3(-.20,.64,.32),Vector3(.39,.19,.28),hair)
-		if variant in [1,3]:face.shape("round",Vector3(0,.46,-.44),Vector3(.37,.40,.32),hair)
+		if variant==1:face.shape("round",Vector3(0,.78,-.44),Vector3(.50,.47,.44),hair)
+		if variant==3:
+			for side in [-1,1]:face.shape("round",Vector3(.41*side,.36,-.24),Vector3(.27,.64,.34),hair)
 		garments[key_face]=face.finish()
 	for piece in rig.find_children("*","MeshInstance3D",true,false):
 		if String(piece.name).to_lower().ends_with("_head"):piece.hide()
@@ -128,7 +138,7 @@ func work_clothes(rig:Node3D,role:String,outfit:int)->void:
 		if not garments.has(key):
 			var cap:=Models.new()
 			if outfit==4:
-				cap.shape("round",Vector3(-.12,.06,-.07),Vector3(1.11,.38,.96),shade)
+				cap.shape("round",Vector3(-.12,.06,-.07),Vector3(1.18,.32,.96),Color("#ecc28c"))
 				cap.shape("round",Vector3(-.2,.26,-.1),Vector3(.15,.13,.15),shade.darkened(.25))
 			elif outfit==2:
 				cap.shape("round",Vector3.ZERO,Vector3(1.36,.095,1.28),Color("#dca96e"))
