@@ -96,6 +96,7 @@ var throttle:=0.
 var save_clock:=0.
 var spawn_clock:=0.
 var dirty:=false
+var depot_plate:Badge
 var depot_sign:Label3D
 var water_icon:=Node3D.new()
 var workshop_sign:Label3D
@@ -150,9 +151,9 @@ func start(owner_game,enable_save:bool) -> void:
 	game.set_wide_view(campaign.profile.wide_view,true)
 	campaign.rewards_changed.connect(hud.queue_redraw)
 	hud.bind_market(self)
-	var nameplate:=Badge.new()
-	nameplate.setup(self,DOCK+Vector3(0,3.54,-2.14),2.85,.45,"Центральный склад",.25)
-	depot_sign=nameplate.lettering
+	depot_plate=Badge.new()
+	depot_plate.setup(self,DOCK+Vector3(0,3.54,-2.14),2.85,.45,"Центральный склад",.25)
+	depot_sign=depot_plate.lettering
 	jam_sign=workshop_board("jam")
 	workshop_sign=workshop_board("mill")
 	var freight_board:=Badge.new()
@@ -2076,6 +2077,18 @@ func missing_material()->Material:
 		ghost_ink.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 		ghost_ink.albedo_color=Color(.82,.88,.84,.48)
 	return ghost_ink
+
+func fit_fixed_signs()->void:
+	var cam:Camera3D=game.camera
+	var screen:=cam.get_viewport().get_visible_rect()
+	var area:=screen.grow(-6.)
+	if not game.has_meta("filming"):
+		area=area.grow_individual(-hud.inset.x,-216.-hud.inset.y,-hud.end_inset.x,-141.-hud.end_inset.y)
+	depot_plate.fit_in(cam,area)
+	treasury.signboard.fit_in(cam,area)
+	var center:=cam.unproject_position(daylife.board.global_position)
+	var extent:=Vector2(1.7,.28)*screen.size.y/cam.size
+	daylife.board.visible=area.encloses(Rect2(center-extent,2.*extent))
 
 # Keep the entire manifest in frame while the loading point is on screen.
 func fit_manifest()->void:

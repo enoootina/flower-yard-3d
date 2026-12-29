@@ -27,3 +27,10 @@ func setup(parent:Node3D,at:Vector3,width:float,height:float,value:String,ink_si
 	lettering.outline_size=0
 	lettering.modulate=Color("#fff5d5")
 	lettering.text=value
+
+# A fixed sign disappears as one piece before it can clip through a HUD edge.
+func fit_in(camera:Camera3D,area:Rect2)->void:
+	var size:=Vector2(3.6*scale.x,1.28*scale.y)*camera.get_viewport().get_visible_rect().size.y/camera.size
+	var center:=camera.unproject_position(global_position)
+	visible=area.encloses(Rect2(center-size*.5,size))
+	lettering.visible=visible

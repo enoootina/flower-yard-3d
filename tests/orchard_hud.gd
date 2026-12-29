@@ -141,6 +141,20 @@ func exercise(size:Vector2i)->void:
 	hud=game.controls
 	m.audio.set_enabled(false)
 	await settle()
+	var farm_center:Vector3=game.focus
+	game.focus=m.depot_sign.position
+	game.position_camera()
+	m.fit_fixed_signs()
+	check(m.depot_sign.visible and m.depot_plate.visible,"Visible warehouse sign")
+	game.focus+=game.camera.global_basis.x*game.camera.size*root.get_visible_rect().size.aspect()*.499
+	game.position_camera()
+	m.fit_fixed_signs()
+	check(not m.depot_sign.visible and not m.depot_plate.visible,"No partial sign on the edge")
+	game.focus=farm_center
+	game.position_camera()
+	if m.pads.has("seller0"):
+		var offer=m.pads.seller0
+		check(offer.signs.size()==2 and offer.caption.text=="Продавец · "+str(offer.remaining),"Recruit price on one plate")
 	check_routes()
 	check_recipe()
 	c.level=5

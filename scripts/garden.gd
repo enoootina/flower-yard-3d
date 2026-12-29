@@ -400,6 +400,7 @@ func _process(dt: float) -> void:
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()
+	market.fit_fixed_signs()
 	market.fit_manifest()
 
 func build_yard() -> void:

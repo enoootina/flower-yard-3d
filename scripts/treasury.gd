@@ -8,6 +8,7 @@ var amount := 0
 var coins := MultiMesh.new()
 var coin := CylinderMesh.new()
 signal collected
+var signboard:Badge
 var label:Label3D
 
 func _ready() -> void:
@@ -49,7 +50,7 @@ func _ready() -> void:
 	var stacks:=MultiMeshInstance3D.new()
 	stacks.multimesh=coins
 	add_child(stacks)
-	var signboard:=Badge.new()
+	signboard=Badge.new()
 	signboard.setup(self,Vector3(0,1.02,-.20),2.18,.40,"Общая казна",.25)
 	label=signboard.lettering
 	add_child(glow)

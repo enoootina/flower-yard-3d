@@ -54,20 +54,33 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	if id.begins_with("seller"):short_title="Продавец"
 	if id.begins_with("lane"):short_title="Очередь"
 	var ink:=minf(.225,2.50/maxi(1,short_title.length()))
-	var sign_pos:=Vector3(.78,2.38,-.25) if id.begins_with("seller") else Vector3(0,1.52,-.12)
-	nameplate.setup(self,sign_pos,1.59,.34,short_title,ink)
-	object_label=nameplate.lettering
-	var badge:=Badge.new()
-	badge.setup(self,Vector3(0,.42,.42),1.25,.48,"",.37)
-	caption=badge.lettering
-	signs=[nameplate,object_label,badge,caption]
+	if id.begins_with("seller") or id.begins_with("lane"):
+		# This is a recruit or lane cost, never the price of an item on display.
+		var at_sign:=Vector3(.51,2.54,-.27) if id.begins_with("seller") else Vector3(0,1.91,-.12)
+		nameplate.setup(self,at_sign,2.42,.46,short_title,ink)
+		object_label=nameplate.lettering
+		caption=object_label
+		signs=[nameplate,object_label]
+	else:
+		nameplate.setup(self,Vector3(0,1.52,-.12),1.59,.34,short_title,ink)
+		object_label=nameplate.lettering
+		var badge:=Badge.new()
+		badge.setup(self,Vector3(0,.42,.42),1.25,.48,"",.37)
+		caption=badge.lettering
+		signs=[nameplate,object_label,badge,caption]
 	var bar:=Art.new()
 	bar.slab(Vector3(.58,.015,0),1.16,.071,.025,.02,Art.CREAM,Art.HONEY)
 	meter=Art.instance(self,bar.finish(),Vector3(-.58,.2,.40))
 	meter.hide()
 	refresh()
 
-func refresh() -> void: caption.text="→" if code=="gate" else str(remaining)
+func refresh() -> void:
+	if code.begins_with("seller") or code.begins_with("lane"):
+		caption.text=("Продавец" if code.begins_with("seller") else "Очередь")+" · "+str(remaining)
+		caption.pixel_size=minf(.242,3.54/caption.text.length())/64.
+	else:
+		caption.text="→" if code=="gate" else str(remaining)
+		caption.pixel_size=minf(.37,1.71/caption.text.length())/64.
 func tick(dt:float,player,market) -> void:
 	var offset:Vector3=player.position-position
 	var detailed:bool=market.nearest_pad==self and offset.length_squared()<12.25 and not (market.freight_open() and market.truck_pause<=0 and player.position.distance_to(market.loading_point())<1.6)
