@@ -17,7 +17,7 @@ var persist_trade:=true
 var trade_save_path:=Market.SAVE
 const Countryside = preload("res://scripts/countryside.gd")
 const YAW := 28.0
-const PITCH := 48.0
+const PITCH := 53.0
 var player := Farmer.new()
 var controls := Controls.new()
 var camera := Camera3D.new()
@@ -32,6 +32,11 @@ var bloom_meshes:Array[Mesh]=[]
 const PLANTING_ROWS:=[Vector2(-5.65,-.27),Vector2(-1.65,-.27),Vector2(3.05,-.27),Vector2(8.55,-7.42),Vector2(13.0,-.52)]
 const ROW_SECTORS:=[0,0,1,3,4]
 var planted_rows:=0
+var guide:=Node3D.new()
+var guide_pin:MeshInstance3D
+var guide_clock:=0.
+var guide_time:=0.
+
 
 func plant_bush(kind:int,at:Vector3,sector:int,angle:=0.)->void:
 	at=Market.expanded_position(at)
@@ -104,7 +109,7 @@ func _ready() -> void:
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.size=NORMAL_CAMERA_SIZE
 	camera.current=true
-	focus=player.position+Vector3(.05,.45,-1.15)
+	focus=player.position+Vector3(.05,.65,-1.15)
 	position_camera()
 	var hud:=CanvasLayer.new()
 	add_child(hud)
@@ -113,6 +118,37 @@ func _ready() -> void:
 	add_child(market)
 	market.save_path=trade_save_path
 	market.start(self,persist_trade)
+	var marker:=Models.new()
+	for side in [-1,1]:
+		marker.shape("box",Vector3(.125*side,.17,0),Vector3(.17,.48,.16),Color("#43d6dc"),Vector3(0,0,-.63*side))
+	marker.shape("post",Vector3.UP*.43,Vector3(.19,.32,.16),Color("#fff2b0"))
+	add_child(guide)
+	guide_pin=Models.instance(guide,marker.finish())
+	guide_pin.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	guide.hide()
+
+func refresh_guide()->void:
+	var destination:=Vector3.INF
+	var best:=INF
+	if player.bundles.size()==Farmer.CAPACITY:
+		for item in player.bundles:
+			var kind:int=item.get_meta("kind")
+			var site:=Vector3.INF
+			if market.shops[kind].open and market.shops[kind].stock<10:site=market.desk(kind)
+			elif market.goods[kind]<market.LIMIT[market.storage_tier]:site=Market.DOCK
+			var distance:=player.position.distance_squared_to(site)
+			if distance<best:
+				best=distance
+				destination=site
+	else:
+		for bush in bushes:
+			if not bush.visible or bush.infested or bush.age<bush.REGROW:continue
+			var distance:=player.position.distance_squared_to(bush.position)
+			if distance<best:
+				best=distance
+				destination=bush.position
+	guide.visible=destination.is_finite() and best>2.1 and not overview and not controls.modal_open()
+	if guide.visible:guide.position=destination+Vector3.UP*1.28
 
 func make_light() -> void:
 	var sky_material:=ProceduralSkyMaterial.new()
@@ -183,6 +219,13 @@ func _physics_process(dt: float) -> void:
 	for patch in bushes:
 		if patch.visible:patch.advance(dt,player)
 	market.tick(dt)
+	guide_clock-=dt
+	if guide_clock<=0:
+		guide_clock=.16
+		refresh_guide()
+	guide_time+=dt
+	guide_pin.position.y=.14*sin(guide_time*3.6)
+	guide_pin.rotation.y=deg_to_rad(YAW)
 
 func set_wide_view(wide:bool,instant:=false)->void:
 	overview=wide and market.campaign.sector>=3 and market.campaign.profile.overview
@@ -193,7 +236,8 @@ func _process(dt: float) -> void:
 	if spray and fountain_view.visible:
 		spray.visible=market.campaign.fountain==3
 		spray.scale.y=1.+.045*sin(market.campaign.day*4.)
-	var target_focus:=player.position+Vector3(.05,.45,-1.15)
+	var target_focus:=player.position+Vector3(.05,.65,-1.15)
+	target_focus+=player.velocity.limit_length(4.)*.20
 	if overview:
 		var east:float=market.campaign.EAST[market.campaign.sector]
 		var span:=Vector3(east+14.,4.,30.)

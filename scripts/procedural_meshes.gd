@@ -153,7 +153,7 @@ func bush_crown(kind: int, bud: bool) -> ArrayMesh:
 	for i in 11:
 		var a := i*2.39996+kind*.51
 		var spread:=.80*sqrt((i+.5)/11.)
-		var pt := Vector3(cos(a)*spread,.53+.26*(1.-spread)+.09*sin(a*2.),sin(a)*spread*.94)
+		var pt := Vector3(cos(a)*spread,.60+.26*(1.-spread)+.09*sin(a*2.),sin(a)*spread*.94)
 		shape("post",pt,Vector3(0.045,0.32,0.045),Color("#568357"))
 		if bud:
 			shape("round",pt+Vector3.UP*0.18,Vector3(.14,.20,.14),PETALS[kind])

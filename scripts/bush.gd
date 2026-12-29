@@ -15,7 +15,7 @@ func water() -> void:
 	watered=true
 func cut() -> void:
 	age=0
-	leaves.scale=grown_scale*Vector3(.58,.30,.58)
+	leaves.scale=grown_scale*Vector3(.35,.15,.35)
 	watered=false
 	flowers.visible=false
 	buds.visible=false
@@ -55,7 +55,7 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 			var box:=mesh_bounds[0]
 			for section in mesh_bounds: box=box.merge(section)
 			leaves.scale=Vector3(clampf(1.56/maxf(.1,box.size.x),1.,2.2),1.,clampf(1.34/maxf(.1,box.size.z),1.,2.55))
-	grown_scale=leaves.scale*Vector3(1.09,1.05,1.09)
+	grown_scale=leaves.scale*Vector3(1.64,1.09,1.48)
 	leaves.scale=grown_scale
 	buds = Models.instance(self,closed)
 	Library.wind(buds)
@@ -68,6 +68,7 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	else:
 		flowers=Models.instance(self,open)
 		Library.wind(flowers)
+	flowers.scale=Vector3(1.46,1.05,1.4)
 	buds.visible = false
 
 func advance(dt: float, visitor: Farmer) -> void:
@@ -84,11 +85,11 @@ func advance(dt: float, visitor: Farmer) -> void:
 			cleared.emit()
 		return
 	age = minf(REGROW,age+dt*growth*(1.5 if watered else 1.0))
-	if age>=REGROW and global_position.distance_squared_to(visitor.global_position)<1.50 and visitor.collect(kind,global_position+Vector3.UP*.8):
+	if age>=REGROW and global_position.distance_squared_to(visitor.global_position)<2.1 and visitor.collect(kind,global_position+Vector3.UP*.8):
 		visitor.harvested.emit(kind)
 		cut()
 	var grown:=smoothstep(0.,REGROW,age)
-	leaves.scale=grown_scale*Vector3(.58+.42*grown,.30+.70*grown,.58+.42*grown)
+	leaves.scale=grown_scale*Vector3(.35+.65*grown,.15+.85*grown,.35+.65*grown)
 	buds.visible = age>=3.45 and age<REGROW
 	flowers.visible = age>=REGROW
 	if buds.visible:

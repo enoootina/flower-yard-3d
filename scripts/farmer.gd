@@ -16,12 +16,28 @@ var camera_yaw := 0.0
 var look := Node3D.new()
 var body := Visual.new()
 var bundles: Array[Node3D] = []
+var cut_arc:=MeshInstance3D.new()
 var glints:MeshInstance3D
 var shimmer:=1.0
 var deflection := Vector3.ZERO
 var spring_speed := Vector3.ZERO
 
 func _ready() -> void:
+	var stroke:=Models.new()
+	for i in 12:
+		var a:float=lerpf(-1.22,1.22,i/12.)
+		var b:float=lerpf(-1.22,1.22,(i+1)/12.)
+		var inner:=Vector3(sin(a),0,cos(a))*.96
+		var outer:=inner*(1.+.13*sin(PI*i/12.))
+		var next_inner:=Vector3(sin(b),0,cos(b))*.96
+		var next_outer:=next_inner*(1.+.13*sin(PI*(i+1)/12.))
+		stroke.triangle(inner,next_outer,outer,Color("#fff8cb"))
+		stroke.triangle(inner,next_inner,next_outer,Color("#dbffaf"))
+	cut_arc.mesh=stroke.finish()
+	cut_arc.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	look.add_child(cut_arc)
+	cut_arc.position.y=.48
+	cut_arc.hide()
 	var streak:=Models.new()
 	for i in 7:
 		var a:=i*TAU/7.
@@ -32,6 +48,7 @@ func _ready() -> void:
 	glints.hide()
 	harvested.connect(func(_kind:int):
 		shimmer=0.
+		cut_arc.show()
 		glints.global_position=position+Vector3.UP*.35
 		glints.show())
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -66,14 +83,19 @@ func _physics_process(dt: float) -> void:
 		glints.scale=Vector3.ONE*(.45+shimmer)
 		glints.position.y=.35+.26*sin(shimmer*PI)
 		glints.visible=shimmer<.92
-	var rack_y:=.76
+		cut_arc.rotation.y=lerpf(-.82,.82,shimmer)
+		cut_arc.visible=shimmer<.78
+	var heights:=[.80,.80]
+	var primary_kind:int=int(bundles[0].get_meta("kind")) if not bundles.is_empty() else -1
+	var split:=not bundles.is_empty() and int(bundles.back().get_meta("kind"))!=primary_kind
 	for i in bundles.size():
-		var item := bundles[i]
-		var f := float(i+1)/CAPACITY
-		var spacing:=.315 if int(item.get_meta("kind"))<4 else .49
-		var rack:=Vector3(.038*sin(i*1.7),rack_y,-.78)
-		# Jars need extra headroom above the compact layers of flowers.
-		rack_y+=spacing
+		var item:=bundles[i]
+		var kind:int=int(item.get_meta("kind"))
+		var lane:=0 if kind==primary_kind else 1
+		var f:=clampf(float(heights[lane])/6.,0.,1.)
+		var x:float=(-.33 if lane==0 else .33) if split else 0.
+		var rack:=Vector3(x+.024*sin(i*1.7),heights[lane],-.86)
+		heights[lane]+=.42 if kind<4 else .53
 		rack=rack.rotated(Vector3.UP,look.rotation.y)
 		var home:=position+rack+deflection.limit_length(.42)*f*f
 		var age := minf(1.0,float(item.get_meta("flight"))+dt/.43)

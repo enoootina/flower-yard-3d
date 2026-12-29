@@ -57,6 +57,12 @@ func test() -> void:
 	for i in 16:
 		game.player.collect((17-i)%3,Vector3.ZERO)
 	check(game.player.bundles.size()==15,"Capacity")
+	game.player._physics_process(.5)
+	var left:Node3D=game.player.bundles.front()
+	var right:Node3D=game.player.bundles.back()
+	check(absf(left.position.x-right.position.x)>.50,"Different flower stacks have separate silhouettes")
+	game.refresh_guide()
+	check(game.guide.visible,"Full basket shows a delivery destination")
 	var previous=-1
 	for item in game.player.bundles:
 		check(is_equal_approx(item.scale.x,1.75),"Half-size backpack cargo")
