@@ -99,6 +99,8 @@ func next_district()->void:
 	var config:=ConfigFile.new()
 	fixture="user://walkthrough_%s.cfg"%OS.get_process_id()
 	var state:Dictionary={"level":level,"sector":sector,"day":172. if district_shot in [3,4,6] else 36.,"fountain":3 if level==6 else 0,"structures":{},"comb":6}
+	state["shelves"]={3:true} if level>=4 else {}
+	config.set_value("farm","storage",mini(5,level))
 	if level>=3:state.structures={"hive":true,"kettle":true}
 	if level>=4:state.structures["perfume"]=true
 	config.set_value("atlas","region",region)
@@ -109,7 +111,7 @@ func next_district()->void:
 	config.set_value("farm","goods",[5,4,6,4,2,4,0,1])
 	config.set_value("farm","loaded",[3,2,0,0,0,0,0,0])
 	var shops:Array=[]
-	for k in 8:shops.append([k<mini(8,level+3),2,false,4])
+	for k in 8:shops.append([k<mini(8,level+3),2,false,13 if k==3 and level>=4 else 4])
 	config.set_value("farm","shops",shops)
 	if config.save(fixture)!=OK:
 		push_error("Cannot prepare isolated regional save")

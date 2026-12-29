@@ -19,7 +19,7 @@ var persist_trade:=true
 var trade_save_path:=Market.SAVE
 const Countryside = preload("res://scripts/countryside.gd")
 const YAW := 28.0
-const PITCH := 53.0
+const PITCH := 45.0
 var player := Farmer.new()
 var controls := Controls.new()
 var camera := Camera3D.new()
@@ -86,7 +86,7 @@ func _ready() -> void:
 		bloom_meshes.append(Models.new().bush_crown(k,false))
 		for row in 2:
 			for col in 3:
-				var at:=Vector3(-4.45+k*3.55+(col-1)*1.06+row*.18,0,-1.42-row*1.16+.13*sin(k+col))
+				var at:=Vector3(-4.9+k*3.70+(col-1)*1.18+row*.19,0,-.78-row*.85+.18*sin(k+col))
 				plant_bush(k,at,1 if k==2 else 0,.36*(col+row))
 	# Keep legacy crop indices stable when relocating the two eastern beds.
 	for sector in [1,2,3]:
@@ -100,7 +100,7 @@ func _ready() -> void:
 	build_yard()
 	land.garden_walks(Market.DOCK,Market.WELL)
 	add_child(player)
-	player.position=Vector3(-7.3,0,1.05)
+	player.position=Vector3(-7.65,0,1.12)
 	player.camera_yaw=deg_to_rad(YAW)
 	var full := Label3D.new()
 	full.text="MAX"
@@ -298,6 +298,9 @@ func _process(dt: float) -> void:
 		spray.visible=market.campaign.fountain==3
 	var opening:bool=market.campaign.level==0 and market.campaign.sold[0]==0
 	var target_focus:=player.position+(Vector3(.10,.65,.88) if opening else Vector3(.05,.65,-1.15))
+	if opening:
+		var yard_center:=Vector3(-8.1,.65,1.75)
+		target_focus=target_focus.lerp(yard_center,.35*(1.-smoothstep(3.,7.,player.position.distance_to(yard_center))))
 	target_focus+=player.velocity.limit_length(4.)*.20
 	if overview or market.campaign.celebration>0:
 		var east:float=market.campaign.EAST[market.campaign.sector]

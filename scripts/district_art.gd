@@ -8,6 +8,19 @@ const BERRY:=Color("#c44957")
 const PLUM:=Color("#775d95")
 static var catalog:={}
 
+static var glazing:StandardMaterial3D
+
+static func conservatory_glass()->StandardMaterial3D:
+	if not glazing:
+		glazing=StandardMaterial3D.new()
+		glazing.vertex_color_use_as_albedo=true
+		glazing.vertex_color_is_srgb=true
+		glazing.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		glazing.albedo_color=Color(1,1,1,.75)
+		glazing.roughness=.21
+		glazing.metallic_specular=.73
+	return glazing
+
 static var cloth:ShaderMaterial
 static func cloth_material()->ShaderMaterial:
 	if not cloth:
@@ -115,13 +128,57 @@ func build_piece(id:String)->void:
 			shape("round",Vector3.UP*.18,Vector3(.32,.35,.32),col)
 			shape("post",Vector3.UP*.19,Vector3(.321,.075,.321),CREAM)
 			shape("post",Vector3.UP*.37,Vector3(.18,.09,.18),WALNUT)
+	elif id=="loading_canopy":
+		for x in [-.91,.91]:
+			for z in [-.59,.59]:
+				shape("post",Vector3(x,.89,z),Vector3(.12,1.78,.12),WALNUT)
+			shape("box",Vector3(x,1.74,0),Vector3(.14,.13,1.48),WALNUT)
+		for i in 9:
+			shape("box",Vector3((i-4)*.249,1.82,0),Vector3(.25,.095,1.61),AQUA.darkened(.19) if i%2 else CREAM,Vector3(.13,0,0))
+		slab(Vector3.UP*.15,2.2,1.45,.15,.09,HONEY,WALNUT)
+	elif id=="sidecase":
+		for x in [-.28,.28]:
+			for z in [-.32,.32]:shape("post",Vector3(x,.40,z),Vector3(.070,.80,.070),WALNUT)
+		slab(Vector3.UP*.77,.68,.82,.16,.045,CREAM,HONEY)
+		for side in [-1,1]:
+			shape("box",Vector3(side*.32,.81,0),Vector3(.045,.12,.80),WALNUT)
+	elif id=="orchard":
+		shape("post",Vector3(-.25,1.12,-.60),Vector3(.30,2.28,.30),WALNUT,Vector3(0,0,.11))
+		for i in 7:
+			var a:=i*2.40
+			var at:=Vector3(-.33+.71*cos(a),2.08+.28*sin(2.*a),-.63+.60*sin(a))
+			shape("round",at,Vector3(1.05,.69,1.03),PINE.lightened(.18+.05*(i%3)))
+			for j in 4:
+				var b:=j*2.4+i
+				shape("round",at+Vector3(.38*cos(b),.21,.38*sin(b)),Vector3(.26,.17,.22),Color("#f5b5b4") if j%2 else CREAM)
+		for x in [-1.05,1.05]:
+			for tier in 3:
+				slab(Vector3(x,.25+tier*.20,.52),.68,.56,.18,.06,HONEY.lightened(.07*tier),COPPER)
+			slab(Vector3(x,.74,.52),.80,.69,.095,.07,CREAM,WALNUT)
+			shape("box",Vector3(x,.32,.82),Vector3(.24,.073,.035),WALNUT)
+	elif id=="glasslights":
+		for i in 5:
+			shape("box",Vector3(-.96+i*.48,1.34,-.81),Vector3(.44,1.62,.08),[AQUA,PLUM,Color("#d6979d")][i%3])
 	elif id=="mill":
-		awning(0,1.95,-.40,2.38,Color("#698b76"))
+		for x in [-1.37,1.37]:
+			for z in [-.87,.46]:
+				shape("post",Vector3(x,1.08,z),Vector3(.135,2.16,.135),WALNUT)
+			shape("box",Vector3(x,2.14,-.2),Vector3(.18,.16,1.66),HONEY)
+		for i in 8:
+			var x:=(i-3.5)*.39
+			shape("box",Vector3(x,2.27,-.20),Vector3(.16,.14,1.83),WALNUT.lightened(.12))
+			if i%2==0:
+				shape("post",Vector3(x,1.92,-.72),Vector3(.035,.67,.035),HONEY)
+				for j in 3:flower_head((i+j)%3,Vector3(x+(j-1)*.095,1.52+.05*(j%2),-.72),.74)
 		shape("post",Vector3(-.72,.99,.14),Vector3(.18,.61,.18),CREAM,Vector3(0,0,PI/2))
 		for i in 3:flower_head(i,Vector3(.64+(i-1)*.12,1.03,.22),.6)
 	elif id=="jam" or id=="kettle" or id=="perfume":
 		var tall:=id=="perfume"
 		if tall:
+			for i in 5:
+				shape("post",Vector3(-1.20+i*.48,1.34,-.80),Vector3(.064,1.70,.064),COPPER)
+			for side in [-1,1]:
+				shape("box",Vector3(side*.57,2.32,-.56),Vector3(1.27,.09,.69),AQUA.lightened(.12),Vector3(0,0,-side*.37))
 			for i in 16:
 				var a:=i*TAU/8.
 				shape("round",Vector3(.44+.21*cos(a),1.43+i*.023,-.15+.18*sin(a)),Vector3(.16,.075,.16),AQUA)

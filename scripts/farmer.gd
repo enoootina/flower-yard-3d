@@ -20,6 +20,9 @@ var bundles: Array[Node3D] = []
 var cut_arc:=MeshInstance3D.new()
 var glints:MeshInstance3D
 var shimmer:=1.0
+var gather_bend:=Vector2.ZERO
+var settle_time:=0.
+var support_arm:=SkeletonIK3D.new()
 var tracks:Array[MeshInstance3D]=[]
 var track_cursor:=0
 var stride_distance:=0.
@@ -78,6 +81,15 @@ func _ready() -> void:
 	add_child(look)
 	look.add_child(body)
 	body.dress("farmer")
+	var rim:=Marker3D.new()
+	look.add_child(rim)
+	rim.position=BASKET_ORIGIN+Vector3(.44,.40,.22)
+	var bones:Skeleton3D=body.find_children("*","Skeleton3D",true,false)[0]
+	support_arm.root_bone="upperarm.l"
+	support_arm.tip_bone="hand.l"
+	bones.add_child(support_arm)
+	support_arm.override_tip_basis=false
+	support_arm.target_node=support_arm.get_path_to(rim)
 	Models.instance(look,Art.model("basket"),BASKET_ORIGIN)
 
 func recalculate_player_speed()->float:
@@ -91,6 +103,15 @@ func _physics_process(dt: float) -> void:
 	if pace>0.01:
 		look.rotation.y = lerp_angle(look.rotation.y,atan2(direction.x,direction.z),1-exp(-14*dt))
 	body.locomotion(pace)
+	settle_time=maxf(0.,settle_time-dt)
+	gather_bend=gather_bend.lerp(Vector2.ZERO,1.-exp(-8.*dt))
+	body.rotation.x=gather_bend.y
+	body.rotation.z=-gather_bend.x
+	if support_arm.is_running():
+		support_arm.interpolation=smoothstep(0.,.10,settle_time)*.86
+		if settle_time<=0.:support_arm.stop()
+	var settle:float=sin((1.-settle_time/.30)*PI)*settle_time/.30
+
 	if last_step.is_finite():
 		var travelled:=position.distance_to(last_step)
 		if travelled<.5:stride_distance+=travelled
@@ -125,7 +146,7 @@ func _physics_process(dt: float) -> void:
 	for i in bundles.size():
 		var item:=bundles[i]
 		var rack:=BASKET_ORIGIN+Art.basket_slot(i,int(item.get_meta("kind")))
-		var home:=look.to_global(rack)
+		var home:=look.to_global(rack)-Vector3.UP*.105*settle
 		var layer:=float(i/5)
 		home+=Vector3.UP*layer*.155+deflection.limit_length(.20)*(.15+.30*layer)
 		var age := minf(1.0,float(item.get_meta("flight"))+dt/.43)
@@ -139,6 +160,8 @@ func _physics_process(dt: float) -> void:
 func collect(kind: int, from: Vector3) -> bool:
 	if bundles.size()>=CAPACITY:
 		return false
+	var reach:=look.to_local(from)
+	gather_bend=Vector2(reach.x,reach.z).limit_length(1.)*.32
 	var item:=Models.instance(get_parent(),District.goods(self,kind,true))
 	item.global_position = from
 	item.set_meta("kind",kind)
@@ -165,6 +188,10 @@ func unload(k:int,destination:Vector3) -> bool:
 		var item:=bundles[i]
 		if int(item.get_meta("kind"))!=k:continue
 		bundles.remove_at(i)
+		settle_time=.30
+		support_arm.start()
+		body.action(&"Interact")
+		gather_bend=Vector2(.16,-.12)
 		var tween:=item.create_tween()
 		var start:=item.global_position
 		var end:=destination+Vector3.UP*.48

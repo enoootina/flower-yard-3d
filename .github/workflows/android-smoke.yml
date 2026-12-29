@@ -8,8 +8,14 @@ on:
       previous:
         description: Previous signed APK workflow run ID
         required: true
-  push:
-    paths: ['.github/workflows/android-smoke.yml']
+  workflow_call:
+    inputs:
+      candidate:
+        required: true
+        type: string
+      previous:
+        required: true
+        type: string
 permissions:
   actions: read
   contents: read
@@ -23,13 +29,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.previous || '52523770989' }}
+          run-id: ${{ inputs.previous }}
           name: flower-yard-3d-debug
           path: before
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.candidate || '52528658585' }}
+          run-id: ${{ inputs.candidate }}
           name: flower-yard-3d-debug
           path: after
       - name: Boot phone and exercise signed update

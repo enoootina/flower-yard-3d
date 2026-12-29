@@ -347,6 +347,7 @@ func open_booth(k:int)->void:
 	var flags:=Models.instance(model,District.mesh_for("flags%d"%k),Vector3(0,1.89,-.21))
 	flags.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flags.material_override=District.cloth_material()
+	if k==0:model.rotation.y=.20
 	shop_views[k]=model
 	mark_queue(k)
 	var lamp:=Models.new()
@@ -365,8 +366,10 @@ func open_booth(k:int)->void:
 	var display:=preload("res://scripts/market_counter.gd").new()
 	add_child(display)
 	display.kind=k
-	display.position=at+Vector3(-.21,.86,.06)
+	display.rotation.y=model.rotation.y
+	display.position=at+Vector3(-.21,.86,.06).rotated(Vector3.UP,model.rotation.y)
 	stocks[k]=display
+	if campaign.shelves.has(k):add_sidecase(k)
 	display.sync(shops[k].stock,false)
 func mark_queue(k:int)->void:
 	var booth:Node3D=shop_views[k]
@@ -400,6 +403,8 @@ func mark_queue(k:int)->void:
 			painter.slab(Vector3(x,.084,z),.84,.93,.025,.15,[Color("#a9be88"),Color("#cba986"),Color("#b9a2c2")][0 if k<3 else (1 if k<7 else 2)].lightened(.035*(i%2)),Color("#82966e"))
 			for side in [-1,1]:
 				painter.shape("round",Vector3(x+side*.13,.09,z),Vector3(.09,.012,.17),Color("#dbe3ab"))
+	if campaign.shelves.has(k):
+		painter.slab(Vector3(1.48,.06,14.68-stall(k).z),1.22,1.04,.05,.22,Color("#d9caae"),Color("#a39476"))
 	marks.mesh=painter.finish()
 
 func update_stock(k:int,customer:Node3D=null)->void:
@@ -469,6 +474,7 @@ func refresh_facilities()->void:
 			var at:=Vector3(-6.97+(i%3)*.65,0,-5.24-(i/3)*.56)
 			Library.place(room_art,"bushel",at)
 		if storage_tier>=2:
+			Models.instance(room_art,District.mesh_for("loading_canopy"),Vector3(-7.04,0,-5.24))
 			var wing:=Library.place(room_art,"warehouse",Vector3(-6.9,0,-6.54))
 			wing.scale=Vector3(.58,.65,.72)
 		if storage_tier>0:
@@ -724,11 +730,16 @@ func clients(dt:float)->void:
 		var queue:Array=shops[k].lanes[c.lane]
 		if c.leaving:
 			var side_x:float=stall(k).x+2.10
-			var path:=[Vector3(c.position.x,0,stall(k).z+.98),Vector3(side_x,0,stall(k).z+.98),Vector3(side_x,0,15.46),Vector3(.72,0,15.46),Vector3(.72,0,20.)]
+			var viewing:bool=c.purchased and campaign.shelves.has(k)
+			var pause_at:=Vector3(side_x-.62,0,14.68) if viewing else Vector3(side_x,0,15.46)
+			var path:=[Vector3(c.position.x,0,stall(k).z+.98),Vector3(side_x,0,stall(k).z+.98),pause_at,Vector3(.72,0,15.46),Vector3(.72,0,20.)]
 			if c.cooldown>0:c.cooldown-=dt
 			elif c.walk(path[c.exit_step],dt,2.8):
 				if c.exit_step==0:queue.erase(c)
 				c.exit_step+=1
+				if c.exit_step==3 and viewing and not visitors.any(func(v):return v!=c and v.shop_id==k and v.exit_step==3 and v.cooldown>0.):
+					c.cooldown=1.15
+					c.admire_purchase()
 				if c.exit_step==path.size():
 					visitors.erase(c)
 					c.queue_free()
@@ -1099,6 +1110,9 @@ func dress_districts()->void:
 		if station and not station.has_meta("silhouette"):
 			var fixture:=Models.instance(station,District.mesh_for(id),Vector3(-.18,0,-.55))
 			fixture.scale=Vector3.ONE*(1.60 if id=="perfume" else (1.22 if id=="mill" else 1.14))
+			if id=="perfume":
+				var glass:=Models.instance(fixture,District.mesh_for("glasslights"))
+				glass.material_override=District.conservatory_glass()
 			station.set_meta("silhouette",true)
 	if freight_open() and not fixtures.has("pier"):
 		fixtures["pier"]=Models.instance(self,District.mesh_for("pier" if campaign.region==1 else "dock"),Vector3(-11.74,0,2.1))
@@ -1107,6 +1121,7 @@ func dress_districts()->void:
 			freight_crates.append(crate)
 	if game.hive.visible and bee_views.is_empty():
 		Models.instance(game.hive,District.mesh_for("hive"))
+		Models.instance(game.hive,District.mesh_for("orchard"),Vector3(0,0,-1.27))
 		var art:=Models.new()
 		art.shape("round",Vector3.ZERO,Vector3(.13,.085,.085),Color("#efb24c"))
 		for side in [-1,1]:art.shape("round",Vector3(0,.055,side*.039),Vector3(.07,.035,.075),Color("#d5f3f0"))
@@ -1391,12 +1406,21 @@ func decorate_butterfly(butterfly:MeshInstance3D)->void:
 
 func display_capacity(k:int)->int:return 15 if campaign.shelves.has(k) else 10
 
+func add_sidecase(k:int)->void:
+	var tray:Node3D=stocks[k]
+	if tray.get_meta("sidecase",false):return
+	var ext:=Models.instance(self,District.mesh_for("sidecase"),tray.position+Vector3(-1.10,-.86,0).rotated(Vector3.UP,tray.rotation.y))
+	ext.rotation.y=tray.rotation.y
+	tray.set_meta("sidecase",true)
+
 func widen_display(k:int)->void:
 	if not shops[k].open or campaign.shelves.has(k):return
 	var cost:=campaign.challenge(95)
 	if money<cost:return
 	change_money(-cost)
 	campaign.shelves[k]=true
+	mark_queue(k)
+	add_sidecase(k)
 	save_game()
 
 func choose_freight(premium:bool)->void:

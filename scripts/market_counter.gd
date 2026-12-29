@@ -17,6 +17,8 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 		if kind==3:
 			target=Vector3((i%5-2)*.245,.045+layer*.13,.24-layer*.19)
 		elif kind>3:target=Vector3((i%5-2)*.245,.025+.13*layer,.24-layer*.19)
+		if i>=10 and get_meta("sidecase",false):
+			target=Vector3(-1.10+((i-10)%3-1)*.19,-.066,.18-floori((i-10)/3.)*.28)
 		item.position=target
 		item.scale=Vector3.ONE*size
 		if arrival:

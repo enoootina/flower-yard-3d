@@ -97,10 +97,10 @@ static func instance(parent: Node3D, model: Mesh, pos := Vector3.ZERO) -> MeshIn
 func terrain() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4197
-	for row in 7:
+	for row in 5:
 		for col in 42:
 			var x := -12.2+col*.91+(row%2)*.40+rng.randf_range(-.035,.035)
-			var z := 1.28+row*.55+.20*sin(x*.62)+rng.randf_range(-.025,.025)
+			var z := 1.83+row*.55+.20*sin(x*.62)+rng.randf_range(-.025,.025)
 			var color: Color=[Color("#ad9f89"),Color("#bbaf97"),Color("#a99d88"),Color("#c8b99c")][rng.randi_range(0,3)]
 			slab(Vector3(x,.045+rng.randf_range(-.009,.008),z),rng.randf_range(.83,.88),rng.randf_range(.49,.53),.086,rng.randf_range(.065,.14),color,color.darkened(.22))
 	return finish()
@@ -157,15 +157,21 @@ func bush_crown(kind: int, bud: bool) -> ArrayMesh:
 	for i in count:
 		var a := i*2.39996+kind*.51
 		var spread:=.85*sqrt((i+.5)/float(count))
-		var pt := Vector3(cos(a)*spread,.60+.26*(1.-spread)+.09*sin(a*2.),sin(a)*spread*.94)
-		shape("post",pt,Vector3(0.045,0.32,0.045),Color("#568357"))
+		var head_y:float=[.70,.30,1.03][kind]+.14*sin(a*2.)+.07*(1.-spread)
+		var tip:=Vector3(cos(a)*spread,head_y,sin(a)*spread*.82)
+		var root:=Vector3(tip.x*.73,.065,tip.z*.73)
+		var stalk:=tip-root
+		var tilt:=Vector3(atan2(stalk.z,stalk.y),0,-atan2(stalk.x,stalk.y))
+		shape("post",(root+tip)*.5,Vector3(.028,stalk.length(),.028),Color("#468257"),tilt)
+		var pt:=tip-Vector3.UP*.15
+		var nod:=Basis(Vector3(cos(a),0,sin(a)),.52 if kind==0 else .13)
 		if bud:
 			shape("round",pt+Vector3.UP*0.18,Vector3(.14,.20,.14),PETALS[kind])
 		else:
 			var base := verts.size()
 			for v in arrays[Mesh.ARRAY_VERTEX]:
-				verts.append(pt+Vector3.UP*.15+v*(1.12 if kind!=1 else .82))
-			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
+				verts.append(tip+nod*v*(1.12 if kind!=1 else .82))
+			for n in arrays[Mesh.ARRAY_NORMAL]:normals.append(nod*n)
 			colors.append_array(arrays[Mesh.ARRAY_COLOR])
 			for index in arrays[Mesh.ARRAY_INDEX]:
 				indices.append(base+index)

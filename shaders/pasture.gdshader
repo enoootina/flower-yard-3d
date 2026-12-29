@@ -18,10 +18,11 @@ void fragment(){
 	float turf=clamp(broad*.75+fine*.35,0.,1.);
 	vec3 grass=mix(meadow_dark,meadow_light,turf);
 	float path=abs(land.y-2.93-.20*sin(land.x*.62));
-	float trail=(1.-smoothstep(1.66,2.10,path+(fine-.5)*.49))*smoothstep(-22.,-18.,land.x)*(1.-smoothstep(28.,38.,land.x));
-	vec2 rows=vec2(abs(mod(land.x+2.35,4.7)-2.35)*.48,(land.y+2.56)*.71);
-	float bed=(1.-smoothstep(.76,1.16,length(rows)+.22*(fine-.5)))*(1.-smoothstep(6.3,7.3,abs(land.x)));
-	ALBEDO=mix(grass,soil,clamp(trail+bed*.20,0.,1.))*(.87+.22*speck);
+	float trail=(1.-smoothstep(1.12,1.56,path+(fine-.5)*.49))*smoothstep(-22.,-18.,land.x)*(1.-smoothstep(28.,38.,land.x));
+	// One scalloped ribbon of rich turf through the starting flower meadow.
+	float strip=abs(land.y+1.65-.18*sin(land.x*1.24))+.17*(fine-.5);
+	float lawn=(1.-smoothstep(.85,1.51,strip))*smoothstep(-10.4,-9.6,land.x)*(1.-smoothstep(6.1,7.2,land.x));
+	ALBEDO=mix(grass,soil,trail)*mix(1.,.79,lawn)*(.87+.22*speck);
 	ALBEDO*=1.-.24*wet;
 	ROUGHNESS=mix(.97,.64,wet);
 	if(island){

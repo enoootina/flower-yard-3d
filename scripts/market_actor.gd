@@ -32,6 +32,7 @@ var vip:=false:
 static var paper_bag:Mesh
 var order_fill:MeshInstance3D
 var order_view:MeshInstance3D
+var parcel:Node3D
 var purchased:=false
 var turn:=0
 var pack:=Node3D.new()
@@ -143,6 +144,16 @@ func carry_purchase(kind:int)->void:
 			bag.shape("post",Vector3(x,.23,0),Vector3(.026,.15,.026),Color("#855638"))
 		bag.shape("box",Vector3(0,.30,0),Vector3(.22,.03,.03),Color("#855638"))
 		paper_bag=bag.finish()
-	var parcel:=preload("res://scripts/procedural_meshes.gd").instance(skin,paper_bag,Vector3(.40,.54,.16))
+	parcel=preload("res://scripts/procedural_meshes.gd").instance(skin,paper_bag,Vector3(.40,.54,.16))
 	var item:=District.goods(self,kind)
 	preload("res://scripts/procedural_meshes.gd").instance(parcel,item,Vector3(0,.19,.015)).scale=Vector3.ONE*.85
+
+func admire_purchase()->void:
+	if not parcel:return
+	skin.locomotion(0.)
+	skin.action(&"Interact")
+	var home:=parcel.position
+	var t:=parcel.create_tween()
+	t.tween_property(parcel,"position",Vector3(.24,1.03,.30),.30).set_trans(Tween.TRANS_SINE)
+	t.tween_interval(.47)
+	t.tween_property(parcel,"position",home,.32).set_trans(Tween.TRANS_SINE)
