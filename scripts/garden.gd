@@ -29,7 +29,7 @@ var focus := Vector3.ZERO
 
 var bud_meshes:Array[Mesh]=[]
 var bloom_meshes:Array[Mesh]=[]
-const PLANTING_ROWS:=[Vector2(-5.65,-.27),Vector2(-1.65,-.27),Vector2(3.05,-.27),Vector2(8.55,-7.42),Vector2(13.0,-.52)]
+const PLANTING_ROWS:=[Vector2(-5.65,-.15),Vector2(-1.94,.04),Vector2(3.05,-.27),Vector2(8.55,-7.42),Vector2(13.0,-.52)]
 const ROW_SECTORS:=[0,0,1,3,4]
 var planted_rows:=0
 var guide:=Node3D.new()
@@ -76,18 +76,19 @@ func _ready() -> void:
 		bloom_meshes.append(Models.new().bush_crown(k,false))
 		for row in 2:
 			for col in 3:
-				var at:=Vector3((k-1)*4.7+(col-1)*1.32+row*.16,0,-1.7-row*1.63+.14*sin(k+col))
+				var at:=Vector3(-4.45+k*3.55+(col-1)*1.06+row*.18,0,-1.42-row*1.16+.13*sin(k+col))
 				plant_bush(k,at,1 if k==2 else 0,.36*(col+row))
 	# Keep legacy crop indices stable when relocating the two eastern beds.
 	for sector in [1,2,3]:
 		for i in 6:
-			var at:=Vector3(2.16+(i%2)*1.10,0,-3.82+floori(i/2.)*1.21)
+			var at:=Vector3(4.79+(i%2)*1.02,0,-3.82+floori(i/2.)*1.16)
 			if sector==2:at=Vector3(-2.20+i*1.4,0,-7.46)
 			if sector==3:
 				var east:Vector2=[Vector2(8.35,-3.65),Vector2(9.78,-3.85),Vector2(11.25,-3.7),Vector2(12.7,-2.62),Vector2(12.36,-4.18),Vector2(12.65,-7.38)][i]
 				at=Vector3(east.x,0,east.y)
 			plant_bush(i%3,at,sector)
 	build_yard()
+	land.garden_walks(Market.DOCK,Market.WELL)
 	add_child(player)
 	player.position=Vector3(-.6,0,.4)
 	player.camera_yaw=deg_to_rad(YAW)

@@ -19,25 +19,43 @@ func cut() -> void:
 	watered=false
 	flowers.visible=false
 	buds.visible=false
+var swarm:Node3D
+var pest_pin:Sprite3D
+var pest_time:=0.
+static var pin_texture:ImageTexture
+static var beetle_mesh:Mesh
+
 func infest() -> void:
 	if infested:return
 	infested=true
 	bugs=Node3D.new()
 	add_child(bugs)
-	var b:=Models.new()
+	swarm=Node3D.new()
+	bugs.add_child(swarm)
+	if not beetle_mesh:
+		var b:=Models.new()
+		b.shape("round",Vector3.ZERO,Vector3(.20,.13,.26),Color("#351e36"))
+		for side in [-1,1]:
+			b.shape("round",Vector3(side*.045,.047,0),Vector3(.083,.065,.17),Color("#f2994e"))
+		beetle_mesh=b.finish()
 	for i in 3:
-		var a:=TAU*i/3
-		var pt:=Vector3(cos(a)*.41,.63,sin(a)*.38)
-		b.shape("round",pt,Vector3(.16,.12,.19),Color("#422537"))
-		b.shape("round",pt+Vector3(.02,.04,.055),Vector3(.11,.08,.09),Color("#a54835"))
-	Models.instance(bugs,b.finish())
-	var sign:=Label3D.new()
-	sign.text="!"
-	sign.modulate=Color("#ff6354")
-	sign.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	sign.position.y=1.1
-	sign.pixel_size=.012
-	bugs.add_child(sign)
+		var angle:=TAU*i/3
+		var bug:=Models.instance(swarm,beetle_mesh,Vector3(cos(angle)*.42,.66,sin(angle)*.42))
+		bug.rotation.y=-angle
+	if not pin_texture:
+		var art:=Image.new()
+		art.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="72" height="88" viewBox="0 0 72 88"><path d="M36 84 L24 66 A31 31 0 1 1 48 66 Z" fill="#922e38" stroke="#fff1bc" stroke-width="5"/><g stroke="#ffedc7" stroke-width="4" stroke-linecap="round"><path d="M22 30l-7-5m7 13h-9m10 8l-7 6m34-22l7-5m-7 13h9m-10 8l7 6"/></g><ellipse cx="36" cy="27" rx="8" ry="7" fill="#341e30"/><ellipse cx="36" cy="39" rx="13" ry="15" fill="#ffd46a"/><path d="M36 26v26" stroke="#963c37" stroke-width="3"/></svg>')
+		pin_texture=ImageTexture.create_from_image(art)
+	pest_pin=Sprite3D.new()
+	pest_pin.texture=pin_texture
+	pest_pin.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	pest_pin.pixel_size=.011
+	pest_pin.position.y=1.42
+	pest_pin.no_depth_test=true
+	pest_pin.render_priority=8
+	pest_pin.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bugs.add_child(pest_pin)
+
 var leaves:Node3D
 var grown_scale:=Vector3.ONE
 var growth:=1.0
@@ -47,15 +65,9 @@ var flowers: Node3D
 func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	kind = variety
 	leaves=Library.place(self,"bush_base",Vector3.ZERO,true)
-	if Library.imported("bush_base") and leaves.get_child_count()>0:
-		# Keep the leafy canopy below its flowers, including for replacement GLBs.
-		var mesh_bounds: Array[AABB]=[]
-		Library.inspect(leaves.get_child(0),Transform3D.IDENTITY,mesh_bounds)
-		if not mesh_bounds.is_empty():
-			var box:=mesh_bounds[0]
-			for section in mesh_bounds: box=box.merge(section)
-			leaves.scale=Vector3(clampf(1.56/maxf(.1,box.size.x),1.,2.2),1.,clampf(1.34/maxf(.1,box.size.z),1.,2.55))
-	grown_scale=leaves.scale*Vector3(1.64,1.09,1.48)
+	# The library has already normalised this model. A low rosette leaves
+	# individual flowers and the space between neighbouring plants readable.
+	grown_scale=Vector3(.73,.65,.76) * (1.+.055*sin(position.x*2.+position.z))
 	leaves.scale=grown_scale
 	buds = Models.instance(self,closed)
 	Library.wind(buds)
@@ -68,12 +80,14 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	else:
 		flowers=Models.instance(self,open)
 		Library.wind(flowers)
-	flowers.scale=Vector3(1.46,1.05,1.4)
+	flowers.scale=Vector3(.79,.72,.79)
 	buds.visible = false
 
 func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 	if infested:
-		bugs.rotation.y+=dt*1.7
+		swarm.rotation.y+=dt*1.45
+		pest_time+=dt
+		pest_pin.position.y=1.42+.035*sin(pest_time*3.)
 		clearing=clearing+dt if position.distance_to(visitor.position)<1.12 else 0.0
 		if clearing>=.5:
 			infested=false
@@ -93,4 +107,4 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 	buds.visible = age>=3.45 and age<REGROW
 	flowers.visible = age>=REGROW
 	if buds.visible:
-		buds.scale=Vector3.ONE*lerpf(.72,1.0,(age-3.45)/5.55)
+		buds.scale=Vector3(.79,.72,.79)*lerpf(.72,1.0,(age-3.45)/5.55)

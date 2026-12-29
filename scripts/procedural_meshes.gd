@@ -123,24 +123,27 @@ func foliage(_kind: int) -> ArrayMesh:
 
 func flower(kind: int) -> ArrayMesh:
 	var main: Color = PETALS[kind]
-	var petals: int = [9,5,6][kind]
+	var petals:int=[9,5,5][kind]
 	for layer in (3 if kind==0 else 1):
 		for i in petals:
-			var a:=i*TAU/petals+layer*.38
+			var a:=i*TAU/petals+layer*.42
 			var axis:=Vector3(cos(a),0,sin(a))
-			var across:=Vector3(-sin(a),0,cos(a))
-			var length:=.26-layer*.059
-			var base:=Vector3.UP*(.028+layer*.047)
-			var mid:=base+axis*length*.55
-			var width:=.10-layer*.018
-			var left:=mid+across*width+Vector3.UP*.041
-			var right:=mid-across*width+Vector3.UP*.04
-			var lip:=base+axis*length+Vector3.UP*(.088+sin(i*4.1)*.025)
-			var color:=main.lightened(layer*.12+(i%3)*.035)
-			triangle(base,left,mid,color.darkened(.09))
-			triangle(base,mid,right,color)
-			triangle(mid,left,lip,color.lightened(.08))
-			triangle(mid,lip,right,color.lightened(.14))
+			var across:=Vector3(-axis.z,0,axis.x)
+			var radius:=.24-layer*.055
+			var root:=Vector3.UP*(.018+layer*.046)
+			var width:float=[.105,.12,.17][kind]-layer*.019
+			var rise:float=[.105,.045,.125][kind]
+			var rib:=root+axis*radius*.55+Vector3.UP*.025
+			var tint:=main.lightened(layer*.14+(i%3)*.035)
+			var edge:Array[Vector3]=[]
+			for step in 7:
+				var arc:float=PI*step/6.
+				edge.append(root+axis*radius*(.54+.46*sin(arc))+across*width*cos(arc)+Vector3.UP*(rise+.022*cos(arc*4.)))
+			for step in 6:
+				triangle(rib,edge[step+1],edge[step],tint.lightened(.07*sin(PI*step/6.)))
+			triangle(root,rib,edge[0],tint.darkened(.12))
+			triangle(root,edge[6],rib,tint)
+
 	shape("round",Vector3.UP*0.12,Vector3(0.12,0.10,0.12),Color("#633c38") if kind==2 else Color("#ffc767"))
 	return finish()
 
@@ -150,9 +153,10 @@ func bush_crown(kind: int, bud: bool) -> ArrayMesh:
 		var builder = get_script().new()
 		var blossom: ArrayMesh = builder.flower(kind)
 		arrays = blossom.surface_get_arrays(0)
-	for i in 11:
+	var count:int=[6,9,5][kind]
+	for i in count:
 		var a := i*2.39996+kind*.51
-		var spread:=.80*sqrt((i+.5)/11.)
+		var spread:=.69*sqrt((i+.5)/float(count))
 		var pt := Vector3(cos(a)*spread,.60+.26*(1.-spread)+.09*sin(a*2.),sin(a)*spread*.94)
 		shape("post",pt,Vector3(0.045,0.32,0.045),Color("#568357"))
 		if bud:
@@ -160,7 +164,7 @@ func bush_crown(kind: int, bud: bool) -> ArrayMesh:
 		else:
 			var base := verts.size()
 			for v in arrays[Mesh.ARRAY_VERTEX]:
-				verts.append(pt+Vector3.UP*.15+v*1.22)
+				verts.append(pt+Vector3.UP*.15+v*(1.12 if kind!=1 else .82))
 			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
 			colors.append_array(arrays[Mesh.ARRAY_COLOR])
 			for index in arrays[Mesh.ARRAY_INDEX]:

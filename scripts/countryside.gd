@@ -150,3 +150,19 @@ func fence_line() -> void:
 			var board:=Library.place(self,"fence",Vector3(x,0,segment[2]))
 			board.rotation.y=PI/2
 			board.scale.z=width/count/2.1
+
+# A fork of stepping stones joins the warehouse porch and the well to the
+# market promenade. These low surfaces never participate in navigation.
+func garden_walks(depot:Vector3,well:Vector3)->void:
+	var path:=Builder.new()
+	for end in [depot,well+Vector3.BACK*1.05]:
+		var start:=Vector3(end.x+(-1.75 if end.x<0 else .30),0,1.2)
+		for i in 12:
+			var t:float=(i+.5)/12.
+			var at:=start.lerp(end,t)
+			at.x-=.35*sin(t*PI)
+			at.y=.018
+			var tint:=Color("#cdb48a").lerp(Color("#e8d5ad"),.5+.4*cos(i*2.))
+			for side in [-1,1]:
+				path.slab(at+Vector3(side*.31,0,side*.045),.55,.43,.045,.10,tint,tint.darkened(.16))
+	Builder.instance(self,path.finish())

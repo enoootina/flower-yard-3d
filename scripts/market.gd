@@ -357,6 +357,10 @@ func mark_queue(k:int)->void:
 		marks.global_transform=Transform3D(Basis.IDENTITY,stall(k))
 		marks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var painter:=Models.new()
+	# A small sandstone forecourt grows with the open lanes.
+	var apron_width:float=1.48+1.15*(shops[k].width-1)
+	painter.slab(Vector3(0,.044,2.48),apron_width+.18,3.8,.07,.28,Color("#aa8866"),Color("#947655"))
+	painter.slab(Vector3(0,.06,2.48),apron_width,3.64,.025,.24,Color("#ded0aa"),Color("#caba90"))
 	for lane in shops[k].width:
 		var x:float=(float(lane)-.5*(shops[k].width-1))*1.15
 		for i in LANE_CAPACITY:
