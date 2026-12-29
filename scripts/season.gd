@@ -1,6 +1,13 @@
 extends "res://scripts/campaign.gd"
 ## Regional seasonal objectives and supply policy. The campaign snapshot owns
 ## these counters so changing regions never transfers a pending order.
+var refunds:={}
+var expired_slot:=-1
+var fair_report:=""
+var fair_goods:={}
+var level_seconds:=0.
+var revenue_wait:=0.
+var stage_history:={}
 var lots:={}
 var family_clock:=50.
 var family_need:={}
@@ -21,6 +28,7 @@ var rush_left:=0.
 var rush_sales:=0
 var rush_shops:={}
 var rush_won:=false
+var rush_attempts:=0
 var royal:=[3,3,2]
 var legacy_choice:=0
 var fair_clock:=240.
@@ -35,7 +43,7 @@ const FAIRS:=["Медовый фестиваль","Цветочный бум","�
 
 func snapshot()->Dictionary:
 	var d:=super.snapshot()
-	for key in ["lots","family_clock","family_need","family_total","shortage","idle","missed","yesterday","sold","shipments","meadow","reserve","reserve_order","alternate","shelves","policies","rush_left","rush_sales","rush_shops","rush_won","royal","legacy_choice","fair_clock","fair_left","fair_kind","fair_income","fair_wins","heat"]:d[key]=get(key)
+	for key in ["refunds","expired_slot","fair_report","fair_goods","level_seconds","revenue_wait","stage_history","lots","family_clock","family_need","family_total","shortage","idle","missed","yesterday","sold","shipments","meadow","reserve","reserve_order","alternate","shelves","policies","rush_left","rush_sales","rush_shops","rush_won","rush_attempts","royal","legacy_choice","fair_clock","fair_left","fair_kind","fair_income","fair_wins","heat"]:d[key]=get(key)
 	return d
 
 func goal(rows:Array,label:String,ok:bool,at:Vector3)->void:
@@ -72,19 +80,19 @@ func goals()->Array:
 	var rows:Array=[]
 	for i in [2,4,5,6,8,8,8][level]:
 		goal(rows,"Открыть лавку · "+str(m.TYPES[i]),m.shops[i].open,m.stall(i))
-	if level>=1:goal(rows,"Построить стол флориста",m.florist,m.MILL)
-	if level>=2:goal(rows,"Открыть варку варенья",m.jam,m.KITCHEN)
+	if level>=1:goal(rows,"Мастерская · "+str(m.TYPES[3]),m.florist,m.MILL)
+	if level>=2:goal(rows,"Мастерская · "+str(m.TYPES[4]),m.jam,m.KITCHEN)
 	if level>=3:
 		for id in ["hive","kettle"]:
 			goal(rows,"Открыть "+("пасеку" if id=="hive" else "медоварню"),structures.has(id),m.facility_at(id))
-	if level>=4:goal(rows,"Построить парфюмерию",structures.has("perfume"),m.facility_at("perfume"))
+	if level>=4:goal(rows,"Фабрика · "+str(m.TYPES[7]),structures.has("perfume"),m.facility_at("perfume"))
 	if level==1 or level>=4:goal(rows,"Нанять сборщика · Бригада",m.workers.any(func(w):return w.role=="gatherer"),m.DOCK)
 	if level>=4:goal(rows,"Нанять грузчика · Бригада",m.workers.any(func(w):return w.role=="porter"),m.DOCK)
 	match level:
-		1:goal(rows,"Продать букеты · %d/3"%mini(sold[3],3),sold[3]>=3,m.stall(3))
+		1:goal(rows,("Продать · "+str(m.TYPES[3])+" · %d/3")%mini(sold[3],3),sold[3]>=3,m.stall(3))
 		2:goal(rows,"Отправить полную поставку",shipments>0,m.FREIGHT)
-		3:goal(rows,"Продать мёд · %d/3"%mini(sold[5]+sold[6],3),sold[5]+sold[6]>=3,m.stall(5))
-		4:goal(rows,"Продать духи · %d/5"%mini(sold[7],5),sold[7]>=5,m.stall(7))
+		3:goal(rows,("Продать · "+str(m.TYPES[5])+" / "+str(m.TYPES[6])+" · %d/3")%mini(sold[5]+sold[6],3),sold[5]+sold[6]>=3,m.stall(5))
+		4:goal(rows,("Продать · "+str(m.TYPES[7])+" · %d/5")%mini(sold[7],5),sold[7]>=5,m.stall(7))
 		5:goal(rows,"Час пик · 12 клиентов в 3 лавках",rush_won,m.stall(3))
 		6:
 			goal(rows,"Построить фонтан · %d/3"%fountain,fountain==3,m.facility_at("fountain"))
@@ -105,12 +113,14 @@ func gate_ready()->bool:
 
 func begin_rush()->void:
 	if level!=5 or rush_won or rush_left>0:return
+	rush_attempts+=1
 	rush_left=90.
 	rush_sales=0
 	rush_shops.clear()
 	m.save_game()
 
 func retail(k:int,n:int)->void:
+	if fair_left>0:fair_goods[k]=int(fair_goods.get(k,0))+n
 	sold[k]+=n
 	if rush_left>0:
 		rush_sales+=1
@@ -128,10 +138,13 @@ func on_revenue(n:int)->void:
 		if fair_income>=challenge(550):
 			fair_left=0.
 			fair_wins+=1
+			fair_report=exhibition_report(true)
 			change_gems(3)
 
 func tick(dt:float)->void:
 	var prev:=day
+	var prior_fair:=fair_left
+	if not free:level_seconds+=dt
 	super.tick(dt)
 	if day<prev:
 		yesterday=day_report()
@@ -144,7 +157,9 @@ func tick(dt:float)->void:
 	if free:
 		fair_clock-=dt
 		fair_left=maxf(0.,fair_left-dt)
+		if prior_fair>0 and fair_left<=0:fair_report=exhibition_report(false)
 		if fair_clock<=0:
+			fair_goods.clear()
 			fair_clock=240.
 			fair_left=90.
 			fair_kind=(fair_kind+randi_range(1,2))%3
@@ -158,6 +173,36 @@ func available(k:int,for_production:=false)->int:
 	if not for_production and ((reserve and k in [3,5]) or policies.get(k,0)==1):held=2
 	if (reserve_order or policies.get(k,0)==2) and active>=0:held+=int(deals[active].need.get(k,0))
 	return maxi(0,int(m.goods[k])-held)
+
+func expire_offer()->void:
+	var d:Dictionary=deals[active]
+	expired_slot=active
+	for k in d.get("initial",{}):
+		var paid:=int(d.initial[k])-int(d.need.get(k,0))
+		if paid>0:refunds[k]=int(refunds.get(k,0))+paid
+	replace_offer(active)
+	return_goods()
+	m.dirty=true
+
+func return_goods()->void:
+	for k in refunds.keys():
+		var n:=mini(refunds[k],maxi(0,m.LIMIT[m.storage_tier]-int(m.goods[k])))
+		m.goods[k]+=n
+		refunds[k]-=n
+		if refunds[k]==0:refunds.erase(k)
+
+func exhibition_report(won:bool)->String:
+	var top:=-1
+	for k in fair_goods:
+		if top<0 or fair_goods[k]>fair_goods[top]:top=k
+	return "%s · %s%s"%[FAIRS[fair_kind],"+3 💎" if won else "не хватило %d монет"%maxi(0,challenge(550)-fair_income)," · хит: "+str(m.TYPES[top]) if top>=0 else ""]
+
+func advance()->void:
+	if free or percent()<100:return
+	stage_history[level]=[roundi(level_seconds),roundi(revenue_wait)]
+	level_seconds=0.
+	revenue_wait=0.
+	super.advance()
 
 func submit_royal()->void:
 	if level!=6 or free:return

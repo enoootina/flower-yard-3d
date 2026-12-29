@@ -31,6 +31,8 @@ var finger := -1
 var origin := Vector2.ZERO
 var offset := Vector2.ZERO
 var carried := 0
+var end_inset:=Vector2.ZERO
+var wake_button:=Button.new()
 var inset := Vector2.ZERO
 const RADIUS := 108.0
 
@@ -43,7 +45,27 @@ func update_insets() -> void:
 	var pixels := DisplayServer.window_get_size()
 	if pixels.x>0 and pixels.y>0 and OS.get_name()=="Android":
 		var safe := DisplayServer.get_display_safe_area()
-		inset=Vector2(safe.position)*get_viewport_rect().size/Vector2(pixels)
+		var ratio:=get_viewport_rect().size/Vector2(pixels)
+		inset=Vector2(safe.position)*ratio
+		end_inset=Vector2(pixels-safe.end)*ratio
+	if toggle.is_inside_tree():
+		toggle.offset_top=-124-end_inset.y
+		toggle.offset_bottom=-40-end_inset.y
+		toggle.offset_left=28+inset.x
+		toggle.offset_right=250+inset.x
+		for b in [audio_button,zoom_button]:
+			b.offset_top=38+inset.y
+			b.offset_bottom=118+inset.y
+		if market and market.region_menu:
+			var menu=market.region_menu
+			menu.nav.offset_top=-126-end_inset.y
+			menu.nav.offset_bottom=-40-end_inset.y
+			menu.nav.offset_right=-24-end_inset.x
+			menu.heading.offset_top=135+inset.y
+			menu.heading.offset_bottom=195+inset.y
+			menu.progress.offset_top=196+inset.y
+			menu.progress.offset_bottom=206+inset.y
+			menu.rush_hud.offset_top=211+inset.y
 	queue_redraw()
 
 func stick_value() -> Vector2:
@@ -191,8 +213,8 @@ func bind_market(value)->void:
 	toggle.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	toggle.offset_left=28+inset.x
 	toggle.offset_right=250+inset.x
-	toggle.offset_top=-124-inset.y
-	toggle.offset_bottom=-40-inset.y
+	toggle.offset_top=-124-end_inset.y
+	toggle.offset_bottom=-40-end_inset.y
 	modal_layer.layer=25
 	add_child(modal_layer)
 	modal_layer.add_child(shield)
@@ -236,6 +258,18 @@ func bind_market(value)->void:
 	gather.icon=preload("res://art/gatherer.svg")
 	porter.icon=preload("res://art/porter.svg")
 	for btn in [gather,porter]:btn.add_theme_constant_override("icon_max_width",64)
+	choices.add_child(wake_button)
+	wake_button.text="Показать спящего работника"
+	wake_button.custom_minimum_size.y=74
+	wake_button.pressed.connect(func():
+		for w in market.workers:
+			if w.rest=="sleep":
+				panel.hide()
+				sync_modal()
+				market.campaign.focus=w.position
+				market.game.focus=w.position+Vector3.UP
+				market.game.position_camera()
+				break)
 	choices.add_child(pet_button)
 	pet_button.custom_minimum_size.y=74
 	pet_button.add_theme_font_size_override("font_size",29)
@@ -264,13 +298,17 @@ func update_menu()->void:
 		var role:String=["gatherer","porter"][k]
 		var staff:Array=market.workers.filter(func(w):return w.role==role)
 		var count:=staff.size()
-		var activity:=""
-		if count>0:
-			var first=staff[0]
-			var task:String=first.job.get("verb","")
-			activity="  ·  "+("отдых" if first.rest!="" else str({"pick":"срезает цветы","store":"несёт на склад","sell":"к прилавку","truck":"к фуре","load_cart":"грузит тележку","mill":"к станку"}.get(task,"на смене")))
-		btn.text=["Сборщик","Грузчик"][k]+" · %d"%count+activity+("   %d ●"%cost if cost>=0 else "   MAX")
+		var counts:={}
+		for w in staff:
+			var job:String={"pick":"собирают","store":"к складу","sell":"к лавке","truck":"к фуре","load_cart":"к тележке","mill":"к станку","take":"берут товар","output":"на выдаче"}.get(w.job.get("verb",""),"на смене") if w.rest=="" else ("спят" if w.rest=="sleep" else "пьют кофе")
+			counts[job]=int(counts.get(job,0))+1
+		var parts:=PackedStringArray()
+		for job in counts:parts.append("%d %s"%[counts[job],job])
+		var cap:int=market.hire_cap(k)
+		var state:="%d монет"%cost if cost>=0 else ("С уровня 2" if cap==0 else ("Нужен восточный сектор" if market.campaign.sector==0 and count<cap else "Нанято %d/%d"%[count,cap]))
+		btn.text=["Сборщики","Грузчики"][k]+" · %d · "%count+state+("\n"+", ".join(parts) if count else "")
 		btn.disabled=cost<0 or cost>market.money
+	wake_button.visible=market.workers.any(func(w):return w.rest=="sleep")
 	pet_button.visible=market.estate_available()
 	pet_button.text="Верный пёс • в усадьбе" if market.dog_owned else "Усадьба · Верный пёс · 5000"
 	pet_button.disabled=market.dog_owned or market.money<market.DOG_PRICE
@@ -301,5 +339,6 @@ func toggle_sound()->void:
 	market.save_game()
 
 func update_switches()->void:
-	zoom_button.text="Обзор" if market.game.overview else ("0.75×" if market.campaign.profile.wide_view else "1.0×")
+	zoom_button.text="Вся ферма" if market.game.overview else ("Дальше" if market.campaign.profile.wide_view else "Близко")
+	zoom_button.add_theme_font_size_override("font_size",22)
 	audio_button.icon=preload("res://art/speaker.svg") if market.campaign.profile.sound_on else preload("res://art/muted.svg")

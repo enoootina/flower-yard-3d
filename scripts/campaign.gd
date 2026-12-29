@@ -13,7 +13,7 @@ const TALENTS:=["Магнит денег","Стартовый капитал","�
 const AWARDS:=["Садовод","Торговец","Логист","Защитник сада","Начальник смены","Пчеловод","Магнат","Ловец удачи","Кристальный сад","Парфюмер"]
 const RANKS:=[[100,500,2000],[50,250,1000],[5,20,50],[10,40,100],[10,50,150],[30,150,500],[5000,25000,100000],[3,15,50],[3,12,40],[10,60,200]]
 var region:=0
-var profile:={"overview":false,"wide_view":false,"sound_on":true,"gems":0,"talents":[0,0,0,0],"stats":[0,0,0,0,0,0,0,0,0,0],"ranks":[0,0,0,0,0,0,0,0,0,0],"unlocked":[true,false,false],"mastered":[false,false,false],"pet":false}
+var profile:={"overview":false,"wide_view":false,"sound_on":true,"vibrate":true,"calm":false,"gems":0,"talents":[0,0,0,0],"stats":[0,0,0,0,0,0,0,0,0,0],"ranks":[0,0,0,0,0,0,0,0,0,0],"unlocked":[true,false,false],"mastered":[false,false,false],"pet":false}
 var slots:={}
 var speed_tier:=0
 var starting_difficulty:=1
@@ -88,7 +88,10 @@ func tick(dt:float)->void:
 		duration=45.
 	if active>=0:
 		remaining-=dt
-		if remaining<=0:replace_offer(active)
+		if remaining<=0:expire_offer()
+func expire_offer()->void:
+	replace_offer(active)
+
 func requirements()->Array:
 	var out:Array=[]
 	for i in [2,4,5,6,8,8,8][level]:out.append(m.shops[i].open)

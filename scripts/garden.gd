@@ -276,6 +276,9 @@ func position_camera() -> void:
 	camera.look_at(focus)
 
 func _physics_process(dt: float) -> void:
+	if market.region_menu and market.region_menu.modal.visible and market.region_menu.page in ["Настройки","Экспедиции","Новый сезон","С возвращением"]:
+		player.motion_input=Vector2.ZERO
+		return
 	player.motion_input=controls.stick_value()
 	for patch in bushes:
 		if patch.visible:patch.advance(dt,player,not market.protected_patch(patch))

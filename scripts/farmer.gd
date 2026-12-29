@@ -171,7 +171,7 @@ func collect(kind: int, from: Vector3) -> bool:
 	while index<bundles.size() and int(bundles[index].get_meta("kind"))<=kind:
 		index+=1
 	bundles.insert(index,item)
-	if OS.get_name()=="Android":
+	if OS.get_name()=="Android" and get_parent().market.campaign.profile.vibrate:
 		Input.vibrate_handheld(15)
 	body.action(&"Cheer" if bundles.size()==CAPACITY else &"Interact")
 	inventory_changed.emit(bundles.size())

@@ -147,8 +147,6 @@ func plaza_walk()->ArrayMesh:
 	for k in 8:
 		var x:float=[-9.,-4.65,-.30,4.35,8.70,13.05,17.4,22.64][k]
 		var z:=6.272 if k<3 else (6.99 if k<7 else 7.57)
-		for plank in 10:
-			slab(Vector3(x+(plank-4.5)*.24,.088,z-.91),.232,1.15,.048,.024,OAK.lightened(.11+.035*(plank%3)),OAK)
 		# Low clipped islands flank the public edge, clear of the queues and exit aisles.
 		if k>0:
 			var center:=Vector3(x-1.95,.11,z+1.01)

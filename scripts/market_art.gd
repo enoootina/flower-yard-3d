@@ -34,7 +34,7 @@ func basket() -> void:
 # Five stems across and three staggered rows inside the wicker rim.
 static func basket_slot(i:int,kind:int=0) -> Vector3:
 	var row:=floori(i/5.)
-	return Vector3((i%5-2)*.204+.013*sin(i*2.),(.38 if kind>=3 else .11)+.032*row,(row%3-1)*.177)
+	return Vector3((i%5-2)*.227+.013*sin(i*2.),(.38 if kind>=3 else .11)+.032*row,(row%3-1)*.177)
 
 static func basket_tilt(i:int) -> Vector3:
 	var slot:=basket_slot(i)

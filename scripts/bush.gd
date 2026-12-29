@@ -61,6 +61,7 @@ func infest() -> void:
 
 var stubble:MeshInstance3D
 static var cut_stems:Mesh
+var hot:=false
 var crop_region:=0
 func regional_crop(r:int)->void:
 	if r==0 or r==crop_region:return
@@ -150,7 +151,7 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 	if crop_region==0:
 		var opening:=smoothstep(REGROW-.85,REGROW,age)
 		flowers.scale=Vector3(.79,.72,.79)*lerpf(.18,1.,opening)
-	leaves.scale=grown_scale*Vector3(.35+.65*grown,.15+.85*grown,.35+.65*grown)
+	leaves.scale=grown_scale*Vector3(.35+.65*grown,(.15+.85*grown)*(.78 if hot and not watered else 1.),.35+.65*grown)
 	buds.visible = crop_region==0 and age>=3.45 and age<REGROW
 	flowers.visible = age>=REGROW-.85 if crop_region==0 else age>=REGROW
 	if buds.visible:

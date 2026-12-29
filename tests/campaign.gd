@@ -43,13 +43,13 @@ func run():
 	var hud=g.controls
 	hud.zoom_button.pressed.emit()
 	g._process(2.)
-	check(is_equal_approx(g.camera.size,24.) and hud.zoom_button.text=="0.75×","Overview zoom")
+	check(is_equal_approx(g.camera.size,24.) and hud.zoom_button.text=="Дальше","Overview zoom")
 	hud.zoom_button.pressed.emit()
 	g._process(2.)
 	check(is_equal_approx(g.camera.size,18.),"Return to normal zoom")
 	for id in m.audio.NOTES:
 		m.audio.cue(id)
-	check(m.audio.voices.filter(func(v):return v.playing and v.get_stream_playback() is AudioStreamGeneratorPlayback).size()==4,"Four procedural cues queued")
+	check(m.audio.voices.filter(func(v):return v.playing and v.get_stream_playback() is AudioStreamGeneratorPlayback).size()==m.audio.NOTES.size(),"All procedural cues queued")
 	hud.audio_button.pressed.emit()
 	m.audio.cue("coin")
 	check(AudioServer.is_bus_mute(0) and not c.profile.sound_on and not m.audio.voices.any(func(v):return v.playing),"Mute silences current and future notes")

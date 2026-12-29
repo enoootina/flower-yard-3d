@@ -166,7 +166,7 @@ func bush_crown(kind: int, bud: bool) -> ArrayMesh:
 		var pt:=tip-Vector3.UP*.15
 		var nod:=Basis(Vector3(cos(a),0,sin(a)),.52 if kind==0 else .13)
 		if bud:
-			shape("round",pt+Vector3.UP*0.18,Vector3(.14,.20,.14),PETALS[kind])
+			shape("round",pt+Vector3.UP*.19,Vector3(.24,.30,.23) if kind==0 else (Vector3(.14,.23,.14) if kind==2 else Vector3(.16,.12,.16)),PETALS[kind],Vector3(.48 if kind==2 else 0.,a,0.))
 		else:
 			var base := verts.size()
 			for v in arrays[Mesh.ARRAY_VERTEX]:

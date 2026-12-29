@@ -21,7 +21,12 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	title=label
 	price=cost
 	remaining=cost
-	Art.instance(self,Art.model("platform"))
+	if id.begins_with("open"):
+		var stake:=Art.new()
+		stake.shape("post",Vector3.UP*.35,Vector3(.09,.70,.09),Art.WALNUT)
+		stake.slab(Vector3.UP*.05,.75,.44,.08,.08,Art.HONEY,Art.WALNUT)
+		Art.instance(self,stake.finish())
+	else:Art.instance(self,Art.model("platform"))
 	var key:="cargo3"
 	if id.begins_with("open"):key="cargo"+id.trim_prefix("open")
 	elif id.begins_with("seller") or id.begins_with("hire_"):key="hat"
@@ -56,7 +61,7 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 func refresh() -> void: caption.text="→" if code=="gate" else str(remaining)
 func tick(dt:float,player,market) -> void:
 	var offset:Vector3=player.position-position
-	var detailed:=offset.length_squared()<12.25
+	var detailed:bool=market.nearest_pad==self and offset.length_squared()<12.25 and not (market.freight_open() and market.truck_pause<=0 and player.position.distance_to(market.loading_point())<1.6)
 	for sign_view in signs:sign_view.visible=detailed or code=="gate"
 
 	phase=fmod(phase+dt*2.,TAU)

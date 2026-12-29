@@ -42,8 +42,13 @@ func setup(m)->void:
 	day_button.offset_bottom=247
 	day_button.text="Открыть склад"
 	day_button.add_theme_font_size_override("font_size",27)
-	day_button.pressed.connect(func():m.region_menu.show_page("Запасы"))
+	day_button.pressed.connect(func():
+		if at_festival():m.campaign.submit_royal()
+		else:m.region_menu.show_page("Запасы"))
 	day_button.hide()
+
+func at_festival()->bool:
+	return market.campaign.level==6 and not market.campaign.free and market.game.player.position.distance_to(market.game.fountain_view.position+Vector3.BACK*2.9)<1.75
 
 func stop_help()->void:
 	helping=""
@@ -117,7 +122,9 @@ func tick(dt:float)->void:
 			c.idle[id]=float(c.idle.get(id,0.))+.2
 		if market.game.player.position.distance_to(market.workshop_location(id))<1.6 and (active(id) or helping==id):help_station=id
 		update_bins(id)
-	day_button.visible=market.hud.depot_near and not market.hud.modal_open()
+	day_button.visible=(market.hud.depot_near or at_festival()) and not market.hud.modal_open()
+	day_button.text="Сдать королевский заказ" if at_festival() else "Открыть склад"
+	day_button.disabled=at_festival() and not [0,1,2].any(func(i):return market.campaign.royal[i]>0 and market.goods[[3,5,7][i]]>0)
 	help_button.visible=not help_station.is_empty() and not market.hud.modal_open()
 	help_button.text=("Помогаю · %.1f с"%maxf(0.,5.-help_time)) if not helping.is_empty() else ("Отпусти кнопку" if needs_release else "Помочь · удерживать")
 	if family_view:

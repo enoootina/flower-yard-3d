@@ -7,6 +7,7 @@ const FARM:=Rect2(-12.69,-11.69,39.09,29.4)
 const TRUCK_Z:=1.40
 const GATE_HALF:=2.10
 var ground_mat:ShaderMaterial
+var woods:Array[MultiMeshInstance3D]=[]
 var rng:=RandomNumberGenerator.new()
 var elevation:=FastNoiseLite.new()
 
@@ -52,7 +53,7 @@ func ground() -> void:
 	surface.set_material(mat)
 	Builder.instance(self,surface.commit())
 
-func batch(mesh: Mesh, transforms: Array[Transform3D], shadow: bool) -> void:
+func batch(mesh: Mesh, transforms: Array[Transform3D], shadow: bool, forest:=false) -> void:
 	if transforms.is_empty(): return
 	var group:=MultiMesh.new()
 	group.transform_format=MultiMesh.TRANSFORM_3D
@@ -61,6 +62,7 @@ func batch(mesh: Mesh, transforms: Array[Transform3D], shadow: bool) -> void:
 	for i in transforms.size(): group.set_instance_transform(i,transforms[i])
 	var display:=MultiMeshInstance3D.new()
 	display.multimesh=group
+	if forest:woods.append(display)
 	if not shadow: display.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(display)
 
@@ -88,7 +90,7 @@ func woodland() -> void:
 					var relative:=templates[k].global_transform.affine_inverse()*(leaf as MeshInstance3D).global_transform
 					var poses: Array[Transform3D]=[]
 					for tree in groups[k]: poses.append(tree*relative)
-					batch(leaf.mesh,poses,maxi(absi(cx),absi(cz))<3)
+					batch(leaf.mesh,poses,maxi(absi(cx),absi(cz))<3,true)
 	for template in templates: template.free()
 
 func meadow_mesh(flowers: bool) -> Mesh:
@@ -168,3 +170,8 @@ func garden_walks(depot:Vector3,well:Vector3)->void:
 			for side in [-1,1]:
 				path.slab(at+Vector3(side*.31,0,side*.045),.55,.43,.045,.10,tint,tint.darkened(.16))
 	Builder.instance(self,path.finish())
+
+func snowy_woods()->void:
+	var snow:=ShaderMaterial.new()
+	snow.shader=preload("res://shaders/canopy_snow.gdshader")
+	for grove in woods:grove.material_overlay=snow
