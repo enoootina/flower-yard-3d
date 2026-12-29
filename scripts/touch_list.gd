@@ -12,7 +12,17 @@ func _ready() -> void:
 	visibility_changed.connect(func(): finger = -1)
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or not (event is InputEventScreenTouch or event is InputEventScreenDrag):
+	if not is_visible_in_tree():
+		return
+	# Godot 4.3 can dispatch a second mouse click emulated from the same
+	# touch. Only the deferred click below may activate a scrollable row.
+	if event is InputEventMouseButton and event.device == -1 and event.button_index == MOUSE_BUTTON_LEFT:
+		var mouse: Vector2 = make_input_local(event).position
+		var bar := get_v_scroll_bar()
+		if finger >= 0 or (bar.visible and Rect2(Vector2.ZERO, size).has_point(mouse) and not bar.get_rect().has_point(mouse)):
+			get_viewport().set_input_as_handled()
+		return
+	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return
 	var local := make_input_local(event)
 	var point: Vector2 = local.position
