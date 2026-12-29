@@ -167,3 +167,57 @@ func flower_counter(accent:Color)->ArrayMesh:
 	shape("box",Vector3(.94,1.18,-.21),Vector3(.44,.33,.13),lacquer,Vector3(-.20,0,0))
 	shape("box",Vector3(.94,1.18,-.13),Vector3(.32,.20,.035),Color("#a8e8d1"),Vector3(-.20,0,0))
 	return finish()
+
+func craft_bench(id:String)->ArrayMesh:
+	var tone:Color={"mill":Color("#719d71"),"kettle":Color("#c9824d"),"perfume":Color("#ad8dbb")}[id]
+	slab(Vector3(0,.82,0),2.48,1.45,.16,.13,CREAM,OAK)
+	for x in [-.94,.94]:
+		for z in [-.48,.48]:board(x,.40,z,.14,.80,.14,OAK)
+	match id:
+		"mill":
+			for i in 6:
+				var at:=Vector3(-.59+i*.105,1.18,-.21+.045*(i%2))
+				shape("post",at,Vector3(.035,.63,.035),TEAL)
+				shape("round",at+Vector3.UP*.33,Vector3(.18,.13,.18),tone.lightened(.3) if i%2 else TILE)
+			shape("post",Vector3(.63,1.03,.22),Vector3(.28,.65,.28),CREAM,Vector3(0,0,PI/2))
+		"kettle":
+			shape("round",Vector3(-.3,1.20,0),Vector3(1.03,.87,1.03),tone)
+			shape("post",Vector3(-.3,1.52,0),Vector3(.94,.1,.94),BRASS)
+			shape("post",Vector3(-.3,1.58,0),Vector3(.77,.03,.77),Color("#e79d32"))
+			for z in [-.3,.15]:shape("post",Vector3(.66,1.06,z),Vector3(.27,.36,.27),Color("#e1a042"))
+		"perfume":
+			shape("round",Vector3(-.44,1.28,0),Vector3(.81,.8,.81),Color("#81bdc7"))
+			shape("post",Vector3(-.44,1.78,0),Vector3(.18,.6,.18),BRASS)
+			board(-.08,2.03,0,.84,.09,.11,BRASS)
+			board(.29,1.79,0,.09,.53,.11,BRASS)
+			for i in 3:
+				shape("round",Vector3(.3+i*.25,1.11,.22),Vector3(.20,.39,.2),tone)
+				shape("post",Vector3(.3+i*.25,1.35,.22),Vector3(.11,.12,.11),BRASS)
+	return finish()
+
+func service_walks()->ArrayMesh:
+	# Two-metre staff passage behind the shops and a cross aisle between workshops.
+	for route in [[Vector2(-11.8,1.9),Vector2(1.,0.),35],[Vector2(12.,-7.),Vector2(0.,1.),9]]:
+		for i in route[2]:
+			var p:Vector2=route[0]+route[1]*i
+			var horizontal:bool=route[1].x>0
+			slab(Vector3(p.x,.042,p.y),.99 if horizontal else 1.85,1.85 if horizontal else .99,.033,.08,Color("#bfbd96"),STONE)
+	return finish()
+
+func fountain_finishing()->ArrayMesh:
+	for i in 8:
+		var a:=i*TAU/8.
+		var at:=Vector3(cos(a)*1.62,0,sin(a)*1.62)
+		shape("post",at+Vector3.UP*.38,Vector3(.095,.76,.095),OAK)
+		shape("round",at+Vector3.UP*.84,Vector3(.21,.23,.21),BRASS)
+		triangle(at+Vector3.UP*.70,at+Vector3.UP*.43,at+Vector3(-sin(a),0,cos(a))*.35+Vector3.UP*.65,TILE if i%2 else TEAL)
+	return finish()
+
+func glasshouse()->ArrayMesh:
+	# Open hoop house keeps the planted rows visible from the overhead camera.
+	for z in [-1.4,0.,1.4]:
+		for side in [-1,1]:
+			board(side*1.17,.63,z,.075,1.26,.085,CREAM)
+			shape("box",Vector3(side*.60,1.46,z),Vector3(1.34,.075,.085),CREAM,Vector3(0,0,-side*.37))
+	board(0,1.7,0,.1,.1,3.05,TEAL)
+	return finish()

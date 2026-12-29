@@ -130,11 +130,15 @@ func _ready() -> void:
 func refresh_guide()->void:
 	var destination:=Vector3.INF
 	var best:=INF
-	if player.bundles.size()==Farmer.CAPACITY:
+	var task:Vector3=market.demand_target()
+	if task.is_finite():
+		destination=task
+		best=player.position.distance_squared_to(task)
+	elif player.bundles.size()==Farmer.CAPACITY:
 		for item in player.bundles:
 			var kind:int=item.get_meta("kind")
 			var site:=Vector3.INF
-			if market.shops[kind].open and market.shops[kind].stock<10:site=market.desk(kind)
+			if market.shops[kind].open and market.shops[kind].stock<market.display_capacity(kind):site=market.desk(kind)
 			elif market.goods[kind]<market.LIMIT[market.storage_tier]:site=Market.DOCK
 			var distance:=player.position.distance_squared_to(site)
 			if distance<best:
@@ -142,7 +146,7 @@ func refresh_guide()->void:
 				destination=site
 	else:
 		for bush in bushes:
-			if not bush.visible or bush.infested or bush.age<bush.REGROW:continue
+			if market.protected_patch(bush) or not bush.visible or bush.infested or bush.age<bush.REGROW:continue
 			var distance:=player.position.distance_squared_to(bush.position)
 			if distance<best:
 				best=distance
@@ -217,7 +221,7 @@ func position_camera() -> void:
 func _physics_process(dt: float) -> void:
 	player.motion_input=controls.stick_value()
 	for patch in bushes:
-		if patch.visible:patch.advance(dt,player)
+		if patch.visible:patch.advance(dt,player,not market.protected_patch(patch))
 	market.tick(dt)
 	guide_clock-=dt
 	if guide_clock<=0:
@@ -238,7 +242,7 @@ func _process(dt: float) -> void:
 		spray.scale.y=1.+.045*sin(market.campaign.day*4.)
 	var target_focus:=player.position+Vector3(.05,.65,-1.15)
 	target_focus+=player.velocity.limit_length(4.)*.20
-	if overview:
+	if overview or market.campaign.celebration>0:
 		var east:float=market.campaign.EAST[market.campaign.sector]
 		var span:=Vector3(east+14.,4.,30.)
 		var viewport_size:=get_viewport().get_visible_rect().size
@@ -246,6 +250,7 @@ func _process(dt: float) -> void:
 		var height:=camera.basis.y.abs().dot(span)
 		target_camera_size=maxf(height*1.35,width*viewport_size.y/maxf(viewport_size.x,1.)*1.10)
 		target_focus=Vector3((east-14.)*.5,2.,3.)
+	if market.campaign.celebration<=0 and not overview:target_camera_size=NORMAL_CAMERA_SIZE/(.75 if market.campaign.profile.wide_view else 1.)
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()
@@ -281,3 +286,11 @@ func build_yard() -> void:
 	Library.place(self,"barrow",Vector3(-3.85,0,-6.78)+barn_shift).rotation.y=-.67
 	Library.place(self,"garden_barrel",Vector3(-7.12,0,-5.27)+barn_shift)
 	Library.place(self,"garden_barrel",Vector3(-7.23,0,-5.96)+barn_shift).scale=Vector3.ONE*.86
+
+func mark_nectar_strip()->void:
+	var plots:=bushes.duplicate()
+	var hive:Vector3=Market.facility_at("hive")
+	plots=plots.filter(func(b):return int(b.get_meta("sector",0))<=market.campaign.sector)
+	plots.sort_custom(func(a,b):return a.position.distance_squared_to(hive)<b.position.distance_squared_to(hive))
+	for b in bushes:b.set_meta("nectar",false)
+	for i in mini(6,plots.size()):plots[i].set_meta("nectar",true)

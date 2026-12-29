@@ -11,7 +11,7 @@ const Actor=preload("res://scripts/market_actor.gd")
 const Pad=preload("res://scripts/purchase_pad.gd")
 const Routes=preload("res://scripts/market_navigation.gd")
 const Crew=preload("res://scripts/market_crew.gd")
-var campaign:=preload("res://scripts/campaign.gd").new()
+var campaign:=preload("res://scripts/season.gd").new()
 var TYPES:Array=campaign.GOODS[0]
 var hedge:=Node3D.new()
 var fixtures:={}
@@ -57,7 +57,8 @@ var dog_owned:=false
 var dog:Node3D
 var shop_views:Array=[]
 var stocks:Array=[]
-var freight_goal:=[12,10,0,0,0,0,0,0]
+var blooms_now:=0
+var freight_goal:=[6,4,0,0,0,0,0,0]
 var loaded:=[0,0,0,0,0,0,0,0]
 var freight_clock:=60.0
 var truck_pause:=0.
@@ -117,7 +118,7 @@ func start(owner_game,enable_save:bool) -> void:
 	dog_owned=dog_owned or campaign.profile.pet
 	game.player.harvested.connect(manual_pick)
 	if campaign.deals.is_empty():
-		for i in 3:campaign.replace_offer(i)
+		for i in campaign.offer_count():campaign.replace_offer(i)
 	add_child(audio)
 	audio.set_enabled(campaign.profile.sound_on)
 	game.set_wide_view(campaign.profile.wide_view,true)
@@ -130,6 +131,7 @@ func start(owner_game,enable_save:bool) -> void:
 	workshop_sign=sign_at(MILL+Vector3(0,1.7,-.68),"",.0054)
 	truck_sign=sign_at(FREIGHT+Vector3(-.50,1.65,0),"",.0051)
 	Models.instance(self,Props.new().plaza_walk())
+	fixtures["aisles"]=Models.instance(self,Props.new().service_walks())
 	add_child(room_art)
 	room_art.position=DOCK-Vector3(-5.65,0,-4.51)
 	var nav:=routes
@@ -201,9 +203,6 @@ func sign_at(at:Vector3,value:String,pixel:float)->Label3D:
 	return tag
 func change_money(n:int)->void:
 	money+=n
-	if n>0:
-		earned+=n
-		campaign.income+=n
 	hud.balance=money
 	hud.queue_redraw()
 	dirty=true
@@ -384,12 +383,34 @@ func staff_workshop(id:String,station:Node3D)->void:
 	person.rotation.y=1.92
 	person.dress(id)
 	artisans[id]=person
+	var workpiece:=product(person,3 if id=="mill" else (5 if id=="kettle" else 7))
+	workpiece.name="Workpiece"
+	workpiece.position=Vector3(.27,.87,.27)
+	workpiece.scale=Vector3.ONE*.64
 
 func artisan_rate(id:String)->float:
-	return ARTISAN_RATE if campaign.hired_artisans.has(id) else 1.0
+	return (ARTISAN_RATE if campaign.hired_artisans.has(id) else 1.0)*(1.5 if campaign.exhibition(2) else 1.)
 
 func work_gesture(id:String)->void:
-	if artisans.has(id):artisans[id].action(&"Interact")
+	if artisans.has(id):
+		artisans[id].action(&"Interact")
+		var tool:Node3D=artisans[id].get_node_or_null("Workpiece")
+		if tool:
+			var tween:=tool.create_tween()
+			tool.rotation=Vector3.ZERO
+			tween.tween_property(tool,"rotation",Vector3(.18,.8,.44) if id=="mill" else (Vector3(.06,1.8,.12) if id=="kettle" else Vector3(.85,0,0)),.4)
+			tween.tween_property(tool,"rotation",Vector3.ZERO,.28)
+
+func finish_product(id:String,k:int)->void:
+	var station:Node3D=worktable if id=="mill" else fixtures.get(id)
+	if not station:return
+	var item:=product(self,k)
+	item.position=station.position+Vector3(.22,.82,.22)
+	var tween:=item.create_tween()
+	tween.tween_property(item,"position:y",1.04,.2)
+	tween.tween_interval(.28)
+	tween.tween_property(item,"scale",Vector3.ONE*.01,.14)
+	tween.tween_callback(item.queue_free)
 
 func refresh_facilities()->void:
 	if storage_tier!=int(room_art.get_meta("tier",-1)):
@@ -409,7 +430,7 @@ func refresh_facilities()->void:
 				flags.triangle(p,p+Vector3(.5,-.13,.08),p+Vector3(0,-.18,.01),booth_tints[i%4])
 			Models.instance(room_art,flags.finish())
 	if florist and not worktable:
-		worktable=Models.instance(self,Props.new().market_kiosk(Color("#e89a9d")),MILL+Vector3(0,0,-1.10))
+		worktable=Models.instance(self,Props.new().craft_bench("mill"),MILL+Vector3(0,0,-1.10))
 		worktable.scale=Vector3(.65,.65,.65)
 		staff_workshop("mill",worktable)
 		game.boundary(worktable.position+Vector3.UP*.4,Vector3(1.65,.8,1.08))
@@ -433,18 +454,23 @@ func refresh_status()->void:
 	for pad in pads.values():
 		var delta:Vector3=game.player.position-pad.position
 		if pad.visible and absf(delta.x)<.72 and absf(delta.z)<.55:
-			hud.pad_title=pad.title
+			hud.pad_title=({"hire_mill":"Автоподача · 2 → 1 с","hire_kettle":"Соты 6 → 3 с · мёд 2,5 → 1,25 с","hire_perfume":"Духи · 3 → 1,5 с"}.get(pad.code,pad.title))
 			break
 	hud.depot_near=game.player.position.distance_squared_to(DOCK)<1.55*1.55
 	if coffeemaker and not coffeemaker.has_meta("signed"):
 		sign_at(CAFE+Vector3(0,1.50,-.93),"Кофе",.005)
 		coffeemaker.set_meta("signed",true)
+	if hud.pad_title.is_empty():
+		for id in ["mill","hive","kettle","perfume"]:
+			if not (florist if id=="mill" else campaign.structures.has(id)):continue
+			var site:=MILL if id=="mill" else facility_at(id)
+			if game.player.position.distance_to(site)<1.9:hud.pad_title=workshop_hint(id)
 	jam_sign.visible=jam
 	if jam:jam_sign.text="Варка • %d/3 М\nВаренье %d/6"%[jam_input,jam_output]
 	workshop_sign.visible=florist
 	if florist:workshop_sign.text="Флорист • %d/2 П + %d/2 Ф\nБукеты %d/6"%[inputs[0],inputs[1],output]
 	truck_sign.visible=freight_open()
-	if freight_open():truck_sign.text=("Фура • %d с\nП %d/12  Ф %d/10"%[ceili(freight_clock),loaded[0],loaded[1]]) if truck_pause<=0 else "Фура в пути"
+	if freight_open():truck_sign.text=("%s · %d с\n%s"%["Катер" if boat else "Фура",ceili(freight_clock),manifest()]) if truck_pause<=0 else ("Следующий рейс · %d с"%ceili(truck_pause))
 	hud.balance=money
 	hud.queue_redraw()
 	hud.update_menu()
@@ -458,7 +484,9 @@ func saved_treasury(cfg:ConfigFile)->int:
 	return total
 
 func drop_cash(at:Vector3,value:int)->void:
-	treasury.deposit(at,campaign.sale(value))
+	var receipt:=campaign.sale(value)
+	campaign.on_revenue(receipt)
+	treasury.deposit(at,receipt)
 	dirty=true
 
 func pickup()->void:
@@ -499,6 +527,7 @@ func hire_cost(role:int)->int:
 	for w in workers:
 		if w.role==["gatherer","porter"][role]:count+=1
 	var cap:int=[[0,0],[3,2],[4,3],[4,4],[5,5],[6,6],[6,6]][campaign.level][role]
+	if role==1 and campaign.prestige>0 and campaign.legacy_choice==1 and campaign.level==0 and count==0:return campaign.challenge(HIRE[1][0])
 	return campaign.challenge(HIRE[role][count]) if count<cap and campaign.sector>=1 else -1
 func buy_staff(role:int)->void:
 	var cost:=hire_cost(role)
@@ -541,9 +570,9 @@ func transfer()->void:
 	var player=game.player
 	for k in shops.size():
 		if not shops[k].open:continue
-		if shops[k].stock<10:
+		if shops[k].stock<display_capacity(k):
 			var by_hand:bool=minf(player.position.distance_to(desk(k)),player.position.distance_to(stall(k)+Vector3.BACK*1.12))<1.08 and player.unload(k,stall(k)+Vector3.UP*.55)
-			if by_hand or (service(k) and goods[k]>0):
+			if by_hand or (service(k) and campaign.available(k)>0 and goods[k]>protected_input(k)):
 				if not by_hand:goods[k]-=1
 				shops[k].stock+=1
 				update_stock(k)
@@ -557,18 +586,18 @@ func transfer()->void:
 	if florist and player.position.distance_to(MILL)<1.03:
 		var fed:=false
 		for k in 2:
-			if inputs[k]<2 and (player.count_kind(k)>0 or goods[k]>0):
+			if inputs[k]<2 and (player.count_kind(k)>0 or campaign.available(k,true)>0):
 				if not player.unload(k,MILL):goods[k]-=1
 				inputs[k]+=1
 				fed=true
 				dirty=true
 				break
-		if not fed and (output>0 or goods[3]>0) and player.collect(3,MILL):
+		if not fed and (output>0 or campaign.available(3)>0) and player.collect(3,MILL):
 			if output>0:output-=1
 			else:goods[3]-=1
 			dirty=true
 	if jam and player.position.distance_to(KITCHEN)<.96:
-		if jam_input<3 and (player.count_kind(2)>0 or goods[2]>0):
+		if jam_input<3 and (player.count_kind(2)>0 or campaign.available(2,true)>0):
 			if not player.unload(2,KITCHEN):goods[2]-=1
 			jam_input+=1
 			dirty=true
@@ -583,13 +612,16 @@ func transfer()->void:
 				break
 	refresh_status()
 func client_spawn(at_opening:=false)->bool:
-	var best:=LANE_CAPACITY+1
+	var best:=100
+	var prefer_stock:=not at_opening and randf()<.75
 	var choices:Array=[]
 	for k in shops.size():
 		if not shops[k].open:continue
 		for n in shops[k].width:
 			var length:int=shops[k].lanes[n].size()
-			if length>=LANE_CAPACITY or length>best:continue
+			if length>=LANE_CAPACITY:continue
+			if prefer_stock and (shops[k].stock==0 or not service(k)):length+=LANE_CAPACITY+1
+			if length>best:continue
 			if length<best:
 				best=length
 				choices.clear()
@@ -602,6 +634,8 @@ func client_spawn(at_opening:=false)->bool:
 	c.shop_id=chosen.x
 	c.lane=chosen.y
 	c.order=randi_range(1,[4,4,4,5,6,6,6][campaign.level])
+	if campaign.level==0 and campaign.sold[0]==0 and chosen.x==0:c.order=2
+	if campaign.exhibition(1):c.order=mini(display_capacity(chosen.x),2*c.order)
 	c.vip=campaign.level>=2 and randf()<.15
 	c.patience=25. if c.vip or campaign.level==4 else (18. if campaign.level>=5 else 0.)
 	visitors.append(c)
@@ -662,7 +696,8 @@ func clients(dt:float)->void:
 				c.carry_purchase(k)
 				shops[k].stock-=c.order
 				update_stock(k)
-				drop_cash(stall(k),c.order*PRICES[k]*(3 if c.vip else 1))
+				drop_cash(stall(k),c.order*PRICES[k]*(3 if c.vip else 1)*(3 if k in [5,6] and campaign.exhibition(0) else 1))
+				campaign.retail(k,c.order)
 				campaign.record_stat(1)
 				if c.vip:campaign.change_gems(1)
 				c.leaving=true
@@ -679,7 +714,7 @@ func industry(dt:float)->void:
 		goods[3]+=moved
 		dirty=true
 	if florist and output<6:
-		if campaign.hired_artisans.has("mill") and crafting<0 and int(goods[0])+int(inputs[0])>=2 and int(goods[1])+int(inputs[1])>=2:
+		if campaign.hired_artisans.has("mill") and crafting<0 and campaign.available(0,true)+int(inputs[0])>=2 and campaign.available(1,true)+int(inputs[1])>=2:
 			for k in 2:
 				var missing:=maxi(0,2-int(inputs[k]))
 				goods[k]-=missing
@@ -695,6 +730,7 @@ func industry(dt:float)->void:
 			crafting-=dt*artisan_rate("mill")*(1.+.2*campaign.profile.talents[3])
 			if crafting<=0:
 				output+=1
+				finish_product("mill",3)
 				crafting=-1.
 				dirty=true
 	if jam and jam_output<6:
@@ -704,7 +740,7 @@ func industry(dt:float)->void:
 			jam_time=2.5
 			dirty=true
 		if jam_time>=0:
-			jam_time-=dt*(1.+.2*campaign.profile.talents[3])
+			jam_time-=dt*artisan_rate("jam")*(1.+.2*campaign.profile.talents[3])
 			if jam_time<=0:
 				jam_output+=1
 				jam_time=-1.
@@ -717,11 +753,15 @@ func industry(dt:float)->void:
 	freight_clock-=dt
 	if loaded==freight_goal or freight_clock<=0:
 		if loaded==freight_goal:
-			drop_cash(FREIGHT,220)
+			var value:=0
+			for k in loaded.size():value+=int(loaded[k])*int(PRICES[k])
+			drop_cash(FREIGHT,2*value)
+			campaign.shipments+=1
+			if campaign.shipments==1:freight_goal=[18,14,0,0,0,0,0,0] if campaign.region==1 else [12,10,0,0,0,0,0,0]
 			campaign.record_stat(2)
 			campaign.change_gems(2)
 		loaded=[0,0,0,0,0,0,0,0]
-		truck_pause=5.
+		truck_pause=(80.-fmod(campaign.day,80.) if campaign.region==1 else 5.)
 		dirty=true
 func tick(dt:float)->void:
 	world_tick(dt)
@@ -752,7 +792,7 @@ func tick(dt:float)->void:
 		throttle=.15
 		update_compass()
 	save_clock+=dt
-	if dirty and save_clock>=2.:
+	if dirty and save_clock>=10.:
 		save_game()
 		save_clock=0.
 func update_compass()->void:
@@ -787,6 +827,8 @@ func save_game()->void:
 	var inventory:Array=[]
 	for item in game.player.bundles:inventory.append(item.get_meta("kind"))
 	var data:={"money":money,"earned":earned,"storage":storage_tier,"stride":stride,"goods":goods,"mode":mode,"florist":florist,"coffee":coffee,"inputs":inputs,"output":output,"craft":crafting,"loaded":loaded,"clock":freight_clock,"pause":truck_pause,"crew":staff,"treasury":treasury.amount,"dog_owned":dog_owned,"shops":slots,"deposits":deposits,"bag":inventory,"jam":jam,"jam_input":jam_input,"jam_output":jam_output,"jam_time":jam_time,"crops":crops,"water":water,"pests_in":pest_timer}
+	data["receipt_version"]=1
+	data["freight_goal"]=freight_goal
 	data["planted_rows"]=game.planted_rows
 	data["campaign"]=campaign.snapshot()
 	data["guests"]=guest_snapshot()
@@ -807,6 +849,10 @@ func restore(d:ConfigFile)->void:
 	dog_owned=d.get_value("farm","dog_owned",false)
 	money=maxi(0,d.get_value("farm","money",30))
 	earned=d.get_value("farm","earned",0)
+	if not d.has_section_key("farm","receipt_version"):
+		var pending:=saved_treasury(d)
+		earned+=pending
+		campaign.income+=pending
 	storage_tier=clampi(d.get_value("farm","storage",0),0,5)
 	stride=clampi(d.get_value("farm","stride",0),0,5)
 	goods=d.get_value("farm","goods",goods)
@@ -821,6 +867,7 @@ func restore(d:ConfigFile)->void:
 	inputs=d.get_value("farm","inputs",inputs)
 	output=d.get_value("farm","output",0)
 	crafting=d.get_value("farm","craft",-1.)
+	freight_goal=d.get_value("farm","freight_goal",[12,10,0,0,0,0,0,0] if d.has_section_key("farm","loaded") else freight_goal)
 	loaded=d.get_value("farm","loaded",loaded)
 	while loaded.size()<8:loaded.append(0)
 	freight_clock=d.get_value("farm","clock",60.)
@@ -840,7 +887,7 @@ func restore(d:ConfigFile)->void:
 		shops[k].open=slots[k][0]
 		shops[k].width=clampi(slots[k][1],1,3)
 		shops[k].seller=slots[k][2]
-		shops[k].stock=clampi(slots[k][3],0,10)
+		shops[k].stock=clampi(slots[k][3],0,display_capacity(k))
 	if not d.has_section_key("farm","campaign"):
 		campaign.sector=2 if jam or shops[4].open else (1 if florist or shops[2].open else 0)
 		campaign.income=earned
@@ -874,13 +921,35 @@ func apply_sector()->void:
 			var at:=Vector3(campaign.EAST[campaign.sector],.35,-11.4+i*.82)
 			b.shape("round",at,Vector3(.58,.78,1.05),Color("#438055").lightened(.025*(i%3)))
 		Models.instance(hedge,b.finish())
+	game.mark_nectar_strip()
+	fixtures["aisles"].visible=campaign.sector>=3
+	if campaign.region==2:
+		if not fixtures.has("glasshouse"):fixtures["glasshouse"]=Models.instance(self,Props.new().glasshouse())
+		var center:=Vector3.ZERO
+		var count:=0
+		for bush in game.bushes:
+			if bush.get_meta("nectar",false):
+				center+=bush.position
+				count+=1
+		if count>0:
+			center/=count
+			fixtures["glasshouse"].position=center
+			var radius:=Vector3(1.,1.,1.)
+			for bush in game.bushes:
+				if bush.get_meta("nectar",false):
+					var delta:Vector3=(bush.position-center).abs()
+					radius.x=maxf(radius.x,(delta.x+.6)/1.17)
+					radius.z=maxf(radius.z,(delta.z+.6)/1.4)
+			fixtures["glasshouse"].scale=radius
+	if campaign.fountain>=2 and not fixtures.has("ribbons"):
+		fixtures["ribbons"]=Models.instance(self,Props.new().fountain_finishing(),game.fountain_view.position)
 	for bush in game.bushes:bush.visible=campaign.sector>=bush.get_meta("sector",1 if bush.kind==2 else 0)
 	game.hive.visible=campaign.structures.has("hive")
 	game.fountain_view.visible=campaign.fountain>0
 	game.fountain_view.scale=Vector3.ONE*(.55+.15*campaign.fountain)
 	for id in ["kettle","perfume"]:
 		if campaign.structures.has(id) and not fixtures.has(id):
-			fixtures[id]=Models.instance(self,Props.new().market_kiosk(Color("#e9a43e") if id=="kettle" else Color("#af8cc2")),facility_at(id)+Vector3.FORWARD*.93)
+			fixtures[id]=Models.instance(self,Props.new().craft_bench(id),facility_at(id)+Vector3.FORWARD*.93)
 			fixtures[id].scale=Vector3.ONE*.65
 			staff_workshop(id,fixtures[id])
 			sign_at(facility_at(id)+Vector3.UP*1.35,"Медоварня" if id=="kettle" else "Парфюмерия",.005)
@@ -903,8 +972,8 @@ func world_tick(dt:float)->void:
 	var daylight:=smoothstep(145.,155.,campaign.day)*(1.-smoothstep(230.,240.,campaign.day))
 	game.sun.light_color=Color("#ffdeb1").lerp(Color("#efa184"),daylight)
 	game.sun.light_energy=1.04-daylight*.46-(.14 if campaign.weather=="Дождь" else 0.)
-	for lamp in lanterns:lamp.visible=daylight>.12 or campaign.region==2
-	for b in game.bushes:b.growth=campaign.growth()
+	for lamp in lanterns:lamp.visible=daylight>.12 or campaign.region==2 or campaign.celebration>0
+	for b in game.bushes:b.growth=campaign.growth()*(1.8 if campaign.region==2 and campaign.heat>0 and b.get_meta("nectar",false) else 1.)
 	treasury.radius=1.12+.32*campaign.profile.talents[0]
 	if campaign.boost>0 and campaign.boost_kind==2:treasury.radius=40.
 	player.has_speed_boost=campaign.boost>0 and campaign.boost_kind==0
@@ -917,11 +986,12 @@ func world_tick(dt:float)->void:
 		boat.position=game.truck.position+Vector3.UP*(.06*sin(campaign.day*2.))
 	if campaign.gate_ready() and not pads.has("gate"):refresh_pads()
 	var speed:float=dt*(1.+.2*campaign.profile.talents[3])
-	if campaign.structures.has("hive") and campaign.comb<12:
+	if campaign.structures.has("hive"):
 		var blooms:=0
 		for b in game.bushes:
 			if b.visible and not b.infested and b.age>=b.REGROW:blooms+=1
-		if blooms>=5:
+		blooms_now=blooms
+		if blooms>=5 and campaign.comb<12:
 			campaign.industry_clocks[0]+=dt*artisan_rate("kettle")
 			if campaign.industry_clocks[0]>=6.:
 				campaign.comb+=1
@@ -929,7 +999,13 @@ func world_tick(dt:float)->void:
 	if campaign.structures.has("kettle"):
 		var k:=5+campaign.recipe
 		var flower:=0 if k==5 else 2
-		if campaign.comb>0 and goods[flower]>0 and goods[k]<LIMIT[storage_tier]:
+		if campaign.alternate and campaign.industry_clocks[1]==0. and (campaign.available(flower,true)==0 or goods[k]>=LIMIT[storage_tier]):
+			var other:=1-campaign.recipe
+			if campaign.available(2 if other==1 else 0,true)>0 and goods[5+other]<LIMIT[storage_tier]:
+				campaign.recipe=other
+				k=5+other
+				flower=2 if other==1 else 0
+		if campaign.comb>0 and campaign.available(flower,true)>0 and goods[k]<LIMIT[storage_tier]:
 			if campaign.industry_clocks[1]==0.:work_gesture("kettle")
 			campaign.industry_clocks[1]+=speed*artisan_rate("kettle")
 			if campaign.industry_clocks[1]>=2.5:
@@ -937,9 +1013,11 @@ func world_tick(dt:float)->void:
 				goods[flower]-=1
 				audio.cue("craft")
 				goods[k]+=1
+				finish_product("kettle",k)
 				campaign.record_stat(5)
 				campaign.industry_clocks[1]=0.
-	if campaign.structures.has("perfume") and goods[7]<LIMIT[storage_tier] and not campaign.perfume_reserved and goods[3]>0 and goods[5]>0:
+				if campaign.alternate:campaign.recipe=1-campaign.recipe
+	if campaign.structures.has("perfume") and goods[7]<LIMIT[storage_tier] and not campaign.perfume_reserved and campaign.available(3,true)>0 and campaign.available(5,true)>0:
 		goods[3]-=1
 		goods[5]-=1
 		campaign.perfume_reserved=true
@@ -951,6 +1029,7 @@ func world_tick(dt:float)->void:
 			campaign.perfume_reserved=false
 			audio.cue("craft")
 			goods[7]+=1
+			finish_product("perfume",7)
 			campaign.record_stat(9)
 			campaign.industry_clocks[2]=0.
 	Props.workshop_motion(worktable,crafting>=0,campaign.day,1.9,Color("#ffe09c"))
@@ -1053,8 +1132,9 @@ func start_new_season()->void:
 	cfg.set_value("atlas","region",campaign.region)
 	cfg.set_value("atlas","profile",campaign.profile)
 	cfg.set_value("atlas","slots",slots)
+	cfg.set_value("farm","storage",1 if campaign.legacy_choice==0 else 0)
 	cfg.set_value("farm","money",30+50*campaign.profile.talents[1])
-	cfg.set_value("farm","campaign",{"prestige":campaign.prestige+1,"starting_difficulty":campaign.starting_difficulty})
+	cfg.set_value("farm","campaign",{"prestige":campaign.prestige+1,"starting_difficulty":campaign.starting_difficulty,"legacy_choice":campaign.legacy_choice})
 	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:
 		saving=false
 		get_tree().reload_current_scene.call_deferred()
@@ -1078,3 +1158,99 @@ func decorate_butterfly(butterfly:MeshInstance3D)->void:
 	ring.mesh=torus
 	butterfly.add_child(ring)
 	ring.position.y=(.04-1.7)/2.8
+
+func display_capacity(k:int)->int:return 15 if campaign.shelves.has(k) else 10
+
+func widen_display(k:int)->void:
+	if not shops[k].open or campaign.shelves.has(k):return
+	var cost:=campaign.challenge(95)
+	if money<cost:return
+	change_money(-cost)
+	campaign.shelves[k]=true
+	save_game()
+
+func choose_freight(premium:bool)->void:
+	if campaign.shipments==0 or loaded.any(func(n):return n>0):return
+	if campaign.region==1:freight_goal=[0,0,0,8,6,0,0,0] if premium and jam else [18,14,0,0,0,0,0,0]
+	else:freight_goal=[0,0,0,4,3,0,0,0] if premium and jam else [12,10,0,0,0,0,0,0]
+	save_game()
+
+func manifest()->String:
+	var parts:=PackedStringArray()
+	for k in freight_goal.size():
+		if freight_goal[k]>0:parts.append("%s %d/%d"%[TYPES[k],loaded[k],freight_goal[k]])
+	return " · ".join(parts)
+
+func protected_input(k:int)->int:
+	if mode!=2:return 0
+	if campaign.structures.has("perfume") and k in [3,5]:return 2
+	if campaign.structures.has("kettle") and k==(0 if campaign.recipe==0 else 2):return 2
+	if florist and k in [0,1]:return 2
+	if jam and k==2:return 3
+	return 0
+
+func stock_need(k:int)->int:
+	if k in [0,1] and florist and goods[3]<2 and (shops[3].open or campaign.structures.has("perfume")):return maxi(0,4-int(goods[k]))
+	if k==(0 if campaign.recipe==0 else 2) and campaign.structures.has("kettle") and goods[5+campaign.recipe]<2:return maxi(0,3-int(goods[k]))
+	if k==2 and jam and goods[4]==0:return maxi(0,3-int(goods[k]))
+	return 0
+
+func workshop_hint(id:String)->String:
+	var k:int=0 if campaign.recipe==0 else 2
+	match id:
+		"hive":
+			return "Цветёт %d/5 · соты %d/12"%[mini(blooms_now,5),campaign.comb]
+		"mill":
+			if crafting>=0:return "Букет через %.1f с"%(crafting/(artisan_rate(id)*(1.+.2*campaign.profile.talents[3])))
+			if output>=6:return "Заберите букеты · выдача заполнена"
+			for i in 2:
+				if inputs[i]+campaign.available(i,true)<2:return "Не хватает: %s × %d"%[TYPES[i],2-inputs[i]-campaign.available(i,true)]
+			if not artisans.has(id):return "Загрузите 2 пиона и 2 фиалки"
+		"kettle":
+			if goods[5+campaign.recipe]>=LIMIT[storage_tier]:return "Ячейка мёда заполнена"
+			if campaign.comb==0:return "Ждём соты · цветёт %d/5"%mini(blooms_now,5)
+			if campaign.available(k,true)==0:return "Нужен цветок · "+str(TYPES[k])
+			return "Мёд через %.1f с"%((2.5-campaign.industry_clocks[1])/(artisan_rate(id)*(1.+.2*campaign.profile.talents[3])))
+		"perfume":
+			if goods[7]>=LIMIT[storage_tier]:return "Склад духов полон"
+			if campaign.perfume_reserved:return "Флакон через %.1f с"%((3.-campaign.industry_clocks[2])/(artisan_rate(id)*(1.+.2*campaign.profile.talents[3])))
+			if campaign.available(3,true)==0:return "Нужен букет"
+			if campaign.available(5,true)==0:return "Нужен цветочный мёд"
+	return "Готов к работе"
+
+func protected_patch(b)->bool:
+	return campaign.meadow and b.get_meta("nectar",false) and b.visible
+
+func demand_target()->Vector3:
+	if campaign.focus.is_finite():
+		if game.player.position.distance_to(campaign.focus)>1.5:return campaign.focus
+		campaign.focus=Vector3.INF
+	if treasury.amount>0 and (campaign.level==0 or treasury.amount>=100):return TREASURY
+	for k in freight_goal.size():
+		if freight_open() and truck_pause<=0 and loaded[k]<freight_goal[k] and game.player.count_kind(k)>0:return FREIGHT
+	for k in shops.size():
+		if not shops[k].open:continue
+		for lane in shops[k].lanes:
+			if lane.is_empty():continue
+			var head=lane[0]
+			if not head.leaving and (game.player.count_kind(k)>0 and game.player.count_kind(k)+shops[k].stock>=head.order or shops[k].stock>=head.order and not service(k)):return desk(k)
+	return Vector3.INF
+
+func festival_crowd()->void:
+	var spot:=facility_at("fountain")+Vector3.BACK*1.1
+	for i in 7:
+		var guest:=preload("res://scripts/character_visual.gd").new()
+		add_child(guest)
+		guest.dress("customer",i%5)
+		var angle:=PI*.12+i*PI*.13
+		var place:=spot+Vector3(cos(angle),0,sin(angle))*2.2
+		guest.position=place+Vector3.BACK*(2.+i*.12)
+		guest.rotation.y=PI
+		guest.locomotion(.8)
+		var t:=guest.create_tween()
+		t.tween_property(guest,"position",place,1.3+i*.09)
+		t.tween_callback(func():guest.locomotion(0.);guest.action(&"Cheer"))
+		t.tween_interval(3.)
+		t.tween_callback(func():guest.rotation.y=0.;guest.locomotion(.8))
+		t.tween_property(guest,"position",place+Vector3.BACK*3.,1.4)
+		t.tween_callback(guest.queue_free)

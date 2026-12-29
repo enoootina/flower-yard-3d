@@ -61,7 +61,11 @@ func run():
 	check(not m.region_menu.award_dot.visible and c.profile.gems==2,"Claim clears badge immediately")
 	m.bought(m.pads.open1)
 	check(c.prestige==0 and c.challenge(200)==400 and m.money==30,"New farm starts at first-season difficulty without prestige unlocks")
-	m.change_money(400)
+	m.drop_cash(m.stall(0),320)
+	check(m.earned==400 and m.money==30,"Sale counts before cash is collected")
+	g.player.position=m.TREASURY
+	m.pickup()
+	check(m.earned==400 and m.money==430,"Treasury transfers cash only")
 	m.world_tick(.01)
 	check(m.pads.has("gate") and c.percent()<100,"Sector needs physical expansion")
 	m.bought(m.pads.gate)
@@ -125,11 +129,22 @@ func run():
 	c.sector=4
 	c.structures={"hive":true,"kettle":true,"perfume":true}
 	c.fountain=3
+	c.retail(3,3)
+	c.shipments=1
+	c.retail(5,3)
+	c.retail(7,5)
+	for k in [3,5,7]:m.goods[k]=3
+
 	for i in range(1,7):
+		if i==5:
+			c.begin_rush()
+			for guest in 12:c.retail(guest%3,1)
+			check(c.rush_won,"Timed service across three counters")
+		if i==6:c.submit_royal()
 		m.earned=c.challenge(c.GOALS[i])
 		check(c.percent()==100,"Campaign stage %d completable"%i)
 		menu.refresh()
-		if i==6:check(menu.next_level_button.text=="Новый сезон · Престиж","Final action")
+		if i==6:check(menu.next_level_button.text=="Открыть фестиваль (+5 💎)","Final action")
 		menu.next_level_button.pressed.emit()
 	check(c.free and c.profile.mastered[0],"Festival grants expedition permit")
 	var gems:int=c.profile.gems

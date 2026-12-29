@@ -8,7 +8,7 @@ func pending(w,verb:String,k:int)->int:
 		if other!=w and other.job.get("verb","")==verb and other.job.get("k",-1)==k:count+=1
 	return count
 func room(k:int)->int:return market.LIMIT[market.storage_tier]-market.goods[k]
-func shelf(k:int)->int:return 10-market.shops[k].stock if market.shops[k].open else 0
+func shelf(k:int)->int:return market.display_capacity(k)-market.shops[k].stock if market.shops[k].open else 0
 func booked(w,k:int)->int:
 	var count:=pending(w,"pick",k)
 	for other in market.workers:
@@ -23,7 +23,7 @@ func gather(w)->Dictionary:
 		for i in market.game.bushes.size():
 			var bush=market.game.bushes[i]
 			var k:int=bush.kind
-			if not bush.visible or bush.infested or bush.age<bush.REGROW:continue
+			if market.protected_patch(bush) or not bush.visible or bush.infested or bush.age<bush.REGROW:continue
 			var occupied:=false
 			for other in market.workers:
 				if other!=w and other.job.get("verb","")=="pick" and other.job.index==i:
@@ -34,6 +34,7 @@ func gather(w)->Dictionary:
 			var to_shelf:=room(k)<=demand
 			if to_shelf and room(k)+shelf(k)<=demand:continue
 			var load_count:int=(market.LIMIT[market.storage_tier]+market.shops[k].stock if to_shelf else market.goods[k])+demand
+			load_count-=mini(3,market.stock_need(k))*2
 			var distance:float=w.position.distance_squared_to(bush.position)
 			if load_count<low or (load_count==low and distance<closest):
 				best=job("pick",k,bush.position,i)
@@ -62,8 +63,9 @@ func committed(w,task:String,k:int)->int:
 			units+=other.bag.count(k)
 	return units
 
-func outbound_stock(w,k:int)->int:
-	var available:int=market.goods[k]
+func outbound_stock(w,k:int,task:String)->int:
+	var available:int=market.campaign.available(k,task=="mill")
+	if task!="mill":available=mini(available,maxi(0,int(market.goods[k])-market.protected_input(k)))
 	for other in market.workers:
 		if other!=w and other.job.get("verb","")=="take" and other.job.k==k:
 			available-=other.job.units
@@ -73,7 +75,11 @@ func porter(w)->Dictionary:
 	if market.mode==0:
 		tasks=["sell","mill","truck"]
 		for i in w.turn%3:tasks.push_back(tasks.pop_front())
+	if market.mode==2 and w.bag.is_empty() and market.campaign.structures.has("perfume") and market.goods[3]<2 and ready(3)>pending(w,"output",3) and room(3)>0:return job("output",3,market.MILL)
 	if not w.bag.is_empty():
+		if market.mode==2:
+			for k in w.bag:
+				if k in [3,5] and market.campaign.structures.has("perfume") and market.goods[k]<2 and room(k)>0:return job("store",k,market.DOCK)
 		for task in tasks:
 			for k in w.bag:
 				if task=="truck" and freight(k):return job(task,k,market.FREIGHT)
@@ -87,7 +93,7 @@ func porter(w)->Dictionary:
 			for k in [3,4]:
 				if ready(k)>pending(w,"output",k) and shelf(k)>0:return job("output",k,machine_at(k))
 		for k in market.TYPES.size():
-			var available:=outbound_stock(w,k)
+			var available:=outbound_stock(w,k,task)
 			if available<=0:continue
 			var needed:int=0
 			if task=="truck" and freight(k):needed=market.freight_goal[k]-market.loaded[k]
@@ -138,7 +144,7 @@ func record(w)->void:
 	market.dirty=true
 func tick(w,dt:float)->void:
 	if rest_tick(w,dt):return
-	var speed:float=2.2*(1.+.15*market.stride)
+	var speed:float=2.2*(1.+.15*market.stride)*(1.5 if market.campaign.exhibition(2) else 1.)
 	if w.role=="seller":
 		w.walk(market.desk(w.shop_id),dt,speed)
 		return
@@ -198,7 +204,10 @@ func tick(w,dt:float)->void:
 					w.turn+=1
 		"take":
 			if market.goods[k]>0:
-				var units:=mini(task.units,mini(market.goods[k],8-w.bag.size()))
+				var units:=mini(task.units,mini(market.campaign.available(k,task.dest=="mill"),8-w.bag.size()))
+				if units<=0:
+					w.job={}
+					return
 				market.goods[k]-=units
 				for i in units:w.bag.append(k)
 				moved=true

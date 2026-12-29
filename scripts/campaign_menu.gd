@@ -11,6 +11,8 @@ var page:=""
 var tabs:=GridContainer.new()
 var next_level_button:Button
 var season_confirm:=ConfirmationDialog.new()
+var legacy_picker:=OptionButton.new()
+var task_readouts:Array=[]
 var refresh_timer:=0.
 var status:=Label.new()
 
@@ -86,7 +88,7 @@ func setup(m)->void:
 	rows.add_child(status)
 	rows.add_child(tabs)
 	tabs.columns=2
-	for title in ["Таланты 💎","Достижения 🏆","Заказы 📜","Экспедиции"]:
+	for title in ["Таланты 💎","Достижения 🏆","Заказы 📜","Экспедиции","Управление"]:
 		var tab:=button(tabs,title,show_page.bind(title))
 		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	status.add_theme_font_size_override("font_size",32)
@@ -109,6 +111,14 @@ func setup(m)->void:
 	season_confirm.title="Новый сезон"
 	season_confirm.dialog_text="Начать ферму этого региона с первого уровня? Цены и цели удвоятся, доход вырастет на 25%. Кристаллы, таланты и достижения сохранятся."
 	season_confirm.exclusive=true
+	var legacy_box:=VBoxContainer.new()
+	season_confirm.add_child(legacy_box)
+	var explanation:=Label.new()
+	explanation.text="Выберите наследие для новой фермы"
+	legacy_box.add_child(explanation)
+	legacy_box.add_child(legacy_picker)
+	for option in ["Расширенный склад","Ранний грузчик","Четвёртый контракт"]:legacy_picker.add_item(option)
+	legacy_picker.item_selected.connect(func(i):c.legacy_choice=i)
 	season_confirm.confirmed.connect(market.start_new_season)
 	modal.hide()
 	refresh()
@@ -150,12 +160,13 @@ func show_page(title:String)->void:
 	rebuild()
 
 func rebuild()->void:
+	task_readouts.clear()
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
 	tabs.visible=page!="Кампания"
 	next_level_button.visible=page=="Кампания" and not c.free and c.percent()==100
-	next_level_button.text="Новый сезон · Престиж" if c.level==6 else "Следующий уровень (+5 💎)"
+	next_level_button.text="Открыть фестиваль (+5 💎)" if c.level==6 else "Следующий уровень (+5 💎)"
 	status.text="%s     ·     %d 💎"%[page,c.profile.gems]
 	if page.begins_with("Таланты"):
 		for i in 4:
@@ -168,32 +179,128 @@ func rebuild()->void:
 			var target:int=c.RANKS[i][mini(2,rank)]
 			button(body,"%s   %d/%d   ·   %s"%[c.AWARDS[i],mini(target,c.profile.stats[i]),target,"Золото" if rank==3 else "+%d 💎"%[2,4,7][rank]],claim.bind(i)).disabled=rank==3 or c.profile.stats[i]<target
 	elif page.begins_with("Заказы"):
-		for i in 3:
-			var d:Dictionary=c.deals[i]
-			var parts:=PackedStringArray()
-			for k in d.need:parts.append("%s × %d"%[market.TYPES[k],d.need[k]])
-			var text:String=["Лёгкий","Средний","Сложный"][i]+" · "+", ".join(parts)
-			text+="\n%d монет + %d 💎"%[d.gold,d.gems]
-			if c.level<1:text+=" · со 2 уровня"
-			elif c.active==i:text+=" · Сдать со склада"
-			button(body,text,deal.bind(i)).disabled=c.level<1 or (c.active>=0 and c.active!=i)
+		for i in c.deals.size():
+			var btn:=button(body,"",deal.bind(i))
+			task_readouts.append(func():
+				var d:Dictionary=c.deals[i]
+				var parts:=PackedStringArray()
+				var initial:Dictionary=d.get("initial",d.need)
+				for k in initial:
+					var left:int=d.need.get(k,0)
+					parts.append("%s · склад %d · сдано %d/%d"%[market.TYPES[k],market.goods[k],initial[k]-left,initial[k]])
+				btn.text=["Лёгкий","Средний","Сложный","Наследие"][i]+" · %d ● + %d 💎"%[d.gold,d.gems]+"\n"+"\n".join(parts)
+				btn.text+=("\nСдать со склада" if c.active==i else ("\nПринять" if c.level>=1 else "\nСо 2 уровня"))
+				btn.disabled=c.level<1 or (c.active>=0 and c.active!=i))
+		button(body,"Резерв для заказа · "+("вкл" if c.reserve_order else "выкл"),toggle_policy.bind("reserve_order"))
+	elif page=="Запасы":
+		for k in market.TYPES.size():
+			if market.shops[k].open or market.goods[k]>0:
+				button(body,"%s · %d · %s"%[market.TYPES[k],market.goods[k],["Продажа","Производство · запас 2","Заказ со склада"][c.policies.get(k,0)]],cycle_stock.bind(k))
+		button(body,"Назад к управлению",show_page.bind("Управление"))
+	elif page=="Управление":
+		operations()
 	elif page=="Экспедиции":
 		for i in 3:
 			button(body,"Экспедиция · "+c.REGIONS[i]+("  ✓" if i==c.region else (" · после финала" if not c.profile.mastered.has(true) else (" · %d 💎"%[0,15,30][i] if not c.profile.unlocked[i] and not c.profile.mastered[maxi(0,i-1)] else ""))),market.travel.bind(i)).disabled=i==c.region or not c.profile.mastered.has(true)
 	else:
-		var req:Array=c.requirements()
 		var summary:=Label.new()
 		summary.add_theme_font_size_override("font_size",27)
-		summary.text="Уровень %d · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.NAMES[c.level],market.earned,c.challenge(c.GOALS[c.level]),req.count(true),req.size()]
+		task_readouts.append(func():
+			var current:Array=c.requirements()
+			summary.text="Уровень %d · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.NAMES[c.level],market.earned,c.challenge(c.GOALS[c.level]),current.count(true),current.size()])
 		body.add_child(summary)
 		var run_cost:int=market.run_upgrade_cost()
 		button(body,"Бег +25%% · Ур. %d/5 · %s"%[c.speed_tier,str(run_cost)+" монет" if run_cost>=0 else "Лимит"],buy_run).disabled=run_cost<0 or market.money<run_cost
-		if c.free:button(body,"Начать новый сезон · Престиж",func():season_confirm.popup_centered())
-		if c.sector<4:
-			var hint:String=["Две лавки","Стол и лавка букетов","Варка и лавка варенья","Пасека, медоварня и лавка"][c.sector]
-			button(body,"Сектор %d → %d · %s\n%d / %d · золотая площадка у изгороди"%[c.sector+1,c.sector+2,hint,c.income,c.challenge(c.FRONT[c.sector])],func():pass).disabled=true
-		if c.structures.has("kettle"):
-			button(body,"Медоварня · "+market.TYPES[5+c.recipe],recipe).disabled=c.level<4
+		for row in c.goals():
+			if not row.ok:button(body,row.label+"  ↗",mark.bind(row.at))
+		if c.level==5 and not c.rush_won:
+			var rush:=button(body,"Начать час пик · 90 с",start_rush)
+			task_readouts.append(func():rush.disabled=c.rush_left>0;rush.text=rush_text() if c.rush_left>0 else "Начать час пик · 90 с")
+		if c.level==6 and not c.free:
+			button(body,"Королевский заказ · осталось %d букетов, %d мёда, %d духов\nСдать со склада"%c.royal,submit_royal)
+		if c.free:
+			button(body,"Остаться на ферме",close)
+			button(body,"Начать новый сезон · Престиж",func():legacy_picker.select(c.legacy_choice);season_confirm.popup_centered())
+	for callback in task_readouts:callback.call()
+
+func mark(at:Vector3)->void:
+	c.focus=at
+	close()
+
+func toggle_policy(key:String)->void:
+	c.set(key,not bool(c.get(key)))
+	market.save_game()
+	rebuild()
+
+func rush_text()->String:return "Час пик · %d с · гости %d/12 · лавки %d/3"%[ceili(c.rush_left),c.rush_sales,c.rush_shops.size()]
+
+func start_rush()->void:
+	c.begin_rush()
+	rebuild()
+
+func submit_royal()->void:
+	c.submit_royal()
+	rebuild()
+
+func cycle_stock(k:int)->void:
+	c.policies[k]=(int(c.policies.get(k,0))+1)%3
+	market.save_game()
+	rebuild()
+
+func operations()->void:
+	button(body,"Назначение товаров на складе",show_page.bind("Запасы"))
+	if market.saving:button(body,"Проверить FPS · заполненная площадь",benchmark)
+	if market.florist:
+		button(body,"Оставлять для духов 2 букета и 2 мёда · "+("вкл" if c.reserve else "выкл"),toggle_policy.bind("reserve"))
+	if c.structures.has("hive"):
+		button(body,"Медоносная полоса · "+("сохранить цветы ✓" if c.meadow else "отдать пчёлам 6 кустов"),toggle_policy.bind("meadow"))
+	if c.structures.has("kettle"):
+		var label:String="Чередовать" if c.alternate else market.TYPES[5+c.recipe]
+		button(body,"Рецепт · "+label,recipe).disabled=c.level<4
+	if market.freight_open():
+		var locked:bool=c.shipments==0 or market.loaded.any(func(n):return n>0)
+		var manifest_label:=Label.new()
+		body.add_child(manifest_label)
+		task_readouts.append(func():manifest_label.text=market.manifest())
+		for premium in [false,true]:
+			button(body,"Смешанная поставка · букеты и варенье" if premium else "Быстрая поставка · цветы",freight.bind(premium)).disabled=locked or (premium and not market.jam)
+	if c.region==2:
+		button(body,"Теплица · %d с"%ceili(c.heat) if c.heat>0 else "Обогреть теплицу · 2 цветка · 120 с",warm).disabled=c.heat>0
+	for k in market.shops.size():
+		if market.shops[k].open and not c.shelves.has(k):
+			var cost:int=c.challenge(95)
+			button(body,"%s · витрина 10 → 15 · %d ●"%[market.TYPES[k],cost],shelf.bind(k)).disabled=market.money<cost
+	if c.free:
+		var fair:=Label.new()
+		body.add_child(fair)
+		task_readouts.append(func():fair.text=c.change_fair_score())
+
+func benchmark()->void:
+	market.save_game()
+	if market.dirty:return
+	get_tree().change_scene_to_file("res://scenes/benchmark.tscn")
+
+func freight(premium:bool)->void:
+	market.choose_freight(premium)
+	rebuild()
+
+func shelf(k:int)->void:
+	market.widen_display(k)
+	rebuild()
+
+func warm()->void:
+	if c.heat>0:return
+	var fuel:=0
+	for k in 3:fuel+=c.available(k)
+	if fuel<2:return
+	var needed:=2
+	for k in 3:
+		var take:=mini(c.available(k),needed)
+		market.goods[k]-=take
+		needed-=take
+	c.heat=120.
+	market.save_game()
+	rebuild()
 
 
 func buy_run()->void:
@@ -203,10 +310,16 @@ func advance()->void:
 	if not modal.visible or c.free or c.percent()<100:return
 	c.advance()
 	close()
-	if c.free:season_confirm.popup_centered()
+	if c.free:
+		c.celebration=7.
+		market.festival_crowd()
 	refresh()
 func recipe()->void:
-	c.recipe=1-c.recipe
+	if c.alternate:
+		c.alternate=false
+		c.recipe=0
+	elif c.recipe==0:c.recipe=1
+	else:c.alternate=true
 	market.save_game()
 	rebuild()
 func buy(i:int)->void:
@@ -227,11 +340,15 @@ func deal(i:int)->void:
 	c.transact(i)
 	rebuild()
 func refresh()->void:
+	if modal.visible:
+		for callback in task_readouts:callback.call()
 	progress.value=c.percent()
 	if page=="Кампания" and modal.visible and next_level_button.visible!=(progress.value==100 and not c.free):rebuild()
 	if progress.value==100 and not c.free and not c.victory_dismissed and not market.hud.modal_open():
 		show_page("Кампания")
 	heading.text="%s · %s · %s"%["Свободная игра" if c.free else ("Уровень пройден!" if c.percent()==100 else "Ур. %d · %d%%"%[c.level+1,c.percent()]),"Час пик +25%" if c.evening() else "День",c.weather]
+	if c.rush_left>0:heading.text=rush_text()
+	elif c.fair_left>0:heading.text=c.change_fair_score()
 	if page.begins_with("Заказы") and c.active>=0:status.text="Заказы · осталось %d с"%ceili(c.remaining)
 func _process(dt:float)->void:
 	if not c:return

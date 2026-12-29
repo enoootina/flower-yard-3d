@@ -71,7 +71,7 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	flowers.scale=Vector3(1.46,1.05,1.4)
 	buds.visible = false
 
-func advance(dt: float, visitor: Farmer) -> void:
+func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 	if infested:
 		bugs.rotation.y+=dt*1.7
 		clearing=clearing+dt if position.distance_to(visitor.position)<1.12 else 0.0
@@ -85,7 +85,7 @@ func advance(dt: float, visitor: Farmer) -> void:
 			cleared.emit()
 		return
 	age = minf(REGROW,age+dt*growth*(1.5 if watered else 1.0))
-	if age>=REGROW and global_position.distance_squared_to(visitor.global_position)<2.1 and visitor.collect(kind,global_position+Vector3.UP*.8):
+	if can_pick and age>=REGROW and global_position.distance_squared_to(visitor.global_position)<2.1 and visitor.collect(kind,global_position+Vector3.UP*.8):
 		visitor.harvested.emit(kind)
 		cut()
 	var grown:=smoothstep(0.,REGROW,age)

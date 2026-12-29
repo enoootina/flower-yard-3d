@@ -146,6 +146,7 @@ func transact(i:int)->void:
 			if need[k]==0:need.erase(k)
 		if need.is_empty():
 			m.change_money(deals[i].gold)
+			on_contract_paid(deals[i].gold)
 			change_gems(deals[i].gems)
 			replace_offer(i)
 	m.save_game()
@@ -156,3 +157,5 @@ func snapshot()->Dictionary:
 func restore(d:Dictionary)->void:
 	for key in snapshot():
 		if d.has(key):set(key,d[key])
+
+func on_contract_paid(_amount:int)->void:pass
