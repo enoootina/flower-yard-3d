@@ -26,6 +26,12 @@ var regulars:={}
 var shelves:Node3D
 var plaza:Node3D
 var train:Node3D
+var departure_time:=0.
+var station:Node3D
+var delegates:Node3D
+const STATION:=Vector3(-9.05,0,14.55)
+const ENGINE:=Vector3(-7.,0,16.9)
+const LIVERY:=[Color("#cc5275"),Color("#e79b38"),Color("#508e9e")]
 var gate:Node3D
 var barriers:Array[Rect2]=[]
 var gatewall:StaticBody3D
@@ -48,6 +54,7 @@ func setup(owner_market)->void:
 	regulars=state.get("regulars",{})
 	state["regulars"]=regulars
 	restore_jars()
+	if m.campaign.profile.get("train_rewarded",false):place_station()
 	previous_day=m.campaign.day
 	board=m.sign_at(Vector3(-2.2,1.05,12.7),"",.006)
 	var easel:=Art.new()
@@ -305,13 +312,16 @@ func page(ui)->void:
 			if latest_photo:title(ui,"Посмотреть снимок",show_photo.bind(ui))
 			if c.fair_wins>0:
 				for i in 3:title(ui,["Длинный стол","Скамьи под цветами","Чайная площадка"][i],decorate.bind(i,ui))
-		if c.profile.mastered[2]:
-			var ledger:Array=c.profile.get("train",[0,0,0])
+		if c.profile.mastered[2] or c.profile.get("train_rewarded",false):
+			var ledger:Array=[6,6,6] if c.profile.get("train_rewarded",false) else c.profile.get("train",[0,0,0])
 			ui.info("Королевский поезд · %d/3 вагонов"%ledger.count(6))
 			for r in 3:
 				ui.info("%s · %s %d/6"%[c.REGIONS[r],c.GOODS[r][TRAIN_GOODS[r]],ledger[r]])
 			if ledger.count(6)==3:
 				ui.info("Поезд отправлен! Получено %d 💎 за три региона."%TRAIN_PRIZE)
+				title(ui,"К памятной вывеске",ui.mark.bind(STATION))
+				if not c.profile.calm:
+					title(ui,"Посмотреть отправку ещё раз",replay_train.bind(ui),departure_time<=0.)
 			else:
 				var k:int=TRAIN_GOODS[c.region]
 				var n:=mini(6-int(ledger[c.region]),c.available(k))
@@ -432,6 +442,7 @@ func reward_train()->bool:
 	var c=m.campaign
 	if c.profile.get("train_rewarded",false) or c.profile.get("train",[]).count(6)!=3:return false
 	c.profile["train_rewarded"]=true
+	place_station()
 	c.change_gems(TRAIN_PRIZE)
 	c.announce("Поезд отправлен · +%d 💎"%TRAIN_PRIZE)
 	m.dirty=true
@@ -439,7 +450,7 @@ func reward_train()->bool:
 
 func deliver_train(ui)->void:
 	var c=m.campaign
-	if not c.profile.mastered[2]:return
+	if not c.profile.mastered[2] or c.profile.get("train_rewarded",false):return
 	var counts:Array=c.profile.get("train",[0,0,0])
 	var k:int=TRAIN_GOODS[c.region]
 	var n:=mini(6-int(counts[c.region]),c.available(k))
@@ -449,29 +460,118 @@ func deliver_train(ui)->void:
 	c.profile["train"]=counts
 	var complete:=reward_train()
 	m.save_game()
-	build_train()
+	ui.close()
 	if complete:
 		m.audio.cue("win")
-		for worker in m.workers:
-			if worker.rest=="":worker.skin.action(&"Cheer")
-		var departure:=train.create_tween()
-		departure.tween_property(train,"position:x",-30.,5.).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		departure.tween_callback(train.queue_free)
+		play_departure()
+	else:build_train()
+
+func place_station()->void:
+	if is_instance_valid(station):return
+	var art:=District.new()
+	for side in [-1,1]:
+		art.shape("post",Vector3(.82*side,.74,0),Vector3(.13,1.48,.13),Art.WALNUT)
+		art.shape("round",Vector3(.82*side,1.49,0),Vector3.ONE*.2,Art.HONEY)
+	art.slab(Vector3(0,.35,.15),2.16,.52,.45,.09,Art.TEAL,Art.WALNUT)
+	art.slab(Vector3(0,.59,.15),2.25,.57,.07,.07,Art.HONEY,Art.WALNUT)
+	art.flower_head(0,Vector3(-.69,.67,.15),1.27)
+	art.fruit(1,2,Vector3(0,.83,.15),1.)
+	art.fruit(2,0,Vector3(.69,.66,.15),1.4)
+	station=Art.instance(self,art.finish(),STATION)
+	station.name="ThreeFarms"
+	station.rotation.y=.46
+	var sign:=preload("res://scripts/market_badge.gd").new()
+	sign.setup(station,Vector3(0,1.55,0),2.65,.85,"Королевский поезд\nТри фермы вместе",.225)
+
+func replay_train(ui)->void:
+	if departure_time>0. or not m.campaign.profile.get("train_rewarded",false):return
 	ui.close()
+	play_departure()
+
+func play_departure()->void:
+	if departure_time>0.:return
+	if m.campaign.profile.calm:
+		clear_departure()
+		return
+	build_train()
+	departure_time=6.
+	delegates=Node3D.new()
+	add_child(delegates)
+	for r in 3:
+		var team:=Node3D.new()
+		delegates.add_child(team)
+		team.name="Farm%d"%r
+		team.set_meta("yard_region",r)
+		team.position=Vector3(-6.48+1.49*r,0,14.81-(.18 if r==1 else 0.))
+		var worker:=preload("res://scripts/character_visual.gd").new()
+		team.add_child(worker)
+		worker.dress(["mill","kettle","porter"][r])
+		worker.rotation.y=.43
+		var art:=District.new()
+		art.slab(Vector3(0,.13,0),1.34,.98,.17,.1,LIVERY[r],Art.WALNUT)
+		art.shape("post",Vector3(-.55,.47,.3),Vector3(.21,.56,.21),Art.CREAM)
+		art.shape("post",Vector3(-.55,.72,.3),Vector3(.32,.08,.32),Art.HONEY)
+		if r==0:art.flower_head(0,Vector3(-.55,.79,.3),1.05)
+		else:art.fruit(r,2 if r==1 else 0,Vector3(-.55,.96 if r==1 else .76,.3),1.12)
+		Art.instance(team,art.finish())
+		worker.position.y=.2
+	for worker in m.workers:
+		if worker.rest=="":worker.skin.action(&"Cheer")
+
+func clear_departure()->void:
+	departure_time=0.
+	if is_instance_valid(delegates):delegates.queue_free()
+	if is_instance_valid(train):train.queue_free()
+	delegates=null
+	train=null
+
+func departure_tick(dt:float)->void:
+	if departure_time<=0.:return
+	var before:=6.-departure_time
+	departure_time=maxf(0.,departure_time-dt)
+	if departure_time<=0. or m.campaign.profile.calm:
+		clear_departure()
+		return
+	var t:=6.-departure_time
+	# Keep the engine, farewell and camera on the same clock, including pauses.
+	var travel:=maxf(0.,t-2.1)
+	train.position.x=ENGINE.x-1.28*travel*travel
+	for r in 3:
+		var worker=delegates.get_child(r).get_child(0)
+		var cue:=.7+.3*r
+		if (before<cue and t>=cue) or (before<cue+2.55 and t>=cue+2.55):worker.action(&"Cheer")
+		worker.rotation.y=.43-.96*smoothstep(2.6,4.7,t)
 
 func build_train()->void:
-	if train:train.free()
+	if is_instance_valid(train):train.free()
 	var art:=Art.new()
-	var counts:Array=m.campaign.profile.get("train",[0,0,0])
+	var counts:Array=[6,6,6] if m.campaign.profile.get("train_rewarded",false) else m.campaign.profile.get("train",[0,0,0])
 	for i in 4:
 		var x:=i*1.35
-		var col:Color=[Art.TEAL,Color("#b45f79"),Color("#d49c49"),Color("#789a90")][i]
+		var col:Color=Art.TEAL if i==0 else LIVERY[i-1]
 		art.slab(Vector3(x,.48,0),1.22,.78,.28,.09,col,Art.WALNUT)
-		for s in [-1,1]:art.shape("round",Vector3(x+.37*s,.25,.36),Vector3(.34,.34,.12),Art.WALNUT)
-		if i==0:art.shape("post",Vector3(x-.3,.81,0),Vector3(.22,.62,.22),Art.HONEY)
-		elif counts[i-1]>0:
-			for j in counts[i-1]:art.shape("round",Vector3(x+(j%3-1)*.31,.69,.32*(j/3)-.14),Vector3(.32,.33,.32),col.lightened(.27))
-	train=Art.instance(self,art.finish(),Vector3(-7.,0,16.9))
+		art.slab(Vector3(x,.63,0),1.26,.83,.06,.05,Art.CREAM,Art.HONEY)
+		for s in [-1,1]:
+			for side in [-1,1]:
+				var hub:=Vector3(x+.37*s,.25,.36*side)
+				art.shape("round",hub,Vector3(.4,.4,.14),Color("#343343"))
+				art.shape("round",hub+Vector3.BACK*.06*side,Vector3(.24,.24,.08),Art.HONEY)
+		if i==0:
+			art.shape("round",Vector3(x-.21,.79,0),Vector3(.95,.49,.59),Art.TEAL)
+			art.shape("post",Vector3(x-.38,1.12,0),Vector3(.21,.49,.21),Art.WALNUT)
+			art.shape("post",Vector3(x-.38,1.35,0),Vector3(.33,.1,.33),Art.HONEY)
+			art.shape("box",Vector3(x+.31,.97,0),Vector3(.53,.69,.65),Color("#b94143"))
+			art.shape("box",Vector3(x+.31,1.08,0),Vector3(.34,.34,.68),Color("#9de0df"))
+			art.slab(Vector3(x+.31,1.34,0),.78,.91,.12,.08,Art.TEAL,Art.HONEY)
+	train=Art.instance(self,art.finish(),ENGINE)
+	for r in 3:
+		var car:=Node3D.new()
+		train.add_child(car)
+		car.position.x=(r+1)*1.35
+		car.set_meta("yard_region",r)
+		for j in counts[r]:
+			var parcel:=Art.instance(car,District.goods(car,TRAIN_GOODS[r]),Vector3((j%3-1)*.39,.69,.36*floori(j/3.)-.18))
+			parcel.scale=Vector3.ONE*.82
 
 func draw_trophies()->void:
 	for child in shelves.get_children():child.free()
@@ -557,6 +657,7 @@ func picture()->void:
 	m.region_menu.show_page("Площадь и вокзал")
 
 func tick(dt:float)->void:
+	departure_tick(dt)
 	var c=m.campaign
 	dampness=move_toward(dampness,1. if c.weather=="Дождь" else 0.,dt*(.24 if c.weather=="Дождь" else .042))
 	if not near(m.DOCK):depot_lock=false
@@ -611,7 +712,7 @@ func tick(dt:float)->void:
 	if c.structures.has("perfume") and not gate:gate_layout()
 	if custom_patch:state["bed_age"]=custom_patch.age
 	if state.decor>=0 and not plaza:refresh_plaza()
-	if c.profile.mastered[2] and not train and c.profile.get("train",[]).count(6)<3:build_train()
+	if c.profile.mastered[2] and not c.profile.get("train_rewarded",false) and not train and c.profile.get("train",[]).count(6)<3:build_train()
 	if m.freight_open() and not cart:
 		cart=Library.place(self,"barrow",m.DOCK+Vector3(.74,0,1.22))
 		for i in 3:

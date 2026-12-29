@@ -109,6 +109,8 @@ var routes:=Routes.new()
 var crew:=Crew.new()
 var room_art:=AtelierView.new()
 var readouts:={}
+var bottle_badge:MeshInstance3D
+var bottle_time:=0.
 var apiary:Node3D
 var porter_at_dock:=false
 var coffeemaker:Node3D
@@ -531,6 +533,13 @@ func work_gesture(id:String)->void:
 
 func finish_product(id:String,k:int)->void:
 	daylife.finished(k)
+	if k==7 and id=="perfume":
+		bottle_time=1.05
+		if not bottle_badge:
+			bottle_badge=Models.instance(self,District.goods(self,7))
+			bottle_badge.name="ReadyBottle"
+			bottle_badge.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			bottle_badge.hide()
 	var station:Node3D=workshop_model(id)
 	if not station:return
 	var item:=Models.instance(self,District.goods(self,k))
@@ -624,8 +633,16 @@ func refresh_status()->void:
 		var pos:=workshop_location(id)
 		panel.visible=workshop_built(id) and game.player.position.distance_squared_to(pos)<10.24
 		label.visible=panel.visible
+		if id=="perfume" and bottle_badge:
+			bottle_badge.visible=panel.visible and bottle_time>0.
+			if bottle_badge.visible:
+				var art_size:=.84/maxf(.03,bottle_badge.mesh.get_aabb().size.y)
+				bottle_badge.scale=Vector3.ONE*art_size
+				bottle_badge.position=panel.position+game.camera.global_basis.y*.75-bottle_badge.mesh.get_aabb().get_center()*art_size
 		if not panel.visible:continue
-		if id=="jam":
+		if id=="perfume" and bottle_time>0.:
+			label.text="Готово · +1"
+		elif id=="jam":
 			label.text="%s %d/3 → %s %d/6"%[order_icon(2),jam_input,order_icon(4),jam_output]
 		elif id=="mill":
 			label.text="%s %d/2 + %s %d/2 → %s %d/6"%[order_icon(0),inputs[0],order_icon(1),inputs[1],order_icon(3),output]
@@ -1094,6 +1111,7 @@ func industry(dt:float)->void:
 		dirty=true
 func tick(dt:float)->void:
 	first_sale_left=maxf(0.,first_sale_left-dt)
+	bottle_time=maxf(0.,bottle_time-dt)
 	daylife.tick(dt)
 	life.tick(dt)
 	world_tick(dt)

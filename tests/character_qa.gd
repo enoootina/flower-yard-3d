@@ -43,6 +43,7 @@ func run()->void:
 		for zoom in [12.8,18.,24.]:
 			g.camera.size=zoom
 			var rects:Array[Rect2]=[]
+			check(b.patience_arc and b.patience_arc.visible and b.patience_arc.mesh!=null,"Missing countdown ring")
 			for c in m.visitors:
 				check(c.bubble.visible,"Customer at slot missing a card")
 				var size:Vector2=c.bubble.mesh.size*root.get_visible_rect().size.y/zoom

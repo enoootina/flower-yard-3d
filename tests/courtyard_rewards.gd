@@ -198,11 +198,35 @@ func events()->void:
 	m.goods[3]=6
 	d.deliver_train(m.region_menu)
 	check(c.profile.gems==17 and c.profile.train_rewarded,"Train arrival prize")
+	check(is_instance_valid(d.station) and d.departure_time==6. and d.delegates.get_child_count()==3,"Commemorative sign and three regional teams")
+	for r in 3:
+		check(d.delegates.get_child(r).get_meta("yard_region")==r and d.train.get_child(r).get_child_count()==6,"Regional models and full wagon")
+	d.departure_tick(1.6)
+	check(d.train.position==d.ENGINE and d.delegates.get_child(0).get_child(0).acting,"Workers cheer before the train moves")
+	d.departure_tick(2.)
+	check(d.train.position.x<d.ENGINE.x,"Train departs")
+	# Reload midway. The reward and station persist, the animation does not.
 	persist()
 	start(true)
 	check(not d.reward_train() and c.profile.gems==17,"No duplicate train prize after reload")
 	m.region_menu.show_page("Площадь и вокзал")
 	check(m.region_menu.body.get_children().any(func(node):return node is Label and "Поезд отправлен" in node.text),"Station retains the result")
+	check(d.station!=null and d.train==null and d.departure_time==0.,"Reload skips the departure")
+	var replay=m.region_menu.body.get_children().filter(func(node):return node is Button and "Посмотреть отправку" in node.text)
+	check(replay.size()==1,"Station offers a replay")
+	if not replay.is_empty():replay[0].pressed.emit()
+	check(d.departure_time==6. and c.profile.gems==17,"Replay pays no reward")
+	d.departure_tick(6.1)
+	check(d.train==null and d.delegates==null and d.station!=null,"Station remains after the farewell")
+	c.profile.calm=true
+	d.replay_train(m.region_menu)
+	d.tick(.2)
+	check(d.departure_time==0. and d.train==null and c.profile.gems==17,"Calm mode skips motion and camera")
+	c.profile.erase("train_rewarded")
+	c.profile.train=[0,6,6]
+	m.goods[3]=6
+	d.deliver_train(m.region_menu)
+	check(d.departure_time==0. and c.profile.gems==32 and d.station!=null,"Calm departure keeps the prize and plaque")
 
 func migration()->void:
 	start()

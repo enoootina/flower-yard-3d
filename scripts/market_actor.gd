@@ -38,6 +38,28 @@ var vip:=false:
 		vip=value
 		if role=="customer":skin.vip_attire(value)
 var order_seconds:Label3D
+var patience_arc:MeshInstance3D
+static var arcs:Dictionary={}
+
+# Cache by time slice, independent of resolution, workshop and camera zoom.
+static func time_arc(step:int,urgent:bool)->Mesh:
+	var key:=step+(32 if urgent else 0)
+	if arcs.has(key):return arcs[key]
+	var arc:=ImmediateMesh.new()
+	var ink:=StandardMaterial3D.new()
+	ink.cull_mode=BaseMaterial3D.CULL_DISABLED
+	ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color=Color("#d34f3d") if urgent else Color("#267967")
+	arc.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP,ink)
+	for i in step+1:
+		var angle:=TAU*i/32.
+		var dir:=Vector3(sin(angle),cos(angle),0)
+		arc.surface_add_vertex(dir*.134)
+		arc.surface_add_vertex(dir*.164)
+	arc.surface_end()
+	arcs[key]=arc
+	return arc
+
 var order_fill:MeshInstance3D
 var order_view:MeshInstance3D
 var parcel:Node3D
@@ -176,6 +198,9 @@ func order_goods(k:int,stock:int,width:=1)->void:
 		add_child(order_fill)
 	if timed:
 		if not order_seconds:
+			patience_arc=MeshInstance3D.new()
+			patience_arc.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(patience_arc)
 			order_seconds=Label3D.new()
 			order_seconds.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 			order_seconds.font_size=42
@@ -187,14 +212,22 @@ func order_goods(k:int,stock:int,width:=1)->void:
 		order_seconds.text="%d с"%ceili(patience)
 		order_seconds.modulate=Color("#b43425") if patience<5. else Color("#573e30")
 		order_seconds.show()
-	elif order_seconds:order_seconds.hide()
+		var duration:=60. if has_meta("special_guest") else (25. if vip or get_parent().campaign.level==4 else 18.)
+		var step:=clampi(ceili(32.*patience/duration),1,32)
+		var arc:=time_arc(step,patience<5.)
+		if patience_arc.mesh!=arc:patience_arc.mesh=arc
+		patience_arc.global_transform=Transform3D(cam.global_basis,anchor-right*w*.221+up*y+out*.056)
+		patience_arc.show()
+	elif order_seconds:
+		order_seconds.hide()
+		patience_arc.hide()
 	var fill:=clampf(float(stock)/maxi(1,order),0.,1.)
 	order_fill.visible=fill>0.
 	order_fill.global_basis=cam.global_basis*Basis.from_scale(Vector3(maxf(.01,w*fill),1,1))
 	order_fill.global_position=anchor+right*(fill-1.)*.345*w-up*(.001 if timed else .096)+out*.079
 	order_view.show()
 	var bounds:=order_view.mesh.get_aabb()
-	var scale_factor:=minf(.339/maxf(.04,bounds.size.x),.261/maxf(.04,(bounds.size.y+bounds.size.z)*.707))
+	var scale_factor:=minf((.254 if timed else .339)/maxf(.04,bounds.size.x),(.226 if timed else .261)/maxf(.04,(bounds.size.y+bounds.size.z)*.707))
 	order_view.global_basis=Basis.IDENTITY.scaled(Vector3.ONE*scale_factor)
 	order_view.global_position=anchor-right*w*.221+up*y+out*.26-bounds.get_center()*scale_factor
 
@@ -203,7 +236,9 @@ func tag(value:String,tint:Color,show_order:=false)->void:
 		if order_view:
 			order_view.hide()
 			order_fill.hide()
-		if order_seconds:order_seconds.hide()
+		if order_seconds:
+			order_seconds.hide()
+			patience_arc.hide()
 		if role=="customer" and not value.is_empty():
 			badge.position=Vector3.UP*2.623
 			badge.pixel_size=.00472

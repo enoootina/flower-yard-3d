@@ -67,6 +67,13 @@ func run()->void:
 		for i in 265:m.tick(1./60.)
 		check(m.output>0 and m.jam_output>0 and m.goods[7]>0,"production still running")
 		check(barn.progress<.20,"door return")
+		check(m.bottle_badge!=null,"missing completion icon")
+		m.bottle_time=.5
+		m.refresh_status()
+		check(m.bottle_badge.visible and m.readouts.perfume.lettering.text.contains("+1"),"finished perfume")
+		game.player.position=m.DOCK
+		m.refresh_status()
+		check(not m.bottle_badge.visible,"distant perfume icon")
 		game.free()
 		DirAccess.remove_absolute(path)
 		await process_frame

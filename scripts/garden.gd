@@ -179,7 +179,7 @@ func refresh_guide()->void:
 			if distance<best:
 				best=distance
 				destination=bush.position
-	guide.visible=not has_meta("filming") and destination.is_finite() and best>(.17 if market.campaign.focus.is_finite() else 2.1) and not overview and not controls.modal_open()
+	guide.visible=market.daylife.departure_time<=0. and not has_meta("filming") and destination.is_finite() and best>(.17 if market.campaign.focus.is_finite() else 2.1) and not overview and not controls.modal_open()
 	if guide.visible:
 		var high:=destination+Vector3.UP*1.28
 		if camera.is_position_in_frustum(high):
@@ -288,6 +288,8 @@ func _physics_process(dt: float) -> void:
 		player.motion_input=Vector2.ZERO
 		return
 	player.motion_input=controls.stick_value()
+	if market.daylife.departure_time>0. and player.motion_input.length_squared()>.04:
+		market.daylife.clear_departure()
 	for patch in bushes:
 		if patch.visible:patch.advance(dt,player,not market.protected_patch(patch))
 	market.tick(dt)
@@ -389,6 +391,12 @@ func _process(dt: float) -> void:
 	if has_meta("filming"):
 		target_camera_size=get_meta("shot_size",12.8)
 		if has_meta("shot_focus"):target_focus=get_meta("shot_focus")
+	if market.daylife.departure_time>0. and not market.campaign.profile.calm:
+		var remaining:float=market.daylife.departure_time
+		var amount:=smoothstep(0.,.78,remaining)*smoothstep(0.,.65,6.-remaining)
+		var train_size:=clampf(9.55*screen.y/maxf(1.,screen.x),10.7,24.)
+		target_focus=target_focus.lerp(Vector3(-5.65,.78,15.85),amount)
+		target_camera_size=lerpf(target_camera_size,train_size,amount)
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()

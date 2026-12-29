@@ -57,7 +57,7 @@ func _physics_process(dt:float)->bool:
 		return false
 	if district_shot>=0:
 		shot_time+=dt
-		if shot_time>(3.1 if district_shot in [0,2,4] else 2.45):
+		if shot_time>(5.35 if district_shot==14 else (3.1 if district_shot in [0,2,4] else 2.45)):
 			if clean_reel and district_shot==0 and m.campaign.profile.stats[8]!=1:
 				push_error("Missing crystal flower reward")
 				quit(1)
@@ -107,14 +107,14 @@ func _physics_process(dt:float)->bool:
 func next_district()->void:
 	district_shot+=1
 	shot_time=0.
-	if district_shot==14:
+	if district_shot==15:
 		if FileAccess.file_exists(fixture):DirAccess.remove_absolute(fixture)
 		garden.market.audio.set_enabled(false)
 		print("PASS: loaded campaign levels 3–7 and both expeditions for render")
 		quit()
 		return
 	var level:=mini(6,district_shot+2)
-	var region:int=[0,0,0,0,0,1,2,0,0,0,0,0,0,1][district_shot]
+	var region:int=[0,0,0,0,0,1,2,0,0,0,0,0,0,1,0][district_shot]
 	var sector:=mini(4,level)
 	var g=load("res://scenes/garden.tscn").instantiate()
 	var config:=ConfigFile.new()
@@ -128,6 +128,8 @@ func next_district()->void:
 	if level>=3:state.structures={"hive":true,"kettle":true}
 	if level>=4:state.structures["perfume"]=true
 	config.set_value("atlas","region",region)
+	if district_shot==14:
+		config.set_value("atlas","profile",{"train":[6,6,6],"train_rewarded":true,"mastered":[true,true,true]})
 	config.set_value("farm","layout_version",2)
 	config.set_value("farm","campaign",state)
 	config.set_value("farm","florist",true)
@@ -152,7 +154,7 @@ func next_district()->void:
 		g.controls.modal_layer.hide()
 		g.set_meta("filming",true)
 		g.camera.size=12.8
-	var targets:Array=[m.FREIGHT,m.facility_at("kettle"),m.facility_at("perfume"),m.stall(3),g.fountain_view.position,m.loading_point(),m.stall(0),m.DOCK,m.facility_at("hive"),m.MILL,m.KITCHEN,m.stall(5),m.stall(7),m.stall(1)]
+	var targets:Array=[m.FREIGHT,m.facility_at("kettle"),m.facility_at("perfume"),m.stall(3),g.fountain_view.position,m.loading_point(),m.stall(0),m.DOCK,m.facility_at("hive"),m.MILL,m.KITCHEN,m.stall(5),m.stall(7),m.stall(1),Vector3(-5.65,0,15.85)]
 	var at:Vector3=targets[district_shot]
 	g.player.position=at+Vector3(.80,0,1.30)
 	if clean_reel:
@@ -188,10 +190,16 @@ func next_district()->void:
 				g.player.position=m.desk(stall)
 				for i in 23:m.client_spawn(true)
 				if district_shot==13:m.campaign.weather="Дождь"
+			14:
+				g.player.position=at+Vector3(-2.06,0,-1.)
+				m.daylife.play_departure()
 	g.focus=at+Vector3.UP*.8
 	if clean_reel and district_shot not in [0,4,5]:
 		g.focus=at+Vector3(0,.84,-.63 if district_shot in [7,8,9,10,1,2] else .24)
 		g.camera.size=10.4 if district_shot in [3,6,7,11,12,13] else 8.6
+		if district_shot==14:
+			g.camera.size=16.95
+			g.focus=at+Vector3.UP*.78
 		g.set_meta("shot_size",g.camera.size)
 		g.set_meta("shot_focus",g.focus)
 	g.position_camera()

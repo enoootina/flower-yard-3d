@@ -46,8 +46,20 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          "$sdk/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" >/dev/null
-          echo no | "$sdk/avdmanager" create avd -n yard -k "system-images;android-34;google_apis;x86_64" --device pixel_6
+          # A truncated system-image download must not look like a failed APK upgrade.
+          "$sdk/sdkmanager" "platform-tools" "emulator" >/dev/null
+          image=""
+          for variant in "android-34;google_apis" "android-34;default" "android-35;google_apis"; do
+            candidate="system-images;$variant;x86_64"
+            if timeout 195 "$sdk/sdkmanager" "$candidate" >/dev/null && test -s "$ANDROID_HOME/${candidate//;/\/}/system.img"; then
+              image="$candidate"
+              break
+            fi
+            echo "Could not install $candidate, trying another x86_64 SDK image."
+          done
+          test -n "$image"
+          echo "Running upgrade on $image"
+          echo no | "$sdk/avdmanager" create avd -n yard -k "$image" --device pixel_6
           test -f "$ANDROID_AVD_HOME/yard.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx yard
           sudo chmod a+rw /dev/kvm
