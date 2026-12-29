@@ -1385,7 +1385,7 @@ func workshop_hint(id:String)->String:
 			if output>=6:return "Заберите букеты · выдача заполнена"
 			for i in 2:
 				if inputs[i]+campaign.available(i,true)<2:return "Не хватает: %s × %d"%[TYPES[i],2-inputs[i]-campaign.available(i,true)]
-			if not artisans.has(id):return "Загрузите 2 пиона и 2 фиалки"
+			if not artisans.has(id):return "%s × 2 + %s × 2"%[TYPES[0],TYPES[1]]
 		"jam":
 			if jam_time>=0:return "Варенье через %.1f с"%(jam_time/(artisan_rate(id)*(1.+.2*campaign.profile.talents[3])))
 			if jam_output>=6:return "Заберите варенье · выдача заполнена"

@@ -226,6 +226,9 @@ func bind_market(value)->void:
 		rows.add_child(btn)
 		btn.custom_minimum_size=Vector2(490,76)
 		btn.add_theme_font_size_override("font_size",29)
+	gather.icon=preload("res://art/gatherer.svg")
+	porter.icon=preload("res://art/porter.svg")
+	for btn in [gather,porter]:btn.add_theme_constant_override("icon_max_width",64)
 	rows.add_child(pet_button)
 	pet_button.custom_minimum_size.y=74
 	pet_button.add_theme_font_size_override("font_size",29)
@@ -259,7 +262,7 @@ func update_menu()->void:
 			var first=staff[0]
 			var task:String=first.job.get("verb","")
 			activity="  ·  "+("отдых" if first.rest!="" else str({"pick":"срезает цветы","store":"несёт на склад","sell":"к прилавку","truck":"к фуре","load_cart":"грузит тележку","mill":"к станку"}.get(task,"на смене")))
-		btn.text=["🌿 Сборщик","📦 Грузчик"][k]+" · %d"%count+activity+("   %d ●"%cost if cost>=0 else "   MAX")
+		btn.text=["Сборщик","Грузчик"][k]+" · %d"%count+activity+("   %d ●"%cost if cost>=0 else "   MAX")
 		btn.disabled=cost<0 or cost>market.money
 	pet_button.visible=market.estate_available()
 	pet_button.text="Верный пёс • в усадьбе" if market.dog_owned else "Усадьба · Верный пёс · 5000"

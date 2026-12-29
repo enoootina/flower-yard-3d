@@ -66,8 +66,8 @@ func crop(r:int,k:int,ripe:bool)->void:
 	if ripe:
 		for i in (1 if r==1 and k==2 else 4):
 			var a:=i*2.4
-			var radius:=0. if r==1 and k==2 else .32
-			fruit(r,k,Vector3(cos(a)*radius,.54 if r==1 else .27,sin(a)*radius),1.25 if radius==0 else .8)
+			var radius:=0. if r==1 and k==2 else (.48 if r==1 else .32)
+			fruit(r,k,Vector3(cos(a)*radius,.48 if r==1 and k<2 else (.54 if r==1 else .27),sin(a)*radius),1.25 if radius==0 else 1.02)
 		return
 	if r==1 and k<2:
 		shape("post",Vector3.UP*.31,Vector3(.12,.62,.12),WALNUT,Vector3(.08,0,.05))
