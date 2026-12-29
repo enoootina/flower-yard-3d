@@ -797,6 +797,11 @@ func tick(dt:float)->void:
 		save_clock=0.
 func update_compass()->void:
 	var camera=game.camera
+	# Stop evaluating offscreen character skeletons. Navigation and trade keep running.
+	for stream in [visitors,workers]:
+		for actor in stream:
+			var onscreen:bool=camera.is_position_in_frustum(actor.position+Vector3.UP)
+			actor.skin.animator.active=onscreen
 	var rect:=get_viewport().get_visible_rect().size
 	var target= null
 	var closest:=INF
@@ -980,6 +985,7 @@ func world_tick(dt:float)->void:
 	player.speed_tier=campaign.speed_tier
 	game.truck.visible=freight_open() and campaign.region!=1
 	var away:float=clampf(1.-absf(truck_pause-2.5)/2.5,0.,1.)
+	if campaign.region==1 and truck_pause>2.5:away=1.
 	game.truck.position=Vector3(-9.72-12.*smoothstep(0.,1.,away),0,game.land.TRUCK_Z)
 	if boat:
 		boat.visible=freight_open()
@@ -1123,7 +1129,7 @@ func buy_run_upgrade()->void:
 	game.player.speed_tier=campaign.speed_tier
 	save_game()
 
-func start_new_season()->void:
+func start_new_season(choice:int=0)->void:
 	if not saving or not campaign.free:return
 	# Reset only the active farm. The shared passport and other regional slots survive.
 	var cfg:=ConfigFile.new()
@@ -1132,9 +1138,9 @@ func start_new_season()->void:
 	cfg.set_value("atlas","region",campaign.region)
 	cfg.set_value("atlas","profile",campaign.profile)
 	cfg.set_value("atlas","slots",slots)
-	cfg.set_value("farm","storage",1 if campaign.legacy_choice==0 else 0)
+	cfg.set_value("farm","storage",1 if choice==0 else 0)
 	cfg.set_value("farm","money",30+50*campaign.profile.talents[1])
-	cfg.set_value("farm","campaign",{"prestige":campaign.prestige+1,"starting_difficulty":campaign.starting_difficulty,"legacy_choice":campaign.legacy_choice})
+	cfg.set_value("farm","campaign",{"prestige":campaign.prestige+1,"starting_difficulty":campaign.starting_difficulty,"legacy_choice":clampi(choice,0,2)})
 	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:
 		saving=false
 		get_tree().reload_current_scene.call_deferred()

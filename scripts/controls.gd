@@ -135,7 +135,7 @@ func _draw() -> void:
 			label_at(Vector2(x,strip.position.y+33+floori(k/4.)*78),market.TYPES[k],24,Color("#ffe3a2"))
 			label_at(Vector2(x,strip.position.y+72+floori(k/4.)*78),"%d/%d"%[market.goods[k],market.LIMIT[market.storage_tier]],32,Color.WHITE)
 	elif not pad_title.is_empty() and not self.panel.visible:
-		var chip:=Rect2(Vector2(w*.5-208,panel.end.y+92+boost_height),Vector2(416,56))
+		var chip:=Rect2(Vector2(w*.5-340,panel.end.y+92+boost_height),Vector2(680,56))
 		style.bg_color=Color("#193e36f2")
 		style.set_corner_radius_all(20)
 		draw_style_box(style,chip)

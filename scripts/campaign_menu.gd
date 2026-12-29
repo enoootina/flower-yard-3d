@@ -118,8 +118,8 @@ func setup(m)->void:
 	legacy_box.add_child(explanation)
 	legacy_box.add_child(legacy_picker)
 	for option in ["Расширенный склад","Ранний грузчик","Четвёртый контракт"]:legacy_picker.add_item(option)
-	legacy_picker.item_selected.connect(func(i):c.legacy_choice=i)
-	season_confirm.confirmed.connect(market.start_new_season)
+	legacy_picker.tooltip_text="Наследие применяется при начале нового сезона"
+	season_confirm.confirmed.connect(func():market.start_new_season(legacy_picker.selected))
 	modal.hide()
 	refresh()
 

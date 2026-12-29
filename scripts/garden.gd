@@ -152,7 +152,15 @@ func refresh_guide()->void:
 				best=distance
 				destination=bush.position
 	guide.visible=destination.is_finite() and best>2.1 and not overview and not controls.modal_open()
-	if guide.visible:guide.position=destination+Vector3.UP*1.28
+	if guide.visible:
+		var high:=destination+Vector3.UP*1.28
+		if camera.is_position_in_frustum(high):
+			guide.position=high
+			guide.rotation=Vector3(0,deg_to_rad(YAW),0)
+		else:
+			var toward:=player.position.direction_to(destination)
+			guide.position=player.position+toward*1.35+Vector3.UP*.43
+			guide.rotation=Vector3(-PI*.5,atan2(toward.x,toward.z),0)
 
 func make_light() -> void:
 	var sky_material:=ProceduralSkyMaterial.new()
@@ -229,7 +237,7 @@ func _physics_process(dt: float) -> void:
 		refresh_guide()
 	guide_time+=dt
 	guide_pin.position.y=.14*sin(guide_time*3.6)
-	guide_pin.rotation.y=deg_to_rad(YAW)
+	guide_pin.rotation.y=0.
 
 func set_wide_view(wide:bool,instant:=false)->void:
 	overview=wide and market.campaign.sector>=3 and market.campaign.profile.overview

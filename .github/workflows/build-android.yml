@@ -49,6 +49,7 @@ jobs:
           godot --headless --script res://tests/stage_one.gd
           godot --headless --script res://tests/trade.gd
           godot --headless --script res://tests/campaign.gd
+          godot --headless --script res://tests/season.gd
           godot --headless --export-debug Android build/flower-yard-3d-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs build/flower-yard-3d-debug.apk | tee "$RUNNER_TEMP/apk-cert.txt"
           grep -Fx "Signer #1 certificate SHA-256 digest: 38c5d07de3adbfd4017eb99429ef6fc78d4fa4877a58bb85c6b9fc743a13992a" "$RUNNER_TEMP/apk-cert.txt"
