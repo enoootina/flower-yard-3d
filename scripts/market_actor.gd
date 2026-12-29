@@ -1,6 +1,8 @@
 extends Node3D
 const Visual=preload("res://scripts/character_visual.gd")
 const CAPACITY:=8
+var cart:=false
+var cart_view:Node3D
 var delivering:=false
 var outfit:=-1
 var role: String

@@ -76,13 +76,18 @@ func porter(w)->Dictionary:
 		tasks=["sell","mill","truck"]
 		for i in w.turn%3:tasks.push_back(tasks.pop_front())
 	if market.mode==2 and w.bag.is_empty() and market.campaign.structures.has("perfume") and market.goods[3]<2 and ready(3)>pending(w,"output",3) and room(3)>0:return job("output",3,market.MILL)
+	if w.bag.is_empty():w.delivering=false
 	if not w.bag.is_empty():
+		if w.cart and w.delivering:
+			for k in w.bag:
+				if freight(k):return job("truck",k,market.loading_point())
+			w.delivering=false
 		if market.mode==2:
 			for k in w.bag:
 				if k in [3,5] and market.campaign.structures.has("perfume") and market.goods[k]<2 and room(k)>0:return job("store",k,market.DOCK)
 		for task in tasks:
 			for k in w.bag:
-				if task=="truck" and freight(k):return job(task,k,market.FREIGHT)
+				if task=="truck" and freight(k):return job(task,k,market.loading_point())
 				if task=="mill" and mill(k):return job(task,k,machine_at(k))
 				if task=="sell" and shelf(k)>0:return job(task,k,market.desk(k))
 		for k in w.bag:
@@ -101,6 +106,7 @@ func porter(w)->Dictionary:
 			if task=="sell":needed=shelf(k)
 			needed-=committed(w,task,k)
 			if needed>0:
+				if task=="truck" and w.cart:return job("load_cart",k,market.DOCK)
 				var take:=job("take",k,market.DOCK)
 				take.units=mini(8,mini(needed,available))
 				take.dest=task
@@ -145,6 +151,7 @@ func record(w)->void:
 func tick(w,dt:float)->void:
 	if rest_tick(w,dt):return
 	var speed:float=2.2*(1.+.15*market.stride)*(1.5 if market.campaign.exhibition(2) else 1.)
+	if w.cart:speed*=1.15
 	if w.role=="seller":
 		w.walk(market.desk(w.shop_id),dt,speed)
 		return
@@ -203,6 +210,20 @@ func tick(w,dt:float)->void:
 				if moved:
 					if task.verb!="store" or w.role!="gatherer":w.bag.erase(k)
 					w.turn+=1
+		"load_cart":
+			# Round-robin across missing goods, so one manifest travels in one cart.
+			while w.bag.size()<16:
+				var previous:int=w.bag.size()
+				for kind in market.TYPES.size():
+					if w.bag.size()>=16:break
+					if not freight(kind) or outbound_stock(w,kind,"truck")<=0:continue
+					var left:int=market.freight_goal[kind]-market.loaded[kind]-committed(w,"truck",kind)-w.bag.count(kind)
+					if left<=0:continue
+					market.goods[kind]-=1
+					w.bag.append(kind)
+					moved=true
+				if previous==w.bag.size():break
+			if moved:w.delivering=true
 		"take":
 			if market.goods[k]>0:
 				var units:=mini(task.units,mini(market.campaign.available(k,task.dest=="mill"),8-w.bag.size()))
@@ -226,6 +247,17 @@ func tick(w,dt:float)->void:
 		show_pack(w)
 		market.refresh_status()
 func show_pack(w)->void:
+	if w.cart and not w.cart_view:
+		var art:=preload("res://scripts/market_art.gd").new()
+		art.slab(Vector3.UP*.42,.95,1.12,.13,.06,art.HONEY,art.WALNUT)
+		for side in [-1,1]:
+			art.shape("box",Vector3(side*.46,.57,0),Vector3(.06,.27,1.12),art.HONEY)
+			art.shape("box",Vector3(side*.34,.57,.72),Vector3(.05,.07,.63),art.WALNUT)
+			for z in [-.36,.36]:
+				art.shape("post",Vector3(side*.48,.24,z),Vector3(.40,.095,.40),art.WALNUT,Vector3(0,0,PI/2))
+		w.cart_view=art.instance(w,art.finish(),Vector3(0,0,-1.03))
+		w.pack.reparent(w.cart_view,false)
+		w.pack.position=Vector3(0,.50,0)
 	while w.pack.get_child_count()>w.bag.size():
 		w.pack.get_child(-1).free()
 	for i in w.bag.size():
@@ -238,3 +270,6 @@ func show_pack(w)->void:
 		item.mesh=market.Art.model(("sheaf%d" if kind<3 else "cargo%d")%kind)
 		item.position=market.Art.basket_slot(i,kind)
 		item.rotation=market.Art.basket_tilt(i)
+		if w.cart:
+			item.position=Vector3((i%4-1.5)*.19,0,(floori(i/4.)-1.5)*.22)
+			item.scale=Vector3.ONE*.72

@@ -77,6 +77,14 @@ func icon(key:String) -> void:
 			for i in 3:
 				var a:=i*TAU/3
 				flower_head(i,Vector3(cos(a)*.091,.025,sin(a)*.091),.47)
+		elif k==7:
+			shape("round",Vector3.UP*.15,Vector3(.34,.30,.23),Color("#bc91d9"))
+			shape("post",Vector3.UP*.30,Vector3(.12,.10,.12),HONEY)
+			shape("round",Vector3.UP*.39,Vector3(.16,.12,.15),CREAM)
+			shape("box",Vector3(0,.15,.11),Vector3(.14,.08,.019),CREAM)
+		elif k==8:
+			for i in 3:
+				shape("round",Vector3((i-1)*.10,.10+.06*(i%2),0),Vector3(.17,.18,.08),HONEY)
 		else:
 			shape("post",Vector3.UP*.14,Vector3(.32,.27,.32),[Color("#bd3854"),HONEY,Color("#d2664b"),Color("#98becf")][clampi(k-4,0,3)])
 			shape("post",Vector3.UP*.15,Vector3(.326,.09,.326),CREAM)

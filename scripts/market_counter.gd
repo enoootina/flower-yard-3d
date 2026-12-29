@@ -1,0 +1,57 @@
+extends Node3D
+## Children are unsold units only. Once sold, the very same models leave the tray.
+const Art=preload("res://scripts/market_art.gd")
+const Models=preload("res://scripts/procedural_meshes.gd")
+const Produce=preload("res://scripts/produce.gd")
+var kind:=0
+static var bouquet:Mesh
+func sync(count:int,arrival:bool,customer:Node3D=null)->void:
+	while get_child_count()<count:
+		var i:=get_child_count()
+		var item:=display_item()
+		var layer:=floori(i/5.)
+		var target:=Vector3((i%5-2)*.215,.04+.049*layer,.27-layer*.10)
+		var size:=.93 if kind<3 else .65
+		if kind<=3:item.rotation=Vector3(-1.38,(i%5-2)*.046,0)
+		if kind==3:
+			target=Vector3((i%5-2)*.22,.04+layer*.065,.20-layer*.085)
+		elif kind>3:target=Vector3((i%5-2)*.215,.015,.22-layer*.205)
+		item.position=target
+		item.scale=Vector3.ONE*size
+		if arrival:
+			item.position+=Vector3(0,.27,-.28)
+			item.scale*=.64
+			var entry:=item.create_tween().set_parallel(true)
+			entry.tween_property(item,"position",target,.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			entry.tween_property(item,"scale",Vector3.ONE*size,.24)
+			item.set_meta("entry",entry)
+	var delay:=0.
+	while get_child_count()>count:
+		var item:=get_child(-1) as Node3D
+		if item.has_meta("entry"):
+			var entry:Tween=item.get_meta("entry")
+			if entry:entry.kill()
+		item.reparent(get_parent(),true)
+		var start:=item.global_position
+		var end:=customer.global_position+Vector3(.32,.85,.16) if customer else start+Vector3.UP*.13
+		var flight:=item.create_tween()
+		flight.tween_interval(delay)
+		flight.tween_method(func(t:float):
+			item.global_position=start.lerp(end,t)+Vector3.UP*sin(PI*t)*.46
+			item.scale=Vector3.ONE*lerpf(.88,.16,t),0.,1.,.32)
+		flight.tween_callback(item.queue_free)
+		delay+=.043
+
+func display_item()->Node3D:
+	if kind<3:return Models.instance(self,Art.model("sheaf%d"%kind))
+	if kind==3:
+		if not bouquet:
+			var art:=Art.new()
+			for i in 3:
+				var x:=(i-1)*.08
+				art.shape("post",Vector3(x*.5,.23,0),Vector3(.028,.47,.028),Color("#468556"),Vector3(0,0,-x))
+				art.flower_head(i,Vector3(x,.46,.046*(i%2)),.42)
+			art.shape("post",Vector3.UP*.19,Vector3(.18,.06,.12),Color("#ffce88"))
+			bouquet=art.finish()
+		return Models.instance(self,bouquet)
+	return Produce.place(self,kind)

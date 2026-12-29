@@ -15,6 +15,7 @@ var legacy_picker:=OptionButton.new()
 var task_readouts:Array=[]
 var refresh_timer:=0.
 var status:=Label.new()
+var all_goals:=false
 
 func setup(m)->void:
 	market=m
@@ -197,6 +198,12 @@ func rebuild()->void:
 			if market.shops[k].open or market.goods[k]>0:
 				button(body,"%s · %d · %s"%[market.TYPES[k],market.goods[k],["Продажа","Производство · запас 2","Заказ со склада"][c.policies.get(k,0)]],cycle_stock.bind(k))
 		button(body,"Назад к управлению",show_page.bind("Управление"))
+	elif page=="Сводка дня":
+		var summary:=Label.new()
+		body.add_child(summary)
+		summary.add_theme_font_size_override("font_size",27)
+		task_readouts.append(func():summary.text="Сегодня\n"+c.day_report()+("\n\nВчера\n"+c.yesterday if not c.yesterday.is_empty() else ""))
+		button(body,"Назад к управлению",show_page.bind("Управление"))
 	elif page=="Управление":
 		operations()
 	elif page=="Экспедиции":
@@ -209,14 +216,25 @@ func rebuild()->void:
 			var current:Array=c.requirements()
 			summary.text="Уровень %d · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.NAMES[c.level],market.earned,c.challenge(c.GOALS[c.level]),current.count(true),current.size()])
 		body.add_child(summary)
-		for row in c.goals():
-			if row.has("resource"):
-				var k:int=row.resource
-				var tracker:=button(body,"",mark.bind(row.at))
-				task_readouts.append(func():
-					tracker.disabled=c.collected[k]>=c.COLLECTION_TARGETS[c.level][k]
-					tracker.text=c.collection_label(k)+("  ✓" if tracker.disabled else "  ↗"))
-			elif not row.ok:button(body,row.label+"  ↗",mark.bind(row.at))
+		var trackers:Array=[]
+		for i in c.goals().size():
+			var tracker:=button(body,"",func():mark(trackers[i].get_meta("at")))
+			trackers.append(tracker)
+		var expand:=button(body,"Все задачи",toggle_goals)
+		task_readouts.append(func():
+			var goals:Array=c.goals()
+			goals.sort_custom(func(a,b):
+				if a.ok!=b.ok:return not a.ok
+				return market.game.player.position.distance_squared_to(a.at)<market.game.player.position.distance_squared_to(b.at))
+			var pending:int=goals.filter(func(r):return not r.ok).size()
+			for i in mini(trackers.size(),goals.size()):
+				var t:Button=trackers[i]
+				t.text=goals[i].label+("  ✓" if goals[i].ok else "  ↗")
+				t.disabled=goals[i].ok
+				t.visible=all_goals or i<mini(3,pending)
+				t.set_meta("at",goals[i].at)
+			expand.visible=goals.size()>3
+			expand.text="Свернуть задачи" if all_goals else "Все задачи · %d"%goals.size())
 		if c.level==5 and not c.rush_won:
 			var rush:=button(body,"Начать час пик · 90 с",start_rush)
 			task_readouts.append(func():rush.disabled=c.rush_left>0;rush.text=rush_text() if c.rush_left>0 else "Начать час пик · 90 с")
@@ -226,6 +244,10 @@ func rebuild()->void:
 			button(body,"Остаться на ферме",close)
 			button(body,"Начать новый сезон · Престиж",func():legacy_picker.select(c.legacy_choice);season_confirm.popup_centered())
 	for callback in task_readouts:callback.call()
+
+func toggle_goals()->void:
+	all_goals=not all_goals
+	rebuild()
 
 func mark(at:Vector3)->void:
 	c.focus=at
@@ -251,7 +273,27 @@ func cycle_stock(k:int)->void:
 	market.save_game()
 	rebuild()
 
+func report()->void:
+	show_page("Сводка дня")
+
+func buy_lot(id:String)->void:
+	market.buy_lot(id)
+	rebuild()
+
+func buy_cart()->void:
+	market.buy_cart()
+	rebuild()
+
 func operations()->void:
+	button(body,"Склад · сводка дня",report)
+	if c.level>=3:
+		for id in ["poppies","ramp"]:
+			if not c.lots.has(id):
+				var cost:int=c.challenge(350)
+				button(body,("Маковая поляна" if id=="poppies" else "Проход к пристани")+" · %d ●"%cost,buy_lot.bind(id)).disabled=market.money<cost
+		if market.workers.any(func(w):return w.role=="porter" and not w.cart):
+			var cost:int=c.challenge(400)
+			button(body,"Тележка грузчика · 16 мест · %d ●"%cost,buy_cart).disabled=market.money<cost
 	var run_cost:int=market.run_upgrade_cost()
 	button(body,"Бег +25%% · Ур. %d/5 · %s"%[c.speed_tier,str(run_cost)+" монет" if run_cost>=0 else "Лимит"],buy_run).disabled=run_cost<0 or market.money<run_cost
 	button(body,"Назначение товаров на складе",show_page.bind("Запасы"))

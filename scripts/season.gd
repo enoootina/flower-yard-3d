@@ -1,6 +1,14 @@
 extends "res://scripts/campaign.gd"
 ## Regional seasonal objectives and supply policy. The campaign snapshot owns
 ## these counters so changing regions never transfers a pending order.
+var lots:={}
+var family_clock:=50.
+var family_need:={}
+var family_total:={}
+var shortage:={}
+var idle:={}
+var missed:=0
+var yesterday:=""
 var sold:=[0,0,0,0,0,0,0,0]
 var shipments:=0
 var meadow:=false
@@ -27,7 +35,7 @@ const FAIRS:=["Медовый фестиваль","Цветочный бум","�
 
 func snapshot()->Dictionary:
 	var d:=super.snapshot()
-	for key in ["sold","shipments","meadow","reserve","reserve_order","alternate","shelves","policies","rush_left","rush_sales","rush_shops","rush_won","royal","legacy_choice","fair_clock","fair_left","fair_kind","fair_income","fair_wins","heat"]:d[key]=get(key)
+	for key in ["lots","family_clock","family_need","family_total","shortage","idle","missed","yesterday","sold","shipments","meadow","reserve","reserve_order","alternate","shelves","policies","rush_left","rush_sales","rush_shops","rush_won","royal","legacy_choice","fair_clock","fair_left","fair_kind","fair_income","fair_wins","heat"]:d[key]=get(key)
 	return d
 
 func goal(rows:Array,label:String,ok:bool,at:Vector3)->void:
@@ -123,7 +131,13 @@ func on_revenue(n:int)->void:
 			change_gems(3)
 
 func tick(dt:float)->void:
+	var prev:=day
 	super.tick(dt)
+	if day<prev:
+		yesterday=day_report()
+		shortage.clear()
+		idle.clear()
+		missed=0
 	rush_left=maxf(0.,rush_left-dt)
 	celebration=maxf(0.,celebration-dt)
 	heat=maxf(0.,heat-dt)
@@ -180,3 +194,13 @@ func on_contract_paid(amount:int)->void:
 func offer_count()->int:return 4 if prestige>0 and legacy_choice==2 else 3
 func change_fair_score()->String:
 	return "%s · %d с · %d/%d"%[FAIRS[fair_kind],ceili(fair_left),fair_income,challenge(550)] if fair_left>0 else "Выставки 🏆 %d"%fair_wins
+
+func day_report()->String:
+	var top=-1
+	for k in shortage:
+		if top==-1 or shortage[k]>shortage[top]:top=k
+	var station:=""
+	for id in idle:
+		if station=="" or idle[id]>idle[station]:station=id
+	var names:={"mill":"Флорист","jam":"Варщик","kettle":"Медовар","perfume":"Парфюмер"}
+	return "Дефицит: %s\nОжидание сырья: %s\nУшли без покупки: %d"%[str(m.TYPES[top]) if top!=-1 else "—",("%s · %d с"%[names[station],roundi(idle[station])]) if station!="" else "—",missed]

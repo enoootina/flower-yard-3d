@@ -16,6 +16,7 @@ var TYPES:Array=campaign.GOODS[0]
 var hedge:=Node3D.new()
 var fixtures:={}
 var artisans:={}
+var life:=preload("res://scripts/yard_life.gd").new()
 const ARTISAN_RATE:=2.0
 const ARTISAN_WAGES:={"mill":120,"jam":180,"kettle":250,"perfume":600}
 const ARTISAN_NAMES:={"mill":"Нанять флориста","jam":"Нанять варщика","kettle":"Нанять медовара","perfume":"Нанять парфюмера"}
@@ -167,6 +168,7 @@ func start(owner_game,enable_save:bool) -> void:
 			actor.position=expanded_position(w.at) if legacy_layout else w.at
 			actor.actions=w.actions
 			actor.rest=w.rest
+			actor.cart=w.get("cart",false)
 			actor.bag=w.bag
 			actor.delivering=w.get("delivering",false)
 			crew.show_pack(actor)
@@ -184,6 +186,8 @@ func start(owner_game,enable_save:bool) -> void:
 		else:
 			for i in 3:client_spawn(true)
 	refresh_status()
+	add_child(life)
+	life.setup(self)
 	initialized=true
 
 func stall(k:int)->Vector3:return Vector3(-9.+4.5*k,0,6.272)
@@ -336,11 +340,12 @@ func open_booth(k:int)->void:
 	game.boundary(at+Vector3.UP*.50,Vector3(2.21,1.,1.35))
 	var label:=sign_at(at+Vector3(-.22,1.34,-.51),TYPES[k],.0058)
 	label.modulate=booth_tints[k]
-	var display:=Node3D.new()
+	var display:=preload("res://scripts/market_counter.gd").new()
 	add_child(display)
-	display.position=at+Vector3(-.64,.86,.27)
+	display.kind=k
+	display.position=at+Vector3(-.21,.86,.06)
 	stocks[k]=display
-	update_stock(k)
+	display.sync(shops[k].stock,false)
 func mark_queue(k:int)->void:
 	var booth:Node3D=shop_views[k]
 	var marks:=booth.get_node_or_null("QueueInlay") as MeshInstance3D
@@ -361,17 +366,8 @@ func mark_queue(k:int)->void:
 				painter.shape("round",Vector3(x+side*.13,.09,z),Vector3(.09,.012,.17),Color("#dbe3ab"))
 	marks.mesh=painter.finish()
 
-func update_stock(k:int)->void:
-	var node:Node3D=stocks[k]
-	while node.get_child_count()<shops[k].stock:
-		var i:=node.get_child_count()
-		var item:=product(node,k)
-		item.position=Vector3((i%5)*.24,.05+floori(i/5.)*.17,.08*(i%2))
-		item.scale=Vector3.ONE*.86
-	while node.get_child_count()>shops[k].stock:
-		var child:=node.get_child(-1)
-		node.remove_child(child)
-		child.queue_free()
+func update_stock(k:int,customer:Node3D=null)->void:
+	stocks[k].sync(shops[k].stock,true,customer)
 func product(parent:Node3D,k:int)->Node3D:
 	return preload("res://scripts/produce.gd").place(parent,k)
 func workshop_built(id:String)->bool:
@@ -404,7 +400,7 @@ func staff_workshop(id:String,station:Node3D)->void:
 	workpiece.scale=Vector3.ONE*.64
 
 func artisan_rate(id:String)->float:
-	return (ARTISAN_RATE if campaign.hired_artisans.has(id) else 1.0)*(1.5 if campaign.exhibition(2) else 1.)
+	return (1.75 if life.helping==id else 1.0)*(ARTISAN_RATE if campaign.hired_artisans.has(id) else 1.0)*(1.5 if campaign.exhibition(2) else 1.)
 
 func work_gesture(id:String)->void:
 	if artisans.has(id):
@@ -583,6 +579,7 @@ func available_seller(k:int):
 func service(k:int)->bool:
 	return game.player.position.distance_to(desk(k))<1.10 or available_seller(k)!=null
 func transfer()->void:
+	life.deliver_family()
 	var player=game.player
 	for k in shops.size():
 		if not shops[k].open:continue
@@ -621,9 +618,16 @@ func transfer()->void:
 			if jam_output>0:jam_output-=1
 			else:goods[4]-=1
 			dirty=true
-	if freight_open() and truck_pause<=0 and player.position.distance_to(FREIGHT)<1.1:
+	for id in ["kettle","perfume"]:
+		if not workshop_built(id) or player.position.distance_to(workshop_location(id))>1.3:continue
+		for k in ([0 if campaign.recipe==0 else 2] if id=="kettle" else [3,5]):
+			if goods[k]<LIMIT[storage_tier] and player.unload(k,workshop_location(id)):
+				goods[k]+=1
+				dirty=true
+				break
+	if freight_open() and truck_pause<=0 and minf(player.position.distance_to(FREIGHT),player.position.distance_to(loading_point()))<1.1:
 		for k in TYPES.size():
-			if loaded[k]<freight_goal[k] and player.unload(k,FREIGHT):
+			if loaded[k]<freight_goal[k] and player.unload(k,loading_point()):
 				loaded[k]+=1
 				dirty=true
 				break
@@ -701,18 +705,21 @@ func clients(dt:float)->void:
 		var arrived:bool=c.walk(slot,dt,2.2)
 		if arrived:c.position=slot
 		if arrived and index==0:
+			if shops[k].stock<c.order and not c.get_meta("shortage_seen",false):
+				campaign.shortage[k]=int(campaign.shortage.get(k,0))+1
+				c.set_meta("shortage_seen",true)
 			if c.patience>0:
 				c.patience-=dt
 				if c.patience<=0:
+					campaign.missed+=1
 					c.leaving=true
 					c.tag("",Color.WHITE)
 					continue
 			c.tag(("%s × %d"%[TYPES[k],c.order])+(" ★" if c.vip else "")+(" · %d"%ceili(c.patience) if c.patience>0 else ""),booth_tints[k])
 			if shops[k].stock>=c.order and service(k):
-				delivery_anim(c,k)
 				c.carry_purchase(k)
 				shops[k].stock-=c.order
-				update_stock(k)
+				update_stock(k,c)
 				drop_cash(stall(k),c.order*PRICES[k]*(3 if c.vip else 1)*(3 if k in [5,6] and campaign.exhibition(0) else 1))
 				campaign.retail(k,c.order)
 				campaign.record_stat(1)
@@ -731,7 +738,7 @@ func industry(dt:float)->void:
 		goods[3]+=moved
 		dirty=true
 	if florist and output<6:
-		if campaign.hired_artisans.has("mill") and crafting<0 and campaign.available(0,true)+int(inputs[0])>=2 and campaign.available(1,true)+int(inputs[1])>=2:
+		if campaign.hired_artisans.has("mill") and campaign.available(0,true)+int(inputs[0])>=2 and campaign.available(1,true)+int(inputs[1])>=2:
 			for k in 2:
 				var missing:=maxi(0,2-int(inputs[k]))
 				goods[k]-=missing
@@ -758,7 +765,7 @@ func industry(dt:float)->void:
 			goods[4]+=moved
 			dirty=true
 		var missing:=maxi(0,3-jam_input)
-		if jam_output<6 and jam_time<0 and campaign.available(2,true)>=missing:
+		if jam_output<6 and campaign.available(2,true)>=missing:
 			goods[2]-=missing
 			jam_input+=missing
 	if jam and jam_output<6:
@@ -795,6 +802,7 @@ func industry(dt:float)->void:
 		truck_pause=(80.-fmod(campaign.day,80.) if campaign.region==1 else 5.)
 		dirty=true
 func tick(dt:float)->void:
+	life.tick(dt)
 	world_tick(dt)
 	for id in pads.keys():
 		if not hud.panel.visible and (not region_menu or not region_menu.modal.visible) and pads.has(id) and pads[id].visible:pads[id].tick(dt,game.player,self)
@@ -853,9 +861,13 @@ func save_game()->void:
 	cfg.set_value("atlas","slots",campaign.slots)
 	cfg.set_value("atlas","profile",campaign.profile)
 	var crops:Array=[]
-	for b in game.bushes:crops.append([b.age,b.watered,b.infested])
+	var annex_crops:Array=[]
+	for b in game.bushes:
+		var list:=annex_crops if b.has_meta("annex") else crops
+		list.append([b.age,b.watered,b.infested])
+	cfg.set_value("farm","annex_crops",annex_crops)
 	var staff:Array=[]
-	for w in workers:staff.append({"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate(),"delivering":w.delivering})
+	for w in workers:staff.append({"cart":w.cart,"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate(),"delivering":w.delivering})
 	var slots:Array=[]
 	for s in shops:slots.append([s.open,s.width,s.seller,s.stock])
 	var deposits:={}
@@ -910,7 +922,9 @@ func restore(d:ConfigFile)->void:
 	truck_pause=d.get_value("farm","pause",0.)
 	water=clampf(d.get_value("farm","water",0.),0.,15.)
 	pest_timer=clampf(d.get_value("farm","pests_in",30.),0.,35.)
-	var crops:Array=d.get_value("farm","crops",[])
+	build_annex()
+	var crops:Array=d.get_value("farm","crops",[]).duplicate()
+	crops.append_array(d.get_value("farm","annex_crops",[]))
 	for i in mini(crops.size(),game.bushes.size()):
 		var bush=game.bushes[i]
 		bush.age=clampf(crops[i][0],0.,bush.REGROW)
@@ -942,19 +956,6 @@ func restore(d:ConfigFile)->void:
 func _notification(what:int)->void:
 	if initialized and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_CLOSE_REQUEST]:
 		save_game()
-
-func delivery_anim(customer,k:int)->void:
-	var start:=stall(k)+Vector3(0,.82,.59)
-	var finish:Vector3=customer.position+Vector3.UP*1.10
-	for i in customer.order:
-		var item:=product(self,k)
-		item.scale=Vector3.ONE*.65
-		item.position=start
-		var t:=item.create_tween()
-		t.tween_interval(i*.045)
-		t.tween_property(item,"position",start.lerp(finish,.5)+Vector3.UP*.43,.14)
-		t.tween_property(item,"position",finish,.14)
-		t.tween_callback(item.queue_free)
 
 func manual_pick(k:int)->void:
 	audio.cue("pick")
@@ -1128,7 +1129,7 @@ func world_tick(dt:float)->void:
 func guest_snapshot()->Array:
 	var rows:Array=[]
 	for c in visitors:
-		var d:Dictionary={"position":c.position,"outfit":c.outfit,"purchased":c.purchased}
+		var d:Dictionary={"position":c.position,"outfit":c.outfit,"shortage_seen":c.get_meta("shortage_seen",false),"purchased":c.purchased}
 		for key in ["shop_id","lane","order","leaving","cooldown","entry_step","exit_step","patience","vip"]:d[key]=c.get(key)
 		rows.append(d)
 	return rows
@@ -1139,7 +1140,8 @@ func restore_guests(rows:Array)->void:
 		add_child(c)
 		c.setup("customer",expanded_position(d.position) if legacy_layout else d.position,d.get("outfit",-1))
 		for key in d:
-			if key not in ["position","outfit","purchased"]:c.set(key,d[key])
+			if key=="shortage_seen":c.set_meta(key,d[key])
+			elif key not in ["position","outfit","purchased"]:c.set(key,d[key])
 		visitors.append(c)
 		if d.get("purchased",false):c.carry_purchase(c.shop_id)
 		if not c.leaving or c.exit_step==0:shops[c.shop_id].lanes[c.lane].append(c)
@@ -1290,7 +1292,7 @@ func demand_target()->Vector3:
 		campaign.focus=Vector3.INF
 	if treasury.amount>0 and (campaign.level==0 or treasury.amount>=100):return TREASURY
 	for k in freight_goal.size():
-		if freight_open() and truck_pause<=0 and loaded[k]<freight_goal[k] and game.player.count_kind(k)>0:return FREIGHT
+		if freight_open() and truck_pause<=0 and loaded[k]<freight_goal[k] and game.player.count_kind(k)>0:return loading_point()
 	for k in shops.size():
 		if not shops[k].open:continue
 		for lane in shops[k].lanes:
@@ -1317,3 +1319,38 @@ func festival_crowd()->void:
 		t.tween_callback(func():guest.rotation.y=0.;guest.locomotion(.8))
 		t.tween_property(guest,"position",place+Vector3.BACK*3.,1.4)
 		t.tween_callback(guest.queue_free)
+
+
+func loading_point()->Vector3:
+	return life.RAMP_AT if campaign.lots.has("ramp") else FREIGHT
+
+func buy_lot(id:String)->void:
+	var cost:=campaign.challenge(350)
+	if campaign.level<3 or id not in ["poppies","ramp"] or campaign.lots.has(id) or money<cost:return
+	change_money(-cost)
+	campaign.lots[id]=true
+	build_annex()
+	save_game()
+
+func build_annex()->void:
+	if campaign.lots.has("poppies") and not game.bushes.any(func(b):return b.has_meta("annex")):
+		for i in 6:
+			game.plant_bush(2,Vector3(5.6+(i%3)*.84,0,-6.73-floori(i/3.)*.92),2)
+			game.bushes.back().set_meta("annex",true)
+	if campaign.lots.has("ramp") and not fixtures.has("ramp"):
+		var deck:=Art.new()
+		for i in 11:
+			var pos:=life.RAMP_AT.lerp(FREIGHT,i/10.)
+			deck.slab(pos+Vector3.UP*.075,.90,.46,.075,.05,Art.HONEY,Art.WALNUT)
+		fixtures.ramp=Models.instance(self,deck.finish())
+		sign_at(life.RAMP_AT+Vector3.UP*.74,"Погрузка",.004)
+
+func buy_cart()->void:
+	if campaign.level<3 or money<campaign.challenge(400):return
+	for w in workers:
+		if w.role=="porter" and not w.cart:
+			change_money(-campaign.challenge(400))
+			w.cart=true
+			crew.show_pack(w)
+			save_game()
+			return
