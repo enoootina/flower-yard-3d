@@ -65,7 +65,7 @@ func test() -> void:
 	check(game.guide.visible,"Full basket shows a delivery destination")
 	var previous=-1
 	for item in game.player.bundles:
-		check(is_equal_approx(item.scale.x,1.75),"Half-size backpack cargo")
+		check(item.position.y-left.position.y<.13 and item.basis.y.dot(Vector3.UP)>.94,"Cut stems stand upright within the rim")
 		check(item.get_meta("kind")>=previous,"Sorted rack")
 		previous=item.get_meta("kind")
 	var e=InputEventScreenTouch.new()

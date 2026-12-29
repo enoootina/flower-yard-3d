@@ -226,6 +226,5 @@ func show_pack(w)->void:
 			item=MeshInstance3D.new()
 			w.pack.add_child(item)
 		item.mesh=market.Art.model(("sheaf%d" if kind<3 else "cargo%d")%kind)
-		item.scale=Vector3.ONE*1.52
-		item.position=Vector3(.035*sin(i*1.8),i*.30,-.10)
-		item.rotation.y=.17*sin(i*1.4)
+		item.position=market.Art.basket_slot(i,kind)
+		item.rotation=market.Art.basket_tilt(i)

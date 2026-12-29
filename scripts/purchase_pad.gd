@@ -62,7 +62,7 @@ func tick(dt:float,player,market) -> void:
 			wait_exit=true
 			paid.emit(self)
 		elif hold>=.45 and market.money>0:
-			pulse+=dt*100
+			pulse+=dt*maxf(100.,price/2.5)
 			var payment:=mini(remaining,mini(market.money,int(pulse)))
 			if payment>0:
 				pulse-=payment

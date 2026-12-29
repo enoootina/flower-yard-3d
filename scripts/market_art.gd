@@ -31,6 +31,15 @@ func basket() -> void:
 			shape("box",Vector3(x,.26,side*.364),Vector3(.043,.53,.056),WALNUT.lightened(.15),Vector3(side*.1,0,0))
 		shape("box",Vector3(side*.28,.42,.37),Vector3(.13,.74,.075),WALNUT,Vector3(.24,0,0))
 
+# Five stems across and three staggered rows inside the wicker rim.
+static func basket_slot(i:int,kind:int=0) -> Vector3:
+	var row:=floori(i/5.)
+	return Vector3((i%5-2)*.204+.013*sin(i*2.),(.36 if kind>=3 else .018)+.032*row,(row%3-1)*.177)
+
+static func basket_tilt(i:int) -> Vector3:
+	var slot:=basket_slot(i)
+	return Vector3(slot.z*.39,i*2.40,-slot.x*.33)
+
 func platform() -> void:
 	slab(Vector3.UP*.12,1.53,1.00,.12,.14,WALNUT,WALNUT)
 	slab(Vector3.UP*.155,1.51,.99,.035,.14,CREAM,HONEY)
@@ -55,12 +64,11 @@ func flower_head(k:int,at:Vector3,s:float) -> void:
 func icon(key:String) -> void:
 	if key.begins_with("sheaf"):
 		var k:=key.trim_prefix("sheaf").to_int()
-		var tint:Color=[Color("#f18ca9"),Color("#ac92df"),Color("#e6816a")][k]
-		# A folded paper sleeve, exposed clustered blooms and a narrow straw tie.
-		slab(Vector3(0,.045,-.035),.37,.32,.082,.08,tint.lightened(.15),tint.darkened(.22))
-		for j in 3:
-			flower_head(k,Vector3((j-1)*.12,.068,.071+(.054 if j==1 else 0.)),.51)
-		shape("box",Vector3(0,.054,-.055),Vector3(.38,.082,.031),CREAM)
+		var stem:=Color("#407944")
+		shape("post",Vector3.UP*.28,Vector3(.034,.56,.034),stem)
+		for side in [-1,1]:
+			shape("round",Vector3(side*.050,.32+side*.05,0),Vector3(.13,.058,.068),stem.lightened(.20),Vector3(0,0,side*.48))
+		flower_head(k,Vector3.UP*.56,.49)
 	elif key.begins_with("cargo"):
 		var k:=int(key.trim_prefix("cargo"))
 		if k<3:

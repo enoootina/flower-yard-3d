@@ -24,6 +24,19 @@ func run()->void:
 	g._process(2.)
 	check(g.overview and g.camera.size>24.,"Late sector overview")
 	g.controls.toggle_zoom()
+	var expensive=preload("res://scripts/purchase_pad.gd").new()
+	expensive.setup("test",Vector3.ZERO,"Тест",30000)
+	expensive.price=30000
+	expensive.remaining=30000
+	g.player.position=expensive.position
+	m.money=30000
+	for frame in 178:
+		expensive.tick(1./60.,g.player,m)
+		if expensive.remaining==0:break
+	check(m.money==0 and expensive.remaining==0,"Even a 30000 coin upgrade completes within three seconds including dwell")
+	expensive.free()
+	m.money=30
+	m.refresh_pads()
 	var pad=m.pads.open1
 	g.player.position=pad.position
 	g.player.motion_input=Vector2.RIGHT

@@ -1,8 +1,7 @@
 extends Node3D
 const Art = preload("res://scripts/market_art.gd")
 const Badge = preload("res://scripts/market_badge.gd")
-const COLUMNS := [Vector2(-.37,-.04),Vector2(.01,-.14),Vector2(.36,.03),Vector2(-.14,.20)]
-const LAYERS := 10
+var pile: Array[Transform3D] = []
 var glow:=OmniLight3D.new()
 var radius:=1.12
 var amount := 0
@@ -39,9 +38,10 @@ func _ready() -> void:
 	coin.material=brass
 	coins.transform_format=MultiMesh.TRANSFORM_3D
 	coins.mesh=coin
-	coins.instance_count=COLUMNS.size()*LAYERS
-	for i in coins.instance_count:
-		coins.set_instance_transform(i,Transform3D(Basis.IDENTITY,slot(i)))
+	build_pile()
+	coins.instance_count=pile.size()
+	for i in pile.size():
+		coins.set_instance_transform(i,pile[i])
 	var stacks:=MultiMeshInstance3D.new()
 	stacks.multimesh=coins
 	add_child(stacks)
@@ -55,9 +55,25 @@ func _ready() -> void:
 	glow.omni_range=2.2
 	set_amount(amount)
 
+func build_pile()->void:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=74319
+	for layer in 8:
+		var layer_coins:Array[Vector3]=[]
+		var radius:=1.-layer*.107
+		for row in range(-5,6):
+			for col in range(-7,8):
+				var x:=(col+.5*posmod(row+layer,2))*.091
+				var z:=(row+.36*(layer%2))*.077
+				if Vector2(x/.59,z/.36).length()>radius:continue
+				layer_coins.append(Vector3(x+rng.randf_range(-.012,.012),.275+layer*.027+rng.randf_range(-.003,.003),z+rng.randf_range(-.010,.010)))
+		layer_coins.sort_custom(func(a:Vector3,b:Vector3):return a.length_squared()<b.length_squared())
+		for at in layer_coins:
+			var tilt:=Vector3(rng.randf_range(-.23,.23),rng.randf_range(0,TAU),rng.randf_range(-.21,.21))
+			pile.append(Transform3D(Basis.from_euler(tilt),at))
+
 func slot(i:int)->Vector3:
-	var p:Vector2=COLUMNS[i%COLUMNS.size()]
-	return Vector3(p.x,.27+floori(float(i)/COLUMNS.size())*.085/3.,p.y)
+	return pile[i].origin
 
 func set_amount(value:int)->void:
 	amount=maxi(0,value)
