@@ -63,7 +63,10 @@ func build(key: String) -> ArrayMesh:
 			pitched_roof(1.29,1.13,1.06,false)
 		"delivery_truck":
 			board(0,.55,0,1.23,.26,2.72,OAK)
-			board(0,1.12,-.50,1.3,1.08,1.7,TEAL)
+			board(0,.71,-.50,1.30,.09,1.70,CREAM)
+			for side in [-1,1]:
+				board(side*.62,.85,-.50,.075,.29,1.70,TEAL)
+			board(0,.81,-1.34,1.22,.18,.08,TEAL)
 			board(0,.91,.85,1.27,.65,.95,TILE)
 			board(0,1.41,.84,1.18,.43,.82,Color("#81adae"))
 			board(0,1.66,.84,1.32,.11,.92,CREAM)
@@ -136,11 +139,11 @@ func plaza_walk()->ArrayMesh:
 	for col in 37:
 		for row in 4:
 			var x:float=-12.1+col*1.03
-			var z:float=6.27+row*.63
-			var tone:=Color("#d9c79d").lightened(.035*((row+col)%3))
+			var z:float=6.27+row*.63+(.71 if x>2.0 else 0.)+(.58 if x>19.6 else 0.)
+			var tone:Color=(Color("#d9c79d") if x<2.0 else (Color("#d3af95") if x<19.6 else Color("#c2abc6"))).lightened(.035*((row+col)%3))
 			slab(Vector3(x,.056,z),1.01,.61,.06,.10,tone,STONE)
 	for col in 37:
-		slab(Vector3(-12.1+col*1.03,.067,8.60),1.015,.15,.07,.045,CREAM,OAK)
+		slab(Vector3(-12.1+col*1.03,.067,8.60+(.71 if col>=14 else 0.)+(.58 if col>=31 else 0.)),1.015,.15,.07,.045,CREAM,OAK)
 	return finish()
 
 func fountain_spray()->ArrayMesh:
@@ -213,11 +216,12 @@ func fountain_finishing()->ArrayMesh:
 		triangle(at+Vector3.UP*.70,at+Vector3.UP*.43,at+Vector3(-sin(a),0,cos(a))*.35+Vector3.UP*.65,TILE if i%2 else TEAL)
 	return finish()
 
-func glasshouse()->ArrayMesh:
+func glasshouse(front:bool)->ArrayMesh:
 	# Open hoop house keeps the planted rows visible from the overhead camera.
 	for z in [-1.4,0.,1.4]:
 		for side in [-1,1]:
+			if (side==1 or z>=0.)!=front:continue
 			board(side*1.17,.63,z,.075,1.26,.085,CREAM)
 			shape("box",Vector3(side*.60,1.46,z),Vector3(1.34,.075,.085),CREAM,Vector3(0,0,-side*.37))
-	board(0,1.7,0,.1,.1,3.05,TEAL)
+	if front:board(0,1.7,0,.1,.1,3.05,TEAL)
 	return finish()

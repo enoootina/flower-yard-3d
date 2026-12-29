@@ -203,4 +203,5 @@ func day_report()->String:
 	for id in idle:
 		if station=="" or idle[id]>idle[station]:station=id
 	var names:={"mill":"Флорист","jam":"Варщик","kettle":"Медовар","perfume":"Парфюмер"}
+	if top==-1 and station=="":return "Товара хватает. Ушли без покупки: %d"%missed
 	return "Дефицит: %s\nОжидание сырья: %s\nУшли без покупки: %d"%[str(m.TYPES[top]) if top!=-1 else "—",("%s · %d с"%[names[station],roundi(idle[station])]) if station!="" else "—",missed]

@@ -13,6 +13,7 @@ var object_label:Label3D
 var emblem:MeshInstance3D
 var meter:MeshInstance3D
 var phase:=0.0
+var signs:Array[Node3D]=[]
 var title:String
 func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	code=id
@@ -40,6 +41,7 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	var badge:=Badge.new()
 	badge.setup(self,Vector3(0,.42,.42),1.25,.48,"",.37)
 	caption=badge.lettering
+	signs=[nameplate,object_label,badge,caption]
 	var bar:=Art.new()
 	bar.slab(Vector3(.58,.015,0),1.16,.071,.025,.02,Art.CREAM,Art.HONEY)
 	meter=Art.instance(self,bar.finish(),Vector3(-.58,.2,.40))
@@ -49,6 +51,11 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 func refresh() -> void: caption.text="→" if code=="gate" else str(remaining)
 func tick(dt:float,player,market) -> void:
 	var offset:Vector3=player.position-position
+	var detailed:=offset.length_squared()<12.25
+	for sign_view in signs:sign_view.visible=detailed or code=="gate"
+	if code=="store":
+		signs[0].hide()
+		object_label.hide()
 	phase=fmod(phase+dt*2.,TAU)
 	emblem.position.y=.88+.044*sin(phase)
 	emblem.rotation.y=.27*sin(phase*.5)

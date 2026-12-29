@@ -1,4 +1,5 @@
 extends Node3D
+const District=preload("res://scripts/district_art.gd")
 const Models=preload("res://scripts/procedural_meshes.gd")
 const Art=preload("res://scripts/market_art.gd")
 const Visual=preload("res://scripts/character_visual.gd")
@@ -38,9 +39,9 @@ func setup(m)->void:
 	day_button.offset_right=-24
 	day_button.offset_top=165
 	day_button.offset_bottom=247
-	day_button.text="Сводка склада"
+	day_button.text="Открыть склад"
 	day_button.add_theme_font_size_override("font_size",27)
-	day_button.pressed.connect(func():m.region_menu.show_page("Сводка дня"))
+	day_button.pressed.connect(func():m.region_menu.show_page("Запасы"))
 	day_button.hide()
 
 func stop_help()->void:
@@ -188,11 +189,11 @@ func update_bins(id:String)->void:
 	for i in kinds.size():
 		for j in mini(stock[i],3):
 			var k:int=kinds[i]
-			var prop:=Models.instance(rack,Art.model("sheaf%d"%k if k<3 else "cargo%d"%k))
+			var prop:=Models.instance(rack,District.goods(self,k,true))
 			prop.scale=Vector3.ONE*.46
 			prop.position=Vector3(-.84+j*.14+i*.095,.05+i*.065,.12)
 			if k<3:prop.rotation.x=-1.38
 	for j in mini(out_count,6):
-		var prop:=Models.instance(rack,Art.model("cargo%d"%out_kind))
+		var prop:=Models.instance(rack,District.goods(self,out_kind))
 		prop.position=Vector3(.48+(j%3)*.17,.045+floori(j/3.)*.14,.03)
 		prop.scale=Vector3.ONE*.52

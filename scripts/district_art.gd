@@ -1,0 +1,168 @@
+extends "res://scripts/market_art.gd"
+## Shared meshes for regional crops, market architecture and exhibition scenery.
+const COPPER:=Color("#bc7148")
+const AQUA:=Color("#70c9be")
+const PINE:=Color("#287854")
+const SNOW:=Color("#eff4ef")
+const BERRY:=Color("#c44957")
+const PLUM:=Color("#775d95")
+static var catalog:={}
+
+static func mesh_for(id:String)->Mesh:
+	if not catalog.has(id):
+		var a=load("res://scripts/district_art.gd").new()
+		a.build_piece(id)
+		catalog[id]=a.finish()
+	return catalog[id]
+
+static func region_of(node:Node)->int:
+	while node:
+		if node.has_meta("yard_region"):return int(node.get_meta("yard_region"))
+		node=node.get_parent()
+	return 0
+
+static func goods(node:Node,k:int,stem:=false)->Mesh:
+	var region:=region_of(node)
+	if region==0 or k==8:return model(("sheaf%d" if stem and k<3 else "cargo%d")%k)
+	return mesh_for("unit_%d_%d"%[region,k])
+
+func leaf(at:Vector3,a:float,length:float,width:float,rise:float,tone:Color)->void:
+	var d:=Vector3(cos(a),0,sin(a))
+	var crosswise:=Vector3(-d.z,0,d.x)*width
+	var mid:=at+d*length*.48+Vector3.UP*(rise*.52+.06)
+	var tip:=at+d*length+Vector3.UP*rise
+	for side in [-1,1]:
+		var edge:Vector3=mid+crosswise*side-Vector3.UP*.045
+		triangle(at,mid,edge,tone)
+		triangle(edge,mid,tip,tone.lightened(.1))
+		triangle(edge,mid,at,tone)
+		triangle(tip,mid,edge,tone.lightened(.1))
+
+func cone(at:Vector3,r:float,h:float,col:Color)->void:
+	for i in 9:
+		var a:=i*TAU/9.
+		var b:=(i+1)*TAU/9.
+		triangle(at+Vector3(cos(a)*r,0,sin(a)*r),at+Vector3(cos(b)*r,0,sin(b)*r),at+Vector3.UP*h,col.lightened(.03*(i%3)))
+
+func fruit(region:int,k:int,p:Vector3,s:float)->void:
+	if region==1 and k==2:
+		shape("round",p,Vector3(.32,.44,.32)*s,HONEY)
+		for i in 6:leaf(p+Vector3.UP*.15*s,i*1.05,.14*s,.035*s,.15*s,PINE)
+	elif region==1:
+		shape("round",p,Vector3(.33,.37,.28)*s,Color("#ffac53") if k==0 else Color("#916745"),Vector3(.13,0,.24))
+		leaf(p+Vector3.UP*.14*s,.8,.14*s,.047*s,.04*s,PINE)
+	elif k==0:
+		for i in 3:cone(p+Vector3.UP*i*.085*s,(.18-i*.035)*s,.24*s,PINE.lightened(.08*i))
+	elif k==1:
+		for i in 4:leaf(p,i*1.57,.20*s,.06*s,.08*s,PINE)
+		for i in 3:shape("round",p+Vector3(cos(i*2.)*.065,.075,sin(i*2.)*.065)*s,Vector3.ONE*.115*s,BERRY)
+	else:
+		for i in 6:
+			var a:=i*TAU/6.
+			shape("round",p+Vector3(cos(a)*.1,.04,sin(a)*.1)*s,Vector3(.21,.105,.17)*s,SNOW.lerp(Color("#dd9cb8"),.12*i))
+		shape("round",p+Vector3.UP*.085*s,Vector3.ONE*.09*s,HONEY)
+
+func crop(r:int,k:int,ripe:bool)->void:
+	if ripe:
+		for i in (1 if r==1 and k==2 else 4):
+			var a:=i*2.4
+			var radius:=0. if r==1 and k==2 else .32
+			fruit(r,k,Vector3(cos(a)*radius,.54 if r==1 else .27,sin(a)*radius),1.25 if radius==0 else .8)
+		return
+	if r==1 and k<2:
+		shape("post",Vector3.UP*.31,Vector3(.12,.62,.12),WALNUT,Vector3(.08,0,.05))
+		for i in 9:
+			var a:=i*2.40
+			if k==0:shape("round",Vector3(cos(a)*.25,.62+(i%3)*.07,sin(a)*.25),Vector3(.57,.34,.48),PINE.lightened(.035*(i%4)))
+			else:leaf(Vector3.UP*.90,a,.72,.125,-.28,PINE.lightened(.05*(i%4)))
+	elif r==2 and k==0:
+		for i in 3:
+			cone(Vector3.UP*(.045+i*.2),.53-i*.10,.53,PINE)
+			cone(Vector3.UP*(.17+i*.2),.37-i*.07,.39,SNOW)
+	else:
+		for i in 15:leaf(Vector3.UP*.04,i*2.40,.53-.08*(i%3),.12,.15+.12*(i%4),PINE.lightened(.045*(i%4)))
+
+func awning(x:float,y:float,z:float,width:float,accent:Color)->void:
+	for side in [-1,1]:shape("post",Vector3(x+side*(width*.5-.09),y*.49,z-.26),Vector3(.075,y,.075),WALNUT)
+	for i in 8:
+		var at:=Vector3(x+(i-3.5)*width/8.,y,z)
+		var col:=accent if i%2==0 else CREAM
+		shape("box",at,Vector3(width/8.+.01,.07,.63),col,Vector3(.14,0,0))
+		shape("round",at+Vector3(0,-.08,.29),Vector3(width/8.,.18,.075),col)
+
+func build_piece(id:String)->void:
+	var parts:=id.split("_")
+	if parts[0]=="crop":
+		crop(int(parts[1]),int(parts[2]),parts[3]=="1")
+	elif parts[0]=="unit":
+		var r:=int(parts[1])
+		var k:=int(parts[2])
+		if k<3:fruit(r,k,Vector3.UP*.17,1.)
+		elif k==3:
+			for i in 7:
+				var a:=i*TAU/7.
+				fruit(r,i%3,Vector3(cos(a)*.13,.14,sin(a)*.13),.50)
+			if r==1:shape("round",Vector3.UP*.085,Vector3(.38,.17,.38),AQUA)
+		else:
+			var col:Color=[Color("#dd865e"),CREAM,AQUA,PLUM][k-4] if r==1 else [BERRY,HONEY,PINE,Color("#70a5bb")][k-4]
+			shape("round",Vector3.UP*.18,Vector3(.32,.35,.32),col)
+			shape("post",Vector3.UP*.19,Vector3(.321,.075,.321),CREAM)
+			shape("post",Vector3.UP*.37,Vector3(.18,.09,.18),WALNUT)
+	elif id=="mill":
+		awning(0,1.95,-.40,2.38,Color("#698b76"))
+		shape("post",Vector3(-.72,.99,.14),Vector3(.18,.61,.18),CREAM,Vector3(0,0,PI/2))
+		for i in 3:flower_head(i,Vector3(.64+(i-1)*.12,1.03,.22),.6)
+	elif id=="jam" or id=="kettle" or id=="perfume":
+		var tall:=id=="perfume"
+		if tall:
+			for i in 16:
+				var a:=i*TAU/8.
+				shape("round",Vector3(.44+.21*cos(a),1.43+i*.023,-.15+.18*sin(a)),Vector3(.16,.075,.16),AQUA)
+			for side in [-1,1]:
+				shape("post",Vector3(side*.85,.68,-.58),Vector3(.09,1.37,.09),PLUM)
+			slab(Vector3(0,1.34,-.59),1.82,.38,.09,.05,PLUM,WALNUT)
+		var y:=1.52 if tall else 1.18
+		shape("round",Vector3(0,.88,-.12),Vector3(.95,.90,.86),COPPER if id!="jam" else BERRY)
+		shape("post",Vector3(0,y,-.12),Vector3(.25,.68,.25),COPPER)
+		shape("box",Vector3(.39,y+.28,-.12),Vector3(.81,.11,.13),AQUA if tall else HONEY)
+		shape("post",Vector3(.77,y+.10,-.12),Vector3(.10,.43,.10),AQUA)
+		for i in 3:
+			shape("round",Vector3(.38+i*.19,.68,.20),Vector3(.18,.28,.18),PLUM if tall else HONEY)
+			shape("post",Vector3(.38+i*.19,.87,.20),Vector3(.09,.12,.09),CREAM)
+	elif id.begins_with("stall"):
+		awning(0,2.05,-.52,2.68,[Color("#709c77"),Color("#c37c4a"),PLUM][int(id.right(1))])
+	elif id=="dock" or id=="pier":
+		for i in 14:slab(Vector3(0,.16,(i-6.5)*.23),1.30,.215,.16,.03,HONEY,WALNUT)
+		for side in [-1,1]:
+			for z in [-1.4,1.4]:shape("post",Vector3(.64*side,.22,z),Vector3(.13,.5,.13),WALNUT)
+	elif id=="crate":
+		slab(Vector3.UP*.32,.52,.45,.32,.035,HONEY,WALNUT)
+		for x in [-.19,.19]:shape("box",Vector3(x,.16,.229),Vector3(.065,.30,.03),CREAM)
+	elif id=="square":
+		for ring in 3:
+			var count:=12+ring*8
+			for i in count:
+				var a:float=TAU*i/count
+				var radius:=.82+ring*.64
+				shape("box",Vector3(cos(a)*radius,.045,sin(a)*radius),Vector3(.62,.085,.52),[CREAM,Color("#c89880"),Color("#d9c8a9")][ring],Vector3(0,-a,0))
+	elif id.begins_with("fair"):
+		var k:=int(id.right(1))
+		awning(0,1.55,-.3,1.84,[HONEY,BERRY,AQUA][k])
+		slab(Vector3.UP*.67,1.72,.75,.12,.06,CREAM,WALNUT)
+		for x in [-.64,.64]:shape("post",Vector3(x,.32,0),Vector3(.10,.64,.10),WALNUT)
+		for i in 4:
+			var p:=Vector3((i-1.5)*.32,.82,0)
+			if k==0:shape("post",p,Vector3(.23,.36,.23),HONEY)
+			elif k==1:flower_head(i%3,p,.6)
+			else:shape("box",p,Vector3(.23,.24,.25),AQUA)
+	elif id=="hive":
+		for i in 30:
+			var a:=i*2.4
+			var p:=Vector3(cos(a)*(1.+.11*(i%6)),.08,sin(a)*(.65+.09*(i%7)))
+			flower_head(i%3,p,.32)
+		slab(Vector3(.85,.37,.52),.60,.45,.33,.06,HONEY,WALNUT)
+	elif id=="winterbarn":
+		for side in [-1,1]:
+			shape("box",Vector3(.68*side,2.05,0),Vector3(1.48,.10,2.27),SNOW,Vector3(0,0,-side*.48))
+			shape("box",Vector3(side*.78,.99,1.),Vector3(.34,.38,.07),Color("#ffd687"))
+	return

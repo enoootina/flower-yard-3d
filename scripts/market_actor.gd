@@ -1,4 +1,5 @@
 extends Node3D
+const District=preload("res://scripts/district_art.gd")
 const Visual=preload("res://scripts/character_visual.gd")
 const CAPACITY:=8
 var cart:=false
@@ -26,6 +27,7 @@ var exit_step:=0
 var patience:=0.
 var vip:=false
 static var paper_bag:Mesh
+var order_view:MeshInstance3D
 var purchased:=false
 var turn:=0
 var pack:=Node3D.new()
@@ -60,7 +62,7 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 	bubble.position.y=2.04
 	bubble.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	badge.render_priority=2
-	badge.font_size=35
+	badge.font_size=48
 	badge.pixel_size=.005
 	add_child(bubble)
 	bubble.hide()
@@ -88,7 +90,20 @@ func walk(goal:Vector3,dt:float,speed:float) -> bool:
 	else: skin.locomotion(0)
 	return position.distance_to(goal)<.23
 
+func order_goods(k:int)->void:
+	var cam:=get_viewport().get_camera_3d()
+	if not cam:return
+	if not order_view:
+		order_view=MeshInstance3D.new()
+		order_view.mesh=District.goods(self,k)
+		add_child(order_view)
+		order_view.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	order_view.show()
+	order_view.global_position=global_position+Vector3.UP*2.08-cam.global_basis.x*.45+cam.global_basis.z*.38
+	order_view.global_basis=Basis.IDENTITY.scaled(Vector3.ONE*1.1)
+
 func tag(value:String,tint:Color) -> void:
+	if order_view and value.is_empty():order_view.hide()
 	if value==badge.text and badge.visible==not value.is_empty():return
 	badge.text=value
 	bubble.visible=not value.is_empty()
@@ -109,5 +124,5 @@ func carry_purchase(kind:int)->void:
 		bag.shape("box",Vector3(0,.30,0),Vector3(.22,.03,.03),Color("#855638"))
 		paper_bag=bag.finish()
 	var parcel:=preload("res://scripts/procedural_meshes.gd").instance(skin,paper_bag,Vector3(.40,.54,.16))
-	var item:=preload("res://scripts/market_art.gd").model("cargo%d"%kind)
+	var item:=District.goods(self,kind)
 	preload("res://scripts/procedural_meshes.gd").instance(parcel,item,Vector3(0,.19,.015)).scale=Vector3.ONE*.85

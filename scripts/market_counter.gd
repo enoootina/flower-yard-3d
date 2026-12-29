@@ -1,4 +1,5 @@
 extends Node3D
+const District=preload("res://scripts/district_art.gd")
 ## Children are unsold units only. Once sold, the very same models leave the tray.
 const Art=preload("res://scripts/market_art.gd")
 const Models=preload("res://scripts/procedural_meshes.gd")
@@ -12,7 +13,7 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 		var layer:=floori(i/5.)
 		var target:=Vector3((i%5-2)*.215,.04+.049*layer,.27-layer*.10)
 		var size:=.93 if kind<3 else .65
-		if kind<=3:item.rotation=Vector3(-1.38,(i%5-2)*.046,0)
+		if kind<=3 and District.region_of(self)==0:item.rotation=Vector3(-1.38,(i%5-2)*.046,0)
 		if kind==3:
 			target=Vector3((i%5-2)*.22,.04+layer*.065,.20-layer*.085)
 		elif kind>3:target=Vector3((i%5-2)*.215,.015,.22-layer*.205)
@@ -43,6 +44,7 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 		delay+=.043
 
 func display_item()->Node3D:
+	if District.region_of(self)>0:return Models.instance(self,District.goods(self,kind))
 	if kind<3:return Models.instance(self,Art.model("sheaf%d"%kind))
 	if kind==3:
 		if not bouquet:

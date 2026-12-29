@@ -1,4 +1,5 @@
 extends Node3D
+const District=preload("res://scripts/district_art.gd")
 ## Mature at 9 seconds. The 1.15 / 3 normalized bud threshold follows the reference.
 const Models = preload("res://scripts/procedural_meshes.gd")
 const Farmer = preload("res://scripts/farmer.gd")
@@ -57,6 +58,18 @@ func infest() -> void:
 	pest_pin.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bugs.add_child(pest_pin)
 
+var crop_region:=0
+func regional_crop(r:int)->void:
+	if r==0 or r==crop_region:return
+	crop_region=r
+	leaves.free()
+	flowers.free()
+	leaves=Models.instance(self,District.mesh_for("crop_%d_%d_0"%[r,kind]))
+	flowers=Models.instance(self,District.mesh_for("crop_%d_%d_1"%[r,kind]))
+	grown_scale=Vector3.ONE
+	flowers.visible=age>=REGROW
+	buds.hide()
+
 var leaves:Node3D
 var grown_scale:=Vector3.ONE
 var growth:=1.0
@@ -71,8 +84,8 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 		for i in 18:
 			var a:=TAU*i/18.
 			var b:=TAU*(i+1)/18.
-			var start:=Vector3(cos(a)*.67,.008,sin(a)*.51)*(1.+.065*sin(3.*a))
-			var end:=Vector3(cos(b)*.67,.008,sin(b)*.51)*(1.+.065*sin(3.*b))
+			var start:=Vector3(cos(a)*.89,.008,sin(a)*.58)*(1.+.065*sin(3.*a))
+			var end:=Vector3(cos(b)*.89,.008,sin(b)*.58)*(1.+.065*sin(3.*b))
 			var inner:=start*.72+Vector3.UP*.012
 			var next:=end*.72+Vector3.UP*.012
 			soil.triangle(middle,inner,next,Color("#957953"))
@@ -129,7 +142,7 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 		cut()
 	var grown:=smoothstep(0.,REGROW,age)
 	leaves.scale=grown_scale*Vector3(.35+.65*grown,.15+.85*grown,.35+.65*grown)
-	buds.visible = age>=3.45 and age<REGROW
+	buds.visible = crop_region==0 and age>=3.45 and age<REGROW
 	flowers.visible = age>=REGROW
 	if buds.visible:
 		buds.scale=Vector3(.79,.72,.79)*lerpf(.72,1.0,(age-3.45)/5.55)

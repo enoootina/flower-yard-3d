@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const District=preload("res://scripts/district_art.gd")
 const Models = preload("res://scripts/procedural_meshes.gd")
 const Library = preload("res://scripts/model_library.gd")
 const Visual = preload("res://scripts/character_visual.gd")
@@ -100,7 +101,7 @@ func _physics_process(dt: float) -> void:
 func collect(kind: int, from: Vector3) -> bool:
 	if bundles.size()>=CAPACITY:
 		return false
-	var item:=Models.instance(get_parent(),Art.model(("sheaf%d" if kind<3 else "cargo%d")%kind))
+	var item:=Models.instance(get_parent(),District.goods(self,kind,true))
 	item.global_position = from
 	item.set_meta("kind",kind)
 	item.set_meta("start",from)

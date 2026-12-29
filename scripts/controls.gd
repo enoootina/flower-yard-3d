@@ -12,7 +12,7 @@ func modal_open()->bool:
 
 func sync_modal()->void:
 	var menu=market.region_menu
-	shield.visible=panel.visible or (menu!=null and (menu.modal.visible or menu.season_confirm.visible))
+	shield.visible=panel.visible or (menu!=null and menu.modal.visible)
 	set_process_input(not shield.visible)
 	if shield.visible:release()
 
@@ -127,14 +127,14 @@ func _draw() -> void:
 		var boost_text:String=market.campaign.BOOST_NAMES[market.campaign.boost_kind]+" · %d с"%ceili(market.campaign.boost)
 		draw_string(ThemeDB.fallback_font,pill.position+Vector2(0,37),boost_text,HORIZONTAL_ALIGNMENT_CENTER,pill.size.x,30,Color("#fff5c3"))
 	if depot_near and market and not self.panel.visible:
-		var strip:=Rect2(Vector2(w*.5-390,panel.end.y+92+boost_height),Vector2(780,164))
+		var strip:=Rect2(Vector2(w*.5-303,panel.end.y+92+boost_height),Vector2(606,60))
 		style.bg_color=Color("#193e36f2")
-		style.set_corner_radius_all(23)
 		draw_style_box(style,strip)
-		for k in market.TYPES.size():
-			var x:float=strip.position.x+20+(k%4)*194
-			label_at(Vector2(x,strip.position.y+33+floori(k/4.)*78),market.TYPES[k],24,Color("#ffe3a2"))
-			label_at(Vector2(x,strip.position.y+72+floori(k/4.)*78),"%d/%d"%[market.goods[k],market.LIMIT[market.storage_tier]],32,Color.WHITE)
+		var kinds:=range(market.goods.size())
+		kinds.sort_custom(func(a,b):return market.goods[a]>market.goods[b] if market.goods[a]!=market.goods[b] else a<b)
+		for i in 3:
+			var k:int=kinds[i]
+			label_at(strip.position+Vector2(16+i*194,41),"%s %d/%d"%[market.order_icon(k),market.goods[k],market.LIMIT[market.storage_tier]],31,Color.WHITE)
 	elif not pad_title.is_empty() and not self.panel.visible:
 		var chip:=Rect2(Vector2(w*.5-340,panel.end.y+92+boost_height),Vector2(680,56))
 		style.bg_color=Color("#193e36f2")
@@ -218,6 +218,11 @@ func bind_market(value)->void:
 	notice.add_theme_font_size_override("font_size",34)
 	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	for btn in [gather,porter,stride_button,planting,priority]:
+		if btn in [gather,stride_button]:
+			var section:=Label.new()
+			section.text="Найм работников" if btn==gather else "Развитие хозяйства"
+			section.add_theme_font_size_override("font_size",26)
+			rows.add_child(section)
 		rows.add_child(btn)
 		btn.custom_minimum_size=Vector2(490,76)
 		btn.add_theme_font_size_override("font_size",29)
@@ -246,7 +251,15 @@ func update_menu()->void:
 	for k in 2:
 		var btn:Button=[gather,porter][k]
 		var cost:int=market.hire_cost(k)
-		btn.text=["Нанять сборщика","Нанять грузчика"][k]+("   %d ●"%cost if cost>=0 else "   MAX")
+		var role:String=["gatherer","porter"][k]
+		var staff:Array=market.workers.filter(func(w):return w.role==role)
+		var count:=staff.size()
+		var activity:=""
+		if count>0:
+			var first=staff[0]
+			var task:String=first.job.get("verb","")
+			activity="  ·  "+("отдых" if first.rest!="" else str({"pick":"срезает цветы","store":"несёт на склад","sell":"к прилавку","truck":"к фуре","load_cart":"грузит тележку","mill":"к станку"}.get(task,"на смене")))
+		btn.text=["🌿 Сборщик","📦 Грузчик"][k]+" · %d"%count+activity+("   %d ●"%cost if cost>=0 else "   MAX")
 		btn.disabled=cost<0 or cost>market.money
 	pet_button.visible=market.estate_available()
 	pet_button.text="Верный пёс • в усадьбе" if market.dog_owned else "Усадьба · Верный пёс · 5000"

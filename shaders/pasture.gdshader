@@ -3,8 +3,14 @@ uniform sampler2D turf_noise : repeat_enable, filter_linear_mipmap;
 uniform vec3 meadow_dark : source_color = vec3(.16,.42,.24);
 uniform vec3 meadow_light : source_color = vec3(.54,.71,.32);
 uniform vec3 soil : source_color = vec3(.57,.40,.25);
+uniform bool island=false;
+uniform float wet=0.;
+float lagoon(vec2 p){
+	float shore=-12.6+.24*sin(p.y*1.35);
+	return (1.-smoothstep(shore-.6,shore,p.x))*(1.-smoothstep(2.4,3.5,abs(p.y-1.4)));
+}
 varying vec2 land;
-void vertex() { land=(MODEL_MATRIX*vec4(VERTEX,1.)).xz; }
+void vertex() { land=(MODEL_MATRIX*vec4(VERTEX,1.)).xz; if(island) VERTEX.y=mix(VERTEX.y,-.025,lagoon(land)); }
 void fragment(){
 	float broad=texture(turf_noise,land*.043).r;
 	float fine=texture(turf_noise,land*.78).r;
@@ -16,6 +22,13 @@ void fragment(){
 	vec2 rows=vec2(abs(mod(land.x+2.35,4.7)-2.35)*.48,(land.y+2.56)*.71);
 	float bed=(1.-smoothstep(.76,1.16,length(rows)+.22*(fine-.5)))*(1.-smoothstep(6.3,7.3,abs(land.x)));
 	ALBEDO=mix(grass,soil,clamp(trail+bed*.20,0.,1.))*(.87+.22*speck);
-	ROUGHNESS=.97;
+	ALBEDO*=1.-.24*wet;
+	ROUGHNESS=mix(.97,.64,wet);
+	if(island){
+		float water=lagoon(land);
+		float ripple=.5+.5*sin(land.x*4.+land.y*6.+TIME*1.7);
+		ALBEDO=mix(ALBEDO,mix(vec3(.055,.48,.51),vec3(.18,.67,.61),ripple*.35),water);
+		ROUGHNESS=mix(ROUGHNESS,.32,water);
+	}
 	SPECULAR=.12;
 }

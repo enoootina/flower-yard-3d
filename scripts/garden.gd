@@ -1,4 +1,5 @@
 extends Node3D
+const District=preload("res://scripts/district_art.gd")
 const Models = preload("res://scripts/procedural_meshes.gd")
 const Farmer = preload("res://scripts/farmer.gd")
 const Bush = preload("res://scripts/bush.gd")
@@ -6,6 +7,7 @@ const Controls = preload("res://scripts/controls.gd")
 const Library = preload("res://scripts/model_library.gd")
 const Market = preload("res://scripts/market.gd")
 var market:=Market.new()
+var paving:MeshInstance3D
 var land:=Countryside.new()
 var truck:Node3D
 var hive:Node3D
@@ -40,15 +42,19 @@ var guide_time:=0.
 
 func plant_bush(kind:int,at:Vector3,sector:int,angle:=0.)->void:
 	at=Market.expanded_position(at)
+	var court:=Market.facility_at("fountain")+Vector3.FORWARD*1.15
+	if Vector2(at.x-court.x,at.z-court.z).length()<2.70:
+		at.z=lerpf(-10.60,-10.0,fposmod(at.x,.99))
 	if not Market.clear_for_bush(at):
 		push_error("Planting overlaps a workshop: "+str(at))
 		return
 	var bush:=Bush.new()
 	add_child(bush)
 	bush.position=at
-	bush.rotation.y=angle
+	bush.rotation.y=angle+.13*sin(at.x*2.7+at.z)
 	bush.set_meta("sector",sector)
 	bush.plant(kind,bud_meshes[kind],bloom_meshes[kind])
+	bush.regional_crop(District.region_of(self))
 	bushes.append(bush)
 	bush.cleared.connect(market.pest_reward)
 
@@ -63,7 +69,7 @@ func plant_rows(tier:int)->void:
 func _ready() -> void:
 	make_light()
 	add_child(land)
-	Models.instance(self,Models.new().terrain())
+	paving=Models.instance(self,Models.new().terrain())
 	for limits in [[Countryside.FARM.position.y,Countryside.TRUCK_Z-Countryside.GATE_HALF],[Countryside.TRUCK_Z+Countryside.GATE_HALF,Countryside.FARM.end.y]]:
 		boundary(Vector3(Countryside.FARM.position.x,.75,(limits[0]+limits[1])*.5),Vector3(.32,1.5,limits[1]-limits[0]))
 	var farm:=Countryside.FARM
@@ -90,7 +96,7 @@ func _ready() -> void:
 	build_yard()
 	land.garden_walks(Market.DOCK,Market.WELL)
 	add_child(player)
-	player.position=Vector3(-.6,0,.4)
+	player.position=Vector3(-7.3,0,1.05)
 	player.camera_yaw=deg_to_rad(YAW)
 	var full := Label3D.new()
 	full.text="MAX"
@@ -249,7 +255,8 @@ func _process(dt: float) -> void:
 	if spray and fountain_view.visible:
 		spray.visible=market.campaign.fountain==3
 		spray.scale.y=1.+.045*sin(market.campaign.day*4.)
-	var target_focus:=player.position+Vector3(.05,.65,-1.15)
+	var opening:bool=market.campaign.level==0 and market.campaign.sold[0]==0
+	var target_focus:=player.position+(Vector3(.10,.65,.88) if opening else Vector3(.05,.65,-1.15))
 	target_focus+=player.velocity.limit_length(4.)*.20
 	if overview or market.campaign.celebration>0:
 		var east:float=market.campaign.EAST[market.campaign.sector]
@@ -257,7 +264,7 @@ func _process(dt: float) -> void:
 		var viewport_size:=get_viewport().get_visible_rect().size
 		var width:=camera.basis.x.abs().dot(span)
 		var height:=camera.basis.y.abs().dot(span)
-		target_camera_size=maxf(height*1.35,width*viewport_size.y/maxf(viewport_size.x,1.)*1.10)
+		target_camera_size=minf(78.,maxf(height*1.14,width*viewport_size.y/maxf(viewport_size.x,1.)*1.04))
 		target_focus=Vector3((east-14.)*.5,2.,3.)
 	if market.campaign.celebration<=0 and not overview:target_camera_size=NORMAL_CAMERA_SIZE/(.75 if market.campaign.profile.wide_view else 1.)
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))

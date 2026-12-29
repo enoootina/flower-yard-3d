@@ -1,4 +1,5 @@
 extends Node3D
+const District=preload("res://scripts/district_art.gd")
 const Library=preload("res://scripts/model_library.gd")
 const Models=preload("res://scripts/procedural_meshes.gd")
 const Props=preload("res://scripts/world_props.gd")
@@ -42,6 +43,9 @@ const CAFE:=Vector3(4.5,0,-7.658)
 const ENTRY:=Vector3(-.72,0,20.)
 const SAVE:="user://courtyard-trade.cfg"
 var game
+var plaza_surface:MeshInstance3D
+var rain_stones:StandardMaterial3D
+var stones_wet:=false
 var money:=30
 var earned:=0
 const PLANT_COST:=[75,180,360,650,1100]
@@ -63,6 +67,7 @@ var freight_goal:=[6,4,0,0,0,0,0,0]
 var loaded:=[0,0,0,0,0,0,0,0]
 var freight_clock:=60.0
 var truck_pause:=0.
+var boat_wait_span:=5.
 var florist:=false
 var jam:=false
 var jam_input:=0
@@ -114,7 +119,9 @@ func start(owner_game,enable_save:bool) -> void:
 		campaign.region=saved.get_value("atlas","region",0)
 		campaign.slots=saved.get_value("atlas","slots",{})
 		campaign.profile.merge(saved.get_value("atlas","profile",{}),true)
+		game.set_meta("yard_region",campaign.region)
 		restore(saved)
+	game.set_meta("yard_region",campaign.region)
 	TYPES=campaign.GOODS[campaign.region]
 	dog_owned=dog_owned or campaign.profile.pet
 	game.player.harvested.connect(manual_pick)
@@ -130,8 +137,14 @@ func start(owner_game,enable_save:bool) -> void:
 	depot_sign=nameplate.lettering
 	jam_sign=sign_at(KITCHEN+Vector3(0,1.52,-.65),"",.005)
 	workshop_sign=sign_at(MILL+Vector3(0,1.7,-.68),"",.0054)
-	truck_sign=sign_at(FREIGHT+Vector3(-.50,1.65,0),"",.0051)
-	Models.instance(self,Props.new().plaza_walk())
+	var freight_board:=Badge.new()
+	freight_board.setup(self,FREIGHT+Vector3(.34,1.64,.35),2.65,.85,"",.22)
+	truck_sign=freight_board.lettering
+	truck_sign.set_meta("board",freight_board)
+	plaza_surface=Models.instance(self,Props.new().plaza_walk())
+	rain_stones=plaza_surface.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+	rain_stones.albedo_color=Color("#b7c3bb")
+	rain_stones.roughness=.54
 	fixtures["aisles"]=Models.instance(self,Props.new().service_walks())
 	add_child(room_art)
 	room_art.position=DOCK-Vector3(-5.65,0,-4.51)
@@ -190,7 +203,10 @@ func start(owner_game,enable_save:bool) -> void:
 	life.setup(self)
 	initialized=true
 
-func stall(k:int)->Vector3:return Vector3(-9.+4.5*k,0,6.272)
+func stall(k:int)->Vector3:
+	# Two cross passages divide the flower, pantry and perfumery counters.
+	var x:float=[-9.,-4.65,-.30,4.35,8.70,13.05,17.40,22.64][k]
+	return Vector3(x,0,6.272 if k<3 else (6.99 if k<7 else 7.57))
 func desk(k:int)->Vector3:return stall(k)+Vector3(.88,0,-1.16)
 func freight_open()->bool:return campaign.sector>=2 and shops[2].open
 func sign_at(at:Vector3,value:String,pixel:float)->Label3D:
@@ -325,6 +341,7 @@ func open_booth(k:int)->void:
 		game.player.position=desk(k)
 	var model:=Models.instance(self,Props.new().flower_counter(booth_tints[k]),at)
 	model.scale=Vector3(.72+.08*(shops[k].width-1),.85,.78)
+	Models.instance(model,District.mesh_for("stall%d"%(0 if k<=2 else (1 if k<=6 else 2))))
 	shop_views[k]=model
 	mark_queue(k)
 	var lamp:=Models.new()
@@ -365,7 +382,7 @@ func mark_queue(k:int)->void:
 		var x:float=(float(lane)-.5*(shops[k].width-1))*1.15
 		for i in LANE_CAPACITY:
 			var z:=1.65+LINE_GAP*i
-			painter.slab(Vector3(x,.084,z),.84,.93,.025,.15,Color("#a9be88") if i%2 else Color("#b4c793"),Color("#82966e"))
+			painter.slab(Vector3(x,.084,z),.84,.93,.025,.15,[Color("#a9be88"),Color("#cba986"),Color("#b9a2c2")][0 if k<3 else (1 if k<7 else 2)].lightened(.035*(i%2)),Color("#82966e"))
 			for side in [-1,1]:
 				painter.shape("round",Vector3(x+side*.13,.09,z),Vector3(.09,.012,.17),Color("#dbe3ab"))
 	marks.mesh=painter.finish()
@@ -466,6 +483,7 @@ func refresh_facilities()->void:
 		coffeemaker=Models.instance(self,b.finish(),CAFE+Vector3(0,0,-.93))
 		game.boundary(coffeemaker.position+Vector3.UP*.48,Vector3(.90,.96,.75))
 func refresh_status()->void:
+	dress_districts()
 	hud.pad_title=""
 	for pad in pads.values():
 		var delta:Vector3=game.player.position-pad.position
@@ -486,7 +504,8 @@ func refresh_status()->void:
 	workshop_sign.visible=florist
 	if florist:workshop_sign.text="Флорист • %d/2 П + %d/2 Ф\nБукеты %d/6"%[inputs[0],inputs[1],output]
 	truck_sign.visible=freight_open()
-	if freight_open():truck_sign.text=("%s · %d с\n%s"%["Катер" if boat else "Фура",ceili(freight_clock),manifest()]) if truck_pause<=0 else ("Следующий рейс · %d с"%ceili(truck_pause))
+	truck_sign.get_meta("board").visible=truck_sign.visible
+	if freight_open():truck_sign.text=("%s · %d с\n%s"%["Катер" if boat else "Фура",ceili(freight_clock),visual_manifest()]) if truck_pause<=0 else ("Следующий рейс · %d с"%ceili(truck_pause))
 	hud.balance=money
 	hud.queue_redraw()
 	hud.update_menu()
@@ -670,6 +689,9 @@ func client_spawn(at_opening:=false)->bool:
 		c.position=queue_spot(c,best)
 		c.rotation.y=PI
 	return true
+const ORDER_ICONS:=[["🌸","🪻","🌺","💐","🍓","🍯","🍯","⚗"],["🥭","🥥","🍍","🥗","🥤","🌼","🥥","⚗"],["🌲","🍒","🌹","🌿","🍓","🍯","🍵","⚗"]]
+func order_icon(k:int)->String:return ORDER_ICONS[campaign.region][k] if k<8 else "⬡"
+
 func queue_spot(c,index:int)->Vector3:
 	var x:float=(float(c.lane)-.5*(shops[c.shop_id].width-1))*1.15
 	return stall(c.shop_id)+Vector3(x,0,1.65+LINE_GAP*index)
@@ -719,7 +741,8 @@ func clients(dt:float)->void:
 					c.leaving=true
 					c.tag("",Color.WHITE)
 					continue
-			c.tag(("%s × %d"%[TYPES[k],c.order])+(" ★" if c.vip else "")+(" · %d"%ceili(c.patience) if c.patience>0 else ""),booth_tints[k])
+			c.order_goods(k)
+			c.tag(("    × %d"%c.order)+(" ★" if c.vip else "")+(" · %d"%ceili(c.patience) if c.patience>0 else ""),booth_tints[k])
 			if shops[k].stock>=c.order and service(k):
 				c.carry_purchase(k)
 				shops[k].stock-=c.order
@@ -733,7 +756,9 @@ func clients(dt:float)->void:
 				c.skin.action(&"Cheer")
 				c.tag("",Color.WHITE)
 				var seller=available_seller(k)
-				if seller:crew.record(seller)
+				if seller:
+					seller.skin.action(&"Interact")
+					crew.record(seller)
 		else:c.tag("",Color.WHITE)
 func industry(dt:float)->void:
 	if florist and campaign.hired_artisans.has("mill") and output>0 and goods[3]<LIMIT[storage_tier]:
@@ -803,7 +828,8 @@ func industry(dt:float)->void:
 			campaign.record_stat(2)
 			campaign.change_gems(2)
 		loaded=[0,0,0,0,0,0,0,0]
-		truck_pause=(80.-fmod(campaign.day,80.) if campaign.region==1 else 5.)
+		truck_pause=(maxf(5.,80.-fmod(campaign.day,80.)) if campaign.region==1 else 5.)
+		boat_wait_span=truck_pause
 		dirty=true
 func tick(dt:float)->void:
 	life.tick(dt)
@@ -880,6 +906,7 @@ func save_game()->void:
 	for item in game.player.bundles:inventory.append(item.get_meta("kind"))
 	var data:={"money":money,"earned":earned,"storage":storage_tier,"stride":stride,"goods":goods,"mode":mode,"florist":florist,"coffee":coffee,"inputs":inputs,"output":output,"craft":crafting,"loaded":loaded,"clock":freight_clock,"pause":truck_pause,"crew":staff,"treasury":treasury.amount,"dog_owned":dog_owned,"shops":slots,"deposits":deposits,"bag":inventory,"jam":jam,"jam_input":jam_input,"jam_output":jam_output,"jam_time":jam_time,"crops":crops,"water":water,"pests_in":pest_timer}
 	data["receipt_version"]=1
+	data["boat_wait_span"]=boat_wait_span
 	data["freight_goal"]=freight_goal
 	data["planted_rows"]=game.planted_rows
 	data["campaign"]=campaign.snapshot()
@@ -924,6 +951,7 @@ func restore(d:ConfigFile)->void:
 	while loaded.size()<8:loaded.append(0)
 	freight_clock=d.get_value("farm","clock",60.)
 	truck_pause=d.get_value("farm","pause",0.)
+	boat_wait_span=d.get_value("farm","boat_wait_span",maxf(5.,truck_pause+2.5))
 	water=clampf(d.get_value("farm","water",0.),0.,15.)
 	pest_timer=clampf(d.get_value("farm","pests_in",30.),0.,35.)
 	build_annex()
@@ -970,6 +998,7 @@ func manual_pick(k:int)->void:
 		campaign.record_collection(k)
 
 func apply_sector()->void:
+	game.set_meta("yard_region",campaign.region)
 	for child in hedge.get_children():child.free()
 	if campaign.sector<4:
 		var b:=Models.new()
@@ -980,7 +1009,10 @@ func apply_sector()->void:
 	game.mark_nectar_strip()
 	fixtures["aisles"].visible=campaign.sector>=3
 	if campaign.region==2:
-		if not fixtures.has("glasshouse"):fixtures["glasshouse"]=Models.instance(self,Props.new().glasshouse())
+		if not fixtures.has("glasshouse"):
+			fixtures["glasshouse"]=Models.instance(self,Props.new().glasshouse(false))
+			var front:=Models.instance(fixtures.glasshouse,Props.new().glasshouse(true))
+			front.name="Front"
 		var center:=Vector3.ZERO
 		var count:=0
 		for bush in game.bushes:
@@ -999,16 +1031,24 @@ func apply_sector()->void:
 			fixtures["glasshouse"].scale=radius
 	if campaign.fountain>=2 and not fixtures.has("ribbons"):
 		fixtures["ribbons"]=Models.instance(self,Props.new().fountain_finishing(),game.fountain_view.position)
-	for bush in game.bushes:bush.visible=campaign.sector>=bush.get_meta("sector",1 if bush.kind==2 else 0)
+	var closest:=INF
+	for bush in game.bushes:
+		bush.visible=campaign.sector>=bush.get_meta("sector",1 if bush.kind==2 else 0)
+		bush.regional_crop(campaign.region)
+		var dist:float=bush.position.distance_squared_to(game.hive.position)
+		if bush.visible and dist<closest:
+			closest=dist
+			nectar_destination=bush.position+Vector3.UP*.7
 	game.hive.visible=campaign.structures.has("hive")
 	game.fountain_view.visible=campaign.fountain>0
-	game.fountain_view.scale=Vector3.ONE*(.55+.15*campaign.fountain)
+	game.fountain_view.scale=Vector3(1.,.32,1.) if campaign.fountain==1 else Vector3.ONE*(1.3 if campaign.fountain==2 else 1.65)
 	for id in ["kettle","perfume"]:
 		if campaign.structures.has(id) and not fixtures.has(id):
 			fixtures[id]=Models.instance(self,Props.new().craft_bench(id),facility_at(id)+Vector3.FORWARD*.93)
 			fixtures[id].scale=Vector3.ONE*.65
 			staff_workshop(id,fixtures[id])
 			sign_at(facility_at(id)+Vector3.UP*1.35,"Медоварня" if id=="kettle" else "Парфюмерия",.005)
+	dress_districts()
 	if campaign.region==1 and not boat:
 		var hull:=Models.new()
 		hull.slab(Vector3.UP*.46,2.95,1.10,.28,.40,Color("#dca96c"),Color("#317f80"))
@@ -1017,8 +1057,67 @@ func apply_sector()->void:
 		hull.shape("box",Vector3(-.25,1.21,0),Vector3(1.17,.12,.92),Color("#fff1cc"))
 		boat=Models.instance(self,hull.finish())
 	var shade:Color=[Color("#62a332"),Color("#c59250"),Color("#98bfce")][campaign.region]
+	game.land.ground_mat.set_shader_parameter("island",campaign.region==1)
 	game.land.ground_mat.set_shader_parameter("meadow_dark",shade)
 	game.land.ground_mat.set_shader_parameter("meadow_light",shade.lerp(Color("#a9cf57"),.75) if campaign.region==0 else shade.lightened(.47))
+
+var freight_crates:Array[Node3D]=[]
+var bee_views:Array[Node3D]=[]
+var fair_display:Node3D
+var last_fair:=-2
+func dress_districts()->void:
+	for id in ["mill","jam","kettle","perfume"]:
+		var station:=workshop_model(id)
+		if station and not station.has_meta("silhouette"):
+			var fixture:=Models.instance(station,District.mesh_for(id),Vector3(-.18,0,-.55))
+			fixture.scale=Vector3.ONE*(1.60 if id=="perfume" else (1.22 if id=="mill" else 1.14))
+			station.set_meta("silhouette",true)
+	if freight_open() and not fixtures.has("pier"):
+		fixtures["pier"]=Models.instance(self,District.mesh_for("pier" if campaign.region==1 else "dock"),Vector3(-11.74,0,2.1))
+		for i in 8:
+			var crate:=Models.instance(self,District.mesh_for("crate"))
+			freight_crates.append(crate)
+	if game.hive.visible and bee_views.is_empty():
+		Models.instance(game.hive,District.mesh_for("hive"))
+		var art:=Models.new()
+		art.shape("round",Vector3.ZERO,Vector3(.13,.085,.085),Color("#efb24c"))
+		for side in [-1,1]:art.shape("round",Vector3(0,.055,side*.039),Vector3(.07,.035,.075),Color("#d5f3f0"))
+		var bee:=art.finish()
+		for i in 6:bee_views.append(Models.instance(self,bee))
+	if campaign.fountain>0 and not fixtures.has("square"):
+		fixtures["square"]=Models.instance(self,District.mesh_for("square"),game.fountain_view.position)
+	if campaign.region==2 and not fixtures.has("snow_roof"):
+		fixtures["snow_roof"]=Models.instance(self,District.mesh_for("winterbarn"),DOCK+Vector3.FORWARD*1.61)
+
+func district_tick()->void:
+	var night:float=campaign.day
+	var idx:=campaign.fair_kind if campaign.free and campaign.fair_left>0 else -1
+	if idx!=last_fair:
+		last_fair=idx
+		if fair_display:fair_display.queue_free();fair_display=null
+		if idx>=0:fair_display=Models.instance(self,District.mesh_for("fair%d"%idx),game.fountain_view.position+Vector3(-2.2,0,.75))
+	if fixtures.has("glasshouse"):
+		var house:Node3D=fixtures.glasshouse
+		var p:=house.to_local(game.player.position)
+		house.get_node("Front").visible=absf(p.x)>1.65 or absf(p.z)>2.
+	for i in bee_views.size():
+		var hive:Vector3=game.hive.position+Vector3.UP*.95
+		var patch:Vector3=nectar_destination
+		var t:=.5+.5*sin(night*.75+i)
+		bee_views[i].position=hive.lerp(patch,t)+Vector3(cos(night+i)*.16,.2*sin(t*PI)+.07*sin(night*4.+i),sin(night+i)*.16)
+	var units:=0
+	var requested:=0
+	for k in loaded.size():
+		units+=int(loaded[k])
+		requested+=int(freight_goal[k])
+	for i in freight_crates.size():
+		var box:=freight_crates[i]
+		box.visible=units>0 and i<ceili(float(units)*8./maxi(1,requested)) and truck_pause<=0
+		if box.visible:
+			var base:Vector3=boat.position if campaign.region==1 else game.truck.position
+			var x:=.48+(i%2)*.44 if campaign.region==1 else -1.05+(i%3)*.39
+			box.position=base+Vector3(x,(.56 if campaign.region==1 else .78)+floori(i/(4. if campaign.region==1 else 6.))*.32,(floori(i/(2. if campaign.region==1 else 3.))%2-.5)*.47)
+var nectar_destination:=Vector3.ZERO
 
 func world_tick(dt:float)->void:
 	campaign.tick(dt)
@@ -1036,11 +1135,22 @@ func world_tick(dt:float)->void:
 	player.speed_tier=campaign.speed_tier
 	game.truck.visible=freight_open() and campaign.region!=1
 	var away:float=clampf(1.-absf(truck_pause-2.5)/2.5,0.,1.)
-	if campaign.region==1 and truck_pause>2.5:away=1.
+	if campaign.region==1 and truck_pause>2.5:
+		# The departure duration is stored separately so a reload during low tide
+		# resumes the same crossing instead of teleporting the hull.
+		var elapsed:=maxf(0.,boat_wait_span-truck_pause)
+		away=smoothstep(0.,2.5,elapsed)
 	game.truck.position=Vector3(-9.72-12.*smoothstep(0.,1.,away),0,game.land.TRUCK_Z)
 	if boat:
 		boat.visible=freight_open()
-		boat.position=game.truck.position+Vector3.UP*(.06*sin(campaign.day*2.))
+		boat.position=Vector3(-13.65-12.*smoothstep(0.,1.,away),.12+.05*sin(campaign.day*2.),game.land.TRUCK_Z)
+	district_tick()
+	var wet:=campaign.weather=="Дождь"
+	if wet!=stones_wet:
+		stones_wet=wet
+		game.paving.material_override=rain_stones if wet else null
+		plaza_surface.material_override=rain_stones if wet else null
+	game.land.ground_mat.set_shader_parameter("wet",1. if campaign.weather=="Дождь" else 0.)
 	if campaign.gate_ready() and not pads.has("gate"):refresh_pads()
 	var speed:float=dt*(1.+.2*campaign.profile.talents[3])
 	if campaign.structures.has("hive"):
@@ -1151,7 +1261,7 @@ func restore_guests(rows:Array)->void:
 		if not c.leaving or c.exit_step==0:shops[c.shop_id].lanes[c.lane].append(c)
 
 func travel(index:int)->void:
-	if index==campaign.region or not campaign.profile.mastered.has(true) or not saving:return
+	if index==campaign.region or (not campaign.profile.mastered.has(true) and campaign.prestige==0) or not saving:return
 	var profile:Dictionary=campaign.profile.duplicate(true)
 	if not profile.unlocked[index]:
 		var cost:int=0 if profile.mastered[index-1] else [0,15,30][index]
@@ -1238,6 +1348,12 @@ func choose_freight(premium:bool)->void:
 	if campaign.region==1:freight_goal=[0,0,0,8,6,0,0,0] if premium and jam else [18,14,0,0,0,0,0,0]
 	else:freight_goal=[0,0,0,4,3,0,0,0] if premium and jam else [12,10,0,0,0,0,0,0]
 	save_game()
+
+func visual_manifest()->String:
+	var parts:=PackedStringArray()
+	for k in freight_goal.size():
+		if freight_goal[k]>0:parts.append("%s %d/%d"%[order_icon(k),loaded[k],freight_goal[k]])
+	return "   ".join(parts)
 
 func manifest()->String:
 	var parts:=PackedStringArray()

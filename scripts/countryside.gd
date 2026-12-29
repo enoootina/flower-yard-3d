@@ -28,7 +28,7 @@ func height_at(x: float,z: float) -> float:
 func ground() -> void:
 	var surface:=SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const HALF:=70
+	const HALF:=116
 	for z in range(-HALF,HALF+1,2):
 		for x in range(-HALF,HALF+1,2):
 			surface.set_normal(Vector3(height_at(x-1,z)-height_at(x+1,z),2,height_at(x,z-1)-height_at(x,z+1)).normalized())

@@ -1,4 +1,5 @@
 extends RefCounted
+const District=preload("res://scripts/district_art.gd")
 var market
 func job(verb:String,kind:int,at:Vector3,index:=-1)->Dictionary:
 	return {"verb":verb,"k":kind,"at":at,"index":index}
@@ -176,6 +177,10 @@ func tick(w,dt:float)->void:
 			var bush=market.game.bushes[task.index]
 			if not bush.infested and bush.age>=bush.REGROW and w.bag.size()<w.CAPACITY:
 				bush.cut()
+				w.skin.action(&"Interact")
+				var bend:Tween=w.skin.create_tween()
+				bend.tween_property(w.skin,"rotation:x",.37,.13)
+				bend.tween_property(w.skin,"rotation:x",0.,.20)
 				var harvest:=mini(2,mini(w.CAPACITY-w.bag.size(),maxi(1,room(k)+shelf(k)-w.bag.count(k))))
 				for unit in harvest:w.bag.append(k)
 				market.campaign.record_collection(k,harvest)
@@ -247,6 +252,7 @@ func tick(w,dt:float)->void:
 		show_pack(w)
 		market.refresh_status()
 func show_pack(w)->void:
+	w.skin.rotation.x=.15 if w.cart else 0.
 	if w.cart and not w.cart_view:
 		var art:=preload("res://scripts/market_art.gd").new()
 		art.slab(Vector3.UP*.42,.95,1.12,.13,.06,art.HONEY,art.WALNUT)
@@ -255,7 +261,8 @@ func show_pack(w)->void:
 			art.shape("box",Vector3(side*.34,.57,.72),Vector3(.05,.07,.63),art.WALNUT)
 			for z in [-.36,.36]:
 				art.shape("post",Vector3(side*.48,.24,z),Vector3(.40,.095,.40),art.WALNUT,Vector3(0,0,PI/2))
-		w.cart_view=art.instance(w,art.finish(),Vector3(0,0,-1.03))
+		w.cart_view=art.instance(w,art.finish(),Vector3(0,0,1.03))
+		w.cart_view.rotation.y=PI
 		w.pack.reparent(w.cart_view,false)
 		w.pack.position=Vector3(0,.50,0)
 	while w.pack.get_child_count()>w.bag.size():
@@ -267,7 +274,7 @@ func show_pack(w)->void:
 		else:
 			item=MeshInstance3D.new()
 			w.pack.add_child(item)
-		item.mesh=market.Art.model(("sheaf%d" if kind<3 else "cargo%d")%kind)
+		item.mesh=District.goods(w,kind,true)
 		item.position=market.Art.basket_slot(i,kind)
 		item.rotation=market.Art.basket_tilt(i)
 		if w.cart:

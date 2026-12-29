@@ -22,6 +22,10 @@ func _ready() -> void:
 	box.shape("box",Vector3(0,.69,-.55),Vector3(1.46,.60,.10),Art.WALNUT,Vector3(-.27,0,0))
 	for x in [-.60,0,.60]:
 		box.shape("box",Vector3(x,.69,-.545),Vector3(.095,.63,.13),Art.HONEY,Vector3(-.27,0,0))
+	box.shape("box",Vector3(0,.26,.48),Vector3(1.40,.17,.10),Art.WALNUT)
+	box.shape("box",Vector3(0,.33,.54),Vector3(.22,.15,.046),Art.CREAM)
+	for wing in [-1,1]:
+		box.shape("round",Vector3(wing*.71,.35,.32),Vector3(.07,.12,.19),Art.HONEY)
 	Art.instance(self,box.finish())
 	var brass:=StandardMaterial3D.new()
 	brass.albedo_color=Color("#ffd35a")
