@@ -48,6 +48,43 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
+          bash android/prepare.sh
+          godot --headless --export-debug Android build/flower-yard-3d-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 build/flower-yard-3d-debug.apk > "$RUNNER_TEMP/align-report.txt"
+          python3 android/check_pages.py build/flower-yard-3d-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs build/flower-yard-3d-debug.apk | tee "$RUNNER_TEMP/apk-cert.txt"
+          grep -Fx "Signer #1 certificate SHA-256 digest: 38c5d07de3adbfd4017eb99429ef6fc78d4fa4877a58bb85c6b9fc743a13992a" "$RUNNER_TEMP/apk-cert.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flower-yard-3d-debug
+          path: build/flower-yard-3d-debug.apk
+          if-no-files-found: error
+
+  game-tests:
+    if: "!startsWith(github.event.head_commit.message, '[recheck-android] ') && !startsWith(github.event.head_commit.message, '[tour-only] ')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Godot 4.5.1 for automated tests
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable
+          editor=Godot_v4.5.1-stable_linux.x86_64
+          for asset in "$editor.zip" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 "$base/$asset" -o "$asset"
+          done
+          grep -F "$editor.zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor.zip"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Verify the full game suite
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
           for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16 guide22 recovery22 continuity22 movement22 fleet22 touch22; do
             opts=()
             if [ "$suite" = startup ]; then opts+=(--verbose); fi
@@ -64,17 +101,6 @@ jobs:
               /SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAILED/ { exit 1 }
             ' "$RUNNER_TEMP/$suite.log"
           done
-          bash android/prepare.sh
-          godot --headless --export-debug Android build/flower-yard-3d-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 build/flower-yard-3d-debug.apk > "$RUNNER_TEMP/align-report.txt"
-          python3 android/check_pages.py build/flower-yard-3d-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs build/flower-yard-3d-debug.apk | tee "$RUNNER_TEMP/apk-cert.txt"
-          grep -Fx "Signer #1 certificate SHA-256 digest: 38c5d07de3adbfd4017eb99429ef6fc78d4fa4877a58bb85c6b9fc743a13992a" "$RUNNER_TEMP/apk-cert.txt"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: flower-yard-3d-debug
-          path: build/flower-yard-3d-debug.apk
-          if-no-files-found: error
 
   garden-views:
     if: contains(github.event.head_commit.message, '[garden-views]') || contains(github.event.head_commit.message, '[belt-views]')
@@ -398,7 +424,7 @@ jobs:
           adb shell input tap 216 631
           wait_panel resumed farm
           adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
-          if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR' result/game.log; then cat result/game.log; exit 1; fi
+          if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR|QueuePresentKHR failed' result/game.log; then cat result/game.log; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
