@@ -251,9 +251,11 @@ func start(owner_game,enable_save:bool) -> void:
 	# Older completed trains had no payout. Commit the ledger and gems together.
 	if daylife.reward_train():save_game()
 
+func pitch(k:int)->int:
+	return daylife.state["stalls"][k] if daylife.state.has("stalls") else k
 func stall(k:int)->Vector3:
 	# Two cross passages divide the flower, pantry and perfumery counters.
-	return Roads.stand(k)
+	return Roads.stand(pitch(k))
 func desk(k:int)->Vector3:return stall(k)+Vector3(1.34,0,-.83)
 func freight_open()->bool:return campaign.sector>=2 and shops[2].open
 func sign_at(at:Vector3,value:String,pixel:float)->Label3D:
@@ -341,6 +343,7 @@ static func clear_for_bush(at:Vector3)->bool:
 
 func bought(pad)->void:
 	var id:String=pad.code
+	var old_annex:Mesh=room_art.tier_view.mesh if id=="store" and is_instance_valid(room_art.tier_view) else null
 	pads.erase(id)
 	pad.hide()
 	completed_pads[id]=pad
@@ -380,6 +383,7 @@ func bought(pad)->void:
 	refresh_pads()
 	if pads.has(id):pads[id].wait_exit=true
 	growth.build(id)
+	if old_annex and growth.sites.has(id):growth.seam(growth.sites[id],old_annex)
 	dirty=true
 	refresh_status()
 	save_game()
@@ -483,7 +487,7 @@ func mark_queue(k:int)->void:
 		marks.add_child(layer)
 		positions.visible_instance_count=mini(LANE_CAPACITY,shops[k].lanes[lane].size())
 	if campaign.shelves.has(k):
-		painter.slab(Vector3(2.42,.06,Roads.exit_z(k)-stall(k).z),1.10,.82,.05,.15,Color("#d9caae"),Color("#a39476"))
+		painter.slab(Vector3(2.42,.06,Roads.exit_z(pitch(k))-stall(k).z),1.10,.82,.05,.15,Color("#d9caae"),Color("#a39476"))
 	marks.mesh=painter.finish()
 
 func update_stock(k:int,customer:Node3D=null)->void:
@@ -879,7 +883,7 @@ func client_spawn(at_opening:=false)->bool:
 			for lane in preferred:shortest=mini(shortest,shops[pick].lanes[lane.y].size())
 			choices=preferred.filter(func(l):return shops[pick].lanes[l.y].size()==shortest)
 	var chosen:Vector2i=choices.pick_random()
-	var door:=Roads.entry(chosen.x)
+	var door:=Roads.entry(pitch(chosen.x))
 	if not at_opening and visitors.any(func(v):return v.position.distance_to(door)<1.25):return false
 	var c:=Actor.new()
 	add_child(c)
@@ -954,7 +958,7 @@ func clients(dt:float)->void:
 				if c.purchased and c.exit_step==0:c.skin.rotation.x=lerpf(c.skin.rotation.x,0.,minf(1.,dt*5.))
 				c.cooldown-=dt
 				if c.purchased and c.exit_step==0 and c.cooldown<.45:c.rotation.y=lerp_angle(c.rotation.y,.55,1.-exp(-6.*dt))
-			elif c.walk(Roads.outgoing(k,c.exit_step,c.position),dt,2.8):
+			elif c.walk(Roads.outgoing(pitch(k),c.exit_step,c.position),dt,2.8):
 				if c.exit_step==0:queue.erase(c)
 				c.exit_step+=1
 				if c.exit_step==3 and viewing and not visitors.any(func(v):return v!=c and v.shop_id==k and v.exit_step==3 and v.cooldown>0.):
@@ -976,7 +980,7 @@ func clients(dt:float)->void:
 			c.skin.locomotion(0.)
 			continue
 		if c.entry_step<2:
-			var goal:=Vector3(Roads.entry(k).x if c.entry_step==0 else slot.x,0,Roads.arrival(k))
+			var goal:=Vector3(Roads.entry(pitch(k)).x if c.entry_step==0 else slot.x,0,Roads.arrival(pitch(k)))
 			if c.walk(goal,dt,2.6):
 				c.position=goal
 				c.entry_step+=1
@@ -1032,6 +1036,7 @@ func clients(dt:float)->void:
 				var multiplier:=4 if c.has_meta("special_guest") else (3 if c.vip else 1)
 				campaign.retail(k,c.order)
 				var retail:int=daylife.premium(k,c.order,"sell")+c.order*PRICES[k]*multiplier*(3 if k in [5,6] and campaign.exhibition(0) else 1)
+				if multiplier==1:retail=game.climate.retail(k,retail)
 				if campaign.level==5 and campaign.rush_won and not campaign.free:retail*=2
 				drop_cash(stall(k),growth.receipt(k,retail))
 				campaign.record_stat(1)
@@ -1216,7 +1221,7 @@ func save_game()->void:
 		list.append([b.age,b.watered,b.infested])
 	cfg.set_value("farm","annex_crops",annex_crops)
 	var staff:Array=[]
-	for w in workers:staff.append({"grade":w.get_meta("grade",0),"xp":w.get_meta("xp",0),"personality":w.get_meta("personality",0),"worker_name":w.get_meta("worker_name"),"skill":w.get_meta("skill"),"cart":w.cart,"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate(),"delivering":w.delivering})
+	for w in workers:staff.append({"assignment":w.get_meta("assignment",0),"grade":w.get_meta("grade",0),"xp":w.get_meta("xp",0),"personality":w.get_meta("personality",0),"worker_name":w.get_meta("worker_name"),"skill":w.get_meta("skill"),"cart":w.cart,"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate(),"delivering":w.delivering})
 	var slots:Array=[]
 	for s in shops:slots.append([s.open,s.width,s.seller,s.stock])
 	var deposits:={}
@@ -1536,7 +1541,7 @@ func event_meadow()->Vector3:
 	for x in range(-10,ceili(campaign.EAST[campaign.sector])-1,2):
 		for z in [-9.1,-5.1,-2.8,-.4]:
 			var p:=Vector3(x,0,z)
-			if Roads.TOWN_SQUARE.grow(.75).has_point(Vector2(x,z)):continue
+			if Roads.TOWN_SQUARE.grow(.75).has_point(Vector2(x,z)) or game.climate.occupies(p):continue
 			if not clear_for_bush(p) or p.distance_to(game.player.position)<2.:continue
 			if game.footprints.any(func(r):return r.grow(.9).has_point(Vector2(x,z))):continue
 			if game.bushes.any(func(b):return b.visible and b.position.distance_squared_to(p)<1.70):continue
@@ -1549,6 +1554,8 @@ func event_meadow()->Vector3:
 
 func world_tick(dt:float)->void:
 	campaign.tick(dt)
+	daylife.advance_day(campaign.day)
+	game.climate.advance(dt)
 	var player=game.player
 	player.position.x=clampf(player.position.x,-12.24,campaign.EAST[campaign.sector]-.24)
 	player.position.z=clampf(player.position.z,-15.23,22.25)
@@ -1563,18 +1570,7 @@ func world_tick(dt:float)->void:
 				break
 		for id in ["mill","jam","kettle","perfume"]:
 			if workshop_built(id):station_readout(id)
-		var daylight:=smoothstep(145.,155.,campaign.day)*(1.-smoothstep(230.,240.,campaign.day))
-		game.sun.light_color=Color("#fff0d6").lerp(Color("#ffad73"),daylight)
-		game.sun.light_energy=1.03-daylight*.40-(.14 if campaign.weather=="Дождь" else 0.)
-		var sky:Environment=game.get_world_3d().environment
-		if sky:
-			var haze:=Color("#bed4da") if campaign.weather=="Дождь" or campaign.region==2 else Color("#edd4af")
-			sky.fog_light_color=haze.lerp(Color("#d09895"),daylight*.64)
-			sky.ambient_light_color=(Color("#aec7df") if campaign.region==2 else (Color("#b8dbc9") if campaign.region==1 else Color("#aec5ce"))).lerp(Color("#9fa8c8"),daylight)
-			sky.fog_density=.0042 if campaign.weather=="Дождь" else .0027
-		for i in lanterns.size():
-			lanterns[i].get_child(0).visible=int(campaign.profile.get("detail",1))>0
-			lanterns[i].visible=daylight>.12 or campaign.region==2 or (campaign.celebration>0 and 7.-campaign.celebration>i*.16)
+		game.climate.light()
 	for b in game.bushes:
 		b.hot=campaign.weather=="Зной"
 		b.growth=campaign.growth()*(1.8 if campaign.region==2 and campaign.heat>0 and b.get_meta("nectar",false) else 1.)
@@ -1594,8 +1590,6 @@ func world_tick(dt:float)->void:
 		boat.visible=freight_open()
 		boat.position=Vector3(-13.65-12.*smoothstep(0.,1.,away),.12+.05*sin(campaign.day*2.),game.land.TRUCK_Z)
 	district_tick()
-	var hot:=campaign.weather=="Зной"
-	if hot:game.sun.light_color=Color("#ffe0a6")
 	var wet:=campaign.weather=="Дождь"
 	if not fixtures.has("well_ripple"):
 		var ring:=TorusMesh.new()

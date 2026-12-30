@@ -8,6 +8,7 @@ const PERSONALITY:=["Общительный","Терпеливый","Любоз�
 const GRADES:=["Ученик","Помощник","Специалист","Мастер","Наставник"]
 const MILESTONES:=[12,36,80,150]
 func introduce(w,index:int,data:Dictionary={})->void:
+	w.set_meta("assignment",clampi(data.get("assignment",0),0,3))
 	w.set_meta("personality",clampi(data.get("personality",index%4),0,3))
 	w.set_meta("xp",maxi(0,data.get("xp",0)))
 	w.set_meta("grade",clampi(data.get("grade",0),0,4))
@@ -81,6 +82,8 @@ func gather(w)->Dictionary:
 		for i in market.game.bushes.size():
 			var bush=market.game.bushes[i]
 			var k:int=bush.kind
+			var zone:int=w.get_meta("assignment",0)
+			if zone and zone!=(1 if bush.position.x<-.5 else 2 if bush.position.x<4.6 else 3):continue
 			if market.protected_patch(bush) or not bush.visible or bush.infested or bush.age<bush.REGROW:continue
 			var occupied:=false
 			for other in market.workers:
@@ -132,6 +135,11 @@ func porter(w)->Dictionary:
 	if market.mode==0:
 		tasks=["sell","mill","truck"]
 		for i in w.turn%3:tasks.push_back(tasks.pop_front())
+	var area:int=w.get_meta("assignment",0)
+	if area>0:
+		var first:String=["","truck","mill","sell"][area]
+		tasks.erase(first)
+		tasks.push_front(first)
 	if market.mode==2 and w.bag.is_empty() and market.campaign.structures.has("perfume") and market.campaign.contract_stock(3)<2 and ready(3)>pending(w,"output",3) and room(3)>0:return job("output",3,market.MILL)
 	if w.bag.is_empty():w.delivering=false
 	if not w.bag.is_empty():

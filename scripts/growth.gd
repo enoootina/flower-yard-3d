@@ -122,8 +122,11 @@ func buy(id:String)->bool:
 	var rank:=level(id)+1
 	m.change_money(-amount)
 	m.daylife.state.buildings[id]=rank
+	var canopy:MeshInstance3D=building(id).get_child(0) if id in RETAIL and rank==2 else null
+	var prior:Mesh=view[id].mesh if view.has(id) else (canopy.mesh if canopy else null)
 	attach(id)
 	build(id)
+	if sites.has(id) and prior:seam(sites[id],prior,canopy)
 	m.audio.cue("wrap")
 	m.campaign.announce("%s · %d/5 · +%d%%"%[title(id),rank,(rank-1)*5])
 	m.save_game()
@@ -206,9 +209,33 @@ func construction(id:String,at:Vector3,target:Node3D=null)->void:
 	sites[id]=project
 	animate(project,0.)
 
+# Retain the old facade until each new board replaces it. Separate display
+# meshes avoid touching data shared by another farm, the stock or cutaway.
+func seam(job:Dictionary,prior:Mesh,canopy:MeshInstance3D=null)->void:
+	var target:MeshInstance3D=canopy if canopy else job.target
+	job["skin_target"]=target
+	var bounds:=prior.get_aabb().merge(target.mesh.get_aabb())
+	job["edge"]=Vector2(bounds.position.y-.094,bounds.end.y+.094)
+	job["faces"]=[]
+	var pose:=target.global_transform
+	if not canopy:pose.basis.y=pose.basis.y.normalized()*target.get_parent().global_transform.basis.y.length()*job.height
+	for old in [true,false]:
+		var surface:=Art.instance(job.root,prior if old else target.mesh)
+		surface.global_transform=pose
+		var shader:=ShaderMaterial.new()
+		shader.shader=preload("res://shaders/upgrade_seam.gdshader")
+		shader.set_shader_parameter("old_skin",old)
+		shader.set_shader_parameter("edge",job.edge.x)
+		surface.material_override=shader
+		job.faces.append(shader)
+	target.hide()
+
 func finish_site(id:String)->void:
 	var job:Dictionary=sites[id]
-	if is_instance_valid(job.target):job.target.scale.y=job.height
+	if is_instance_valid(job.target):
+		job.target.scale.y=job.height
+		if job.has("faces") and is_instance_valid(job.skin_target):job.skin_target.show()
+	job.root.hide()
 	if preview==job.root:preview=null
 	job.root.queue_free()
 	sites.erase(id)
@@ -231,7 +258,10 @@ func animate(job:Dictionary,dt:float)->void:
 	var travel:=1.-enter+leave
 	var height:=smoothstep(.72,1.65,t)*(1.-smoothstep(3.,3.84,t))
 	var rise:=preload("res://scripts/field_effects.gd").rise(t)
-	if is_instance_valid(job.target):job.target.scale.y=job.height*(.038+.962*rise)
+	if job.has("faces"):
+		var edge:=lerpf(job.edge.x,job.edge.y,smoothstep(.88,3.54,t))
+		for mat in job.faces:mat.set_shader_parameter("edge",edge)
+	if is_instance_valid(job.target) and job.get("skin_target")!=job.target:job.target.scale.y=job.height*(.038+.962*rise)
 	job.frame.scale.y=maxf(.01,height)
 	job.frame.visible=height>.01
 	job.cart.position=Vector3(-1.32*span,0,.916*span+travel*1.35)

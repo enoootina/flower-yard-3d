@@ -9,6 +9,7 @@ const Market = preload("res://scripts/market.gd")
 var market:=Market.new()
 var fair:=preload("res://scripts/fairground.gd").new()
 var book:=preload("res://scripts/field_guide.gd").new()
+var valley:=preload("res://scripts/valley.gd").new()
 var voyage:=preload("res://scripts/voyage.gd").new()
 var machines:=preload("res://scripts/machinery.gd").new()
 var estate:=preload("res://scripts/retreat.gd").new()
@@ -49,6 +50,7 @@ var route_end:=Vector3.INF
 var guide_clock:=0.
 var showers:=Node3D.new()
 var wildlife:=preload("res://scripts/wildlife.gd").new()
+var climate:=preload("res://scripts/farm_climate.gd").new()
 var town_life:=preload("res://scripts/town_life.gd").new()
 var guide_time:=0.
 var effects:=preload("res://scripts/field_effects.gd").new()
@@ -151,6 +153,7 @@ func _ready() -> void:
 	effects.setup(self)
 	town_life.setup(self)
 	machines.setup(self)
+	climate.setup(self)
 	var marker:=Models.new()
 	for side in [-1,1]:
 		marker.shape("box",Vector3(.125*side,.17,0),Vector3(.17,.48,.16),Color("#43d6dc"),Vector3(0,0,-.63*side))
@@ -171,6 +174,9 @@ func _ready() -> void:
 	voyage.setup(self)
 	fair.setup(self)
 	book.setup(self)
+	valley.setup(self)
+	get_viewport().size_changed.connect(valley.editor.frame)
+	get_viewport().size_changed.connect(fit_window,CONNECT_DEFERRED)
 
 func refresh_guide()->void:
 	var destination:=Vector3.INF
@@ -296,7 +302,7 @@ func boundary(at: Vector3, dimensions: Vector3) -> void:
 
 func position_camera() -> void:
 	var pitch:=deg_to_rad(PITCH)
-	var boom:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,deg_to_rad(YAW))*(53.0 if overview else 19.0)
+	var boom:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,deg_to_rad(YAW))*(64.0 if overview or valley.editor.active else 19.0)
 	camera.position=focus+boom
 	camera.look_at(focus)
 	book.apply()
@@ -306,6 +312,13 @@ func _physics_process(dt: float) -> void:
 		player.motion_input=Vector2.ZERO
 		return
 	player.motion_input=controls.stick_value()
+	if valley.kit.photo:
+		player.motion_input=Vector2.ZERO
+		return
+	valley.passive(dt)
+	if valley.zone>=0:
+		valley.tick(dt)
+		return
 	if voyage.active:
 		voyage.tick(dt)
 		return
@@ -339,9 +352,11 @@ func apply_quality()->void:
 	var viewport:=get_viewport()
 	viewport.scaling_3d_scale=[.75,.9,1.][quality]
 	viewport.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
+	land.grass_quality(quality)
 	sun.shadow_enabled=quality>0
 	sun.directional_shadow_max_distance=[25.,43.,58.][quality]
 	sun.shadow_blur=1.45 if quality<2 else 1.8
+	fit_window()
 
 func make_showers()->void:
 	add_child(showers)
@@ -376,7 +391,8 @@ func set_wide_view(wide:bool,instant:=false)->void:
 
 func _process(dt: float) -> void:
 	if estate.inside:
-		if voyage.active:voyage.animate(dt)
+		if valley.zone>=0:valley.animate(dt)
+		elif voyage.active:voyage.animate(dt)
 		else:estate.animate(dt)
 		return
 	if spray and fountain_view.visible:
@@ -474,3 +490,19 @@ func mark_nectar_strip()->void:
 	plots.sort_custom(func(a,b):return a.position.distance_squared_to(hive)<b.position.distance_squared_to(hive))
 	for b in bushes:b.set_meta("nectar",false)
 	for i in mini(6,plots.size()):plots[i].set_meta("nectar",true)
+
+# Keep labels crisp on foldables. Scale only the 3D buffer, leaving the 2D
+# interface at native resolution. High detail stays at the requested scale.
+func fit_window()->void:
+	if not is_inside_tree() or get_viewport()!=get_window():return
+	var window:=get_window()
+	var dims:=window.size
+	if dims.x<=0 or dims.y<=0:return
+	var target:=Vector2i(1770,1380) if dims.x>dims.y else Vector2i(1080,1920)
+	if window.content_scale_size!=target:window.content_scale_size=target
+	if OS.get_name()=="Android":
+		var detail:=clampi(int(market.campaign.profile.get("detail",1)),0,2)
+		if detail<2:
+			var budget:=1000000. if detail==0 else 2100000.
+			window.scaling_3d_scale=clampf(sqrt(budget/float(dims.x*dims.y)),.52,.75 if detail==0 else .9)
+		else:window.scaling_3d_scale=1.

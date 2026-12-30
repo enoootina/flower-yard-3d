@@ -1,14 +1,16 @@
 extends Control
 ## Quick access drawer and two-finger camera. No separate input layer over the joystick.
-const PAGES:=["Путешествия","Техника","Праздники","Дом и одежда","Украшения","Люди и доставка","Дневник","Настройки"]
-const SHORT:=["Маршруты","Техника","Праздники","Мой дом","Декор","Команда","Дневник","Настройки"]
-const ICONS:=["route","tractor","party","home","flower","crew","book","gear"]
+const PAGES:=["Путешествия","Техника","Праздники","Дом и одежда","Украшения","Люди и доставка","Дневник","Настройки","Долина","Фотокамера"]
+const SHORT:=["Маршруты","Техника","Праздники","Мой дом","Декор","Команда","Дневник","Настройки","Долина","Фото"]
+const ICONS:=["route","tractor","party","home","flower","crew","book","gear","valley","photo"]
 const PAGE_ICONS:={"Усадьба":"home","Дом и одежда":"home","Постройки":"home","Календарь":"book","Скрещивание":"flower","Карта сада":"route","Карта двора":"route","Экспедиции":"route","Заказы 📜":"book","Люди и доставка":"crew","Двор":"tractor","Производство":"gear","Управление":"gear","Таланты 💎":"star","Достижения 🏆":"star","Лавки":"flower"}
 static var textures:={}
 static func icon(key:String)->Texture2D:
 	if textures.has(key):return textures[key]
 	var svg:='<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><g stroke="#463931" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
 	match key:
+		"valley":svg+='<path d="M4 47L22 11L31 26L40 8L60 47Z" fill="#70c49a"/><path d="M13 29L22 11L32 29L23 24Z M32 24L40 8L49 25L40 20Z" fill="#fff5c3"/><path d="M6 48Q26 38 57 53L38 58Z" fill="#64d9ed"/>'
+		"photo":svg+='<rect x="5" y="16" width="54" height="38" rx="8" fill="#fadb9e"/><circle cx="32" cy="35" r="13" fill="#6593a7"/><path d="M20 15L23 9H41L44 15Z" fill="#d36a66"/><circle cx="50" cy="24" r="3" fill="#fff3cd"/>'
 		"route":svg+='<path d="M5 18L23 10L40 17L59 9V48L40 56L23 49L5 56Z" fill="#ffecbd"/><path d="M23 11V48M40 17V55" stroke="#d59452"/><path d="M13 44Q26 26 36 37M46 34C32 20 34 6 46 6S61 19 46 34" fill="#f06462"/><circle cx="46" cy="17" r="5" fill="#fff9cd"/>'
 		"tractor":svg+='<path d="M11 41V14H31L36 30H55V44Z" fill="#79c980"/><path d="M15 17V28H29L26 17Z" fill="#b9f4f6"/><path d="M42 29V16M7 12H33" stroke="#ffb34e" stroke-width="6"/><circle cx="20" cy="43" r="14" fill="#4a5354"/><circle cx="20" cy="43" r="7" fill="#ffd367"/><circle cx="49" cy="47" r="9" fill="#444d52"/><circle cx="49" cy="47" r="5" fill="#ffa55c"/>'
 		"party":svg+='<path d="M10 26H54V54H10Z" fill="#ef767c"/><path d="M7 22H57V32H7Z" fill="#ffc650"/><path d="M27 22H37V55H27Z" fill="#ffe490"/><path d="M32 22C7 24 11 -3 25 10L32 22C58 22 51 -2 39 10Z" fill="#ffa1bb"/>'
@@ -108,7 +110,7 @@ func setup(game)->void:
 	grid.add_theme_constant_override("v_separation",12)
 	grid.add_theme_constant_override("h_separation",12)
 	tray.add_child(grid)
-	for n in 8:
+	for n in PAGES.size():
 		var b:Button=ui.button(grid,SHORT[n],go.bind(PAGES[n]))
 		b.custom_minimum_size=Vector2(198,124)
 		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
@@ -224,13 +226,19 @@ func gesture_input(event:InputEvent)->bool:
 func max_size()->float:return 32. if e.inside else 70.
 func clamp_centre()->void:
 	var origin:=Vector3.ZERO
-	if e.inside:origin=g.voyage.ORIGIN if g.voyage.active else e.ORIGIN
+	if g.valley.zone>=0:
+		centre_cam=centre_cam.clamp(g.valley.ORIGIN+Vector3(-18.35,.65,-13.35),g.valley.ORIGIN+Vector3(18.35,.65,13.35))
+		return
+	if g.voyage.active:
+		centre_cam=centre_cam.clamp(g.voyage.ORIGIN+Vector3(-11.92,.65,-10.05),g.voyage.ORIGIN+Vector3(11.92,.65,10.05))
+		return
+	if e.inside:origin=e.ORIGIN
 	var lo:Vector3=origin+(Vector3(-8.,.65,-8.) if e.inside else Vector3(-12.4,.65,-15.))
 	var hi:Vector3=origin+(Vector3(8.,.65,8.) if e.inside else Vector3(c.EAST[c.sector],.65,22.))
 	centre_cam=centre_cam.clamp(lo,hi)
 func apply()->void:
 	if not g or g.has_meta("filming"):return
-	var current:=3 if indoors() else (2 if g.voyage.active else (1 if e.inside else 0))
+	var current:int=4+g.valley.zone if g.valley.zone>=0 else 3 if indoors() else (2 if g.voyage.active else (1 if e.inside else 0))
 	if where!=current:
 		where=current
 		reset_view()
@@ -260,6 +268,7 @@ func journal()->void:
 	var prize:=10+5*n
 	var daily:Button=ui.button(ui.body,"Подарок получен" if claimed else "День %d/7  ·  +%d монет%s"%[n,prize,"  и  3 💎" if n==7 else ""],claim.bind(stamp))
 	daily.disabled=claimed
+	g.climate.panel(ui)
 	ui.info("Гербарий   ·   %d/15"%count,29)
 	for i in 5:
 		var names:=PackedStringArray()

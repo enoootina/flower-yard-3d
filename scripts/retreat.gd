@@ -3,8 +3,8 @@ extends Node3D
 const Art=preload("res://scripts/hanami_art.gd")
 const Atlas=preload("res://scripts/pocket_map.gd")
 const Pages=preload("res://scripts/retreat_pages.gd")
-const FURNITURE:=["Клумба","Скамейка","Указатель","Каменный фонарь","Цветочная арка","Три фонарика"]
-const PRICES:=[25,50,20,70,160,90]
+const FURNITURE:=["Клумба","Скамейка","Указатель","Каменный фонарь","Цветочная арка","Три фонарика","Дорожка","Штакетник","Дерево"]
+const PRICES:=[25,50,20,70,160,90,1,4,12]
 const FLOWERS:=["Сакура","Ирис","Камелия","Розовая дымка","Лунная звезда","Коралловый шёлк","Золотая заря"]
 const PAIRS:=[[0,1],[1,2],[0,2],[3,4,5]]
 const DAILY:=["Собрать растения","Обслужить покупателей","Собрать цветы в саду"]
@@ -150,10 +150,17 @@ func remember()->Vector3:
 	return return_at if inside else g.player.position
 
 func go_back()->void:
+	if g.valley.editor.active:
+		g.valley.editor.stop()
+		return
 	if rooms.active:rooms.leave()
 	else:leave()
 
 func open_hub()->void:
+	if g.valley.zone>=0:
+		if g.valley.editor.active:g.valley.editor.stop()
+		else:ui.show_page("Долина")
+		return
 	if g.voyage.active:
 		ui.show_page("Путешествия")
 		return
@@ -187,6 +194,9 @@ func refresh_bar()->void:
 		for b in [m.daylife.context,m.life.day_button,m.life.help_button]:b.hide()
 	mini.visible=not placing and not rooms.active and not g.voyage.active
 	if g.voyage.active:hub.text="Задание"
+	if g.valley.g:
+		hub.icon=g.book.icon("home")
+		g.valley.bar()
 	mini.arrange()
 
 func blocked(point:Vector2)->bool:
@@ -214,6 +224,10 @@ func placements()->Array:
 func stockpile()->Array:return rooms.state.stock if rooms.active else data.rewards
 func tariffs()->Array:return rooms.COST if rooms.active else PRICES
 func prop_mesh(id:int)->Mesh:
+	if not rooms.active and id>=6:
+		var art:=preload("res://scripts/riverside.gd").new()
+		art.feature(id-6)
+		return art.finish()
 	return rooms.Art.part("piece",id) if rooms.active else Art.asset("furniture",id)
 func at_world(local:Vector3)->Vector3:
 	return rooms.to_global(local) if rooms.active else local+(ORIGIN if inside else Vector3.ZERO)
@@ -230,7 +244,7 @@ func can_place()->bool:
 			if cursor.distance_to(t.position)<.91:return false
 	else:
 		if p.x>c.EAST[c.sector]-.87 or m.Roads.reserved(p):return false
-		if g.machines.occupies(cursor):return false
+		if g.machines.occupies(cursor) or g.climate.occupies(cursor):return false
 		for rect in g.footprints:
 			if rect.grow(.62).has_point(p):return false
 		for b in g.bushes:
@@ -243,7 +257,8 @@ func can_place()->bool:
 		for at in [m.TREASURY,m.DOCK,m.WELL,m.loading_point(),m.MILL,m.KITCHEN,m.CAFE,m.facility_at("hive"),m.facility_at("perfume"),m.facility_at("kettle"),m.facility_at("fountain")]:
 			if at.distance_to(cursor)<1.72:return false
 	for i in placements().size():
-		if i!=edit and placements()[i].at.distance_to(cursor)<1.36:return false
+		var clear:=.97 if chosen in [6,7] and placements()[i].id in [6,7] else 1.36
+		if i!=edit and placements()[i].at.distance_to(cursor)<clear:return false
 	return g.player.position.distance_to(cursor+(ORIGIN if inside else Vector3.ZERO))>.64
 func begin_place(id:int,index:=-1)->void:
 	if id<0 or id>=tariffs().size() or index< -1 or index>=placements().size() or chosen>=0:return
@@ -389,6 +404,9 @@ func enter()->void:
 	ui.refresh()
 	save()
 func leave()->void:
+	if g.valley.zone>=0:
+		g.valley.leave()
+		return
 	if g.voyage.active:
 		g.voyage.leave()
 		return

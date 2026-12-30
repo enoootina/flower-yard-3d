@@ -48,7 +48,7 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
-          for suite in stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects; do
+          for suite in stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley; do
             timeout 120 godot --headless --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
             # Godot 4.3's headless dummy renderer reports an empty mesh on disposal.
@@ -96,15 +96,20 @@ jobs:
           set -euo pipefail
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
           godot --headless --editor --import
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 20 --write-movie "$RUNNER_TEMP/yard.avi" --script res://tests/spring_walk.gd 2>&1 | tee "$RUNNER_TEMP/recording.log"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 17 --write-movie "$RUNNER_TEMP/yard.avi" --script res://tests/country_walk.gd 2>&1 | tee "$RUNNER_TEMP/recording.log"
           if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:' "$RUNNER_TEMP/recording.log"; then exit 1; fi
-          grep -q "^PASS: spring tour" "$RUNNER_TEMP/recording.log"
+          grep -q "^PASS: valley tour" "$RUNNER_TEMP/recording.log"
           ffmpeg -loglevel error -i "$RUNNER_TEMP/yard.avi" -c:a aac -b:a 96k -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart build/market-walkthrough.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: market-walkthrough
           path: build/market-walkthrough.mp4
 
+      - name: Save and decode an in-game photo in an isolated album
+        run: |
+          set -euo pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 80 xvfb-run -a godot --rendering-method gl_compatibility --resolution 432x768 --audio-driver Dummy --script res://tests/camera_roll.gd 2>&1 | tee "$RUNNER_TEMP/album.log"
+          grep -q "^PASS: saved in-game photo" "$RUNNER_TEMP/album.log"
       - name: Measure a crowded square with software rendering
         run: |
           set -euo pipefail
@@ -118,7 +123,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52709083664'
+      previous: '52718882134'
 
   # Recheck two retained APKs without exporting a different binary.
   recheck-inputs:

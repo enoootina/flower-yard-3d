@@ -23,6 +23,7 @@ static var motions:AnimationLibrary
 const WARDROBE:=["Садовник","Сакура","Пасечник","Морской бриз"]
 const FABRIC:=["#207b78","#b93967","#ed8b26","#20568f"]
 const SCARF:=["#e64339","#ffd96f","#332939","#ed4352"]
+var custom:=[-1,-1,-1,-1,-1]
 var outfit_index:=0
 var has_package:=false
 var head_socket:BoneAttachment3D
@@ -124,7 +125,8 @@ func dress(job:String,outfit:=-1)->void:
 		variant=posmod(outfit,CUSTOMER_COLORS.size())
 		shade=Color(CUSTOMER_COLORS[variant])
 		var height:float=HEIGHT[variant]
-		rig.scale*=Vector3(2.-height,height,2.-height)
+		var build:float=[1.06,.94,1.02,1.08,.94,1.05,.95,1.06,.97,1.08,.92,1.03][variant]
+		rig.scale*=Vector3((2.-height)*build,height,(2.-height)*build)
 		cadence=1.+.055*(variant%5-2)
 	else:
 		variant={"farmer":0,"gatherer":2,"porter":1,"seller":3,"mill":6,"kettle":4,"perfume":7,"jam":5}.get(role,0)
@@ -219,6 +221,15 @@ func walk_clip(carrying:bool,standing:bool)->Animation:
 	clip.loop_mode=Animation.LOOP_LINEAR
 	return clip
 
+func separate(items:Array)->void:
+	if role!="farmer" or not is_instance_valid(suit):return
+	custom=items.duplicate()
+	shade=Color(FABRIC[outfit_index]) if custom[2]<0 else Color(["#843967","#16688a","#c24454","#738634"][custom[2]])
+	# Only the player uses this combination. Do not retain hundreds of
+	# unique clothes meshes in the shared NPC cache.
+	suit.mesh=build_suit(head_socket.get_parent() as Skeleton3D)
+	cap.mesh=headwear()
+
 func build_suit(sk:Skeleton3D)->Mesh:
 	var a:=Tailor.new()
 	var tone:=Color(SKINS[variant%SKINS.size()])
@@ -226,6 +237,8 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	var shirt:=shade if role=="customer" else (Color("#ef9136") if role=="gatherer" else IVORY)
 	if role=="farmer":
 		shirt=Color(["#fff0cf","#ffdae0","#ffe7a4","#b5f2f4"][outfit_index])
+	if custom[1]>=0:shirt=Color(["#ffeab6","#a4d5ed","#db7d46","#99deb6"][custom[1]])
+	var boot:=BOOTS if custom[3]<0 else Color(["#bb7431","#a581cc","#ef5641","#473e46"][custom[3]])
 	var pants:=shade if role in ["farmer","porter"] or skirt else DENIM
 	for side in [-1,1]:
 		var suffix:=".l" if side==1 else ".r"
@@ -235,8 +248,8 @@ func build_suit(sk:Skeleton3D)->Mesh:
 		a.puff(Vector3(x,.247,-.007),Vector3(.30,.295,.316),pants)
 		a.shape("post",Vector3(x,.209,-.007),Vector3(.319,.088,.324),pants.lightened(.2))
 		a.bind_to(sk,"lowerleg"+suffix)
-		a.puff(Vector3(x,.107,.041),Vector3(.319,.237,.436),BOOTS)
-		a.puff(Vector3(x,.051,.041),Vector3(.32,.106,.445),BOOTS.darkened(.29))
+		a.puff(Vector3(x,.107,.041),Vector3(.319,.237,.436),boot)
+		a.puff(Vector3(x,.051,.041),Vector3(.32,.106,.445),boot.darkened(.29))
 		a.bind_to(sk,"foot"+suffix)
 		a.puff(Vector3(.346*side,1.107,-.003),Vector3(.41,.341,.358),shirt)
 		a.puff(Vector3(.456*side,1.107,-.009),Vector3(.19,.317,.32),shirt.lightened(.15))
@@ -266,7 +279,7 @@ func build_suit(sk:Skeleton3D)->Mesh:
 			a.puff(Vector3(s*.203,.986,.282),Vector3(.093,.093,.052),GOLD)
 			a.shape("box",Vector3(.2*s,1.04,-.184),Vector3(.093,.34,.08),BOOTS if role=="farmer" else shade,Vector3(.39,0,0))
 		if role=="farmer":
-			var scarf:=Color(SCARF[outfit_index])
+			var scarf:=Color(SCARF[outfit_index]) if custom[4]<0 else Color(["#fcb442","#f6edce","#b82946","#767dde"][custom[4]])
 			a.puff(Vector3(0,1.204,0),Vector3(.625,.218,.526),scarf)
 			a.puff(Vector3(-.069,1.081,.25),Vector3(.12,.251,.078),scarf,-.44)
 			a.puff(Vector3(.08,1.073,.254),Vector3(.125,.243,.077),scarf,.49)
@@ -315,10 +328,20 @@ func build_face()->Mesh:
 		else:
 			a.puff(Vector3(s*.181,.442,.439),Vector3(.096,.147,.059),INK)
 			a.puff(Vector3(s*.181-.016,.482,.466),Vector3(.032,.036,.016),IVORY)
+		if variant in [1,4,8,11]:
+			for j in 3:a.puff(Vector3(s*(.19+j*.046),.323+.028*(j%2),.432-.019*j),Vector3(.023,.026,.023),hair)
+		if variant in [2,6,9]:
+			for j in 10:
+				var ang:=TAU*j/10.
+				a.puff(Vector3(s*.184+.138*cos(ang),.444+.124*sin(ang),.483-.02*s*cos(ang)),Vector3(.096,.031,.036),INK,ang+PI*.5)
+			a.puff(Vector3(0,.448,.489),Vector3(.124,.032,.039),INK)
 		a.puff(Vector3(s*.183,.561,.414),Vector3(.146,.042,.049),hair,(-.47 if mood=="sad" else -.12)*s)
 	a.puff(Vector3(0,.34,.458),Vector3(.09,.086,.07),skin.lightened(.07))
 	a.puff(Vector3(-.195,.67,.366),Vector3(.451,.219,.225),hair.lightened(.05),.37)
 	a.puff(Vector3(.187,.667,.354),Vector3(.445,.198,.22),hair,-.43)
+	if variant in [0,3,7,10]:
+		for j in 5:a.puff(Vector3(.192*j-.38,.69+.05*sin(j*2.7),.351-.05*absf(j-2)),Vector3(.27,.29,.26),hair.lightened(.025*j))
+	if variant in [4,5]:a.puff(Vector3(0,.282,.416),Vector3(.331,.094,.12),hair)
 	var happy:=mood=="joy"
 	for i in range(-2,3):
 		var x:=i*(.049 if happy else .044)
@@ -341,7 +364,7 @@ func headwear()->Mesh:
 	var style:=role
 	if role=="customer":
 		style=["bill","bun","cloche","braids","beret","curls","bill","bow","bob","beret","curls","braids"][variant]
-	if role=="farmer":style=["farmer","blossom","beekeeper","sailor"][outfit_index]
+	if role=="farmer":style=["farmer","blossom","beekeeper","sailor"][outfit_index] if custom[0]<0 else ["blossom","bill","beret","braids"][custom[0]]
 	match style:
 		"blossom":
 			a.form(Vector3.ZERO,[[.741,0.,0.],[.689,.811,.751],[.728,.838,.762],[.812,.589,.532],[1.047,.434,.41],[1.251,.116,.10],[1.268,0.,0.]],Color("#ffb9cf"),28)

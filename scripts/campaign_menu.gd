@@ -192,7 +192,9 @@ func close()->void:
 	market.hud.release()
 
 func show_page(title:String)->void:
-	if market.game.voyage.active and title not in ["С возвращением","Путешествия"]:title="Путешествия"
+	if market.game.valley.editor.active:return
+	if market.game.valley.zone>=0 and title not in market.game.valley.PAGES:title="Долина"
+	if market.game.voyage.active and title not in ["С возвращением","Путешествия","Фотокамера"]:title="Путешествия"
 	if market.game.estate.chosen>=0:market.game.estate.cancel_edit()
 	if title!=page:scroll.scroll_vertical=0
 	page=title
@@ -218,7 +220,7 @@ func rebuild()->void:
 		body.remove_child(child)
 		child.queue_free()
 	return_button.visible=page!="Новый сезон"
-	return_button.text="Вернуться в дом" if market.game.estate.rooms.active else "Продолжить путь" if market.game.voyage.active else "Вернуться в сад" if market.game.estate.inside else "Вернуться на ферму"
+	return_button.text="Продолжить прогулку" if market.game.valley.zone>=0 else "Вернуться в дом" if market.game.estate.rooms.active else "Продолжить путь" if market.game.voyage.active else "Вернуться в сад" if market.game.estate.inside else "Вернуться на ферму"
 	tabs.visible=not market.game.estate.inside and page not in ["Кампания","Новый сезон"]
 	for tab in tabs.get_children():
 		var selected:bool=tab.get_meta("page")==page
@@ -226,8 +228,13 @@ func rebuild()->void:
 	next_level_button.visible=page=="Кампания" and not c.free and c.percent()==100
 	next_level_button.text="Открыть фестиваль (+5 💎)" if c.level==6 else "Следующий уровень (+5 💎)"
 	status.text="%s     ·     %d 💎"%[page,c.profile.gems]
-	if page in market.game.estate.pages.TITLES:market.game.estate.pages.build(self)
-	elif page=="Путешествия":market.game.voyage.menu()
+	if page in market.game.valley.PAGES:market.game.valley.menu(page)
+	elif page in market.game.estate.pages.TITLES:
+		market.game.estate.pages.build(self)
+		if page in ["Усадьба","Мой дом"]:button(body,"Фотокамера",show_page.bind("Фотокамера"))
+	elif page=="Путешествия":
+		market.game.voyage.menu()
+		button(body,"Фотокамера",show_page.bind("Фотокамера"))
 	elif page=="Дневник":market.game.book.journal()
 	elif page=="Праздники":market.game.fair.menu()
 	elif page=="Техника":market.game.machines.menu(self)
@@ -249,6 +256,7 @@ func rebuild()->void:
 	elif page=="Настройки":
 		info("Два пальца меняют масштаб и двигают камеру. Коснитесь прицела справа, чтобы вернуться к герою.",24)
 		if OS.get_name()=="Android":button(body,"Ориентация · "+("портретная" if c.profile.get("portrait",false) else "автоматическая"),market.game.book.flip_orientation)
+		button(body,"Копии   ·   Сохранить или восстановить",show_page.bind("Копии"))
 		button(body,"Надписи над зданиями · "+("все" if c.profile.get("labels",false) else "рядом"),func():c.profile["labels"]=not c.profile.get("labels",false);market.save_game();rebuild())
 		button(body,"Звук · "+("вкл" if c.profile.sound_on else "выкл"),func():market.hud.toggle_sound();rebuild())
 		button(body,"Графика · "+["Экономная","Сбалансированная","Высокая"][int(c.profile.get("detail",1))],cycle_detail)
@@ -715,6 +723,7 @@ func refresh()->void:
 		progress.hide()
 		rush_hud.hide()
 		heading.text="Коснитесь земли и выберите место" if e.chosen>=0 else (e.notice if e.note_left>0 else "Японский сад · дом %d/5 · %d из 7 сортов"%[e.data.home,e.data.known.count(true)])
+		if market.game.valley.zone>=0:heading.text=market.game.valley.heading()
 		if market.game.voyage.active:heading.text=market.game.voyage.heading()
 		if e.rooms.active and e.chosen<0:heading.text=e.rooms.title()
 		heading.add_theme_font_size_override("font_size",24)
@@ -725,7 +734,10 @@ func refresh()->void:
 	if page=="Кампания" and modal.visible and next_level_button.visible!=(progress.value==100 and not c.free):rebuild()
 	if progress.value==100 and not c.free and not c.victory_dismissed and not market.hud.modal_open():
 		show_page("Кампания")
-	heading.text="%s · %s · %s"%["Свободная игра" if c.free else ("Уровень пройден!" if c.percent()==100 else "Ур. %d · %d%%"%[c.level+1,c.percent()]),"Час пик +25%" if c.evening() else "День",c.weather]
+	var year=market.game.climate
+	var hour:="Утро" if c.day<26 else "День"
+	if c.evening():hour="Ночь +25%" if c.day>=180 else "Вечер +25%"
+	heading.text="%s · %s · %s · %s"%["Свободная игра" if c.free else ("Уровень пройден!" if c.percent()==100 else "Ур. %d · %d%%"%[c.level+1,c.percent()]),year.SEASON[year.index()],hour,c.weather]
 	rush_hud.visible=c.rush_left>0
 	if c.rush_left>0:
 		heading.text=rush_text()
@@ -749,13 +761,13 @@ func _process(dt:float)->void:
 	if refresh_timer<=0:
 		refresh_timer=.25
 		refresh()
-	if c.weather=="Дождь" or c.region==2 or c.evening() or get_meta("precip",false):
-		set_meta("precip",c.weather=="Дождь" or c.region==2 or c.evening())
+	if c.weather in ["Дождь","Снег"] or c.region==2 or c.evening() or get_meta("precip",false):
+		set_meta("precip",c.weather in ["Дождь","Снег"] or c.region==2 or c.evening())
 		queue_redraw()
 func _draw()->void:
 	if not c or c.profile.calm or market.game.estate.inside:return
 	var t:=Time.get_ticks_msec()*.001
-	var snow:bool=c.region==2
+	var snow:bool=c.region==2 or c.weather=="Снег"
 	var rain:bool=c.weather=="Дождь" and not snow
 	if not rain and not snow and not c.evening():return
 	var n:int=[26,52,84][int(c.profile.get("detail",1))] if rain or snow else 13

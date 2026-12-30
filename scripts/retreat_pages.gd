@@ -21,6 +21,7 @@ func build(ui)->void:
 			option(ui,"Скрещивание  ·  %d/7 сортов"%data.known.count(true),ui.show_page.bind("Скрещивание"))
 		else:
 			option(ui,"Войти в японский сад\nСакура, дом и редкие цветы",e.enter)
+			option(ui,"Долина   ·   Деревня, пастбища, мастерские",ui.show_page.bind("Долина"))
 			option(ui,"Улучшить постройки",ui.show_page.bind("Постройки"))
 		option(ui,"Дом и одежда  ·  %d/5"%data.home,ui.show_page.bind("Дом и одежда"))
 		option(ui,"Календарь  ·  "+e.EVENTS[e.season_kind()]+("  •" if e.reward_ready() else ""),ui.show_page.bind("Календарь"))
@@ -113,6 +114,8 @@ func outfit(index:int)->void:
 	var body=estate.g.player.body
 	if index<0 or index>=body.WARDROBE.size():return
 	estate.c.profile["outfit"]=index
+	estate.g.valley.data.style=false
 	body.change_outfit(index)
+	estate.g.valley.kit.wear()
 	estate.save()
 	estate.ui.rebuild()

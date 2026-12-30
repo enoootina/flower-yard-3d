@@ -16,6 +16,7 @@ var elapsed:=0.
 var detail:=1
 var calm:=false
 var weather:=""
+var frost:=false
 var batch:=MultiMesh.new()
 var flecks:Array=[]
 var flexed:Dictionary={}
@@ -101,7 +102,8 @@ func ring(dt:float)->void:
 
 func footwear()->void:
 	weather=m.campaign.weather
-	var cold:bool=m.campaign.region==2
+	frost=m.campaign.region==2 or m.campaign.region==0 and g.climate.index()==3
+	var cold:bool=frost
 	var wet:bool=weather=="Дождь"
 	var sand:bool=m.campaign.region==1
 	var tone:=Color("#85a3b3") if cold else (Color("#8e7765") if wet else (Color("#c59863") if sand else Color("#867956")))
@@ -114,15 +116,15 @@ func footwear()->void:
 	for stamp in g.player.tracks:stamp.mesh=mark
 
 func footfall()->void:
-	if weather!=m.campaign.weather:footwear()
+	if weather!=m.campaign.weather or frost!=(m.campaign.region==2 or m.campaign.region==0 and g.climate.index()==3):footwear()
 	if cursor==g.player.track_cursor:return
 	cursor=g.player.track_cursor
 	if calm or detail==0:return
 	var mark:MeshInstance3D=g.player.tracks[cursor-1]
 	if not mark.visible:return
 	# Sand, snow and rain each have a different kick-up at the heel.
-	var tint:=Color("#ebfaff") if m.campaign.region==2 else (Color("#a8d7e0") if weather=="Дождь" else Color("#ffdb9e"))
-	if m.campaign.region==0 and weather!="Дождь":return
+	var tint:=Color("#ebfaff") if frost else (Color("#a8d7e0") if weather=="Дождь" else Color("#ffdb9e"))
+	if m.campaign.region==0 and not frost and weather!="Дождь":return
 	for i in 3:
 		var step:=Vector3(.56*(i-1),.85+.22*(i%2),-.45-.27*i)
 		emit_piece(mark.global_position,mark.basis*step,tint,.27,.078,false)

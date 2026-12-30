@@ -1,0 +1,291 @@
+extends Node3D
+## Only the current outlying district is materialised. The farm simulation is
+## suspended while away, as it is in the garden. Production in the valley
+## continues in active game time, one shared ledger for all three farms.
+const ORIGIN:=Vector3(187.,0,-161.)
+const START:=Vector3(0,0,8.5)
+const ZONES:=["Речная слобода","Пастбища","Мастерские"]
+const PAGES:=["Долина","Хозяйство","Ателье","Встречи","Планировка","Фотокамера","Копии","Восстановление","Поручения","Местный рынок","Бригады","Перестановка"]
+const Art=preload("res://scripts/riverside.gd")
+var g
+var e
+var m
+var c
+var ui
+var data:Dictionary
+var zone:=-1
+var map:=Node3D.new()
+var landscape:=Node3D.new()
+var village:=preload("res://scripts/village.gd").new()
+var ranch:=preload("res://scripts/ranch.gd").new()
+var editor:=preload("res://scripts/parcel.gd").new()
+var kit:=preload("res://scripts/album.gd").new()
+var target:=Vector3.INF
+var action:Button
+var last_text:=""
+var rings:MeshInstance3D
+var ui_clock:=0.
+var day_clock:=0.
+var subjects:={}
+var frame_t:=0.
+func setup(game)->void:
+	g=game
+	e=g.estate
+	m=g.market
+	c=m.campaign
+	ui=m.region_menu
+	g.add_child(self)
+	data=c.profile.get("valley",{})
+	c.profile.valley=data
+	data.merge({"fish":0,"forage":0,"visits":[0,0,0],"tasks":{},"placements":{},"objects":{},"clothes":[-1,-1,-1,-1,-1],"owned":[],"style":false})
+	map.position=ORIGIN
+	add_child(map)
+	map.hide()
+	map.add_child(landscape)
+	map.add_child(ranch)
+	map.add_child(village)
+	ranch.setup(g)
+	village.setup(self)
+	kit.setup(self)
+	editor.setup(self)
+	action=ui.button(e.actions,"Осмотреть",use)
+	e.actions.move_child(action,1)
+	action.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	action.add_theme_font_size_override("font_size",25)
+	action.focus_mode=Control.FOCUS_NONE
+	action.hide()
+	var a:=Art.new()
+	for i in 12:
+		var t:=TAU*i/12.
+		a.shape("box",Vector3(.82*cos(t),.1,.82*sin(t)),Vector3(.145,.055,.34),Color("#ffe998"),Vector3(0,-t,0))
+	rings=Art.instance(map,a.finish())
+	rings.hide()
+	roll()
+	kit.wear()
+	kit.auto_copy()
+func roll()->void:
+	var stamp:=Time.get_date_string_from_system()
+	if data.tasks.get("day","")<stamp:
+		data.tasks={"day":stamp,"fish":0,"ranch":0,"friend":0,"taken":[]}
+func increase(key:String)->void:
+	roll()
+	data.tasks[key]=int(data.tasks.get(key,0))+1
+	m.dirty=true
+func reward(key:String)->void:
+	roll()
+	if not data.tasks.has(key) or data.tasks.taken.has(key) or data.tasks[key]<goal(key):return
+	data.tasks.taken.append(key)
+	m.change_money(45)
+	c.change_gems(1)
+	m.audio.cue("coin")
+	e.save()
+	ui.rebuild()
+func goal(key:String)->int:return {"fish":2,"ranch":4,"friend":3}.get(key,99)
+func site(id:String,at:Vector3,area:Vector2,title:String)->Vector3:
+	var adjusted:Vector3=data.placements.get(id,at)
+	subjects[id]={"at":adjusted,"home":at,"size":area,"title":title}
+	return adjusted
+func start(zone_id:int)->void:
+	if zone_id<0 or zone_id>=3 or e.chosen>=0 or (e.inside and zone<0):return
+	ui.close()
+	g.controls.release()
+	g.book.reset_view()
+	if zone<0:
+		g.machines.dismount()
+		e.return_at=g.player.position
+		e.inside=true
+		m.daylife.watch=null
+		m.daylife.towing=false
+		if m.daylife.departure_time>0:m.daylife.clear_departure()
+	else:despawn()
+	zone=zone_id
+	data.visits[zone]+=1
+	g.player.position=ORIGIN+START
+	g.player.motion_input=Vector2.ZERO
+	g.player.velocity=Vector3.ZERO
+	g.controls.sleep_point=null
+	g.controls.pad_title=""
+	g.controls.depot_near=false
+	for arrow in g.route_marks:arrow.hide()
+	map.show()
+	build()
+	e.refresh_bar()
+	g.focus=g.player.position+Vector3(0,.69,-1.34)
+	g.camera.size=19.
+	g.position_camera()
+	e.say(ZONES[zone]+"  ·  "+["Ловите рыбу у реки","Подойдите к загону","Подойдите к мастерской"][zone],3.)
+	update_ui()
+	e.save()
+func build()->void:
+	var kind:int=c.region
+	if "climate" in g:kind=g.climate.index()
+	Art.ground(landscape,zone,kind)
+	if zone==0:village.build()
+	else:ranch.build(zone)
+	editor.populate()
+func clear_static()->void:
+	if zone==0:village.clear_map()
+	elif zone>=1:ranch.clear_map()
+	subjects.clear()
+	for child in landscape.get_children():
+		landscape.remove_child(child)
+		child.queue_free()
+func refresh_area()->void:
+	clear_static()
+	build()
+	update_ui()
+func despawn()->void:
+	editor.stop()
+	target=Vector3.INF
+	g.guide.hide()
+	rings.hide()
+	clear_static()
+	map.hide()
+	zone=-1
+func leave()->void:
+	if zone<0:return
+	despawn()
+	g.controls.release()
+	g.book.reset_view()
+	g.player.position=e.return_at
+	g.player.velocity=Vector3.ZERO
+	g.player.motion_input=Vector2.ZERO
+	e.inside=false
+	e.note_left=0.
+	ui.close()
+	g.focus=g.player.position+Vector3(0,.7,-1.15)
+	g.camera.size=24. if c.profile.wide_view else 18.
+	g.position_camera()
+	e.refresh_bar()
+	ui.refresh()
+	e.save()
+func local()->Vector3:return g.player.position-ORIGIN
+func aim(at:Vector3)->void:
+	ui.close()
+	g.book.reset_view()
+	target=at
+	rings.position=target
+	e.note_left=0
+func use()->void:
+	if zone<0:return
+	if editor.active:
+		editor.commit()
+		return
+	if zone==0:village.use(local())
+	else:ranch.use(local())
+	update_ui()
+func bar()->void:
+	if not action:return
+	action.visible=zone>=0
+	if zone<0:return
+	e.mini.hide()
+	e.rooms.doorway.hide()
+	e.actions.offset_left=-476.
+	e.actions.offset_right=476.
+	e.hub.text="Готово" if editor.active else "Долина"
+	e.back.text="Отмена" if editor.active else "На ферму"
+	e.hub.icon=null if editor.active else g.book.icon("route")
+func update_ui()->void:
+	if zone<0:return
+	var p:=local()
+	last_text=editor.message() if editor.active else (village.prompt(p) if zone==0 else ranch.prompt(p))
+	action.text=last_text if last_text!="" else ("Осмотреть" if zone==0 else "Хозяйство")
+	action.disabled=editor.active and not editor.valid
+	ui.refresh()
+func heading()->String:
+	if editor.active:return editor.hint
+	if e.note_left>0:return e.notice
+	if target.is_finite():return "%s   ·   До цели %d м"%[ZONES[zone],ceili(target.distance_to(local()))]
+	return ZONES[zone]+"  ·  "+(village.time_label() if zone==0 else "Подойдите ближе для действия")
+func passive(dt:float)->void:
+	if not g or g.controls.modal_open() or editor.active:return
+	ranch.passive(dt)
+	day_clock+=dt
+	if day_clock>3.:
+		day_clock=0.
+		roll()
+		kit.check_day()
+		if zone<0 and not e.inside and m.daylife.state.get("collect_till",false) and m.treasury.amount>0:
+			var due:int=m.treasury.amount
+			m.treasury.set_amount(0)
+			m.change_money(due)
+			m.audio.cue("coin")
+			m.dirty=true
+func tick(dt:float)->void:
+	var p:=local()
+	p.x=clampf(p.x,-18.35,18.35) if zone==0 else clampf(p.x,-15.35,15.35)
+	p.z=clampf(p.z,-13.35,13.35) if zone==0 else clampf(p.z,-11.35,11.35)
+	if zone==0:p=village.project(p)
+	g.player.position=ORIGIN+p
+	if editor.active or g.controls.modal_open():
+		g.player.motion_input=Vector2.ZERO
+		return
+	e.note_left=maxf(0.,e.note_left-dt)
+	if zone==0:village.tick(dt,p)
+	else:ranch.tick(dt,p)
+	if target.is_finite() and p.distance_to(target)<1.32:target=Vector3.INF
+	ui_clock-=dt
+	if ui_clock<=0:
+		ui_clock=.14
+		update_ui()
+func animate(dt:float)->void:
+	frame_t+=dt
+	var focus:Vector3=g.player.position+Vector3(0,.76,-1.22)
+	var zoom:=22.8 if c.profile.wide_view else 17.45
+	if editor.active:
+		focus=ORIGIN+editor.centre
+		zoom=editor.zoom
+	if g.has_meta("filming"):
+		focus=g.get_meta("shot_focus",focus)
+		zoom=g.get_meta("shot_size",zoom)
+	g.camera.size=lerpf(g.camera.size,zoom,1.-exp(-10.*dt))
+	g.focus=g.focus.lerp(focus,1.-exp(-8.*dt))
+	g.position_camera()
+	if zone==0:village.animate(dt)
+	g.guide.visible=target.is_finite() and not ui.modal.visible and not editor.active and not g.has_meta("filming") and not kit.photo
+	rings.visible=g.guide.visible
+	if g.guide.visible:
+		var delta:=target-local()
+		g.guide.position=g.player.position+delta.limit_length(1.38)+Vector3.UP*.94
+		g.guide.rotation.y=atan2(-delta.x,-delta.z)
+		rings.rotation.y=frame_t*.6
+func option(title:String,cb:Callable,active:=true)->Button:
+	var b:Button=ui.button(ui.body,title,cb)
+	b.disabled=not active
+	return b
+func menu(page:String)->void:
+	match page:
+		"Долина":
+			ui.info("Долина   ·   Быстрое перемещение",32)
+			ui.info("Здесь время фермы стоит. Загоны и мастерские работают, пока вы играете.",24)
+			for i in 3:
+				var desc:String=["Дома, лавки, река и рыбалка","Животные, корм и уход","Готовка, свечи и ресторан"][i]
+				var b:=option(ZONES[i]+("  ·  Вы здесь" if zone==i else "")+"\n"+desc,start.bind(i),zone!=i)
+				g.book.skin(b,["home","flower","gear"][i],56)
+			if zone>=0:
+				if zone==0:
+					option("Карта посёлка и жители",ui.show_page.bind("Встречи"))
+					option("Рыбалка   ·   К мосту",aim.bind(Vector3(-3.9,0,5.6)))
+				else:option("Хозяйство   ·   Животные и производство",ui.show_page.bind("Хозяйство"))
+				option("Планировка   ·   Дома, дорожки и ограды",ui.show_page.bind("Планировка"))
+				option("На ферму",leave)
+			else:
+				option("Перестановка   ·   Поменять лавки местами",ui.show_page.bind("Перестановка"))
+				option("Бригады   ·   Районы работы и сбор денег",ui.show_page.bind("Бригады"))
+				option("Копии   ·   Сохранить или восстановить",ui.show_page.bind("Копии"))
+			option("Поручения на сегодня",ui.show_page.bind("Поручения"))
+			option("Фотокамера   ·   Снять без интерфейса",ui.show_page.bind("Фотокамера"))
+		"Поручения":
+			roll()
+			ui.info("Задания долины   ·   "+data.tasks.day,30)
+			var labels:={"fish":"Поймать рыбу","friend":"Поговорить с жителями","ranch":"Собрать продукцию"}
+			for k in labels:
+				var done:bool=data.tasks.taken.has(k)
+				option(labels[k]+"   %d/%d\n"%[mini(goal(k),data.tasks[k]),goal(k)]+("Получено" if done else "45 монет и 1 кристалл"),reward.bind(k),not done and data.tasks[k]>=goal(k))
+			option("Долина",ui.show_page.bind("Долина"))
+		"Хозяйство":
+			ranch.menu()
+			option("Долина",ui.show_page.bind("Долина"))
+		"Встречи","Местный рынок":village.menu(page)
+		"Планировка":editor.menu()
+		_:kit.menu(page)

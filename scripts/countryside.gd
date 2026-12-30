@@ -11,6 +11,7 @@ var canopy_mat:=ShaderMaterial.new()
 var blade_mat:=ShaderMaterial.new()
 var ground_mat:ShaderMaterial
 var woods:Array[MultiMeshInstance3D]=[]
+var turfs:Array[MultiMesh]=[]
 var rng:=RandomNumberGenerator.new()
 var elevation:=FastNoiseLite.new()
 
@@ -71,8 +72,15 @@ func batch(mesh: Mesh, transforms: Array[Transform3D], shadow: bool, forest:=fal
 	if forest:
 		woods.append(display)
 		display.material_override=canopy_mat
+	else:turfs.append(group)
 	if not shadow: display.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(display)
+
+# The distribution was shuffled once by the local, seeded RNG. Reusing the
+# first instances avoids rebaking or regenerating the meadow on a detail change.
+func grass_quality(level:int)->void:
+	var ratio:float=[.37,.82,1.][clampi(level,0,2)]
+	for turf in turfs:turf.visible_instance_count=ceili(turf.instance_count*ratio)
 
 func woodland() -> void:
 	# Local batches let the renderer cull entire groves beyond the camera.
@@ -103,18 +111,18 @@ func woodland() -> void:
 
 func meadow_mesh(flowers: bool) -> Mesh:
 	var b:=Builder.new()
-	for i in (4 if flowers else 8):
+	for i in (4 if flowers else 9):
 		var angle:=i*2.4
-		var foot:=Vector3(cos(angle)*.095,0,sin(angle)*.095)
-		var top:=foot+Vector3(cos(angle)*.08,.12+.12*fmod(i*.61,1.),sin(angle)*.08)
-		var across:=Vector3(-sin(angle),0,cos(angle))*.017
+		var foot:=Vector3(cos(angle)*.116,0,sin(angle)*.116)
+		var top:=foot+Vector3(cos(angle)*.102,.14+.132*fmod(i*.61,1.),sin(angle)*.102)
+		var across:=Vector3(-sin(angle),0,cos(angle))*.021
 		b.triangle(foot-across,top,foot+across,Color("#77a849") if i%2 else Color("#528543"))
 		if flowers:
 			for petal in 5:
 				var a:=petal*TAU/5.0
-				var tip:=Vector3(cos(a),0,sin(a))*.057
-				var width:=Vector3(-sin(a),0,cos(a))*.023
-				var color:=Color("#fff2c6") if i%2 else Color("#e4aaed")
+				var tip:=Vector3(cos(a),0,sin(a))*.071
+				var width:=Vector3(-sin(a),0,cos(a))*.036
+				var color:Color=[Color("#fff0b3"),Color("#ffe6e7"),Color("#e6cdf0"),Color("#fffcea")][i]
 				b.triangle(top,top+tip+width+Vector3.UP*.016,top+tip-width+Vector3.UP*.016,color)
 			b.triangle(top+Vector3(-.018,.006,-.014),top+Vector3(.022,.009,0),top+Vector3(-.014,.009,.021),Color("#f2af44"))
 	var mesh:=b.finish()
@@ -136,11 +144,13 @@ func meadow() -> void:
 					if z>1.45 and z<10.13:continue
 					if Roads.TOWN_SQUARE.grow(.35).has_point(Vector2(x,z)):continue
 					if z>10. and (absf(x-5.025)<.73 or absf(x-22.375)<.74):continue
-				if x>-11. and x<9. and z> -3.8 and z<.5:continue
+				if x>-11. and x<9. and z> -3.8 and z<.5:
+					if z< -1.02 and z> -2.96:continue
+					if x< -8.97 or i%2==0:continue
 				if absf(z-2.95-.23*sin(x*.62))<2.1: continue
 				if Vector2(x,z).distance_to(Vector2(1.15,-.20))<1.1: continue
 				var pose:=Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.58,1.32)),Vector3(x,height_at(x,z),z))
-				if i%10==0: stems.append(pose)
+				if i%8==1: stems.append(pose)
 				else: blades.append(pose)
 			batch(grass,blades,false)
 			batch(daisies,stems,false)

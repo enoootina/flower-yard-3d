@@ -657,6 +657,15 @@ func picture()->void:
 	m.hud.get_parent().show()
 	m.region_menu.show_page("Площадь и вокзал")
 
+# Roll over before any actions can save the new date with yesterday's stock.
+func advance_day(hour:float)->void:
+	if previous_day>hour:
+		state.days+=1
+		state.feature=-1
+		regulars.clear()
+		m.dirty=true
+	previous_day=hour
+
 func tick(dt:float)->void:
 	departure_tick(dt)
 	var c=m.campaign
@@ -679,11 +688,6 @@ func tick(dt:float)->void:
 	if is_instance_valid(watch):
 		if watch.delivering:watch_delivery=true
 		if m.game.player.motion_input.length()>.05 or (watch_delivery and watch.bag.is_empty()):watch=null
-	if previous_day>c.day:
-		state.days+=1
-		state.feature=-1
-		regulars.clear()
-	previous_day=c.day
 	if towing and cart:
 		auto_load-=dt
 		if near(m.DOCK) and auto_load<=0.:

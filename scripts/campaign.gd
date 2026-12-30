@@ -22,6 +22,7 @@ var level:=0
 var collected:=[0,0,0,0,0,0,0,0,0]
 var sector:=0
 var income:=0
+const Climate=preload("res://scripts/farm_climate.gd")
 var day:=0.
 var forecast:=200.
 var weather:="Ясно"
@@ -82,14 +83,16 @@ func tick(dt:float)->void:
 	if duration>0:
 		duration-=dt
 		if duration<=0:weather="Ясно"
+	var quarter:int=posmod(int(m.daylife.state.days),4) if m else 0
+	if day<old:quarter=(quarter+1)%4
 	forecast-=dt
 	if forecast<=0:
 		forecast=randf_range(180,240)
-		if duration<=0 and randf()<.4:
-			weather="Дождь"
+		if duration<=0 and randf()<Climate.RAIN_CHANCE[quarter]:
+			weather="Снег" if region==2 or (quarter==3 and region==0) else "Дождь"
 			duration=60.
-	elif old<75 and day>=75 and duration<=0 and randf()<.4:
-		weather="Зной"
+	elif old<75 and day>=75 and duration<=0 and randf()<Climate.HEAT_CHANCE[quarter]:
+		weather="Мороз" if quarter==3 and region!=1 else "Зной"
 		duration=45.
 	if active>=0:
 		remaining-=dt
