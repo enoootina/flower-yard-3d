@@ -133,6 +133,10 @@ func caption(at:Vector2,area:Vector2,points:int)->Label:
 	node.add_theme_color_override("font_color",Color("#174d40"))
 	node.position=at
 	node.size=area
+	# In 4.3 a Label can keep the unwrapped height measured at the
+	# bootstrap window size after a fold/unfold. Clamp its content area.
+	node.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	node.max_lines_visible=1
 	node.clip_text=true
 	node.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	node.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -165,7 +169,6 @@ func build()->void:
 	title=caption(Vector2(82,36),Vector2(435,44),28)
 	Paper.weight(title,28,true)
 	detail=caption(Vector2(82,81),Vector2(434,65),22)
-	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	detail.max_lines_visible=2
 	cta=caption(Vector2(526,39),Vector2(133,72),24)
 	Paper.weight(cta,23,true)
@@ -208,6 +211,10 @@ func tick(dt:float)->void:
 	detail.text=plan.body
 	cta.text=short_label()+" ›"
 
+	purpose.size=Vector2(435,35)
+	title.size=Vector2(435,44)
+	detail.size=Vector2(434,66)
+	cta.size=Vector2(133,72)
 	if shown_icon!=plan.icon:
 		shown_icon=plan.icon
 		badge.texture=Guide.pictogram(ui,shown_icon)

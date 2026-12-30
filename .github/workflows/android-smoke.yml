@@ -95,7 +95,7 @@ jobs:
           cat result/version-before.txt result/version.txt
           # Actual button centres at 432x768. Retain the old layout for
           # explicit rechecks of an archived 0.16 APK.
-          if grep -Eq 'versionName=0[.]1[78][.]0$' result/version.txt; then
+          if grep -Eq 'versionName=0[.]1[78][.]0[[:space:]]*$' result/version.txt; then
             paper=true
             declare -A taps=(
               [start]="216 631" [delivery]="307 305" [cart]="125 265"
