@@ -467,6 +467,15 @@ func extension(tier:int)->void:
 		if tier>=3:
 			crate(Vector3(-1.798,.515,.347),.57)
 			crate(Vector3(-1.787,.082,-.235),.58)
+			# Raised dispatch sign and striped canvas above the shipping bay.
+			soft(Vector3(-1.816,1.474,.937),Vector3(.881,.22,.141),lacquer)
+			for i in 5:
+				var p:=Vector3(-2.164+i*.179,1.436,1.026)
+				shape("box",p,Vector3(.183,.088,.348),IVORY if i%2 else lacquer,Vector3(.382,0,0))
+				shape("petal",p+Vector3(0,-.081,.146),Vector3(.189,.169,.091),IVORY if i%2 else lacquer)
+			soft(Vector3(-1.79,1.862,-.142),Vector3(.848,.452,.41),OAK)
+			soft(Vector3(-1.79,2.104,-.142),Vector3(.963,.107,.52),cream)
+			for i in 4:shape("box",Vector3(-2.055+i*.18,1.937,.077),Vector3(.133,.207,.055),BLUE)
 	if tier>=4:
 		soft(Vector3(0,2.969,-.329),Vector3(.754,.601,.754),cream)
 		soft(Vector3(0,3.319,-.329),Vector3(.968,.16,.96),lacquer)
@@ -476,6 +485,19 @@ func extension(tier:int)->void:
 		shape("box",Vector3(0,3.119,.123),Vector3(.021,.116,.01),INK)
 		shape("box",Vector3(.048,3.064,.123),Vector3(.114,.021,.01),INK)
 	if tier>=5:
+		# A pair of glazed dormers and brass roof ridges flank the clock.
+		for s in [-1,1]:
+			var loft:=Vector3(.938*s,2.574,.086)
+			soft(loft,Vector3(.721,.774,.922),timber)
+			soft(loft+Vector3(0,.113,.461),Vector3(.586,.396,.075),lacquer.darkened(.29))
+			for j in 3:shape("box",loft+Vector3((j-1)*.183,.113,.499),Vector3(.037,.391,.059),cream)
+			soft(loft+Vector3(0,-.109,.534),Vector3(.673,.073,.15),BRASS)
+			for d in [-1,1]:
+				var tilt:=Vector3(0,0,-.457*d)
+				soft(loft+Vector3(.196*d,.437,.048),Vector3(.569,.123,1.089),ICE if region==2 else lacquer,.056,tilt)
+				soft(loft+Vector3(.196*d,.432,.589),Vector3(.574,.075,.069),cream,.034,tilt)
+			disk(loft+Vector3.UP*.559,.072,.237,BRASS)
+			shape("round",loft+Vector3.UP*.693,Vector3(.166,.174,.165),SUN)
 		bar(Vector3(0,3.56,-.329),Vector3(0,4.145,-.329),.045,BRASS)
 		soft(Vector3(.297,3.938,-.329),Vector3(.60,.299,.044),ROSE,.022)
 		flare(Vector3(.292,3.946,-.288),.126,IVORY)

@@ -99,6 +99,9 @@ func update_world(dt:float)->void:
 		for k in m.shops.size():
 			if m.shops[k].open and not lamp_roots.has(k):
 				lamp_roots[k]=Art.instance(lamps,model("bulbs"),m.stall(k))
+			if lamp_roots.has(k):
+				lamp_roots[k].position=m.stall(k)
+				lamp_roots[k].visible=m.shops[k].open
 		add_families(tier)
 		for i in bugs.size():
 			var pick:int=[0,5,6,9,13,16,19,23,26,29,30,35][i]

@@ -127,7 +127,7 @@ func enter(level:int)->void:
 
 func normal_size()->float:
 	var sz:Vector2=g.get_viewport().get_visible_rect().size
-	return maxf(18.9 if not g.market.campaign.profile.wide_view else 23.8,minf(27.,9.85*sz.y/maxf(1.,sz.x)))
+	return g.edition.touch.zoom()*maxf(18.9 if not g.market.campaign.profile.wide_view else 23.8,minf(27.,9.85*sz.y/maxf(1.,sz.x)))
 
 func leave()->void:
 	if not active:return
@@ -207,7 +207,9 @@ func load_tile()->void:
 	var season:int=g.climate.index()
 	var base:=Art.new()
 	base.land(zone,season,LOCATIONS[zone])
-	Art.instance(tile,base.finish()).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ground:=Art.instance(tile,base.finish())
+	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.edition.buildings.ground(ground,low_detail())
 	var shore:=zone in [2,5]
 	if shore:lake()
 	if zone==4:rail()
@@ -264,6 +266,8 @@ func add_site(n:int,at:Vector3,opened:bool)->void:
 		house.add_child(number)
 		number.position=Vector3(0,1.1,1.81)
 		return
+	g.edition.buildings.mount(house,n)
+	g.edition.company.decorate(house,n)
 	if n in [22,28]:
 		for i in 6:
 			if i in x.data.breed:
@@ -399,6 +403,8 @@ func sightline(dt:float)->void:
 				mesh.material_override=ink
 			mesh.material_override.set_shader_parameter("cut",item.cut)
 		else:mesh.material_override=null
+		var facade:=mesh.get_node_or_null("Facade") as MeshInstance3D
+		if facade:facade.material_override=mesh.material_override
 
 func clamp_local(p:Vector3)->Vector3:
 	return Vector3(clampf(p.x,-25.33,25.33),0.,clampf(p.z,-19.35,19.35))
@@ -573,7 +579,7 @@ func move_features(dt:float)->void:
 		pool.set_shader_parameter("hero",g.player.position)
 		pool.set_shader_parameter("water_time",0. if calm else t)
 	for item in features:
-		var opening:=p.distance_to(item.base)<2.33
+		var opening:bool=p.distance_to(item.base)<2.33 or item.get("guest_at_door",false)
 		item.progress=move_toward(item.progress,1. if opening else 0.,1. if calm else 2.4*dt)
 		for j in 2:item.panels[j].position.x=(2*j-1)*(.421+item.progress*.71)
 	for item in dynamic:
@@ -637,7 +643,7 @@ func ride(level:int)->void:
 	road_mode=1 if level in [14,15,26,27] and x.unlocked(15) else (2 if level in [24,25] and x.unlocked(25) else (3 if level==29 else 0))
 	var track:=Art.instance(tile,Fleet.part("track",road_mode))
 	track.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	car=Fleet.build_car(tile,road_mode)
+	car=g.edition.cargo.road_car(tile) if road_mode==0 else Fleet.build_car(tile,road_mode)
 	car.position=local()
 	if road_mode==1:car.position.y=-.255
 	for i in 5:
@@ -689,7 +695,7 @@ func follow_car()->void:
 
 func finish_ride(completed:bool)->void:
 	if not riding:return
-	var reward:=boxes*10 if completed else 0
+	var reward:int=boxes*(g.edition.cargo.box_value() if road_mode==0 else 10) if completed else 0
 	if reward>0:g.market.change_money(reward)
 	enter(ride_to)
 	if reward>0:

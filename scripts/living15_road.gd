@@ -160,10 +160,13 @@ func update(dt:float,g,detail:int,dark:bool,calm:bool)->void:
 	if not cycling:return
 	# Same speed as the flower car to keep a constant safe gap in this lane.
 	bike.position=Vector3(fposmod(clock*5.41+4.,56.84)-16.41,.054,-17.118)
-	bike.rotation.z=.049*sin(clock*7.2)
-	for rim in rims:rim.rotation.x=fposmod(clock*5.41/.333,TAU)
+	pedal(clock)
+
+func pedal(time:float)->void:
+	bike.rotation.z=.049*sin(time*7.2)
+	for rim in rims:rim.rotation.x=fposmod(time*5.41/.333,TAU)
 	for i in 2:
-		var phase:=clock*7.2+i*PI
+		var phase:=time*7.2+i*PI
 		pedals[i].position=Vector3(.173*(2*i-1),.491+.141*cos(phase),.141*sin(phase))
 		var pivot:=Vector3(.082*(2*i-1),.420,.041)
 		cranks[i].transform=Transform3D(Basis(Vector3.RIGHT,phase)*Basis.from_scale(Vector3(1.,.141,1.)),pivot)

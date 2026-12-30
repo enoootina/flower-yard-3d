@@ -255,7 +255,7 @@ func event_line()->String:
 
 func exhibition(id:int)->bool:return free and fair_left>0 and fair_kind==id
 func growth()->float:return super.growth()*(2. if exhibition(1) else 1.)
-func traffic()->float:return super.traffic()*(1.4 if rush_left>0 else 1.)
+func traffic()->float:return super.traffic()*(1.4 if rush_left>0 else 1.)*(m.game.edition.story.traffic() if m and m.game and m.game.edition.ready else 1.)
 func royal_reserve(k:int)->int:
 	if level==6 and royal_priority and not free and ROYAL_SKUS.has(k):
 		return int(royal[ROYAL_SKUS.find(k)])
@@ -313,6 +313,10 @@ func advance()->void:
 	stage_history[level]=[roundi(level_seconds),roundi(revenue_wait)]
 	level_seconds=0.
 	revenue_wait=0.
+	if level==4 and m.game and m.game.edition.ready:
+		var prize:=500*(region+1)
+		m.change_money(prize)
+		announce("Глава 1   ·   Образцы приняты   ·   +%d монет"%prize)
 	super.advance()
 	guild.remember()
 

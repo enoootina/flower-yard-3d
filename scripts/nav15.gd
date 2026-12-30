@@ -65,9 +65,12 @@ func configure()->void:
 	hud.RADIUS=JOY[clampi(int(c.profile.get("stick15",1)),0,3)]
 	g.fit_window()
 	hud.update_insets()
+	if g.edition.ready:g.edition.touch.arrange()
 	g.pause_menu.fit()
 	refresh_trip()
 func settings()->void:
+	ui.button(ui.body,"Камера и сбор   ·   Удержание, метки пути",ui.show_page.bind("Камера и сбор"))
+	ui.button(ui.body,"Расположение кнопок",ui.show_page.bind("Расположение кнопок"))
 	ui.info("Перетяните палец, чтобы идти. Нажмите точку на большой карте для автопути. Задержите палец на здании полсекунды, чтобы открыть его меню.",25)
 	ui.button(ui.body,"Джойстик   ·   "+["Малый","Обычный","Большой","Очень большой"][int(c.profile.get("stick15",1))],cycle.bind("stick15",4))
 	ui.button(ui.body,"Интерфейс   ·   "+ZOOM[int(c.profile.get("ui15",1))],cycle.bind("ui15",3))
@@ -130,7 +133,7 @@ func handle(e:InputEvent)->bool:
 			if b.is_visible_in_tree() and b.get_global_rect().has_point(pt):
 				held=-1.
 				return true
-		if not g.estate.inside and not g.book.open and not g.book.gesture and c.profile.get("hold15",true) and not g.has_meta("filming") and not g.expansion.world.riding and not g.book.button_at(pt) and hud.finger==-1:
+		if not g.estate.inside and not g.book.open and not g.book.gesture and (c.profile.get("hold15",true) or g.edition.touch.pref.get("pick",true)) and not g.has_meta("filming") and not g.expansion.world.riding and not g.book.button_at(pt) and hud.finger==-1:
 			held=0.
 			press=pt
 			pointer=e.index if e is InputEventScreenTouch else -2
@@ -142,6 +145,8 @@ func hold_action()->void:
 	var cam:Camera3D=g.camera
 	var w=g.expansion.world
 	var near:=maxf(64.,g.get_viewport().get_visible_rect().size.y/cam.size*1.52)
+	if not w.active and g.edition.touch.begin_harvest(press):return
+	if not c.profile.get("hold15",true):return
 	var site:=-1
 	var page:=""
 	if w.active:
@@ -225,6 +230,7 @@ func tick(dt:float)->void:
 			if held>=.54:
 				held=-1.
 				hold_action()
+	if g.edition.ready:g.edition.touch.harvest_input()
 	steer(dt)
 	if g.expansion.world.active or g.estate.inside or g.estate.chosen>=0 or hud.modal_open() or g.book.open or g.has_meta("filming") or m.daylife.towing:
 		bell.hide()
@@ -252,6 +258,7 @@ func alerts()->void:
 	ui.button(ui.body,"Склад и резервы",ui.show_page.bind("Запасы"))
 	ui.button(ui.body,"Назначить работников",ui.show_page.bind("Команда"))
 func staff()->void:
+	ui.button(ui.body,"Сотрудники   ·   Карьера и управляющий",ui.show_page.bind("Сотрудники"))
 	ui.info("В команде   ·   %d"%m.workers.size(),31)
 	ui.button(ui.body,"Нанять или усилить работников",hire)
 	ui.button(ui.body,"Участки и приоритеты",ui.show_page.bind("Бригады"))

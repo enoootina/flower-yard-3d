@@ -1102,6 +1102,8 @@ func clients(dt:float)->void:
 					if campaign.free or campaign.prestige>0:retail+=roundi(retail*.03*campaign.guild.reputation())
 				if campaign.level==5 and campaign.rush_won and not campaign.free:retail*=2
 				retail=game.expansion.retail(k,game.expansion.economy.price(k,retail))
+				if game.edition.ready:retail=roundi(retail*game.edition.story.bonus(k)*game.edition.company.rate())
+				if game.edition.ready:game.edition.story.sale(k,c.order,c.has_meta("special_guest"))
 				drop_cash(stall(k),growth.receipt(k,retail),k)
 				campaign.record_stat(1)
 				if c.has_meta("special_guest"):

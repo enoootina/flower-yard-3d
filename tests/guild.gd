@@ -47,12 +47,16 @@ func run():
 	var titles:={}
 	for region in 3:
 		c.region=region
+		g.expansion.data.made.clear()
+		g.expansion.data.stock.clear()
+		g.edition.story.d.loads.clear()
+		g.edition.story.d.through=7
 		m.TYPES=c.GOODS[region]
 		c.guild.state={"done":0,"elapsed":0.,"history":[],"progress":{}}
 		var order:=[]
 		for level in range(8,31):
 			var a=c.guild
-			check(a.number()==level and c.percent()==0,"chapter number and reset")
+			check(a.number()==level and (c.percent()==0 if level%5 else c.percent()>0 and c.percent()<20),"chapter number and reset")
 			check(not titles.has(a.title()),"distinct regional title")
 			titles[a.title()]=true
 			order.append(a.arc())
@@ -78,6 +82,10 @@ func run():
 				a=c.guild
 				check(c.region==region and a.number()==level and c.percent()==before,"partial reload")
 			c.trail_event(a.entry(two))
+			check(c.percent()<100,"first batch gates progress")
+			g.expansion.data.made[level]=1
+			g.expansion.data.stock[level]=10
+			g.edition.story.deliver(g.edition.story.chapter(),level)
 			ui.show_page("Кампания")
 			ui.refresh()
 			check(c.percent()==100 and ui.next_level_button.visible,"visible advance")

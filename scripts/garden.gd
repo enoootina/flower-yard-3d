@@ -6,6 +6,7 @@ const Bush = preload("res://scripts/bush.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Library = preload("res://scripts/model_library.gd")
 const Market = preload("res://scripts/market.gd")
+var edition=preload("res://scripts/edition16.gd").new()
 var market:=Market.new()
 var fair:=preload("res://scripts/fairground.gd").new()
 var book:=preload("res://scripts/field_guide.gd").new()
@@ -184,6 +185,7 @@ func _ready() -> void:
 	pause_menu.setup(self)
 	expansion.setup(self)
 	living15.setup(self)
+	edition.setup(self)
 	get_viewport().size_changed.connect(valley.editor.frame)
 	get_viewport().size_changed.connect(fit_window,CONNECT_DEFERRED)
 
@@ -329,6 +331,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if market.campaign.guild.active():market.campaign.guild.state.elapsed+=dt
 	expansion.tick(dt)
+	edition.tick(dt)
 	valley.passive(dt)
 	if expansion.world.active:
 		expansion.world.tick(dt)
@@ -476,6 +479,8 @@ func _process(dt: float) -> void:
 		var train_size:=clampf(9.55*screen.y/maxf(1.,screen.x),10.7,24.)
 		target_focus=target_focus.lerp(Vector3(-5.65,.78,20.35),amount)
 		target_camera_size=lerpf(target_camera_size,train_size,amount)
+	if edition.ready and not overview and not has_meta("filming") and not estate.inside and not valley.editor.active and not voyage.active and market.campaign.celebration<=0.:
+		target_camera_size*=edition.touch.zoom()
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()

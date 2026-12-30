@@ -13,6 +13,7 @@ static func part(key:String,n:=0)->Mesh:
 			"express":a.locomotive(true)
 			"loader":a.locomotive(false)
 			"truck":a.pickup()
+			"haul":a.pickup(n)
 			"plane":a.aircraft(true)
 			"fly":a.aircraft(false)
 			"track":a.lane(n)
@@ -69,9 +70,28 @@ func parcel()->void:
 		orb(Vector3(.114*sin(a),.378,.114*cos(a)),.154,.124,.144,PALE)
 	coin(Vector3.UP*.431,.081,.082,FIRE)
 
-func pickup()->void:
+func pickup(paint:=0)->void:
+	var enamel:Color=[FIRE,TURQUOISE,SUN,LILAC,NAVY,ROSE][paint]
+	if paint>=1 and paint<=3:
+		# Commercial trucks carry a headboard and a pair of tall rack rails.
+		for s in [-1,1]:
+			for t in [.37,1.33]:
+				block(Vector3(.666*s,1.199,t),.087,.341,.096,IRON)
+			soft(Vector3(.666*s,1.36,.845),.138,.108,1.18,.047,WOOD)
+		block(Vector3(0,1.269,.278),1.35,.325,.093,enamel)
+		for j in paint:coin(Vector3((j-.5*(paint-1))*.25,1.637,-.707),.078,.086,SUN)
+	elif paint==4:
+		for s in [-1,1]:
+			block(Vector3(.214*s,.97,-1.167),.14,.026,.519,VANILLA)
+			block(Vector3(.214*s,1.622,-.344),.14,.026,1.032,enamel)
+	elif paint==5:
+		for s in [-1,1]:
+			soft(Vector3(.592*s,1.645,-.344),.107,.12,.868,.04,IRON)
+			block(Vector3(.69*s,.616,-1.534),.095,.35,.095,IRON)
+		for j in 4:orb(Vector3((j-1.5)*.24,1.678,-.619),.183,.178,.163,SUN)
+		soft(Vector3(0,.692,-1.567),1.477,.116,.111,.04,STEEL)
 	soft(Vector3(0,.435,0),1.46,.267,2.877,.114,IRON)
-	soft(Vector3(0,.746,-.548),1.51,.436,1.86,.177,FIRE)
+	soft(Vector3(0,.746,-.548),1.51,.436,1.86,.177,enamel)
 	soft(Vector3(0,.723,-1.45),.804,.248,.111,.043,IRON)
 	soft(Vector3(0,.493,-1.471),1.565,.14,.163,.052,PALE)
 	soft(Vector3(0,1.188,-.344),1.366,.635,1.052,.168,BRINE)
@@ -79,14 +99,14 @@ func pickup()->void:
 	slab(Vector3(0,.713,.822),1.344,1.248,.19,.075,WOOD,DARK)
 	for side in [-1,1]:
 		for end in [-1,1]:
-			block(Vector3(side*.621,1.197,-.343+.45*end),.123,.56,.11,FIRE)
-			soft(Vector3(side*.683,.705,end*.875),.377,.19,1.036,.084,FIRE)
-		soft(Vector3(side*.673,.872,.865),.136,.398,1.195,.044,FIRE)
+			block(Vector3(side*.621,1.197,-.343+.45*end),.123,.56,.11,enamel)
+			soft(Vector3(side*.683,.705,end*.875),.377,.19,1.036,.084,enamel)
+		soft(Vector3(side*.673,.872,.865),.136,.398,1.195,.044,enamel)
 		soft(Vector3(side*.671,1.055,.851),.162,.097,1.215,.041,DAWN)
-		soft(Vector3(.813*side,1.2,-.714),.277,.174,.134,.052,FIRE)
+		soft(Vector3(.813*side,1.2,-.714),.277,.174,.134,.052,enamel)
 		orb(Vector3(.529*side,.828,-1.448),.25,.25,.19,VANILLA)
 		emblem(Vector3(.528*side,.702,1.462),.099,.076,SUN)
-	soft(Vector3(0,.802,1.399),1.382,.407,.144,.044,FIRE)
+	soft(Vector3(0,.802,1.399),1.382,.407,.144,.044,enamel)
 	soft(Vector3(0,.524,1.466),1.566,.139,.161,.041,PALE)
 	block(Vector3(0,.759,1.48),.437,.14,.036,VANILLA)
 

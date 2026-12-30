@@ -175,6 +175,28 @@ func dress(job:String,outfit:=-1)->void:
 	animator.seek(fmod(phase,1.),true)
 
 # Keep the trained pose, basket, harvest IK and all animation clocks intact.
+# Keep one rig per actor. A change of rank only replaces the shared mesh.
+var supervisor:=false
+var uniform_id:=""
+var stars:=0
+func staff_style(index:int,grade:int,manager:bool)->void:
+	if not is_instance_valid(suit) or role not in ["gatherer","seller","porter"]:return
+	var key:="uniform_%s_%d_%d_%d"%[role,index,grade,int(manager)]
+	if key==uniform_id:return
+	uniform_id=key
+	variant=posmod(5*index+2,12)
+	stars=grade
+	supervisor=manager
+	var colors:Dictionary={"gatherer":["80b948","45976a","579f87","b3c247"],"seller":["f05e71","d44f8c","e36344","a85792"],"porter":["477abe","478caa","5862a6","548ec9"]}
+	shade=Color(colors[role][(index+floori(index/4.))%4])
+	if supervisor:shade=shade.darkened(.17)
+	if not garments.has(key):garments[key]=build_suit(suit.get_parent() as Skeleton3D)
+	suit.mesh=garments[key]
+	var hat:="hat_%s_%d_%d"%[role,index,int(manager)]
+	if not garments.has(hat):garments[hat]=headwear()
+	cap.mesh=garments[hat]
+	show_face()
+
 func change_outfit(index:int)->void:
 	if role!="farmer" or not is_instance_valid(suit):return
 	var next:=index if index>=0 and index<WARDROBE.size() else 0
@@ -327,6 +349,12 @@ func build_suit(sk:Skeleton3D)->Mesh:
 			for side in [-1,1]:a.shape("box",Vector3(side*.19,.961,.206),Vector3(.071,.451,.052),DENIM,Vector3(-.29,0,0))
 		else:
 			for row in 3:a.puff(Vector3(0,.78+.127*row,.267-row*.009),Vector3(.066,.066,.049),GOLD)
+	for i in stars:
+		a.puff(Vector3(-.126+i*.084,.94,.325),Vector3(.059,.057,.032),GOLD)
+	if supervisor:
+		a.puff(Vector3(0,1.156,0),Vector3(.659,.179,.515),Color("#ed632e"))
+		a.bow(Vector3(-.075,1.111,-.263),.75,Color("#ffc740"))
+		a.puff(Vector3(.151,1.072,.285),Vector3(.131,.137,.063),GOLD)
 	a.bind_to(sk,"chest")
 	return a.posed()
 

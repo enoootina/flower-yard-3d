@@ -7,6 +7,7 @@ const Roads=preload("res://scripts/avenues.gd")
 const FARM:=Roads.BOUNDS
 const TRUCK_Z:=1.40
 const GATE_HALF:=2.10
+const STATION:=Rect2(-26.,23.45,76.,4.55)
 var canopy_mat:=ShaderMaterial.new()
 var blade_mat:=ShaderMaterial.new()
 var ground_mat:ShaderMaterial
@@ -31,8 +32,9 @@ func _ready() -> void:
 func height_at(x: float,z: float) -> float:
 	var point:=Vector2(x,z)
 	var distance:=point.distance_to(point.clamp(FARM.position,FARM.end))
-	# Grade the lane beyond the north fence and ease into the foothills.
+	# Level both transport corridors before easing into the foothills.
 	var shoulder:=Vector2(x,z).distance_to(Vector2(clampf(x,-17.9,41.9),clampf(z,-20.4,-15.8)))
+	if z>20.:shoulder=minf(shoulder,point.distance_to(point.clamp(STATION.position,STATION.end)))
 	return -.026+smoothstep(0.,3.2,shoulder)*smoothstep(1.,18.,distance)*(2.2+elevation.get_noise_2d(x,z)*5.5)
 
 func ground() -> void:
@@ -102,6 +104,7 @@ func woodland() -> void:
 				var kind:=rng.randi_range(0,1) if edge<20 else rng.randi_range(2,3)
 				var size:=rng.randf_range(.70,1.25)
 				var basis:=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*size)
+				if STATION.grow(.42).has_point(Vector2(x,z)):continue
 				groups[kind].append(Transform3D(basis,Vector3(x,height_at(x,z)-.06,z)))
 			for k in templates.size():
 				for leaf in templates[k].find_children("*","MeshInstance3D",true,false):
@@ -153,6 +156,7 @@ func meadow() -> void:
 				if absf(z-2.95-.23*sin(x*.62))<2.1: continue
 				if Vector2(x,z).distance_to(Vector2(1.15,-.20))<1.1: continue
 				var pose:=Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.58,1.32)),Vector3(x,height_at(x,z),z))
+				if STATION.grow(.08).has_point(Vector2(x,z)):continue
 				if i%8==1: stems.append(pose)
 				else: blades.append(pose)
 			batch(grass,blades,false)

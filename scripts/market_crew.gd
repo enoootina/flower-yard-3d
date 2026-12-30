@@ -55,9 +55,9 @@ func rotate_skill(w)->void:
 	market.save_game()
 
 func walk_rate(w)->float:
-	return 2.2*(1.+.045*w.get_meta("grade",0)+(.05 if w.get_meta("personality",0)==3 and w.get_meta("grade",0)>0 else 0.))*(1.+.15*market.stride)*(1.5 if market.campaign.exhibition(2) else 1.)*(1.15 if w.get_meta("skill",0)==0 else 1.)
+	return 2.2*float(w.get_meta("team_rate",1.))*(1.+.045*w.get_meta("grade",0)+(.05 if w.get_meta("personality",0)==3 and w.get_meta("grade",0)>0 else 0.))*(1.+.15*market.stride)*(1.5 if market.campaign.exhibition(2) else 1.)*(1.15 if w.get_meta("skill",0)==0 else 1.)
 func delay(w,seconds:float)->float:
-	return seconds*(1.-.065*w.get_meta("grade",0) if w else 1.)*(.75 if w and w.get_meta("skill",0)==1 else 1.)
+	return seconds/(float(w.get_meta("team_rate",1.)) if w else 1.)*(1.-.065*w.get_meta("grade",0) if w else 1.)*(.75 if w and w.get_meta("skill",0)==1 else 1.)
 
 func job(verb:String,kind:int,at:Vector3,index:=-1)->Dictionary:
 	return {"verb":verb,"k":kind,"at":at,"index":index}
@@ -206,13 +206,14 @@ func wake(w)->void:
 	w.bubble.scale=Vector3.ONE
 	w.tag("",Color.WHITE)
 	market.dirty=true
+func limit(w)->int:return 55+(5 if w.get_meta("grade",0)>0 and w.get_meta("personality",0)==1 else 0)+market.stride*15+(15 if w.get_meta("skill",0)==2 else 0)
 func record(w)->void:
 	w.actions+=1
 	var xp:int=w.get_meta("xp",0)+1
 	if w.get_meta("personality",0)==2 and xp%6==5:xp+=1
 	w.set_meta("xp",xp)
 	if not w.cart:w.skin.action(&"Interact")
-	if w.actions>=55+(5 if w.get_meta("grade",0)>0 and w.get_meta("personality",0)==1 else 0)+market.stride*15+(15 if w.get_meta("skill",0)==2 else 0):
+	if w.actions>=limit(w):
 		w.rest="coffee" if market.coffee else "sleep"
 		w.cooldown=0
 		w.job={}

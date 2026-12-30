@@ -87,12 +87,16 @@ func seal(n:int)->float:
 func percent()->int:
 	if finished():return 100
 	if not active():return 0
-	return floori(100.*(seal(0)+seal(1)+seal(2))/3.)
+	var base:=floori(100.*(seal(0)+seal(1)+seal(2))/3.)
+	return m.game.edition.story.progress(base) if m.game and m.game.edition.ready else base
 func goal_text(i:int)->String:
 	var k:=entry(i)
 	return "%s   %d/%d"%[Book.LABELS[k],mini(required(i),current(k)),required(i)]
 func next_hint()->String:
 	if finished():return "Легенда края"
+	if m.game and m.game.edition.ready:
+		var step:String=m.game.edition.story.next_hint()
+		if not step.is_empty():return step
 	for pair in 2:
 		if seal(pair)<1.:return goal_text(pair*2+(1 if ratio(pair*2+1)>ratio(pair*2) else 0))
 	if seal(2)<1.:
@@ -165,6 +169,7 @@ func option(ui,i:int)->void:
 	ui.task_readouts.append(cb)
 func panel(ui)->void:
 	bar(ui)
+	m.game.edition.story.campaign(ui)
 	if finished():
 		ui.info("Все 30 уровней пройдены",34)
 		ui.info("Теперь можно продолжать свободную игру, открыть другую ферму или начать новый сезон.")

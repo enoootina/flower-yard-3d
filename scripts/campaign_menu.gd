@@ -232,8 +232,10 @@ func close()->void:
 
 func show_page(title:String,going_back:=false)->void:
 	var expansion=market.game.expansion
-	if expansion.ready and expansion.world.active and not expansion.handles(title) and title not in ["Кампания","Путь фермы","Знаки отличия","Настройки","Как играть","Меню"]:
+	if expansion.ready and expansion.world.active and not expansion.handles(title) and not market.game.edition.handles(title) and title not in ["Кампания","Путь фермы","Знаки отличия","Настройки","Как играть","Меню"]:
 		expansion.exit_world()
+	if expansion.ready and not market.game.valley.outlands.riding and (market.game.edition.handles(title) or expansion.handles(title)) and not market.game.valley.editor.active:
+		expansion.leave_farm_views()
 	if market.game.valley.outlands.riding:title="Долина"
 	if market.game.valley.editor.active:return
 	if market.game.valley.zone>=0 and title not in market.game.valley.PAGES and title not in ["Кампания","Путь фермы","Знаки отличия"]:title="Долина"
@@ -303,7 +305,8 @@ func rebuild()->void:
 	if c.free:next_level_button.text="Завершить уровень %d   ·   +%d 💎"%[c.guild.number(),c.guild.award()]
 	title_bar()
 	if market.game.expansion.world.active:return_button.text="Продолжить поездку" if market.game.expansion.world.riding else "Вернуться в район"
-	if market.game.expansion.handles(page):market.game.expansion.menu(self,page)
+	if market.game.edition.handles(page):market.game.edition.panel(self,page)
+	elif market.game.expansion.handles(page):market.game.expansion.menu(self,page)
 	elif page=="Меню" or page in Guide.GROUPS:Guide.build(self)
 	elif page=="Как играть":
 		for item in preload("res://scripts/welcome_panel.gd").LESSONS:
@@ -311,7 +314,9 @@ func rebuild()->void:
 			info(item[2],26)
 		button(body,"К цели уровня",show_page.bind("Кампания"))
 		button(body,"Моя тележка",show_page.bind("Моя тележка"))
-	elif page=="Моя тележка":handcart()
+	elif page=="Моя тележка":
+		handcart()
+		if market.freight_open():market.game.edition.cargo.cart_panel(self)
 	elif page in market.game.valley.PAGES:market.game.valley.menu(page)
 	elif page in market.game.estate.pages.TITLES:
 		market.game.estate.pages.build(self)
@@ -501,6 +506,7 @@ func rebuild()->void:
 			summary.text="Уровень %d/30 · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.district_name(),market.earned,c.challenge(c.GOALS[c.level]),current.count(true),current.size()])
 		task_readouts.append(func():summary.text+="\nВ казне %d · в кошельке %d"%[market.treasury.amount,market.money])
 		body.add_child(summary)
+		market.game.edition.story.campaign(self)
 		if c.guild.number()>=5:button(body,"Праздники уровня   ·   Кубки",show_page.bind("Праздник уровня"))
 		button(body,"Путь фермы   ·   30 уровней",show_page.bind("Путь фермы"))
 		info(["Первая продажа","Мастерская · "+str(market.TYPES[3]),"Полная поставка","От пасеки до витрины","Производство · "+str(market.TYPES[7]),"Испытание рынка","Королевская доставка"][c.level],30)
@@ -926,7 +932,7 @@ func refresh()->void:
 	progress.show()
 	progress.value=c.percent()
 	if page=="Кампания" and modal.visible and next_level_button.visible!=c.ready_to_advance():rebuild()
-	if c.ready_to_advance() and not c.victory_dismissed and not market.hud.modal_open():
+	if market.game.edition.ready and c.ready_to_advance() and not c.victory_dismissed and not market.hud.modal_open():
 		show_page("Кампания")
 	var year=market.game.climate
 	var hour:="Утро" if c.day<26 else "День"

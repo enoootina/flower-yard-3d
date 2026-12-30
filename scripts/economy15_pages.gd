@@ -239,6 +239,7 @@ func hub()->void:
 		link("Путь фермы","Путь фермы")
 		return
 	wallet()
+	link("Компания   ·   Имя, филиалы и сад","Компания")
 	for site in [31,32,33,34]:
 		var idx:int=site
 		var btn:Button=ui.button(ui.body,"",g.expansion.open_site.bind(site))
@@ -268,6 +269,7 @@ func site_page(game,host,site:int)->void:
 		34:competition()
 	link("Вернуться к бизнесу","Империя")
 func manor()->void:
+	link("Загородный сад   ·   Редкие сорта","Загородный сад")
 	title("%s   ·   %d/5"%[e.ESTATE[net.house],net.house])
 	note("Каждая ступень особняка прибавляет 5%% базовой прибыли ко всем магазинам сети. Сейчас +%d%%."%(net.house*5))
 	for i in range(1,6):

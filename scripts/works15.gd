@@ -84,10 +84,11 @@ func label(n:int)->String:return m.TYPES[n] if n<8 else ROWS[n-8][0]
 func stock(n:int)->int:return c.available(n) if n<8 else int(d.stock.get(n,0))
 func event_name(n:int)->String:return EVENTS[clampi(int(n/5)-1,0,5)]
 func capacity()->int:return 5 if d.made.has(23) else 3
-func rate(n:int)->int:return roundi(ROWS[n-8][6]*(1.25 if d.branch==2 else 1.)*[1.,2.5,4.][c.region])
+func base_rate(n:int)->int:return roundi(ROWS[n-8][6]*(1.25 if d.branch==2 else 1.)*[1.,2.5,4.][c.region])
+func rate(n:int)->int:return roundi(base_rate(n)*g.edition.buildings.factor(n))
 func input_cost(n:int)->int:
 	var row:Array=ROWS[n-8]
-	return ceili(rate(n)*int(row[4])*.66)
+	return ceili(base_rate(n)*int(row[4])*.66)
 func tick(dt:float)->void:
 	clock+=dt
 	total_time+=dt
@@ -119,19 +120,21 @@ func save()->void:
 	m.dirty=true
 	m.save_game()
 	ui.rebuild()
-func start(n:int,buy:bool)->void:
+func start(n:int,buy:bool,silent:=false,delivered:=false)->void:
 	if not g.expansion.unlocked(n) or not n in d.seen or d.orders.has(n) or d.orders.size()>=capacity() or n<8 or n>30:return
 	var row:Array=ROWS[n-8]
 	if buy:
 		if m.money<input_cost(n):return
 		m.change_money(-input_cost(n))
-	else:
+	elif not delivered:
 		if stock(row[2])<row[3]:return
 		spend(row[2],row[3])
 	d.orders[n]={"left":float(row[5])*(.8 if d.branch==1 else 1.),"amount":row[4],"variant":d.variety}
-	m.audio.cue("wrap")
-	save()
-func collect(n:int)->void:
+	if silent:m.dirty=true
+	else:
+		m.audio.cue("wrap")
+		save()
+func collect(n:int,silent:=false)->void:
 	if not d.orders.has(n) or d.orders[n].left>0:return
 	var job:Dictionary=d.orders[n]
 	d.orders.erase(n)
@@ -149,8 +152,10 @@ func collect(n:int)->void:
 			g.valley.outlands.d.vehicle=0
 			g.valley.outlands.d.tune[0]=maxi(1,g.valley.outlands.d.tune[0])
 		c.announce(g.expansion.title(n)+"   ·   Первая партия +1 💎")
-	m.audio.cue("coin")
-	save()
+	if silent:m.dirty=true
+	else:
+		m.audio.cue("coin")
+		save()
 func revenue(value:int)->void:
 	m.change_money(value)
 	c.on_revenue(value)
@@ -185,6 +190,13 @@ func site(n:int)->void:
 		if r[2]>=8:ui.button(ui.body,"К поставщику   ·   "+g.expansion.title(r[2]),g.expansion.open_site.bind(r[2]))
 		else:ui.button(ui.body,"Проверить склад",ui.show_page.bind("Запасы"))
 	if stock(n)>0:
+		var story=g.edition.story
+		var idx:int=story.chapter()
+		if not c.guild.finished() and story.NEED[idx].has(n) and not story.needs_run(n):
+			var due:int=story.NEED[idx][n]-story.sent(idx,n)
+			if due>0:
+				ui.button(ui.body,"Передать в заказ главы   ·   "+label(n)+" × "+str(mini(due,stock(n))),story.deliver.bind(idx,n))
+				ui.button(ui.body,"Проверить весь заказ",story.open.bind(idx))
 		ui.button(ui.body,"Продать 1   ·   %d монет"%rate(n),sell.bind(n,1))
 		if stock(n)>1:ui.button(ui.body,"Продать все   ·   %d монет"%(rate(n)*stock(n)),sell.bind(n,stock(n)))
 	if n in [15,16,17]:ui.button(ui.body,["К пирсу","В гараж","На пастбище"][n-15],go_valley.bind(n))

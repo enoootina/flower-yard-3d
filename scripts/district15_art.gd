@@ -55,27 +55,34 @@ func pennant(p:Vector3,tone:Color,h:float)->void:
 func land(z:int,season:int,layout:Array)->void:
 	var random:=RandomNumberGenerator.new()
 	random.seed=4159+z
-	var shade:Color=[Color("#bada77"),Color("#acd368"),Color("#d4b562"),Color("#d6ecf0")][season]
-	var grass:=shade.lerp([SAGE,LEAF,STONE,SKY,STEEL,SKY,MOSS][z],.15)
+	var shade:Color=[Color("#a6ce73"),Color("#8fc26a"),Color("#cba35f"),Color("#c2dfe4")][season]
+	var grass:=shade.lerp([SAGE,LEAF,STONE,SKY,STEEL,SKY,MOSS][z],.18)
 	var shore:=z in [2,5]
 	var north:=-11.2 if shore else -23.
 	var sides:=Color("#b58156")
 	block(Vector3(0,-1.23,0),132.,1.62,104.,grass.darkened(.23))
 	slab(Vector3(0,-.008,(22.-absf(north))*.5),56.,22.-north,.58,.86,grass,sides)
 	# Dappled grass, blossom drifts and irregular stepping stones.
-	for i in 145:
+	for i in 178:
 		var at:=Vector3(random.randf_range(-26.4,26.4),.004,random.randf_range(north+.6,20.8))
 		if absf(at.z)<3.05 or (z==4 and at.z< -11.) or (z==5 and at.z>14.):continue
 		if i%2==0:
 			shape("petal",at,Vector3(.36+.34*sin(i*.88)*.5,.018,.17),grass.darkened(.08))
 		for j in 3:
-			block(at+Vector3(.091*(j-1),.072,0),.051,.15+.04*(j%2),.048,grass.darkened(.18),Vector3(.21,-.57,.51*(1-j)))
+			var tip:=at+Vector3((j-1)*.172,.153+.087*(j%2),.066)
+			var foot:=at+Vector3(.041*(j-1),0,0)
+			var edge:=foot+Vector3(.099,0,-.041)
+			var pigment:=grass.darkened(.257-.054*j)
+			triangle(foot,tip,edge,pigment)
+			triangle(foot,edge,tip,pigment)
+			if i%6==0:
+				shape("petal",at+Vector3(.142*(j-1),.109,.147),Vector3(.12,.066,.094),PALE if j%2 else SUN)
 		if i%3==0:
 			shape("petal",at+Vector3.UP*.16,Vector3(.147,.094,.147),DAWN if i%2 else ROSE)
-	var sand:=Color("#e6c691")
+	var sand:=Color("#e3be8c") if season!=3 else Color("#c4cbc6")
 	# A road, generous promenades and crossings on either side of the square.
 	slab(Vector3(0,.01,0),59.,5.63,.092,.52,sand,sides)
-	slab(Vector3(0,.019,0),59.,3.54,.12,.43,Color("#998b7b") if z<3 else Color("#768587"),STEEL)
+	slab(Vector3(0,.019,0),59.,3.54,.12,.43,Color("#9a7a5e") if z<3 else Color("#617882"),STEEL)
 	for j in 38:
 		var a:=1.52*(j-18.5)
 		if absf(a)<2.1:continue
@@ -94,6 +101,9 @@ func land(z:int,season:int,layout:Array)->void:
 		var b:=outer.y+3.69
 		var pos:=Vector3(outer.x,.032,outer.y)
 		slab(pos,8.94,5.86,.058,.61,grass.darkened(.093),sides)
+		# Contact shades keep the base anchored even with real shadows off.
+		slab(pos+Vector3(.131,.003,-.147),7.321,4.913,.016,.613,grass.darkened(.162),sides)
+		slab(pos+Vector3(.063,.006,-.089),6.826,4.57,.013,.429,grass.darkened(.219),sides)
 		slab(pos+Vector3(0,.011,2.39),8.43,1.22,.066,.23,sand,sides)
 		if b<0:
 			slab(Vector3(outer.x,.023,(b-2.4)*.5),2.03,-b-1.11,.05,.22,sand,sides)
@@ -102,6 +112,13 @@ func land(z:int,season:int,layout:Array)->void:
 		for side in [-1,1]:
 			var p:=pos+Vector3(3.128*side,.02,3.017)
 			flowerbed(p,z,side)
+			# Nested pale paving bands stop flush with each existing threshold.
+			for j in 4:
+				var ledge:=pos+Vector3((1.22+j*.811)*side,.029,2.911)
+				block(ledge,.766,.032,.144,DAWN if j%2 else sand.lightened(.286))
+		for s in [-1,1]:
+			var joint:=pos+Vector3(3.798*s,-.017,0)
+			shape("petal",joint,Vector3(1.038,.052,4.496),grass.darkened(.19))
 	# Keep the northern line of the horizon clear for water and tracks.
 	for side in [-1,1]:
 		for j in 22:
@@ -118,6 +135,8 @@ func land(z:int,season:int,layout:Array)->void:
 			shape("petal",Vector3(-36.+10.4*k,-1.3,side*(34.7 if not shore or side==1 else 45.)),Vector3(17.,10.+3.43*sin(k),18.),grass.darkened(.18))
 		for j in 3:
 			var u:float=side*(8.+j*7.)
+			shape("petal",Vector3(u+.137,-.008,-3.04),Vector3(.777,.061,.633),grass.darkened(.236))
+			if j!=2:shape("petal",Vector3(u+.137,-.008,3.16),Vector3(.777,.061,.633),grass.darkened(.236))
 			light_post(Vector3(u,.02,-3.04))
 			if j!=2:light_post(Vector3(u,.02,3.16))
 	if shore:

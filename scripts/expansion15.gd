@@ -122,6 +122,7 @@ func home_link(host)->void:
 	b.custom_minimum_size.y=82
 	b.add_theme_color_override("font_color",Color("#ffdd90"))
 func current_site(host)->void:
+	if not ready:return
 	var n:int=c.guild.number()
 	host.button(host.body,"Открыто   ·   "+title(n)+"   ›",open_site.bind(n))
 	if n%5==0:host.button(host.body,works.event_name(n)+"   ·   Кубок",ui.show_page.bind("Праздник уровня"))
@@ -195,14 +196,17 @@ func site()->void:
 		ui.button(ui.body,"Отправиться   ·   "+world.ZONES[z],visit.bind(n))
 		if world.active:
 			ui.button(ui.body,"Ехать по трассе   ·   Собрать груз",visit.bind(n,true))
-			ui.info("Ведите пальцем влево и вправо. Ящик приносит 10 монет. При пропуске поездки бонус сгорает.",23)
+			ui.info("Ведите пальцем влево и вправо. За каждый ящик — от 10 монет. При пропуске поездки бонус сгорает.",23)
 	if not data.seen.has(n) and n not in shared.get("network",{}).get("visited",[]):
 		ui.info("У входа нажмите золотую кнопку с названием предприятия. Затем оно станет доступно с любой точки карты.",24)
 		return
 	if n>=31:
 		economy.empire(ui,n)
+		g.edition.buildings.site_link(ui,n)
 		return
 	works.site(n)
+	g.edition.buildings.site_link(ui,n)
+	g.edition.cargo.site_link(ui,n)
 	if here:ui.button(ui.body,"Ехать по трассе   ·   Другие районы",ui.show_page.bind("Районы"))
 	ui.button(ui.body,"Все производства",ui.show_page.bind("Производства"))
 func retail(k:int,base:int)->int:

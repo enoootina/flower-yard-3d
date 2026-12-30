@@ -130,6 +130,12 @@ func counter_back(stage:int,k:int)->void:
 		for y in range(3):shape("box",Vector3(x,1.244+.214*y,-.065),Vector3(.141,.094,.035),cream)
 		soft(Vector3(x,2.067,-.339),Vector3(.178,.131,.97),MAPLE)
 		pendant(Vector3(x,2.021,.096))
+		# Sloping glazed end panels frame the stock without covering the lane.
+		var e:=Vector3(x,1.173,.358)
+		soft(e,Vector3(.095,.377,.619),AQUA,.024)
+		soft(e+Vector3.UP*.184,Vector3(.129,.066,.703),cream,.025)
+		for j in 3:
+			shape("box",e+Vector3(.056*s,.016,(j-1)*.257),Vector3(.048,.337,.047),BRASS)
 	if stage<4:return
 	# Additional storey set well behind the old canopy, with lookouts either
 	# side of the enamel emblem. This changes the silhouette from all angles.
@@ -137,14 +143,29 @@ func counter_back(stage:int,k:int)->void:
 	for s in [-1,1]:
 		pane(Vector3(-.382+.77*s,2.241,-.546),.46,.449)
 		soft(Vector3(-.382+1.044*s,2.127,-.51),Vector3(.13,.722,.124),MAPLE)
+	# A raised clerestory is visible from the path above the carved sign.
+	soft(Vector3(-.38,2.642,-.721),Vector3(2.226,.558,.606),trim.darkened(.165))
+	for i in 4:
+		pane(Vector3(-1.164+.522*i,2.694,-.396),.424,.382)
+	for s in [-1,1]:
+		var sill:=Vector3(-.38+s*.824,2.523,-.281)
+		soft(sill,Vector3(.622,.147,.219),cream,.037)
+		for j in 3:
+			var blossom:=sill+Vector3((j-1)*.167,.106,.009)
+			shape("petal",blossom,Vector3(.246,.161,.192),MOSS)
+			shape("petal",blossom+Vector3.UP*.063,Vector3(.124,.105,.115),ROSE if j%2 else SUN)
 	if stage==4:
-		soft(Vector3(-.369,2.538,-.745),Vector3(2.443,.181,.863),ICE if region==2 else tile,.084)
-		soft(Vector3(-.369,2.472,-.328),Vector3(2.407,.102,.107),cream)
+		soft(Vector3(-.369,2.994,-.745),Vector3(2.443,.181,.863),ICE if region==2 else tile,.084)
+		soft(Vector3(-.369,2.935,-.328),Vector3(2.407,.102,.107),cream)
 		return
-	soft(Vector3(-.379,2.558,-.771),Vector3(1.399,.342,.421),trim)
-	tiled(Vector3(-.382,2.863,-.782),2.441,.845)
-	pennant(Vector3(-.375,2.975,-.765),trim)
-	flue(Vector3(-1.021,2.614,-.811))
+	soft(Vector3(-.379,3.019,-.771),Vector3(1.399,.314,.421),trim)
+	tiled(Vector3(-.382,3.331,-.782),2.441,1.094)
+	pennant(Vector3(-.375,3.443,-.765),trim)
+	flue(Vector3(-1.021,3.082,-.811))
+	var badge:=Vector3(-.375,3.032,-.281)
+	disk(badge,.242,.112,BRASS,FACE)
+	disk(badge+Vector3.BACK*.077,.197,.073,trim,FACE)
+	flare(badge+Vector3.BACK*.126,.149,cream)
 	for s in [-1,1]:
 		var edge:float=s*1.16-.38
 		soft(Vector3(edge,1.965,-.732),Vector3(.204,.783,.201),cream)
@@ -178,6 +199,12 @@ func workshop_back(id:String,stage:int)->void:
 		disk(p+Vector3.UP*h,.107,.099,BRASS)
 		shape("round",p+Vector3.UP*(h+.139),Vector3.ONE*.197,cream)
 	soft(Vector3(0,h-.077,behind),Vector3(w,.152,.162),timber,.039)
+	# Outriggers and a scalloped awning sit above the moving equipment.
+	for i in 7:
+		var col:=trim if i%2==0 else cream
+		var point:=Vector3((i-3)*w*.15,h+.026,behind+.229)
+		shape("box",point,Vector3(w*.15,.093,.531),col,Vector3(.224,0,0))
+		shape("petal",point+Vector3(0,-.076,.248),Vector3(w*.164,.166,.11),col)
 	for i in 5:
 		var x:float=w*(i-2)/6.
 		var cord:=Vector3(x,h-.122,behind+.096)
@@ -193,13 +220,17 @@ func workshop_back(id:String,stage:int)->void:
 		pane(Vector3(s*w*.221,h*.592,behind-.023),w*.34,h*.43)
 		soft(Vector3(s*w*.442,h*.423,behind-.013),Vector3(.056,h*.831,.058),trim)
 	var rim:=Vector3(0,h+.053,behind-.044)
+	soft(rim+Vector3.UP*.19,Vector3(w+.014,.493,.528),trim,.051)
+	for s in [-1,1]:
+		pane(rim+Vector3(w*.267*s,.237,.28),w*.381,.374)
 	if stage==4:
-		soft(rim,Vector3(w+.193,.184,.593),tile,.078)
-		soft(rim+Vector3(0,-.063,.294),Vector3(w+.178,.076,.057),cream,.021)
+		soft(rim+Vector3.UP*.497,Vector3(w+.193,.184,.733),tile,.078)
+		soft(rim+Vector3(0,.439,.352),Vector3(w+.178,.076,.057),cream,.021)
 		return
-	soft(rim,Vector3(w*.785,.251,.335),trim)
-	tiled(rim+Vector3.UP*.282,w+.29,.66)
-	var emblem:=rim+Vector3(.074,.028,.193)
+	rim.y+=.537
+	soft(rim,Vector3(w*.785,.251,.435),trim)
+	tiled(rim+Vector3.UP*.282,w+.29,.879)
+	var emblem:=rim+Vector3(.074,.028,.308)
 	match id:
 		"jam","coffee":
 			flue(rim+Vector3(-.267*w,.138,-.08))
@@ -208,6 +239,16 @@ func workshop_back(id:String,stage:int)->void:
 		"hive","kettle":
 			honeycomb(emblem,.191)
 			bee(rim+Vector3(.16,.612,-.02),1.51)
+			# The honey works have a copper vessel, the apiary a straw skep.
+			var urn:=rim+Vector3(-.331*w,.144,-.031)
+			if id=="kettle":
+				disk(urn+Vector3.UP*.183,.231,.479,COPPER)
+				for y in [.131,.419]:disk(urn+Vector3.UP*y,.244,.056,BRASS)
+				shape("round",urn+Vector3.UP*.442,Vector3(.443,.302,.44),SUN)
+				disk(urn+Vector3.UP*.609,.065,.108,INK)
+			else:
+				for i in 5:disk(urn+Vector3.UP*(.108+.089*i),.256-.009*i*i,.122,SUN if i%2==0 else BRASS)
+				disk(urn+Vector3(0,.183,.245),.067,.065,INK,FACE)
 		"mill","perfume":
 			herb(rim+Vector3(.01,.451,0),.75)
 			peony(rim+Vector3(.01,.667,0),.211,ROSE if id=="mill" else IRIS)

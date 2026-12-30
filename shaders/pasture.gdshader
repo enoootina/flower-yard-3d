@@ -23,6 +23,10 @@ void fragment(){
 	float strip=abs(land.y+1.65-.18*sin(land.x*1.24))+.17*(fine-.5);
 	float lawn=(1.-smoothstep(.85,1.51,strip))*smoothstep(-10.4,-9.6,land.x)*(1.-smoothstep(6.1,7.2,land.x));
 	ALBEDO=mix(grass,soil,trail)*mix(1.,.79,lawn)*(.87+.22*speck);
+	// Twin wheel ruts curve with the compacted market path.
+	float ruts=1.-smoothstep(.085,.202,abs(path-.514)+(fine-.5)*.084);
+	float blades=.5+.5*sin(land.x*2.39+land.y*1.61+broad*1.17);
+	ALBEDO*=1.-.109*ruts*trail-.047*blades*(1.-trail);
 	ALBEDO*=1.-.24*wet;
 	ROUGHNESS=mix(.97,.64,wet);
 	if(island){

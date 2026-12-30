@@ -176,8 +176,20 @@ func align_cart(distance:=0.,turn:=0.)->void:
 		var action:=cart_action()
 		if context.text!=action:context.text=action
 
+func cart_match()->int:
+	var count:=0
+	for k in 8:count+=mini(state.cart.count(k),maxi(0,m.freight_goal[k]-m.loaded[k]))
+	return count
+
+func cart_target()->String:
+	if state.cart.is_empty() or cart_match()==0:return "Склад"
+	var dest:="Пандус" if m.campaign.lots.has("ramp") else ("Катер" if m.campaign.region==1 else "Фура")
+	if m.truck_pause>0:return "%s · %d с"%[dest,ceili(m.truck_pause)]
+	return dest
+
 func cart_action()->String:
-	return ("Выгрузить · %d/12" if can_unload_cart() else "Оставить · %d/12")%state.cart.size()
+	var action:=("Выгрузить · %d/12" if can_unload_cart() else "Оставить · %d/12")%state.cart.size()
+	return action+"\n→ "+cart_target()
 
 func refresh_cart()->void:
 	for i in cart_boxes.size():
@@ -333,17 +345,42 @@ func return_cart()->void:
 	m.dirty=true
 	m.save_game()
 
-func load_cart()->void:
-	if not at_dock() or state.cart.size()>=12:return
+# Only at the warehouse. Return outdated items after the manifest changes,
+# respecting storage capacity and the batch history of individual jars.
+func sort_cart()->bool:
+	if not at_dock() or state.cart.is_empty():return false
+	var changed:=false
 	for k in 8:
-		var n:=mini(4,mini(12-state.cart.size(),mini(m.campaign.available(k),m.freight_remaining(k))))
-		if n>0:
-			m.goods[k]-=n
-			if k==7:move_jars(n,"store","cart")
-			for i in n:state.cart.append(k)
-			refresh_cart()
-			m.save_game()
-			return
+		var extra:int=state.cart.count(k)-maxi(0,m.freight_goal[k]-m.loaded[k])
+		var amount:=mini(extra,m.LIMIT[m.storage_tier]-m.goods[k])
+		if amount<=0:continue
+		if k==7:move_jars(amount,"cart","store")
+		m.goods[k]+=amount
+		for j in amount:state.cart.erase(k)
+		changed=true
+	return changed
+
+func load_cart(smart:=false)->void:
+	if not at_dock():return
+	var changed:=smart and sort_cart()
+	var chosen:=-1
+	var amount:=0
+	if state.cart.size()<12:
+		for k in 8:
+			var n:=mini(4,mini(12-state.cart.size(),mini(m.campaign.available(k),m.freight_remaining(k))))
+			if n<=amount:continue
+			chosen=k
+			amount=n
+			if not smart or amount==4:break
+	if chosen>=0:
+		m.goods[chosen]-=amount
+		if chosen==7:move_jars(amount,"store","cart")
+		for i in amount:state.cart.append(chosen)
+		changed=true
+	if changed:
+		refresh_cart()
+		m.dirty=true
+		m.save_game()
 
 func title(menu,label:String,action:Callable,enabled:=true)->Button:
 	var btn:Button=menu.button(menu.body,label,action)
@@ -774,7 +811,7 @@ func tick(dt:float)->void:
 	if towing and cart and not m.hud.modal_open():
 		auto_load-=dt
 		if at_dock() and auto_load<=0.:
-			load_cart()
+			load_cart(m.game.edition.cargo.d.get("smart",true))
 			auto_load=.55
 	clock-=dt
 	if clock>0:return
