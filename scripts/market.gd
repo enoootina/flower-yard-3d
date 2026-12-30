@@ -689,7 +689,7 @@ func refresh_status()->void:
 			nearest_pad=p
 	for pad in pads.values():
 		var delta:Vector3=game.player.position-pad.position
-		if pad.visible and absf(delta.x)<.72 and absf(delta.z)<.55:
+		if not daylife.towing and pad.visible and absf(delta.x)<.72 and absf(delta.z)<.55:
 			hud.pad_title=({"hire_jam":"Автоподача · 2,5 → 1,25 с","hire_mill":"Автоподача · 2 → 1 с","hire_kettle":"Соты 6 → 3 с · мёд 2,5 → 1,25 с","hire_perfume":"Духи · 3 → 1,5 с"}.get(pad.code,pad.title))
 			break
 	hud.depot_near=game.player.position.distance_squared_to(DOCK)<1.55*1.55
@@ -2241,6 +2241,28 @@ func fit_manifest()->void:
 	var adjusted:=anchor
 	if Rect2(Vector2.ZERO,screen).has_point(center):
 		var inside:=center.clamp(edge,screen-edge)
+		# The front wheels reach the ramp before the player capsule does.
+		# Keep the bill of goods clear of the cart as the camera turns.
+		if daylife.towing and daylife.cart:
+			var unit:=screen.y/cam.size
+			var cargo:=cam.unproject_position(daylife.cart.global_position+Vector3.UP*.70)
+			var farmer:=cam.unproject_position(game.player.global_position+Vector3.UP)
+			var path:=Rect2(farmer,Vector2.ZERO).expand(cargo).grow(.94*unit)
+			var rect:=Rect2(inside-edge,edge*2.)
+			if path.intersects(rect):
+				var top:float=hud.inset.y+306. if hud.is_visible_in_tree() else 10.
+				var above:=path.position.y-edge.y-16.
+				var below:=path.end.y+edge.y+16.
+				var low:float=screen.y-hud.end_inset.y-155.-edge.y
+				inside.y=above if above>=top+edge.y else minf(low,below)
+				var shifted:=Rect2(inside-edge,edge*2.).grow(6.)
+				for plate in [treasury.signboard,depot_plate]:
+					if not plate.visible:continue
+					var at:Vector2=cam.unproject_position(plate.global_position)
+					var span:=Vector2(3.6*plate.scale.x,1.28*plate.scale.y)*unit
+					if shifted.intersects(Rect2(at-span*.5,span)):
+						plate.hide()
+						plate.lettering.hide()
 		adjusted=cam.project_position(inside,-cam.to_local(anchor).z)
 	if truck_sign.position!=adjusted:
 		truck_sign.position=adjusted

@@ -84,6 +84,28 @@ func run():
 	await physics_frame
 	await physics_frame
 	check(d.can_unload_cart(),"reach delivery with front axle")
+	var pad=m.pads.values().front()
+	var target:Vector3=p.position
+	m.money=2500
+	p.position=pad.position
+	m.nearest_pad=pad
+	for frame in 45:pad.tick(.025,p,m)
+	check(m.money==2500 and pad.hold==0 and pad.signs.all(func(t):return not t.visible),"delivery does not buy an upgrade or obscure the truck")
+	p.position=target
+	d.align_cart()
+	m.refresh_status()
+	g.camera.size=11.9
+	g.focus=p.position+Vector3.UP*.75
+	for r in 12:
+		g.book.orbit=TAU*r/12.
+		g.position_camera()
+		m.fit_fixed_signs()
+		m.fit_manifest()
+		var rect:Vector2=g.camera.unproject_position(m.truck_sign.global_position)
+		var cargo:Vector2=g.camera.unproject_position(d.cart.global_position+Vector3.UP*.7)
+		var unit:float=g.get_viewport().get_visible_rect().size.y/g.camera.size
+		check(absf(rect.y-cargo.y)>unit*.95 or absf(rect.x-cargo.x)>unit*1.7,"manifest clear at camera bearing "+str(r))
+	g.book.orbit=0.
 	m.truck_pause=3.
 	check(not d.can_unload_cart(),"departed")
 	m.truck_pause=0.

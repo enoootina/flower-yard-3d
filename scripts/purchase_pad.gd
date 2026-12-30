@@ -83,6 +83,14 @@ func refresh() -> void:
 		caption.pixel_size=minf(.37,1.71/caption.text.length())/64.
 func tick(dt:float,player,market) -> void:
 	var offset:Vector3=player.position-position
+	# Stopping to unload must not start a purchase under the player's feet.
+	if player.pushing:
+		for sign_view in signs:sign_view.hide()
+		hold=0.
+		pulse=0.
+		meter.hide()
+		wait_exit=absf(offset.x)<=.60 and absf(offset.z)<=.40
+		return
 	var detailed:bool=market.nearest_pad==self and offset.length_squared()<12.25 and not (market.freight_open() and market.truck_pause<=0 and player.position.distance_to(market.loading_point())<1.6)
 	for sign_view in signs:sign_view.visible=detailed or code=="gate"
 
