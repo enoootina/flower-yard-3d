@@ -55,7 +55,16 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           # A truncated system-image download must not look like a failed APK upgrade.
-          "$sdk/sdkmanager" "platform-tools" "emulator" >/dev/null
+          # Prefer the tools installed on the runner. Refreshes can fail
+          # while the SDK archive is being mirrored.
+          if ! test -x "$ANDROID_HOME/emulator/emulator" || ! test -x "$ANDROID_HOME/platform-tools/adb"; then
+            for wait in 0 10 20; do
+              sleep "$wait"
+              if "$sdk/sdkmanager" "platform-tools" "emulator" >/dev/null; then break; fi
+            done
+          fi
+          "$ANDROID_HOME/emulator/emulator" -version
+          "$ANDROID_HOME/platform-tools/adb" version
           image=""
           for variant in "android-34;google_apis" "android-34;default" "android-35;google_apis"; do
             candidate="system-images;$variant;x86_64"

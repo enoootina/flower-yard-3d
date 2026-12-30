@@ -218,16 +218,48 @@ static func build(ui)->void:
 		if level>=8:ui.market.game.expansion.home_link(ui)
 		links(ui,["Настройки","Копии"],true)
 
+# Keep the highlighted action useful even before the first sale. Update the
+# destination in place as stock arrives, and never switch it during a press.
+static func sales_step(m)->Array:
+	var g=m.game
+	var plan=g.first17.plan
+	var walk:bool=m.campaign.profile.get("auto15",true) and g.machines.active=="" and not m.daylife.towing
+	if m.treasury.amount>0:
+		return [m.TREASURY,("Идти к казне" if walk else "Показать казну")+"   ·   Забрать %d монет"%m.treasury.amount]
+	for k in m.shops.size():
+		if m.shops[k].open and plan.ready_for_sale(k) and (plan.carried(k)>0 or not m.available_seller(k)):
+			return [m.desk(k),("К прилавку" if walk else "Показать лавку")+"   ·   "+m.TYPES[k]]
+	if plan.full():return [m.DOCK,("Разгрузить корзину у склада" if walk else "Показать склад")]
+	for k in 3:
+		if m.shops[k].open and not plan.ready_for_sale(k):
+			return [k,("Собрать цветы" if walk else "Показать цветы")+"   ·   "+m.TYPES[k]]
+	return [m.TREASURY,"Показать казну   ·   Ждём оплаты"]
+
+static func sales_walk(ui,b:Button)->void:
+	var m=ui.market
+	var dest=b.get_meta("sale_to",Vector3.INF)
+	if not is_same(dest,b.get_meta("sale_press",dest)) or ui.page!="Прилавки":return
+	if dest is int:
+		dest=m.game.first17.plan.nearest(dest)
+		if not dest.is_finite():ui.show_page("Подсказки фермы");return
+	m.game.expansion.nav.go(dest)
+
 static func shops(ui)->void:
 	var m=ui.market
-	var c=ui.c
 	var nav=m.game.expansion.nav
 	ui.tip17("Как получить монеты","Соберите цветы и встаньте за прилавком нужной лавки. Когда покупатель уйдёт, заберите деньги из казны.","shop")
-	var bank:Button=ui.primary17("",nav.go.bind(m.TREASURY))
+	var bank:=Button.new()
+	ui.body.add_child(bank)
+	Art.primary(bank)
+	bank.focus_mode=Control.FOCUS_NONE
+	bank.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	bank.name="Till"
+	bank.button_down.connect(func():bank.set_meta("sale_press",bank.get_meta("sale_to")))
+	bank.pressed.connect(sales_walk.bind(ui,bank))
 	ui.task_readouts.append(func():
-		var action:="Идти к казне" if c.profile.get("auto15",true) and m.game.machines.active=="" and not m.daylife.towing else "Показать казну"
-		bank.text=action+("   ·   Забрать %d монет"%m.treasury.amount if m.treasury.amount>0 else "   ·   Пока пусто"))
+		var action:=sales_step(m)
+		bank.set_meta("sale_to",action[0])
+		bank.text=action[1])
 	for k in m.shops.size():
 		if not m.shops[k].open:continue
 		var b:Button=ui.button(ui.body,"",nav.go.bind(m.desk(k)))
@@ -237,10 +269,12 @@ static func shops(ui)->void:
 		ui.task_readouts.append(func():
 			var stock:int=m.shops[k].stock
 			var carried:int=m.game.player.count_kind(k)
-			var what:="Принесите товар" if stock+carried==0 else ("Продаёт помощник" if m.available_seller(k) else "Встаньте за прилавком")
+			var what:="Продаёт помощник" if m.available_seller(k) else "Встаньте за прилавком"
+			var missing:int=m.game.first17.plan.demand(k)-stock-carried-m.retail_stock(k)
+			if missing>0:what="Нужно принести ещё %d"%missing
 			b.text="%s   ·   В корзине %d   ·   В лавке %d\n%s   ›"%[m.TYPES[k],carried,stock,what])
 	ui.button(ui.body,"Увеличить витрины   ›",ui.show_page.bind("Лавки"))
-	ui.button(ui.body,"Цены и спрос   ›",ui.show_page.bind("Цены и спрос"))
+	if m.game.expansion.economy.available():ui.button(ui.body,"Цены и спрос   ›",ui.show_page.bind("Цены и спрос"))
 
 static func help(ui)->void:
 	ui.tip17("Что делать сейчас",ui.market.game.first17.action(),"star")

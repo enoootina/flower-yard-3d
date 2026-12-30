@@ -131,7 +131,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 timeout 420 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method gl_compatibility --resolution 658x1536 --audio-driver Dummy --fixed-fps 30 --script res://tests/views24.gd 2>&1 | tee "$RUNNER_TEMP/menu24.log"
           grep -q '^PASS: guide views' "$RUNNER_TEMP/menu24.log"
           if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/menu24.log"; then exit 1; fi
-          test "$(find build -name 'menu24-*.png' | wc -l)" -eq 12
+          test "$(find build -name 'menu24-*.png' | wc -l)" -eq 15
       - uses: actions/upload-artifact@v4
         if: always() && contains(github.event.head_commit.message, '[guide-views]')
         with:
@@ -344,7 +344,16 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           # Require a 16 KiB guest for this test.
-          "$sdk/sdkmanager" "platform-tools" "emulator" >/dev/null
+          # Prefer the tools installed on the runner. Refreshes can fail
+          # while the SDK archive is being mirrored.
+          if ! test -x "$ANDROID_HOME/emulator/emulator" || ! test -x "$ANDROID_HOME/platform-tools/adb"; then
+            for wait in 0 10 20; do
+              sleep "$wait"
+              if "$sdk/sdkmanager" "platform-tools" "emulator" >/dev/null; then break; fi
+            done
+          fi
+          "$ANDROID_HOME/emulator/emulator" -version
+          "$ANDROID_HOME/platform-tools/adb" version
           image=""
           "$sdk/sdkmanager" --list >"$RUNNER_TEMP/packages"
           grep 'ps16k.*x86_64' "$RUNNER_TEMP/packages" || true
