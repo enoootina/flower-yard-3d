@@ -130,7 +130,9 @@ func assign(i:int,n:int,wholesale:bool,keep:int,repeat_trip:bool)->void:
 	t.loop=repeat_trip
 	t.on=true
 	commit(false)
-	if ui.page=="Автомаршруты":ui.show_page("Автопарк")
+	if ui.page=="Автомаршруты":
+		truck19=-1
+		ui.show_page("Автопарк")
 	elif ui.page=="Автопарк":ui.rebuild()
 
 func toggle(i:int)->void:
@@ -234,7 +236,7 @@ func tick(dt:float)->void:
 		clock=0.
 		if changed:
 			commit(false)
-			if ui.page in ["Предприятие","Производства","Автопарк"]:ui.rebuild()
+			if ui.page in ["Предприятие","Производства","Автопарк","Районы"]:ui.rebuild()
 	for i in d.fleet.size():
 		var t:Dictionary=d.fleet[i]
 		render(i,t,dt)
@@ -286,6 +288,10 @@ func render(i:int,t:Dictionary,_dt:float)->void:
 	views[i].animate_truck(g,t,from,to,float(t.duration)-t.left+clock)
 
 var choosing:=false
+var options19:=false
+var truck19:=-1
+var editing19:=false
+const Garage=preload("res://scripts/garage19.gd")
 
 func button(title:String,fn:Callable,active:=true)->Button:
 	var btn:Button=ui.button(ui.body,title,fn)
@@ -332,41 +338,7 @@ func personal_panel()->void:
 	button("Автопарк",ui.show_page.bind("Автопарк"))
 
 func garage()->void:
-	button("Личный транспорт   ·   "+CABS[d.car],ui.show_page.bind("Личный транспорт"))
-	if not x.unlocked(8):
-		ui.info("На уровне 8 откроются предприятия и первый грузовик. Водители смогут перевозить сырьё и сдавать продукцию оптом.")
-		button("Моя цель",ui.show_page.bind("Кампания"))
-		return
-	if d.fleet.is_empty():
-		ui.info("Купите грузовик и наймите водителя за %d монет. Откройте предприятие у входа и выберите, что возить. Машина ездит сама, пока вы играете."%HIRE)
-	for i in d.fleet.size():
-		driver_card(i)
-	var count:int=d.fleet.size()
-	if count<COST.size():purchase("Купить грузовик «%s»"%TRUCKS[count],COST[count],buy)
-	button("Районы   ·   Открыть предприятия",ui.show_page.bind("Районы"))
-
-func driver_card(i:int)->void:
-	var t:Dictionary=d.fleet[i]
-	var title:String="«%s»   ·   %d мест   ·   %.1f с"%[TRUCKS[i],capacity(t),seconds(t)]
-	ui.info(title,30)
-	if not t.hired:
-		purchase("Нанять водителя   ·   "+DRIVERS[i],HIRE,hire.bind(i))
-		return
-	ui.info("%s   ·   Рейсов %d   ·   Перевезено %d   ·   Опт +%d"%[DRIVERS[i],t.trips,t.units,t.earned],24)
-	var line:Label=ui.info(status(i))
-	ui.task_readouts.append(func():line.text=status(i))
-	if t.phase==DEPOT:
-		button("Создать маршрут" if not t.n else "Настроить маршрут",edit.bind(i,0))
-	elif t.phase==ROAD:
-		button("Посмотреть рейс",watch.bind(i))
-	if t.n>0:
-		if t.phase==DEPOT:button("Остановить" if t.on else "Запустить",toggle.bind(i))
-		elif t.loop:button("Остановить после рейса" if t.on else "Продолжать после рейса",toggle.bind(i))
-		else:ui.info("Разовый рейс",24)
-		if t.phase==ARRIVED:
-			button("Освободить бригаду   ·   Производства",ui.show_page.bind("Производства"))
-			button("Остановить и вернуть груз поставщику" if can_return(t) else "Для возврата освободите место на складе",return_load.bind(i),can_return(t))
-	if t.level<3:purchase("Улучшить   ·   +3 места, −2 с",upgrade_cost(t),upgrade.bind(i))
+	Garage.render(self)
 
 func watch(i:int)->void:
 	var t:Dictionary=d.fleet[i]
@@ -391,10 +363,11 @@ func watch(i:int)->void:
 		g.position_camera()
 
 func edit(i:int,n:int)->void:
+	if i<0 or i>=d.fleet.size():return
 	var t:Dictionary=d.fleet[i]
 	if t.phase!=DEPOT:return
 	selected=i
-	destination=n if n>0 else t.n
+	destination=n if n>0 else (t.n if visited(t.n) else Garage.suggest(self))
 	sale=t.sale if not n else false
 	reserve=t.reserve
 	looping=t.loop
@@ -404,7 +377,10 @@ func edit(i:int,n:int)->void:
 				destination=level
 				break
 	choosing=false
+	options19=false
+	editing19=true
 	ui.show_page("Автомаршруты")
+	editing19=false
 
 func choose(n:int)->void:
 	choosing=n<0
@@ -413,39 +389,7 @@ func choose(n:int)->void:
 	ui.rebuild()
 
 func routes()->void:
-	if selected>=d.fleet.size() or not d.fleet[selected].hired or d.fleet[selected].phase!=DEPOT:
-		ui.info("Выберите грузовик со свободным водителем в автопарке.")
-		button("Автопарк",ui.show_page.bind("Автопарк"))
-		return
-	if not visited(destination):
-		ui.info("Посетите предприятие и нажмите на его название у входа. Затем настройте доставку.")
-		button("Районы",ui.show_page.bind("Районы"))
-		return
-	if choosing:
-		ui.info("Где забирать товар?" if sale else "Куда привозить сырьё?",30)
-		button("Назад к маршруту",choose.bind(0))
-		for n in range(8,31):
-			if visited(n):
-				var sku:=source(n,sale)
-				button("%s   ·   %s × %d"%[x.title(n),w.label(sku),w.stock(sku)],choose.bind(n))
-		button("Районы   ·   Открыть ещё предприятия",ui.show_page.bind("Районы"))
-		return
-	var t:Dictionary=d.fleet[selected]
-	var k:=source(destination,sale)
-	ui.info("«%s»   ·   %s   ·   %d мест"%[TRUCKS[selected],DRIVERS[selected],capacity(t)],25)
-	ui.info(pair(destination,sale),31)
-	if sale:ui.info("Водитель сдаст товар оптовику по цене на момент разгрузки. Сейчас за 1 ед. дают %d монет."%w.rate(destination),24)
-	else:
-		ui.info("%s × %d → %s × %d"%[w.label(k),per_batch(destination,false),w.label(destination),int(w.ROWS[destination-8][4])])
-		ui.info("Водитель привезёт сырьё, запустит производство и заберёт готовые партии на склад предприятия. Если сырья мало, подождёт.",24)
-	var line:Label=ui.info("",25)
-	ui.task_readouts.append(func():line.text="%s   ·   Доступно %d   ·   Оставить %d"%[w.label(k),w.stock(k),reserve])
-	button("Изменить предприятие   ·   "+x.title(destination),choose.bind(-1))
-	button("Переключить на подвоз сырья" if sale else "Переключить на оптовую продажу",func():sale=not sale;ui.rebuild())
-	button("Оставлять у поставщика   ·   %d ед."%reserve,func():reserve=KEEP[(KEEP.find(reserve)+1)%KEEP.size()];ui.rebuild())
-	button("Рейсы   ·   "+("Постоянно" if looping else "Один раз"),func():looping=not looping;ui.rebuild())
-	button("Запустить   ·   "+pair(destination,sale),assign.bind(selected,destination,sale,reserve,looping))
-	button("Автопарк",ui.show_page.bind("Автопарк"))
+	preload("res://scripts/route19.gd").render(self)
 
 func toggle_cart()->void:
 	d.smart=not d.smart

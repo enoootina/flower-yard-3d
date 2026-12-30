@@ -75,7 +75,7 @@ func _ready()->void:
 	games.add_theme_constant_override("h_separation",15)
 	control_column.add_child(games)
 	games.visible=not archives.is_empty()
-	tagline=PanelUI.caption("v0.18.0",23,Color("#fff5d9"))
+	tagline=PanelUI.caption("v0.19.0",23,Color("#fff5d9"))
 	add_child(tagline)
 	resized.connect(reflow)
 	reflow()

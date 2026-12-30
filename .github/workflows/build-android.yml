@@ -48,10 +48,10 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
-          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16; do
+          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16; do
             opts=()
             if [ "$suite" = startup ]; then opts+=(--verbose); fi
-            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]]; then opts+=(--fixed-fps 60); fi
+            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]]; then opts+=(--fixed-fps 60); fi
             timeout 120 godot --headless "${opts[@]}" --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
             # Godot 4.3's headless dummy renderer reports an empty mesh on disposal.
@@ -95,23 +95,23 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: Render menus on phone and unfolded displays
+      - name: Verify level nine on narrow and unfolded displays
         run: |
           set -euo pipefail
           godot --headless --editor --import
           for layout in phone wide; do
-            size=648x1152
-            if [ "$layout" = wide ]; then size=832x832; fi
-            LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a godot --rendering-method gl_compatibility --resolution "$size" --fixed-fps 30 --audio-driver Dummy --script res://tests/menu_walk.gd -- "--$layout" 2>&1 | tee "$RUNNER_TEMP/photos-$layout.log"
-            grep -q '^PASS: menu photos' "$RUNNER_TEMP/photos-$layout.log"
-            if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/photos-$layout.log"; then exit 1; fi
+            size=658x1536
+            if [ "$layout" = wide ]; then size=608x648; fi
+            LIBGL_ALWAYS_SOFTWARE=1 timeout 210 xvfb-run -a godot --rendering-method gl_compatibility --resolution "$size" --fixed-fps 30 --audio-driver Dummy --script res://tests/guided19.gd -- "--$layout" 2>&1 | tee "$RUNNER_TEMP/level9-$layout.log"
+            grep -q '^PASS: live level nine' "$RUNNER_TEMP/level9-$layout.log"
+            if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/level9-$layout.log"; then exit 1; fi
             test "$(find build -name "${layout}*.png" | wc -l)" -eq 13
           done
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: market-walkthrough
+          name: district-walkthrough
           path: build/
-
       - name: Save and decode an in-game photo in an isolated album
         run: |
           set -euo pipefail
@@ -129,14 +129,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/intro"
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 980 xvfb-run -a godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 24 --audio-driver Dummy --write-movie "$RUNNER_TEMP/intro/opening.avi" --script res://tests/intro18.gd 2>&1 | tee "$RUNNER_TEMP/intro/steps.log"
-          grep -q '^PASS: live first sales' "$RUNNER_TEMP/intro/steps.log"
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 980 xvfb-run -a godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 24 --audio-driver Dummy --write-movie "$RUNNER_TEMP/intro/opening.avi" --script res://tests/guided19.gd -- --film 2>&1 | tee "$RUNNER_TEMP/intro/steps.log"
+          grep -q '^PASS: live level nine' "$RUNNER_TEMP/intro/steps.log"
           if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/intro/steps.log"; then exit 1; fi
           test -s "$RUNNER_TEMP/intro/opening.avi"
       - uses: actions/upload-artifact@v4
         if: always() && contains(github.event.head_commit.message, '[intro]')
         with:
-          name: first-harvest
+          name: first-route
           path: ${{ runner.temp }}/intro/
           if-no-files-found: error
 
@@ -146,7 +146,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52770946052'
+      previous: '52777512895'
 
   # Recheck two retained APKs without exporting a different binary.
   recheck-inputs:

@@ -1,0 +1,208 @@
+extends RefCounted
+## A visited enterprise presents the next batch first. Sales, travel and
+## upgrades keep their original controllers, outside the production path.
+const Paper=preload("res://scripts/paper17.gd")
+const Card=preload("res://scripts/lesson18.gd")
+
+static func benefit(x,n:int)->String:
+	match n:
+		8:return "Саженцы нужны для автополива. Из одного получатся три капельные ленты."
+		9:
+			if not x.data.made.has(9):return "Заберите первую партию, чтобы включить полив цветников на ферме."
+			return "Капельные ленты нужны для выращивания яблок на плантации."
+		23:return "После первой партии одновременно смогут работать пять бригад вместо трёх."
+	return x.works.note(n)
+
+# Follow the path that sent the player here. Returning never starts work,
+# spends the new stock or dispatches the truck without another tap.
+static func follow_up(x,n:int)->Dictionary:
+	if not x.data.made.has(n):return {}
+	var w=x.works
+	var available:int=w.stock(n)
+	var ui=x.ui
+	var level:int=x.c.guild.number()
+	var story=x.g.edition.story
+	var target:=0
+	var back:=false
+	if not x.sites19.is_empty():
+		var prev:int=x.sites19.back()
+		if prev>=8 and prev<=30 and w.ROWS[prev-8][2]==n:
+			target=prev
+			back=true
+	elif not ui.trail.is_empty() and ui.trail.back().name=="Автомаршруты":
+		var f=x.g.edition.cargo
+		if f.visited(f.destination) and f.source(f.destination,f.sale)==n:
+			if available<f.reserve+f.per_batch(f.destination,f.sale):return {}
+			return {"caption":"Вернуться к маршруту","detail":"Груз готов. Проверьте маршрут и отправьте водителя.","back":true,"target":0}
+	if target==0 and level>=8 and level<=30 and story.needs_run(level) and w.ROWS[level-8][2]==n:
+		target=level
+	if target!=0:
+		var need:int=w.ROWS[target-8][3]
+		if available<need:return {}
+		var caption:String="К автополиву" if target==9 else "К производству   ·   "+x.title(target)
+		var detail:="Сырья хватает для следующей партии."
+		if target==9:detail="Саженцы готовы. Из одного получатся три капельные ленты."
+		return {"caption":caption,"detail":detail,"back":back,"target":target}
+	if level==n and not x.c.guild.finished():
+		var detail:="Первая партия готова. Посмотрите, что осталось сделать на уровне."
+		if n==9 and x.data.water:detail="Полив включён. Цветники на ферме теперь поливаются сами."
+		return {"caption":"К цели уровня","detail":detail,"back":false,"target":0}
+	return {}
+
+static func proceed(x,n:int,step:Dictionary)->void:
+	if x.choice!=n or x.ui.page!="Предприятие" or x.details19:return
+	if follow_up(x,n)!=step:
+		x.ui.rebuild()
+		return
+	if step.back:x.ui.back()
+	elif step.target>0:x.open_site(step.target)
+	else:x.ui.show_page("Кампания")
+
+static func render(x)->void:
+	var ui=x.ui
+	var n:int=x.choice
+	if x.details19:
+		extras(x,n)
+		Card.fit_actions(ui)
+		return
+	var w=x.works
+	var r:Array=w.ROWS[n-8]
+	var seconds:=ceili(r[5]*(.8 if x.data.branch==1 else 1.))
+	var step:={} if x.data.orders.has(n) else follow_up(x,n)
+	var again:=not step.is_empty()
+	var card:=Card.panel(ui.body,Paper.PINE,Color("#103c2d"))
+	var line:=Card.row(card)
+	Card.text(line,"%s × %d"%[w.label(n),r[4]],34,Card.LIGHT,true)
+	var stock:=Card.text(line,"",26,Card.GOLD,true)
+	stock.size_flags_horizontal=Control.SIZE_SHRINK_END
+	stock.autowrap_mode=TextServer.AUTOWRAP_OFF
+	Card.text(card,step.detail if again else benefit(x,n),27,Card.MINT)
+	ui.task_readouts.append(func():stock.text="В запасе %d"%w.stock(n))
+	if again:ui.primary17(step.caption+"   ›",proceed.bind(x,n,step)).name="SiteNext"
+	if x.data.orders.has(n):
+		pending(x,n,seconds)
+	elif x.data.orders.size()>=w.capacity():
+		ui.tip17("Все бригады заняты","Заберите готовую партию на другом предприятии, чтобы освободить бригаду.","crew")
+		var list:Button=ui.primary17("Все производства",ui.show_page.bind("Производства"))
+		emphasize(list,not again)
+	else:
+		prepare(x,n,r,seconds,again)
+	if n==9 and x.data.made.has(9):
+		ui.button(ui.body,"Полив двора   ·   "+("Вкл" if x.data.water else "Выкл"),func():x.data.water=not x.data.water;w.save())
+	if n==22:
+		ui.button(ui.body,"Родители   ·   "+w.PAIRS[x.data.variety]+"   ›",ui.show_page.bind("Селекция"))
+	var story=x.g.edition.story
+	var chapter:int=story.chapter()
+	if not x.c.guild.finished() and story.NEED[chapter].has(n) and not story.needs_run(n):
+		var due:int=story.NEED[chapter][n]-story.sent(chapter,n)
+		if due>0 and w.stock(n)>0:
+			ui.button(ui.body,"Передать в заказ главы   ·   %s × %d"%[w.label(n),mini(w.stock(n),due)],story.deliver.bind(chapter,n))
+	var more:Button=ui.button(ui.body,"Ещё   ·   Продажа, доставка и улучшения   ›",func():
+		x.details19=true
+		ui.scroll.scroll_vertical=0
+		ui.rebuild())
+	more.name="SiteMore"
+	Card.fit_actions(ui)
+
+static func pending(x,n:int,seconds:int)->void:
+	var ui=x.ui
+	var w=x.works
+	var job:Dictionary=x.data.orders[n]
+	if job.left<=0:
+		ui.tip17("Партия готова","Заберите товар на склад предприятия. Оттуда его можно продать или передать в заказ.","box")
+		ui.primary17("Забрать   ·   %s × %d"%[w.label(n),job.amount],w.collect.bind(n)).name="SitePrimary"
+		return
+	var box:=Card.panel(ui.body,Color("#e1efd9"),Color("#bbd7b4"))
+	var time:=Card.text(box,"",31,Paper.INK,true)
+	var progress:=ProgressBar.new()
+	progress.max_value=seconds
+	progress.show_percentage=false
+	progress.custom_minimum_size.y=17
+	progress.add_theme_stylebox_override("background",Paper.box(Color("#b8d7b6"),Paper.LEAF,9,0,0))
+	progress.add_theme_stylebox_override("fill",Paper.box(Paper.LEAF,Paper.PINE,9,0,0))
+	box.add_child(progress)
+	var note:="Можно уйти. Вернитесь за товаром, когда партия будет готова."
+	if job.has("carrier"):note="Водитель сам заберёт партию на склад предприятия."
+	Card.text(box,note,26,Paper.INK)
+	ui.task_readouts.append(func():
+		time.text="До готовности   ·   %d с"%ceili(job.left)
+		progress.value=seconds-job.left)
+	ui.button(ui.body,"Все производства   ›",ui.show_page.bind("Производства"))
+
+static func prepare(x,n:int,r:Array,seconds:int,again:bool)->void:
+	var ui=x.ui
+	var w=x.works
+	var source:int=r[2]
+	var cost:int=w.input_cost(n)
+	var panel:=Card.panel(ui.body,Color("#fffdf1"),Paper.LINE)
+	var status:=Card.text(panel,"",29,Paper.INK,true)
+	var note:=Card.text(panel,"",26,Paper.SOFT)
+	var local:Button=ui.primary17(r[1]+"   ·   Со склада",w.start.bind(n,false))
+	# Never change a free action's handler to a purchase when stock changes.
+	# The paid action always has its own target and its own displayed quote.
+	var buy:Button=ui.primary17("Купить сырьё и запустить   ·   %d мон."%cost,func():
+		if x.choice==n and ui.page=="Предприятие" and not x.details19 and cost==w.input_cost(n):
+			w.start(n,true))
+	buy.name="SitePrimary"
+	var get_raw:Button
+	if source>=8:
+		get_raw=ui.primary17("К поставщику   ·   "+x.title(source)+"   ›",x.open_site.bind(source))
+		ui.body.move_child(get_raw,buy.get_index())
+	else:
+		get_raw=ui.button(ui.body,"Проверить склад   ›",ui.show_page.bind("Запасы"))
+	ui.task_readouts.append(func():
+		var available:int=w.stock(source)
+		var ready:bool=available>=r[3]
+		var afford:bool=x.m.money>=cost
+		var goal:="Для новой партии" if again else "Нужно"
+		status.text="%s   ·   %s × %d     ·     %d с"%[goal,w.label(source),r[3],seconds]
+		note.text="Доступно %d. Сырья хватает на партию."%available if ready else "Доступно %d. Не хватает %d."%[available,r[3]-available]
+		if not ready and source>=8 and x.data.orders.has(source):
+			note.text+=" "+("У поставщика уже можно забрать товар." if x.data.orders[source].left<=0 else "Поставщик готовит партию.")
+		elif not ready and not afford:
+			note.text+=" Для покупки нужно ещё %d мон."%(cost-x.m.money)
+		local.visible=ready
+		local.disabled=not ready
+		buy.disabled=not afford
+		buy.visible=afford
+		get_raw.visible=not ready
+		emphasize(local,not again)
+		emphasize(buy,not again and not ready and source<8)
+		emphasize(get_raw,not again and (source>=8 or not afford)))
+
+static func emphasize(button:Button,primary:bool)->void:
+	if button.has_meta("lead") and button.get_meta("lead")==primary:return
+	button.set_meta("lead",primary)
+	if primary:Paper.primary(button)
+	else:
+		Paper.skin(button,Paper.PALE,Paper.LINE,Paper.INK)
+		Paper.weight(button,28)
+
+static func extras(x,n:int)->void:
+	var ui=x.ui
+	var w=x.works
+	var amount:int=w.stock(n)
+	var price:int=w.rate(n)
+	ui.tip17("%s   ·   На складе %d"%[w.label(n),amount],"Цена за 1 шт.   ·   %d мон."%price,"box")
+	if amount>0:
+		ui.button(ui.body,"Продать 1   ·   +%d мон."%price,w.sell.bind(n,1))
+		if amount>1:ui.button(ui.body,"Продать все %d   ·   +%d мон."%[amount,amount*price],w.sell.bind(n,amount))
+	var story=x.g.edition.story
+	if not x.c.guild.finished() and story.NEED[story.chapter()].has(n):
+		ui.button(ui.body,"Проверить весь заказ",story.open.bind(story.chapter()))
+	x.g.edition.cargo.site_link(ui,n)
+	ui.button(ui.body,"Все производства",ui.show_page.bind("Производства"))
+	var src:int=w.ROWS[n-8][2]
+	if src>=8:ui.button(ui.body,"К поставщику   ·   "+x.title(src),x.open_site.bind(src))
+	else:ui.button(ui.body,"Проверить склад",ui.show_page.bind("Запасы"))
+	if n in [15,16,17]:ui.button(ui.body,["К пирсу","В гараж","На пастбище"][n-15],w.go_valley.bind(n))
+	if n==18:ui.button(ui.body,"Цены и спрос",ui.show_page.bind("Цены и спрос"))
+	if n in [23,24,25,26,27,29]:ui.button(ui.body,"Заказы края",ui.show_page.bind("Заказы края"))
+	x.g.edition.buildings.site_link(ui,n)
+	var zone:int=x.world.region(n)
+	if x.world.active and x.world.zone==zone:
+		if x.world.reached()!=n:ui.button(ui.body,"Дойти до входа",x.world.aim.bind(n))
+		ui.button(ui.body,"Другие районы   ›",ui.show_page.bind("Районы"))
+	else:
+		ui.button(ui.body,"Отправиться   ·   "+x.world.ZONES[zone],x.visit.bind(n))
+		if x.world.active:ui.button(ui.body,"Ехать по трассе   ·   Собрать груз",x.visit.bind(n,true))

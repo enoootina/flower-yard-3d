@@ -16,6 +16,11 @@ var age:=0.
 var button_clock:=0.
 var choice:=8
 var group:=-1
+# Presentation only. Never persist a sheet, a cursor or a draft in a farm.
+var section19:=""
+var details19:=false
+var sites19:=[]
+var work_list19:=false
 const MONEY:=["Экономика","Цены и спрос","Оптовики","Банк","Отчёт","Империя"]
 const LOCAL:=["Районы","Карта района","Предприятие","Производства","Заказы края","Селекция","Специализация","Праздник уровня","Команда","Управление игрой","Подсказки фермы"]
 const TITLES:=["Теплица","Автополив","Фруктовая плантация","Соковый завод","Ранчо","Молочный завод","Пристань","Катер","Гараж","Питомник","Торговый город","Пекарня","Ресторан","Гостиница","Селекция","Логистический центр","Вокзал","Грузовой поезд","Морской порт","Международная торговля","Цветочный дворец","Аэропорт","Цветочная империя","Загородный особняк","Земельные участки","Торговая сеть","Турнир фермеров"]
@@ -106,7 +111,12 @@ func away_changed()->void:
 	ui.refresh()
 func open_site(n:int)->void:
 	if n<8 or n>34:return
-	if n!=choice:ui.scroll.scroll_vertical=0
+	if n!=choice:
+		if ui.page=="Предприятие":
+			if sites19.size()>0 and sites19.back()==n:sites19.pop_back()
+			elif choice>=8 and choice<=30:sites19.append(choice)
+		details19=false
+		ui.scroll.scroll_vertical=0
 	choice=n
 	if world.active and world.reached()==n and unlocked(n) and not data.seen.has(n):
 		data.seen.append(n)
@@ -144,39 +154,7 @@ func menu(host,page:String)->void:
 		"Подсказки фермы":nav.alerts()
 		_:works.page(page)
 func directory()->void:
-	if world.active:
-		ui.button(ui.body,"На ферму   ·   "+c.REGIONS[c.region],back_home)
-	elif c.guild.number()<8:ui.info("После фестиваля на 7-м уровне откроется теплица. Каждый новый уровень добавляет предприятие. Прежние районы долины по-прежнему доступны.",25)
-	var lv:int=c.guild.number()
-	if lv>=8:
-		ui.button(ui.body,"Уровень %d   ·   %s   ›"%[lv,title(lv)],open_site.bind(lv))
-		ui.button(ui.body,"Мои производства   ·   "+str(data.orders.size())+" в работе",ui.show_page.bind("Производства"))
-		ui.button(ui.body,"Заказы края   ·   Сдать продукцию",ui.show_page.bind("Заказы края"))
-		ui.button(ui.body,"Специализация   ·   "+works.branch_text(),ui.show_page.bind("Специализация"))
-	if unlocked(31):ui.button(ui.body,"Империя   ·   Бизнес и турнир",ui.show_page.bind("Империя"))
-	if lv>=5:ui.button(ui.body,"События   ·   %d из 6 кубков"%data.cups.size(),ui.show_page.bind("Праздник уровня"))
-	ui.button(ui.body,"Экономика   ·   Цены, опт, банк",ui.show_page.bind("Экономика"))
-	var cur:=group
-	if cur==-1:cur=world.zone if world.active else world.region(maxi(8,lv))
-	for i in world.ZONES.size():
-		var count:=0
-		var members:=[]
-		for n in range(8,35):
-			if world.region(n)!=i:continue
-			members.append(n)
-			if unlocked(n):count+=1
-		ui.button(ui.body,("−  " if cur==i else "+  ")+world.ZONES[i]+"     %d/%d"%[count,members.size()],fold.bind(i,cur))
-		if cur!=i:continue
-		for n in members:
-			var txt:=site_label(n)
-			if not unlocked(n):txt+="    ·    Позже"
-			elif data.orders.has(n):txt+="    ·    Заказ"
-			else:txt+="    ›"
-			ui.button(ui.body,txt,open_site.bind(n))
-	ui.button(ui.body,"Путь фермы   ·   Все открытия",ui.show_page.bind("Путь фермы"))
-func fold(i:int,cur:int)->void:
-	group=-2 if cur==i else i
-	ui.rebuild()
+	preload("res://scripts/district19.gd").render(self)
 func back_home()->void:
 	ui.close()
 	exit_world()
@@ -184,6 +162,9 @@ func site()->void:
 	var n:=choice
 	var z:int=world.region(n)
 	ui.status.text=title(n)
+	if n<=30 and unlocked(n) and data.seen.has(n):
+		preload("res://scripts/site19.gd").render(self)
+		return
 	ui.info(world.ZONES[z]+"    ·    "+("Уровень %d"%n if n<=30 else "После 30 уровня"),26)
 	if n<=30:ui.info(works.note(n),24)
 	if not unlocked(n):
@@ -191,24 +172,19 @@ func site()->void:
 		ui.button(ui.body,"Моя цель",ui.show_page.bind("Кампания"))
 		return
 	var here:bool=world.active and world.zone==z
-	if here and world.reached()!=n:ui.button(ui.body,"Дойти до входа",world.aim.bind(n))
+	if here and world.reached()!=n:ui.primary17("Дойти до входа",world.aim.bind(n))
 	if not here or not world.active:
-		ui.button(ui.body,"Отправиться   ·   "+world.ZONES[z],visit.bind(n))
+		ui.primary17("Отправиться   ·   "+world.ZONES[z],visit.bind(n))
 		if world.active:
 			ui.button(ui.body,"Ехать по трассе   ·   Собрать груз",visit.bind(n,true))
 			ui.info("Ведите пальцем влево и вправо. За каждый ящик — от 10 монет. При пропуске поездки бонус сгорает.",23)
-	if not data.seen.has(n) and n not in shared.get("network",{}).get("visited",[]):
+	if not data.seen.has(n) and (n<=30 or n not in shared.get("network",{}).get("visited",[])):
 		ui.info("У входа нажмите золотую кнопку с названием предприятия. Затем оно станет доступно с любой точки карты.",24)
 		return
 	if n>=31:
 		economy.empire(ui,n)
 		g.edition.buildings.site_link(ui,n)
 		return
-	works.site(n)
-	g.edition.buildings.site_link(ui,n)
-	g.edition.cargo.site_link(ui,n)
-	if here:ui.button(ui.body,"Ехать по трассе   ·   Другие районы",ui.show_page.bind("Районы"))
-	ui.button(ui.body,"Все производства",ui.show_page.bind("Производства"))
 func retail(k:int,base:int)->int:
 	if not ready:return base
 	var bonus:=0.

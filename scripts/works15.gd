@@ -165,43 +165,6 @@ func sell(n:int,qty:int)->void:
 	spend(n,qty)
 	revenue(rate(n)*qty)
 	save()
-func site(n:int)->void:
-	var r:Array=ROWS[n-8]
-	ui.info("Запас   ·   %s × %d     ·     %d монет за 1"%[label(n),stock(n),rate(n)],28)
-	if n==9 and d.made.has(9):
-		ui.button(ui.body,"Полив двора   ·   "+("Вкл" if d.water else "Выкл"),func():d.water=not d.water;save())
-	if n==22:ui.button(ui.body,"Родители   ·   "+PAIRS[d.variety]+"   ›",ui.show_page.bind("Селекция"))
-	if d.orders.has(n):
-		var job:Dictionary=d.orders[n]
-		if job.left>0:
-			var text:Label=ui.info("",30)
-			ui.task_readouts.append(func():text.text="Готовится   ·   %s × %d   ·   %d с"%[label(n),job.amount,ceili(job.left)])
-		else:ui.button(ui.body,"Забрать   ·   "+label(n)+" × "+str(job.amount),collect.bind(n))
-	elif d.orders.size()>=capacity():
-		ui.info("Заняты все бригады. Заберите готовую продукцию в разделе «Все производства».",25)
-	else:
-		var action:Button=ui.button(ui.body,"",start.bind(n,false))
-		var buy:Button=ui.button(ui.body,"",start.bind(n,true))
-		ui.task_readouts.append(func():
-			action.text="%s   ·   %s %d/%d\n%s × %d   ·   %d с"%[r[1],label(r[2]),stock(r[2]),r[3],label(n),r[4],ceili(r[5]*(.8 if d.branch==1 else 1.))]
-			action.disabled=stock(r[2])<r[3]
-			buy.text="Купить сырьё и запустить   ·   %d монет"%input_cost(n)
-			buy.disabled=m.money<input_cost(n))
-		if r[2]>=8:ui.button(ui.body,"К поставщику   ·   "+g.expansion.title(r[2]),g.expansion.open_site.bind(r[2]))
-		else:ui.button(ui.body,"Проверить склад",ui.show_page.bind("Запасы"))
-	if stock(n)>0:
-		var story=g.edition.story
-		var idx:int=story.chapter()
-		if not c.guild.finished() and story.NEED[idx].has(n) and not story.needs_run(n):
-			var due:int=story.NEED[idx][n]-story.sent(idx,n)
-			if due>0:
-				ui.button(ui.body,"Передать в заказ главы   ·   "+label(n)+" × "+str(mini(due,stock(n))),story.deliver.bind(idx,n))
-				ui.button(ui.body,"Проверить весь заказ",story.open.bind(idx))
-		ui.button(ui.body,"Продать 1   ·   %d монет"%rate(n),sell.bind(n,1))
-		if stock(n)>1:ui.button(ui.body,"Продать все   ·   %d монет"%(rate(n)*stock(n)),sell.bind(n,stock(n)))
-	if n in [15,16,17]:ui.button(ui.body,["К пирсу","В гараж","На пастбище"][n-15],go_valley.bind(n))
-	if n==18:ui.button(ui.body,"Цены и спрос",ui.show_page.bind("Цены и спрос"))
-	if n in [23,24,25,26,27,29]:ui.button(ui.body,"Заказы края",ui.show_page.bind("Заказы края"))
 func go_valley(n:int)->void:
 	g.expansion.exit_world()
 	g.valley.start(4 if n==15 else (5 if n==16 else 1))
@@ -267,12 +230,39 @@ func page(name:String)->void:
 			for i in SPEC.size():
 				ui.button(ui.body,SPEC[i]+"\n"+HELP[i],branch.bind(i)).disabled=d.branch==i or (d.branch!=-1 and m.money<500)
 		"Производства":
-			ui.info("Бригады районов   ·   %d/%d занято"%[d.orders.size(),capacity()],30)
-			ui.button(ui.body,"Заказы края   ·   Готово %d"%d.batch,ui.show_page.bind("Заказы края"))
+			var x=g.expansion
 			var ids:Array=d.orders.keys()
+			var available:Array=[]
 			for i in range(8,31):
-				if g.expansion.unlocked(i) and i not in ids:ids.append(i)
+				if x.unlocked(i) and i not in ids:available.append(i)
+			if not x.unlocked(8):
+				ui.tip17("Нужно пройти фестиваль","На восьмом уровне откроется теплица. В ней из цветов можно вырастить саженцы.","tractor")
+				ui.primary17("К цели уровня",ui.show_page.bind("Кампания"))
+				return
+			if x.work_list19:
+				ui.info("Выберите предприятие",30)
+				for n in available:order_button(n)
+				if available.is_empty():ui.info("Все предприятия уже заняты.")
+				return
+			var lv:int=c.guild.number()
+			var heading:="В работе %d из %d бригад"%[ids.size(),capacity()]
+			if ids.is_empty():
+				ui.tip17("Бригады свободны","Выберите, что произвести. У каждого товара указано, сколько уже есть на складе.","tractor")
+			else:
+				ui.tip17(heading,"Нажмите на готовую партию и заберите товар. Бригада освободится для следующего заказа.","box")
 			for n in ids:order_button(n)
+			# Put the current recipe and its supplier first. Keep a short path to
+			# the greenhouse even after opening all twenty-three businesses.
+			var focus:=[]
+			for n in [lv,ROWS[lv-8][2],8]:
+				if n in available and not n in focus:focus.append(n)
+			for n in focus:order_button(n)
+			if available.size()>focus.size():
+				ui.button(ui.body,"Другие предприятия   ›",func():
+					x.work_list19=true
+					ui.scroll.scroll_vertical=0
+					ui.rebuild())
+			ui.button(ui.body,"Заказы края   ·   Продать набор товаров",ui.show_page.bind("Заказы края"))
 		"Заказы края":
 			ui.info("Соберите набор и получите в полтора раза больше обычной цены и 1 кристалл. Нажмите на название товара, чтобы открыть предприятие.",25)
 			for i in DEALS.size():
@@ -304,6 +294,8 @@ func event_row(b:Button,done:bool,k:int,qty:int,step:int)->void:
 func order_button(n:int)->void:
 	var b:Button=ui.button(ui.body,"",g.expansion.open_site.bind(n))
 	ui.task_readouts.append(func():
-		var status:="На складе %d"%stock(n)
-		if d.orders.has(n):status="Готово" if d.orders[n].left<=0 else "%d с"%ceili(d.orders[n].left)
+		var status:="На складе %d"%stock(n) if n in d.seen else "Открыть в районе"
+		if d.orders.has(n):
+			status="Можно забрать" if d.orders[n].left<=0 else "До готовности %d с"%ceili(d.orders[n].left)
+			if d.orders[n].has("carrier"):status="Заберёт водитель   ·   %d с"%ceili(d.orders[n].left)
 		b.text="%s   ·   %s\n%s"%[g.expansion.title(n),label(n),status])

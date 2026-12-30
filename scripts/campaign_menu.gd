@@ -211,12 +211,17 @@ func update_badge()->void:
 func home()->void:
 	show_page("Меню")
 
+const Panels19=preload("res://scripts/panels19.gd")
 func back()->void:
 	if not modal.visible:return
+	if Panels19.inner(self):
+		Panels19.back(self)
+		return
 	if trail.is_empty():
 		close()
 		return
 	var prior:Dictionary=trail.pop_back()
+	Panels19.restore(self,prior)
 	show_page(prior.name,true)
 	restore_scroll.call_deferred(prior.name,prior.offset)
 
@@ -255,13 +260,14 @@ func show_page(title:String,going_back:=false)->void:
 		elif not going_back:
 			var idx:=-1
 			for i in trail.size():
-				if trail[i].name==title:idx=i
+				if trail[i].name==title and not (title=="Предприятие" and page=="Автомаршруты"):idx=i
 			if idx>=0:
 				restore_scroll.call_deferred(title,trail[idx].offset)
 				trail.resize(idx)
-			elif page not in ["С возвращением","Восстановление","Новый сезон",""]:
-				trail.append({"name":page,"offset":scroll.scroll_vertical})
+			elif page not in ["С возвращением","Восстановление","Новый сезон",""] and not (page=="Автомаршруты" and title=="Автопарк"):
+				trail.append(Panels19.remember(self))
 		scroll.scroll_vertical=0
+		Panels19.enter(self,title,going_back)
 	page=title
 	market.hud.panel.hide()
 	market.hud.release()
@@ -306,7 +312,7 @@ func rebuild()->void:
 		child.queue_free()
 	return_button.visible=page!="Новый сезон"
 	return_button.text="Продолжить поездку" if market.game.valley.outlands.riding else "Продолжить прогулку" if market.game.valley.zone>=0 else "Вернуться в дом" if market.game.estate.rooms.active else "Продолжить путь" if market.game.voyage.active else "Вернуться в сад" if market.game.estate.inside else "Вернуться на ферму"
-	back_button.visible=not trail.is_empty() and page!="С возвращением"
+	back_button.visible=(not trail.is_empty() or Panels19.inner(self)) and page!="С возвращением"
 	root_button.visible=page not in ["С возвращением","Новый сезон","Восстановление"] and not market.game.estate.inside
 	root_button.custom_minimum_size.x=209 if page=="Меню" else 144
 	root_button.text="Как играть" if page=="Меню" else "Меню"
@@ -582,7 +588,7 @@ func rebuild()->void:
 
 	for callback in task_readouts:callback.call()
 	Paper.legibility(body)
-	if page=="Кампания":Lesson.fit_actions(self)
+	if page in Panels19.ACTIONS:Lesson.fit_actions(self)
 
 # Only send a player to an existing interaction. Other goals explain their prerequisites.
 func guide_action(row:Dictionary)->void:
@@ -906,7 +912,7 @@ func deal(i:int)->void:
 func refresh()->void:
 	if modal.visible:
 		for callback in task_readouts:callback.call()
-		if page=="Кампания":Lesson.fit_actions(self)
+		if page in Panels19.ACTIONS:Lesson.fit_actions(self)
 	var e=market.game.estate
 	var zone=market.game.expansion.world
 	if zone.active:

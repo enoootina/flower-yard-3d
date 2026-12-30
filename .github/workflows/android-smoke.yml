@@ -95,7 +95,7 @@ jobs:
           cat result/version-before.txt result/version.txt
           # Actual button centres at 432x768. Retain the old layout for
           # explicit rechecks of an archived 0.16 APK.
-          if grep -Eq 'versionName=0[.]1[78][.]0[[:space:]]*$' result/version.txt; then
+          if grep -Eq 'versionName=0[.]1[789][.]0[[:space:]]*$' result/version.txt; then
             paper=true
             declare -A taps=(
               [start]="216 631" [delivery]="307 305" [cart]="125 265"
@@ -142,6 +142,10 @@ jobs:
           bar=portion(pine,(78,164,107,191))>.045
           hud=portion((47,86,71),(15,19,88,24))>.08
           world=not header and not paused and hud and paper<.08
+          guided="versionName=0.19.0" in open("result/version.txt").read()
+          summary=portion(pine,(15,46,93,67))>.14
+          primary=portion(gold,(14,63,94,105))>.055
+          progress=portion((225,239,217),(14,63,94,104))>.09
           checks={
               "title":portion(pine,(10,155,97,181))>.2,
               "home":header and blue and top,
@@ -152,11 +156,11 @@ jobs:
               "places":header and top and not blue,
               "garden":world and not bar,
               "drawer":world and drawer,
-              "areas":header and not blue and not top and cream>.40,
+              "areas":header and not blue and (top if guided else not top and cream>.40),
               "route":header and paper>.66,
               "site":world and portion(gold,(20,164,87,191))>.11,
-              "workshop":header and cream>.20 and paper<.53,
-              "batch":header and paper>.47 and cream>.10,
+              "workshop":header and ((summary and primary) if guided else (cream>.20 and paper<.53)),
+              "batch":header and ((summary and progress) if guided else (paper>.47 and cream>.10)),
           }
           raise SystemExit(0 if checks[sys.argv[2]] else 1)
           PY
@@ -434,7 +438,21 @@ jobs:
           wait_panel sunny-gardens site 12
           tap_control enter
           wait_panel greenhouse workshop 5
-          tap_control batch
+          if grep -Fq 'versionName=0.19.0' result/version.txt; then
+            # Only tap a fully rendered, full-width gold action on this
+            # disposable level 8 fixture. The device insets vary by image.
+            buy_y=$(python - <<'PY'
+          from PIL import Image
+          im=Image.open("result/greenhouse.png").convert("RGB")
+          rows=[y for y in range(220,450) if sum(max(abs(a-b) for a,b in zip(im.getpixel((x,y)),(255,207,97)))<19 for x in range(58,373,5))>38]
+          assert len(rows)>=15 and rows[-1]-rows[0]<70, rows
+          print((rows[0]+rows[-1])//2)
+          PY
+            )
+            adb shell input tap 216 "$buy_y"
+          else
+            tap_control batch
+          fi
           wait_panel greenhouse-batch batch 6
           sleep 2
           adb shell pidof "$PKG"

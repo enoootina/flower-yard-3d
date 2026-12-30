@@ -233,6 +233,7 @@ func specialities()->void:
 	x.open_site(8)
 	before=m.money
 	var stock:int=w.stock(8)
+	press("Ещё")
 	press("Продать 1")
 	check(m.money==before+w.rate(8) and w.stock(8)==stock-1,"single sale")
 	w.sell(8,stock)
@@ -291,6 +292,7 @@ func final_chapter()->void:
 	x.tick(10.)
 	await touch("Забрать")
 	check(w.stock(8)==initial+4 and not d.orders.has(8),"touch pickup")
+	await touch("Ещё")
 	await touch("Продать 1")
 	check(w.stock(8)==initial+3 and m.money==before-cost+w.rate(8),"touch sale")
 	ui.close()
