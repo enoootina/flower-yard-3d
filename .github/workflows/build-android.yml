@@ -85,10 +85,10 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --editor --import
-          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16 guide22 recovery22 continuity22 movement22 fleet22 touch22; do
+          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16 guide22 recovery22 continuity22 movement22 fleet22 touch22 quick23 growth23 repeat23 upgrade23; do
             opts=()
             if [ "$suite" = startup ]; then opts+=(--verbose); fi
-            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]] || [[ "$suite" = *22 ]]; then opts+=(--fixed-fps 60); fi
+            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]] || [[ "$suite" = *22 ]] || [[ "$suite" = *23 ]]; then opts+=(--fixed-fps 60); fi
             timeout 120 godot --headless "${opts[@]}" --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
             # Godot 4.5.1's headless dummy renderer reports an empty mesh on disposal.
@@ -103,7 +103,7 @@ jobs:
           done
 
   garden-views:
-    if: contains(github.event.head_commit.message, '[garden-views]') || contains(github.event.head_commit.message, '[belt-views]')
+    if: contains(github.event.head_commit.message, '[garden-views]') || contains(github.event.head_commit.message, '[belt-views]') || contains(github.event.head_commit.message, '[menu-views]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -123,6 +123,20 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Capture the HUD and upgrade tabs on a phone viewport
+        if: contains(github.event.head_commit.message, '[menu-views]')
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 300 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method gl_compatibility --resolution 658x1536 --audio-driver Dummy --fixed-fps 30 --script res://tests/upgrade23.gd -- --views 2>&1 | tee "$RUNNER_TEMP/upgrades.log"
+          grep -q '^PASS: upgrade tabs' "$RUNNER_TEMP/upgrades.log"
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/upgrades.log"; then exit 1; fi
+          test "$(find build -name 'upgrades-*.png' | wc -l)" -eq 6
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[menu-views]')
+        with:
+          name: menu-views
+          path: build/upgrades-*.png
       - name: Verify garden entrance, footpaths and plots
         if: contains(github.event.head_commit.message, '[garden-views]')
         run: |
@@ -275,7 +289,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52810098929'
+      previous: '52826544767'
 
   gate-check:
     needs: export
@@ -283,7 +297,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52810098929'
+      previous: '52826544767'
       gate_test: true
 
   belt-check:
@@ -292,7 +306,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52810098929'
+      previous: '52826544767'
       belt_test: true
 
   pages-check:
@@ -364,7 +378,7 @@ jobs:
           wait_for_package_manager
           adb install after/flower-yard-3d-debug.apk
           adb shell dumpsys package "$PKG" | grep versionName | tee result/version.txt
-          grep -F 'versionName=0.22.0' result/version.txt
+          grep -F 'versionName=0.23.0' result/version.txt
           python -m pip -q install Pillow
           cat >"$RUNNER_TEMP/yard-frame.py" <<'PY'
           from PIL import Image

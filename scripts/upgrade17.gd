@@ -1,8 +1,53 @@
 extends RefCounted
 ## Show the effect and the exact transaction together. The game owns all purchases.
 const Paper=preload("res://scripts/paper17.gd")
-const ICONS:={"rows":"bouquet","crew":"crew","poppies":"red","ramp":"route","porter":"cart","shop":"shop"}
+const ICONS:={"store":"box","rows":"bouquet","crew":"crew","poppies":"red","ramp":"route","porter":"cart","shop":"shop"}
 static var boot:Texture2D
+const TABS:={"Управление":"Ферма","Постройки":"Постройки","Лавки":"Витрины","Таланты 💎":"Таланты","Здания":"Районы"}
+
+# Keep the tab bar outside the scrolling purchase list. The district tab
+# appears alongside the farm only once the player reaches the first site.
+static func header(ui)->void:
+	var bar:GridContainer=ui.tabs
+	bar.visible=ui.page in TABS
+	if not bar.visible:return
+	if bar.get_child_count()==0:
+		bar.add_theme_constant_override("h_separation",9)
+		for id in TABS:
+			var b:Button=ui.button(bar,TABS[id],ui.select_upgrade.bind(id))
+			b.set_meta("page",id)
+			b.set_meta("target",id)
+			b.custom_minimum_size.y=90
+			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			b.focus_mode=Control.FOCUS_NONE
+	var districts:bool=ui.page=="Здания" or ui.c.guild.number()>=8
+	bar.columns=TABS.size() if districts else TABS.size()-1
+	for b in bar.get_children():
+		var id:String=b.get_meta("target")
+		b.visible=id!="Здания" or districts
+		var active:bool=id==ui.page
+		Paper.skin(b,Paper.LEAF if active else Paper.PALE,Paper.PINE if active else Paper.LINE,Paper.PALE if active else Paper.INK,20,5,5)
+		Paper.weight(b,26 if districts else 30,active)
+
+static func shelves(ui)->void:
+	var m=ui.market
+	ui.info("Больше места на витрине — реже пополнять запас.",26)
+	for k in m.shops.size():
+		if not m.shops[k].open:continue
+		var b:Button=ui.button(ui.body,"",ui.shelf.bind(k))
+		b.name="Shelf%d"%k
+		b.custom_minimum_size.y=119
+		ui.task_readouts.append(update_shelf.bind(b,m,k))
+
+static func update_shelf(b:Button,m,k:int)->void:
+	var done:bool=m.campaign.shelves.has(k)
+	var cost:int=m.campaign.challenge(95)
+	b.disabled=done or m.money<cost
+	if done:
+		b.text="%s   ·   15 мест\nВитрина расширена   ✓"%m.TYPES[k]
+	else:
+		var price:="Купить за %d монет"%cost if not b.disabled else "%d монет   ·   Не хватает %d"%[cost,cost-m.money]
+		b.text="%s   ·   10 → 15 мест\n%s"%[m.TYPES[k],price]
 
 static func symbol(ui,key:String)->Texture2D:
 	if key!="run":return ui.Guide.pictogram(ui,ICONS[key])
@@ -111,8 +156,6 @@ static func build(ui)->void:
 	var price:int=m.run_upgrade_cost()
 	if c.level==0 and m.pads.has("open1"):
 		shop_tip(ui)
-	else:
-		ui.tip17("Что выбрать","Долго бежать до лавки? Ускорьте героя. Не хватает цветов? Посадите ещё ряд. Цена указана за один шаг.","tractor")
 	var pace:="Скорость бега   %d%%"%[100+tier*25]
 	if tier<5:pace+="   →   %d%%"%[125+tier*25]
 	offer(ui,"run","Бег героя   ·   %d/5"%tier,pace,price,ui.buy_run,"Доступно с уровня %d"%(tier+1) if tier<5 else "",tier)
@@ -125,23 +168,28 @@ static func build(ui)->void:
 	if stride<5:effect="Скорость %d → %d%%   ·   До отдыха %d → %d дел"%[100+15*stride,115+15*stride,55+15*stride,70+15*stride]
 	offer(ui,"crew","Тренировка бригады   ·   %d/5"%stride,effect,m.STRIDE_COST[stride] if stride<5 else -1,func():m.buy_stride();ui.rebuild(),"",stride)
 	if m.workers.is_empty():ui.button(ui.body,"Бонус действует после найма   ·   К работникам   ›",ui.show_page.bind("Команда"))
-	var store:int=m.storage_tier
-	if store<5 and m.pads.has("store"):
-		ui.tip17("Склад   ·   %d → %d мест на каждый товар"%[m.LIMIT[store],m.LIMIT[store+1]],"Встаньте на отметку «Амбар +». Пока вы на ней, монеты списываются частями. Можно уйти и доплатить позже.","box")
-		var pad:Button=ui.button(ui.body,"",ui.mark.bind(m.STORE_PAD))
-		ui.task_readouts.append(func():
-			if m.pads.has("store"):pad.text="Где расширить склад   ·   Осталось %d монет   ›"%m.pads.store.remaining
-			else:pad.text="Показать склад   ›")
-	else:ui.tip17("Склад   ·   %d мест на каждый товар"%m.LIMIT[store],"Склад полностью расширен." if store>=5 else "Стоимость расширения появится у склада.","box")
-	ui.button(ui.body,"Витрины   ·   10 → 15 товаров в лавке   ›",ui.show_page.bind("Лавки"))
-	ui.button(ui.body,"Постройки   ·   +5% к выручке или скорости   ›",ui.show_page.bind("Постройки"))
-	ui.button(ui.body,"Таланты   ·   Бонусы за кристаллы   ›",ui.show_page.bind("Таланты 💎"))
+	storage(ui,true)
 	if c.level>=3:
 		for id in ["poppies","ramp"]:
 			if not c.lots.has(id):
 				offer(ui,id,("%s   ·   Новая поляна"%m.TYPES[2]) if id=="poppies" else "Проход к пристани","Ещё 6 кустов" if id=="poppies" else "Короткий путь к погрузке",c.challenge(350),ui.buy_lot.bind(id))
 		if m.workers.any(func(w):return w.role=="porter" and not w.cart):
 			offer(ui,"porter","Тележка грузчика","Грузчик сможет везти до 16 товаров",c.challenge(400),ui.buy_cart)
-	ui.button(ui.body,"Команда   ·   Нанять и обучить   ›",ui.show_page.bind("Команда"))
-	ui.button(ui.body,"Экономика   ·   Цены, опт и банк   ›",ui.show_page.bind("Экономика"))
-	ui.button(ui.body,"Дела во дворе   ›",ui.show_page.bind("Двор"))
+	var links:=HBoxContainer.new()
+	links.add_theme_constant_override("separation",10)
+	ui.body.add_child(links)
+	for id in ["Команда","Экономика","Двор"]:
+		var b:Button=ui.button(links,ui.Guide.LABELS.get(id,id)+"  ›",ui.show_page.bind(id))
+		b.set_meta("target",id)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		Paper.skin(b,Color("#e1efd9"),Color("#acd2a8"),Paper.INK)
+
+static func storage(ui,marker:bool)->void:
+	var m=ui.market
+	var store:int=m.storage_tier
+	var due:int=m.pads.store.remaining if store<5 and m.pads.has("store") else -1
+	var effect:="%d мест на каждый товар"%m.LIMIT[store]
+	if due>=0:effect="%d → %d мест на каждый товар"%[m.LIMIT[store],m.LIMIT[store+1]]
+	offer(ui,"store","Склад   ·   %d/5"%store,effect,due,func():m.expand_storage(store,due);ui.rebuild(),"Максимальный уровень" if store>=5 else "Улучшение недоступно",store)
+	if marker and due>=0:
+		ui.button(ui.body,"Где расширить склад частями   ·   Осталось %d монет   ›"%due,ui.mark.bind(m.STORE_PAD))

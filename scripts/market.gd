@@ -406,6 +406,16 @@ static func clear_for_bush(at:Vector3)->bool:
 		if at.distance_to(site)<2.5 or at.distance_to(site+Vector3.FORWARD*.93)<2.5:return false
 	return true
 
+# Pay the same outstanding deposit as the physical pad. An old card cannot
+# charge a later tier, or a different balance than the one the player saw.
+func expand_storage(tier:int,due:int)->void:
+	if tier!=storage_tier or tier>=5 or not pads.has("store"):return
+	var pad=pads.store
+	if due!=pad.remaining or due<0 or money<due:return
+	pad.remaining=0
+	change_money(-due)
+	bought(pad)
+
 func bought(pad)->void:
 	var id:String=pad.code
 	var old_annex:Mesh=room_art.tier_view.mesh if id=="store" and is_instance_valid(room_art.tier_view) else null

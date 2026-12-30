@@ -154,7 +154,7 @@ jobs:
           cat result/version-before.txt result/version.txt
           # Actual button centres at 432x768. Retain the old layout for
           # explicit rechecks of an archived 0.16 APK.
-          if grep -Eq 'versionName=0[.]((1[789]|20)[.]0|21[.][012]|22[.]0)[[:space:]]*$' result/version.txt; then
+          if grep -Eq 'versionName=0[.]((1[789]|20)[.]0|21[.][012]|2[23][.]0)[[:space:]]*$' result/version.txt; then
             paper=true
             declare -A taps=(
               [start]="216 631" [delivery]="307 305" [cart]="125 265"
@@ -201,13 +201,15 @@ jobs:
           bar=portion(pine,(78,164,107,191))>.045
           hud=portion((47,86,71),(15,19,88,24))>.08
           world=not header and not paused and hud and paper<.08
-          guided=open("result/version.txt").read().strip() in ("versionName=0.19.0","versionName=0.20.0","versionName=0.21.0","versionName=0.21.1","versionName=0.21.2","versionName=0.22.0")
+          guided=open("result/version.txt").read().strip() in ("versionName=0.19.0","versionName=0.20.0","versionName=0.21.0","versionName=0.21.1","versionName=0.21.2","versionName=0.22.0","versionName=0.23.0")
           summary=portion(pine,(15,46,93,67))>.14
           primary=portion(gold,(14,63,94,105))>.055
           progress=portion((225,239,217),(14,63,94,104))>.09
           checks={
               "title":portion(pine,(10,155,97,181))>.2,
               "home":header and blue and top,
+              "upgrades":header and portion((40,112,90),(11,34,26,52))>.14,
+              "construction":header and portion((40,112,90),(29,34,44,52))>.14,
               "delivery":header and not top and cream>.40,
               "cart":header and not top and paper>.30 and cream<.40,
               "farm":world and bar and not drawer,
@@ -537,6 +539,31 @@ jobs:
           wait_panel level8-farm farm 31
           adb shell input tap $point
           wait_panel level8-menu home 6
+          if grep -Fq 'versionName=0.23.0' result/version.txt; then
+            # This disposable farm has four top shortcuts and five tabs.
+            # Pay twice at one point, switch tabs once, and verify paid ranks
+            # in app storage before using Android Back to return directly.
+            adb shell input tap 171 $((240+panel_shift))
+            wait_panel upgrades upgrades 5
+            for rank in 1 2; do
+              adb shell input tap 214 $((226+panel_shift))
+              for t in {1..12}; do
+                sleep 2
+                adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >"result/run-$rank.cfg"
+                if grep -Eq "\"speed_tier\": *$rank," "result/run-$rank.cfg"; then break; fi
+              done
+              grep -Eq "\"speed_tier\": *$rank," "result/run-$rank.cfg"
+              wait_panel "run-$rank" upgrades 5
+            done
+            adb shell input tap 144 $((170+panel_shift))
+            wait_panel construction construction 5
+            adb shell input tap 178 $((245+panel_shift))
+            wait_panel building-paid construction 5
+            adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/building-paid.cfg
+            grep -Eq '"open0": *2' result/building-paid.cfg
+            adb shell input keyevent 4
+            wait_panel back-from-upgrades home 5
+          fi
           tap_control districts
           wait_panel seven-areas areas 6
           tap_control level8
@@ -545,7 +572,7 @@ jobs:
           wait_panel sunny-gardens site 12
           tap_control enter
           wait_panel greenhouse workshop 5
-          if grep -Eq 'versionName=0[.]((19|20)[.]0|21[.][012]|22[.]0)' result/version.txt; then
+          if grep -Eq 'versionName=0[.]((19|20)[.]0|21[.][012]|2[23][.]0)' result/version.txt; then
             # Only tap a fully rendered, full-width gold action on this
             # disposable level 8 fixture. The device insets vary by image.
             buy_y=$(python - <<'PY'

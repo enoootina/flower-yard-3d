@@ -76,46 +76,72 @@ func title(id:String)->String:
 	return ["Парфюмерия","Эликсиры","Бальзамы"][r]
 
 func menu(ui)->void:
-	var budget:Label=ui.info("")
-	ui.task_readouts.append(func():budget.text="В кошельке %d монет"%m.money)
-	ui.tip17("Как выбрать постройку","Каждая ступень даёт ещё 5% от базовой выручки лавки или скорости работы мастерской. Бонус действует в этом регионе.","home")
 	for group in 2:
 		var count:=0
 		for site in SITES:
 			var id:String=site
 			if not built(id) or (id in RETAIL)!=(group==0):continue
-			if count==0:ui.info("Лавки" if group==0 else "Производство",30)
+			if count==0:ui.info("Лавки   ·   +5% к выручке" if group==0 else "Производство   ·   +5% к скорости",30)
 			count+=1
-			var btn:Button=ui.button(ui.body,"",request.bind(ui,id))
-			ui.task_readouts.append(render_offer.bind(btn,id))
+			offer(ui,id)
 		if group==1 and count==0:ui.info("После открытия мастерской здесь появятся её улучшения.",23)
-	ui.info("Склад · %d/6. Вместимость и пристройку можно увеличить у склада."%[m.storage_tier+1],24)
-	ui.button(ui.body,"Показать склад",ui.mark.bind(m.STORE_PAD if m.storage_tier<5 else m.DOCK))
 
-func render_offer(btn:Button,id:String)->void:
+func offer(ui,id:String)->Button:
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",12)
+	ui.body.add_child(row)
+	var large:bool=m.campaign.profile.get("ui15",1)==2
+	var btn:Button=ui.button(row,"",request.bind(ui,id))
+	btn.name="Upgrade_"+id
+	btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	ui.Paper.skin(btn,ui.Paper.PALE,Color("#8ab494"),ui.Paper.INK)
+	ui.Paper.weight(btn,31 if large else 28)
+	var map:Button=ui.button(row,"На карте",show_site.bind(ui,id))
+	map.name="Show_"+id
+	map.custom_minimum_size.x=168
+	map.icon=ui.Paper.seal("route")
+	map.expand_icon=true
+	map.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+	map.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	map.add_theme_constant_override("icon_max_width",62)
+	ui.Paper.skin(map,Color("#e1efd9"),Color("#acd2a8"),ui.Paper.INK,23,5,7)
+	ui.Paper.weight(map,28 if large else 26)
+	ui.task_readouts.append(render_offer.bind(btn,map,id))
+	return btn
+
+func render_offer(btn:Button,map:Button,id:String)->void:
 	var rank:=level(id)
 	var tiers:=SHOP_TITLES if id in RETAIL else WORK_TITLES
 	var effect:="Выручка" if id in RETAIL else ("Восстановление" if id=="coffee" else "Скорость")
 	var amount:=cost(id)
-	var text:="%s · %s %d/5"%[title(id),tiers[rank-1],rank]
+	# All states occupy the same three lines, including the final upgrade.
+	var text:="%s · %s %d/5\n%s +%d%%"%[title(id),tiers[rank-1],rank,effect,(rank-1)*5]
+	if rank<5:text+=" → +%d%%"%(rank*5)
 	var busy:=sites.has(id)
-	if rank==5:
-		text+="\n%s +20%% · Готово"%effect
-	elif busy:
-		text+="\nСтройка"
+	if busy:
+		text+="\nСтройка %d%%"%floori(100.*sites[id].time/DURATION)
+		if rank<5:text+=" · Далее %d монет"%amount
+	elif rank==5:
+		text+="\nМаксимальный уровень"
+	elif amount>m.money:
+		text+="\n%d монет · Не хватает %d"%[amount,amount-m.money]
 	else:
-		text+="\n%s +%d%% → +%d%%\n%s · %d монет"%[effect,(rank-1)*5,rank*5,tiers[rank],amount]
-		text+=(" · Не хватает %d"%(amount-m.money) if amount>m.money else " · Купить")
+		text+="\n%s · Купить за %d монет"%[tiers[rank],amount]
 	btn.text=text
 	btn.disabled=busy or amount<=0 or m.money<amount
+	map.text="Смотреть" if busy else "На карте"
 
 func request(ui,id:String)->void:
-	if buy(id):
-		ui.close()
-		if sites.has(id):
-			m.daylife.watch=null
-			preview=sites[id].root
-	else:ui.rebuild()
+	buy(id)
+	ui.refresh()
+
+func show_site(ui,id:String)->void:
+	m.game.expansion.leave_farm_views()
+	var at:Vector3=m.desk(id.right(1).to_int()) if id in RETAIL else (m.CAFE if id=="coffee" else m.workshop_location(id))
+	ui.mark(at)
+	if sites.has(id):
+		m.daylife.watch=null
+		preview=sites[id].root
 
 func buy(id:String)->bool:
 	var amount:=cost(id)
@@ -240,6 +266,8 @@ func finish_site(id:String)->void:
 	if preview==job.root:preview=null
 	job.root.queue_free()
 	sites.erase(id)
+	# Release the button on the last construction frame, before the next tap.
+	if id in SITES and m.region_menu.modal.visible:m.region_menu.refresh()
 
 func tick(dt:float)->void:
 	if sites.is_empty():return

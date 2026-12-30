@@ -62,10 +62,10 @@ func live_message()->void:
 	watch(text("",26,MINT),func(t):
 		t.visible=not e.flash.is_empty()
 		t.text=e.flash)
-func wallet()->void:
+func wallet(with_notice:=true)->void:
 	watch(text("",27,GOLD),func(t):
 		t.text="Кошелёк   %d ●     ·     В казне   %d ●"%[m.money,m.treasury.amount])
-	live_message()
+	if with_notice:live_message()
 func reset_selection()->void:
 	if m.shops[e.sku].open:return
 	for i in m.shops.size():
@@ -262,7 +262,9 @@ func total(arr:Array)->int:
 func site_page(game,host,site:int)->void:
 	g=game
 	ui=host
-	wallet()
+	# Each property already shows the purchase result. A temporary message
+	# above the next offer would move it twice, on arrival and on expiry.
+	wallet(site==34)
 	if not e.target(e.office_region):e.office_region=m.campaign.region
 	match site:
 		31:manor()
@@ -274,13 +276,11 @@ func manor()->void:
 	link("Загородный сад   ·   Редкие сорта","Загородный сад")
 	title("%s   ·   %d/5"%[e.ESTATE[net.house],net.house])
 	note("Каждая ступень особняка прибавляет 5%% базовой прибыли ко всем магазинам сети. Сейчас +%d%%."%(net.house*5))
+	if net.house<5:
+		offer(m.campaign.region,31,"Построить   ·   "+e.ESTATE[net.house+1])
 	for i in range(1,6):
-		if i==net.house+1:
-			var next:Button=ui.button(ui.body,"Построить    ·    %s   ·   %d ●"%[e.ESTATE[i],e.ESTATE_COST[i-1]],e.buy.bind(m.campaign.region,31))
-			var due:int=e.ESTATE_COST[i-1]
-			watch(next,func(b):b.disabled=m.money<due)
-		elif i<=net.house:text("✓   "+e.ESTATE[i],26,MINT)
-		else:note("%d   ·   %s    ·    %d ●"%[i,e.ESTATE[i],e.ESTATE_COST[i-1]])
+		if i<=net.house:text("✓   "+e.ESTATE[i],26,MINT)
+		elif i>net.house+1:note("%d   ·   %s    ·    %d ●"%[i,e.ESTATE[i],e.ESTATE_COST[i-1]])
 func region_row()->void:
 	var band:=row()
 	for i in 3:
@@ -290,7 +290,8 @@ func region_row()->void:
 func offer(id:int,site:int,label:String)->void:
 	var due:int=e.realty_cost(id,site)
 	if due<1:return
-	var buy:Button=ui.button(ui.body,"%s    ·    %d ●"%[label,due],e.buy.bind(id,site))
+	var buy:Button=ui.button(ui.body,"%s    ·    %d ●"%[label,due],func():
+		if due==e.realty_cost(id,site):e.buy(id,site))
 	watch(buy,func(b):b.disabled=m.money<due)
 func land()->void:
 	region_row()
@@ -308,6 +309,11 @@ func chain()->void:
 	text("Магазины   %d/3    ·    Свободно участков   %d"%[net.stores[id],net.land[id]-net.stores[id]])
 	if net.land[id]>net.stores[id]:offer(id,33,"Открыть магазин")
 	elif net.land[id]<3:ui.button(ui.body,"Получить землю под магазин",g.expansion.open_site.bind(32))
+	else:
+		# Do not move the paid manager action under the last shop tap.
+		var done:=text("✓   Все магазины открыты",26,MINT)
+		done.custom_minimum_size.y=89
+		done.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	if net.stores[id]>0:
 		if not net.manager[id]:offer(id,35,"Нанять управляющего   ·   "+e.MANAGERS[id])
 		else:text("Управляет "+e.MANAGERS[id],26,MINT)
@@ -330,6 +336,7 @@ func chain()->void:
 			b.disabled=net.cash[j]==0
 			b.text="%s    ·    %s\n"%[REGIONS[j],msg]
 			b.text+=("Автоперевод на ферму" if net.remit[j] and e.balance(j)>=0 else "Забрать %d из %d ●"%[net.cash[j],e.capacity(j)]))
+	live_message()
 	note("Сеть закупает товары у местных поставщиков. Раз в минуту игры магазин приносит чистую прибыль и хранит до 3 600 монет. Кассы доступны из любого региона.")
 func cup_title()->String:
 	if e.running():return "До финиша %d с   ·   Очки  %d"%[ceili(net.contest.time),net.contest.score]

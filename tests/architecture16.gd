@@ -52,7 +52,9 @@ func run()->void:
 	m.money=500000
 	check(not b.buy(7,1) and not b.buy(8,1) and not b.buy(9,1),"invalid, unseen and locked")
 	ui.show_page("Здания")
-	check(button("Лавки")!=null,"legacy farm shortcut")
+	check(ui.tabs.visible and ui.tabs.get_child(1).get_meta("target")=="Постройки","direct farm tab")
+	ui.tabs.get_child(1).pressed.emit()
+	check(ui.page=="Постройки" and ui.trail.is_empty(),"no extra submenu")
 	ui.close()
 	x.visit(8)
 	w.use()

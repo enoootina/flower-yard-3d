@@ -457,18 +457,19 @@ func leave()->void:
 	m.refresh_status()
 	ui.refresh()
 	save()
-func home_upgrade()->void:
+func home_upgrade(expected:=-1)->void:
 	var stage:int=data.home
+	if expected>=0 and expected!=stage:return
 	if not inside or rooms.active or stage>=5 or m.money<HOME_COST[stage-1]:return
 	m.change_money(-HOME_COST[stage-1])
 	data.home+=1
 	house.mesh=Art.asset("home",data.home)
-	terrace_time=3.
+	terrace_time=0. if ui.modal.visible else 3.
 	if "growth" in m:m.growth.construction("home",house.global_position,house)
 	m.audio.cue("craft")
-	ui.close()
 	say("Новая комната · "+rooms.ROOMS[stage]+"   ·   Грядки "+str(capacity()),3.)
 	save()
+	if ui.modal.visible:ui.rebuild()
 
 func timers(elapsed:float)->void:
 	for i in 3:

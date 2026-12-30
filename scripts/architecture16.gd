@@ -89,10 +89,6 @@ func add_offer(ui,n:int)->void:
 	ui.task_readouts.append(offer.bind(btn,n))
 
 func panel(ui,_page:String)->void:
-	ui.button(ui.body,"Лавки, мастерские и склад"+("\nВернуться на ферму" if x.world.active else ""),ui.show_page.bind("Постройки"))
-	var label:Label=ui.info("")
-	ui.task_readouts.append(func():label.text="В кошельке %d монет"%m.money)
-	ui.info("Предприятия районов",30)
 	if x.unlocked(8):
 		ui.info("Посетите предприятие, чтобы открыть его улучшения. Каждый этап меняет облик и добавляет 5% к цене продажи в этом регионе.",23)
 	if x.unlocked(31):ui.info("У новых построек после уровня 30 меняется только облик.",23)

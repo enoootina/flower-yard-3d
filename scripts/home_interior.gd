@@ -275,7 +275,10 @@ func adopt(id:int)->void:
 	state.pets[id]=true
 	spawn_pets()
 	e.save()
-	pet()
+	if e.ui.modal.visible:
+		e.m.audio.cue("pick")
+		e.ui.rebuild()
+	else:pet()
 
 func pet()->void:
 	if not active or not state.pets.has(true):return
@@ -301,7 +304,7 @@ func apply_finish(kind:int,id:int)->void:
 	update_shell()
 	e.m.audio.cue("craft")
 	e.save()
-	e.ui.close()
+	if e.ui.modal.visible:e.ui.rebuild()
 	e.say(SURFACE[kind][id]+" · "+ROOMS[current])
 
 func earned(id:int)->bool:

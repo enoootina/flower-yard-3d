@@ -31,7 +31,7 @@ const GROUPS:={
 		["Сводка дня","Итоги дня","Продажи и доход","book"],
 		["Экономика","Экономика","Цены, банк, опт","shop"],
 		["Команда","Команда","Найм и работа","crew"],
-		["Здания","Здания","Уровни построек","home"],
+		["Постройки","Постройки","Доход и скорость","home"],
 		["Сотрудники","Сотрудники","Навыки и форма","crew"]],
 	"Доставка":[
 		["Моя тележка","Моя тележка","Найти и загрузить","cart"],
@@ -172,13 +172,15 @@ static func build(ui)->void:
 		var bar:=HBoxContainer.new()
 		bar.add_theme_constant_override("separation",14)
 		ui.body.add_child(bar)
-		for p in ["Первые шаги","Управление"]:
-			var b:Button=ui.button(bar,LABELS.get(p,p)+"   ›",ui.show_page.bind(p))
+		var shortcuts:=["Первые шаги","Управление","Запасы"]
+		if ui.c.guild.number()>=8:shortcuts.append("Автопарк")
+		for p in shortcuts:
+			var b:Button=ui.button(bar,LABELS.get(p,p),ui.show_page.bind(p))
 			b.set_meta("target",p)
 			b.custom_minimum_size.y=99
 			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			Art.skin(b,Art.LEAF if p=="Первые шаги" else Art.PINE,Color("#103c2d"),Art.PALE)
-			Art.weight(b,31,true)
+			Art.weight(b,28 if shortcuts.size()>3 else 31,true)
 		free-=279
 		if ui.c.guild.number()>=8:free-=111
 		rows=HOME

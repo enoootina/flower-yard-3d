@@ -10,7 +10,11 @@ var scroll:=preload("res://scripts/touch_list.gd").new()
 var body:=VBoxContainer.new()
 var retired:=Control.new()
 var page:=""
+const Upgrades=preload("res://scripts/upgrade17.gd")
 var tabs:=GridContainer.new()
+var upgrade_offsets:Dictionary={}
+var last_upgrade:="Управление"
+var redraw_serial:=0
 var next_level_button:Button
 var rush_hud:=HBoxContainer.new()
 var rush_bars:Array[ProgressBar]=[]
@@ -226,6 +230,29 @@ func back()->void:
 	show_page(prior.name,true)
 	restore_scroll.call_deferred(prior.name,prior.offset)
 
+# The HUD resumes the most recent tab and row on this farm. A named
+# shortcut from help or the journal always opens its stated destination.
+func resume_upgrades()->void:
+	show_page(last_upgrade)
+	if page==last_upgrade:
+		restore_after_layout(page,upgrade_offsets.get(page,0),redraw_serial)
+
+# Tabs share a Back entry. Switching tabs should never traverse the world,
+# alter the camera, or cause a previous list's finger-up to buy an item.
+func select_upgrade(title:String)->void:
+	if not modal.visible or page not in Upgrades.TABS or title not in Upgrades.TABS or title==page:return
+	upgrade_offsets[page]=scroll.scroll_vertical
+	page=title
+	scroll.scroll_vertical=0
+	rebuild()
+	restore_after_layout(title,upgrade_offsets.get(title,0),redraw_serial)
+
+func restore_after_layout(title:String,offset:int,serial:int)->void:
+	if offset<=0:return
+	await get_tree().process_frame
+	if serial==redraw_serial and scroll.finger<0:
+		restore_scroll(title,offset)
+
 func restore_scroll(title:String,offset:int)->void:
 	if modal.visible and page==title:
 		scroll.scroll_vertical=offset
@@ -239,6 +266,9 @@ func close()->void:
 	scroll.cancel_gesture()
 	dismiss_victory()
 	trail.clear()
+	if page in Upgrades.TABS:
+		last_upgrade=page
+		upgrade_offsets[page]=scroll.scroll_vertical
 	modal.hide()
 	market.hud.sync_modal()
 	page=""
@@ -246,7 +276,7 @@ func close()->void:
 
 # Checking supplies and help should keep the district, vehicle selection
 # and Back stack. Travel actions and farm markers exit explicitly.
-const REMOTE_PAGES:=["Кампания","Путь фермы","Знаки отличия","Настройки","Как играть","Меню","Запасы","Первые шаги","Доставка","Управление","Сводка дня","Карта мира","Ферма","Награды","Задания"]
+const REMOTE_PAGES:=["Кампания","Путь фермы","Знаки отличия","Настройки","Как играть","Меню","Запасы","Первые шаги","Доставка","Управление","Лавки","Таланты 💎","Постройки","Сводка дня","Карта мира","Ферма","Награды","Задания"]
 
 func show_page(title:String,going_back:=false)->void:
 	# A welcome overlay pauses the current view without triggering travel.
@@ -261,6 +291,9 @@ func show_page(title:String,going_back:=false)->void:
 		if market.game.valley.zone>=0 and title not in market.game.valley.PAGES and title not in ["Кампания","Путь фермы","Знаки отличия"]:title="Долина"
 		if market.game.voyage.active and title not in ["Путешествия","Фотокамера"]:title="Путешествия"
 	if market.game.estate.chosen>=0:market.game.estate.cancel_edit()
+	if title in Upgrades.TABS and page in Upgrades.TABS and not going_back and title!=page:
+		select_upgrade(title)
+		return
 	if title!=page:
 		dismiss_victory()
 		if title=="Меню" or not modal.visible or title=="С возвращением":
@@ -297,12 +330,17 @@ func arrange_modal()->void:
 	modal.offset_bottom=half+shift
 
 func title_bar()->void:
-	status.text=market.game.expansion.title(market.game.expansion.choice) if page=="Предприятие" else Guide.LABELS.get(page,page)
+	var upgrading:bool=page in Upgrades.TABS
+	status.text="Улучшения" if upgrading else (market.game.expansion.title(market.game.expansion.choice) if page=="Предприятие" else Guide.LABELS.get(page,page))
 	var free:float=842.-(178. if back_button.visible else 0.)-(root_button.custom_minimum_size.x+10. if root_button.visible else 0.)
 	var title_width:=status.get_theme_font("font").get_string_size(status.text,HORIZONTAL_ALIGNMENT_LEFT,-1,35).x
 	status.add_theme_font_size_override("font_size",clampi(floori(34.*free/maxf(1.,title_width)),21,34))
 	var details:=PackedStringArray()
-	details.append("%s мон.   ·   %d 💎"%[market.hud.short_number(market.money),c.profile.gems])
+	var cash:String=str(market.money) if upgrading or page=="Запасы" else market.hud.short_number(market.money)
+	details.append("%s мон.   ·   %d 💎"%[cash,c.profile.gems])
+	if upgrading:
+		current_detail.text=details[0]
+		return
 	if page in ["Настройки","Экспедиции","Новый сезон","С возвращением"]:
 		details.append("Пауза")
 	elif market.game.expansion.world.active:pass
@@ -312,8 +350,11 @@ func title_bar()->void:
 	current_detail.text="   ·   ".join(details)
 
 func rebuild()->void:
+	redraw_serial+=1
 	scroll.cancel_gesture()
-	body.set_meta("large_cards",c.profile.get("ui15",1)==2 and page in ["Районы","Автопарк","Автомаршруты","Предприятие","Производства"])
+	Upgrades.header(self)
+	if tabs.visible:restore_after_layout(page,scroll.scroll_vertical,redraw_serial)
+	body.set_meta("large_cards",c.profile.get("ui15",1)==2 and (tabs.visible or page in ["Районы","Автопарк","Автомаршруты","Предприятие","Производства"]))
 	task_readouts.clear()
 	for child in body.get_children():
 		# Godot 4.3 dispatches the native touch-up after the synthetic
@@ -453,7 +494,7 @@ func rebuild()->void:
 		var swap:int=plan.exchange_kind()
 		if swap>=0:
 			primary17("Обменять   ·   %s × 2 → %s × 2"%[market.TYPES[swap],market.TYPES[0]],plan.exchange.bind(swap))
-		button(body,"Как расширить склад",show_page.bind("Управление"))
+		if market.storage_tier<5:Upgrades.storage(self,false)
 		for k in market.TYPES.size():
 			if market.daylife.near(market.DOCK):market.daylife.stock_buttons(self,k)
 			var cell:=button(body,"",cycle_stock.bind(k))
@@ -811,7 +852,7 @@ func handcart()->void:
 	button(body,"Состав груза и рейсы",show_page.bind("Поставки"))
 
 func operations()->void:
-	if page=="Управление":preload("res://scripts/upgrade17.gd").build(self)
+	if page=="Управление":Upgrades.build(self)
 	if page=="Производство":
 		tip17("Из цветов в товары","Из двух пионов и двух фиалок флорист соберёт букет. Отнесите сырьё к столу, затем заберите букет для лавки." if c.region==0 else "Изготовьте набор из двух единиц каждого из первых двух сортов. Готовый товар можно продать в четвёртой лавке.","bouquet")
 		if not market.florist and not c.structures.has("hive") and c.region!=2:info("Откройте мастерскую на втором уровне, чтобы управлять производством.")
@@ -850,13 +891,8 @@ func operations()->void:
 		if c.region==2:
 			button(body,"Теплица · %d с"%ceili(c.heat) if c.heat>0 else "Обогреть теплицу · 2 цветка · 120 с",warm).disabled=c.heat>0
 	if page=="Лавки":
-		tip17("Реже пополняйте витрины","Каждая лавка вмещает 10 товаров. Расширьте витрину до 15 мест, чтобы продавцу дольше хватало запаса.","shop")
-		for k in market.shops.size():
-			if market.shops[k].open and c.shelves.has(k):info("%s   ·   15 мест   ✓"%market.TYPES[k])
-			if market.shops[k].open and not c.shelves.has(k):
-				var cost:int=c.challenge(95)
-				button(body,"%s · витрина 10 → 15 · %d ●"%[market.TYPES[k],cost],shelf.bind(k)).disabled=market.money<cost
-	if c.free:
+		Upgrades.shelves(self)
+	if c.free and not tabs.visible:
 		var fair:=Label.new()
 		body.add_child(fair)
 		task_readouts.append(func():fair.text=c.change_fair_score()+"\n"+c.fair_report)

@@ -49,6 +49,7 @@ var c
 var m
 var hud
 var launch:=Button.new()
+var upgrades:=Button.new()
 var reset:=Button.new()
 var tray:=PanelContainer.new()
 var open:=false
@@ -91,23 +92,30 @@ func setup(game)->void:
 	hud.add_child(self)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	for btn in [launch,reset]:
+	for btn in [launch,upgrades,reset]:
 		add_child(btn)
 		btn.custom_minimum_size=Vector2(102,100)
 		btn.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		btn.focus_mode=Control.FOCUS_NONE
 		var face:=StyleBoxFlat.new()
 		face.bg_color=Color("#15483ef5")
 		face.set_corner_radius_all(31)
 		face.set_border_width_all(3)
 		face.border_color=Color("#f8ce89")
 		for mode in ["normal","hover","pressed"]:btn.add_theme_stylebox_override(mode,face)
-	skin(launch,"launch",52)
-	launch.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+	for btn in [launch,upgrades]:
+		btn.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+		btn.add_theme_constant_override("icon_max_width",52)
+		btn.add_theme_font_size_override("font_size",22)
+		btn.add_theme_color_override("font_color",Color("#fff6d8"))
+		btn.add_theme_constant_override("v_separation",0)
+	launch.icon=icon("launch")
 	launch.text="Быстро"
-	launch.add_theme_font_size_override("font_size",22)
-	launch.add_theme_color_override("font_color",Color("#fff6d8"))
-	launch.add_theme_constant_override("v_separation",0)
 	launch.custom_minimum_size=Vector2(116,100)
+	upgrades.icon=ui.Guide.pictogram(ui,"up")
+	upgrades.text="Улучшения"
+	upgrades.custom_minimum_size=Vector2(140,120)
+	upgrades.pressed.connect(go.bind("Управление"))
 	skin(reset,"camera",65)
 	launch.tooltip_text="Быстрые действия"
 	reset.tooltip_text="Вернуть камеру к герою"
@@ -160,6 +168,11 @@ func arrange()->void:
 	var right:float=view.x-hud.end_inset.x
 	var y:=panel_y(view.y)
 	launch.position=Vector2(right-139,maxf(205.,y-115.))
+	# Keep the middle 680 pixels clear for the next step and shop hints.
+	var slot:=upgrades.get_combined_minimum_size()
+	upgrades.position=launch.position+Vector2((launch.custom_minimum_size.x-slot.x)*.5,-slot.y-12.)
+	if upgrades.position.x<view.x*.5+348.:
+		upgrades.position=Vector2(launch.position.x-slot.x-12.,385.+hud.inset.y)
 	reset.position=launch.position+Vector2(0,125)
 	tray.position=Vector2(right+8,y)
 func panel_y(height:float)->float:
@@ -176,7 +189,8 @@ func toggle()->void:
 	cancel_pointers()
 func go(page:String)->void:
 	clear_panel()
-	ui.show_page(page)
+	if page=="Управление":ui.resume_upgrades()
+	else:ui.show_page(page)
 func cancel_pointers()->void:
 	fingers.clear()
 	gesture=false
@@ -198,16 +212,17 @@ func _process(dt:float)->void:
 	if blocked and (open or tray.visible):clear_panel()
 	if hud.modal_open() and not fingers.is_empty():cancel_pointers()
 	reset.visible=(zoom>0. or free or absf(bearing)>.001) and not open and not hud.modal_open() and e.chosen<0 and not indoors()
-	if not open and anim<=0.:return
-	anim=move_toward(anim,1. if open else 0.,1. if c.profile.calm else dt*6.8)
-	tray.visible=anim>.001
-	var view:=get_viewport_rect().size
-	var target_x:float=view.x-hud.end_inset.x+6.-(tray.size.x+35.)*smoothstep(0.,1.,anim)
-	tray.position=Vector2(maxf(8.,target_x),panel_y(view.y))
+	if open or anim>0.:
+		anim=move_toward(anim,1. if open else 0.,1. if c.profile.calm else dt*6.8)
+		tray.visible=anim>.001
+		var view:=get_viewport_rect().size
+		var target_x:float=view.x-hud.end_inset.x+6.-(tray.size.x+35.)*smoothstep(0.,1.,anim)
+		tray.position=Vector2(maxf(8.,target_x),panel_y(view.y))
+	upgrades.visible=not blocked and not g.has_meta("filming") and not (tray.visible and tray.get_rect().intersects(upgrades.get_rect()))
 func indoors()->bool:return "rooms" in e and e.rooms.active
 func button_at(p:Vector2)->bool:
 	if g and g.first17.contains(p):return true
-	for b in [launch,reset,tray,g.pause_menu.pause_key,hud.zoom_button,hud.audio_button,hud.toggle,ui.heading,ui.nav,m.daylife.context,m.life.help_button,m.life.day_button]:
+	for b in [launch,upgrades,reset,tray,g.pause_menu.pause_key,hud.zoom_button,hud.audio_button,hud.toggle,ui.heading,ui.nav,m.daylife.context,m.life.help_button,m.life.day_button]:
 		if b.is_visible_in_tree() and b.get_global_rect().has_point(p):return true
 	return e.blocked(p)
 func on_road()->bool:

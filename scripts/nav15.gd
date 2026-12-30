@@ -1,6 +1,7 @@
 extends RefCounted
 ## Farm navigation uses the same walkable mesh as the customers, and yields
 ## to the first nonzero stick input. It never warps the farmer or the goods.
+const Paper=preload("res://scripts/paper17.gd")
 var g
 var m
 var c
@@ -269,10 +270,38 @@ func alerts()->void:
 		ui.button(ui.body,PLACES[row[0]]+"   ›\n"+row[1],go.bind(m.workshop_location(row[0])))
 	ui.button(ui.body,"Склад и резервы",ui.show_page.bind("Запасы"))
 	ui.button(ui.body,"Назначить работников",ui.show_page.bind("Команда"))
+func recruitment()->void:
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",14)
+	ui.body.add_child(row)
+	for role in 2:
+		var job:String=["gatherer","porter"][role]
+		var count:int=m.workers.filter(func(w):return w.role==job).size()
+		var limit:int=m.hire_cap(role)
+		var price:int=m.hire_cost(role)
+		var label:String=["Нанять сборщика","Нанять грузчика"][role]
+		if limit>0:label+="  ·  %d/%d"%[count,limit]
+		var b:Button=ui.button(row,"",recruit.bind(role,price))
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y=112
+		Paper.skin(b,Paper.LEAF,Paper.PINE,Paper.PALE)
+		Paper.weight(b,30 if c.profile.get("ui15",1)==2 else 27,true)
+		ui.task_readouts.append(func():
+			b.disabled=price<0 or price>m.money
+			var detail:="%d монет"%price
+			if price<0:detail="С уровня 2" if limit==0 else ("Все наняты" if count>=limit else "Откройте восточный сектор")
+			elif price>m.money:detail+=" · Не хватает %d"%(price-m.money)
+			b.text=label+"\n"+detail)
+
+func recruit(role:int,price:int)->void:
+	if price<0 or m.hire_cost(role)!=price:return
+	m.buy_staff(role)
+	ui.rebuild()
+
 func staff()->void:
-	ui.button(ui.body,"Сотрудники   ·   Карьера и управляющий",ui.show_page.bind("Сотрудники"))
 	ui.info("В команде   ·   %d"%m.workers.size(),31)
-	ui.button(ui.body,"Нанять или усилить работников",hire)
+	recruitment()
+	ui.button(ui.body,"Сотрудники   ·   Карьера и управляющий",ui.show_page.bind("Сотрудники"))
 	ui.button(ui.body,"Участки и приоритеты",ui.show_page.bind("Бригады"))
 	ui.button(ui.body,"Работа в отъезде",ui.show_page.bind("Смена на ферме"))
 	ui.button(ui.body,"Зарплаты и бюджет",ui.show_page.bind("Отчёт"))

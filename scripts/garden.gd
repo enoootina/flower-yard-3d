@@ -348,6 +348,7 @@ func _physics_process(dt: float) -> void:
 	valley.passive(dt)
 	if expansion.world.active or valley.zone>=0:estate.timers(dt)
 	if expansion.world.active:
+		market.growth.tick(dt)
 		expansion.world.tick(dt)
 		return
 	if valley.zone>=0:

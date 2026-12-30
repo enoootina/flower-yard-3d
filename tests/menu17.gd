@@ -118,7 +118,7 @@ func spend(key:String,price:int)->void:
 	await visible_tap(offer(key))
 	check(m.money==before-price and g.controls.balance==m.money,"Debit once for "+key)
 	check(m.earned==earned,"Earned total must not decrease")
-	check(ui.current_detail.text.begins_with(g.controls.short_number(m.money)),"Balance in menu")
+	check(ui.current_detail.text.begins_with(str(m.money)),"Balance in menu")
 	layout()
 
 func unavailable(key:String,reason:String)->void:
@@ -128,11 +128,16 @@ func unavailable(key:String,reason:String)->void:
 	check(before==[m.money,c.speed_tier,m.stride,g.planted_rows],"Disabled tap "+key)
 
 func upgrade_links()->void:
-	for route in [["Витрины","Лавки"],["Постройки","Постройки"],["Таланты","Таланты 💎"],["Команда","Команда"],["Экономика","Экономика"],["Дела во дворе","Двор"]]:
-		await follow(route[0],route[1])
-		check(ui.body.get_child_count()>0,"Nonempty "+route[1])
+	var history:Array=ui.trail.duplicate()
+	for id in ["Лавки","Постройки","Таланты 💎","Управление"]:
+		await tap(link(ui.tabs,id))
+		check(ui.page==id and ui.body.get_child_count()>0,"Tab "+id)
+		check(ui.trail==history,"Tab keeps one history entry")
+	for id in ["Команда","Экономика","Двор"]:
+		await visible_tap(link(ui.body,id))
+		check(ui.page==id and ui.body.get_child_count()>0,"Nonempty "+id)
 		await tap(ui.back_button)
-		check(ui.page=="Управление","Return from "+route[1])
+		check(ui.page=="Управление","Return from "+id)
 
 func upgrades()->void:
 	await tap(ui.nav.get_child(0))
@@ -176,7 +181,7 @@ func upgrades()->void:
 	await go("Первые шаги")
 	check("с 125% до 150%" in words(ui.body) and str(m.run_upgrade_cost())+" монет" in words(ui.body),"Next speed tier and price in first steps")
 	await follow("Открыть улучшения","Управление")
-	check("Что выбрать" in words(ui.body) and "Сначала откройте" not in words(ui.body),"Later advice replaces first shop")
+	check(ui.body.get_child(0)==offer("run") and "Сначала откройте" not in words(ui.body),"Direct access once the second shop tip is no longer needed")
 	check(not m.workers.is_empty() and not named("Бонус действует после найма"),"Hired worker")
 	if m.workers.is_empty():return
 	var worker=m.workers[0]

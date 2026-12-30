@@ -133,7 +133,7 @@ func status(w)->String:
 	return "%s · %d%%\nУсталость %d%% · темп %+d%%\nДел после отдыха %d/%d · за всё время %d"%[attitude,energy,fatigue(w),bonus,w.actions,m.crew.limit(w),total_jobs(w)]
 
 func panel(ui,_page:String)->void:
-	ui.button(ui.body,"Нанять сотрудников  ›",g.expansion.nav.hire)
+	g.expansion.nav.recruitment()
 	if m.workers.is_empty():
 		ui.info("Здесь появятся сотрудники фермы. Нанимайте сборщиков и грузчиков, а продавцов приглашайте в открытые киоски.",24)
 		return

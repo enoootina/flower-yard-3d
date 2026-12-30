@@ -22,7 +22,7 @@ func farm(path:String):
 	return g
 
 func run()->void:
-	var path:="user://store_test_%d.cfg"%OS.get_process_id()
+	var path:="user://store_test_%d-%d.cfg"%[OS.get_process_id(),Time.get_ticks_usec()]
 	var fresh=farm(path)
 	var initial=fresh.market
 	var growth=initial.growth
@@ -52,16 +52,15 @@ func run()->void:
 	var tray:Mesh=initial.shop_views[0].get_child(0).mesh
 	var menu=initial.region_menu
 	menu.show_page("Постройки")
-	var offer:Button
-	for option in menu.body.get_children():
-		if option is Button and "Прилавок" in option.text:
-			offer=option
-			break
-	check(offer!=null and not offer.disabled,"built shop offer")
+	var offer:=menu.body.find_child("Upgrade_open0",true,false) as Button
+	check(offer!=null and "Прилавок" in offer.text and not offer.disabled,"built shop offer")
 	if offer:offer.pressed.emit()
-	check(not menu.modal.visible and is_instance_valid(growth.preview),"visit remote build")
+	check(menu.modal.visible and growth.preview==null and offer.disabled,"stay in menu during construction")
 	check(growth.level("open0")==2,"menu charge upgrades one rank")
 	check(initial.shop_views[0].get_child(0).mesh!=tray,"awning over upgraded tray")
+	var visit:=menu.body.find_child("Show_open0",true,false) as Button
+	if visit:visit.pressed.emit()
+	check(not menu.modal.visible and is_instance_valid(growth.preview),"visit remote build on demand")
 	fresh.player.motion_input=Vector2.ONE
 	growth.tick(.1)
 	check(growth.preview==null and not growth.sites.is_empty(),"return to player")

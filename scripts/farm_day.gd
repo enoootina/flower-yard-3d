@@ -428,7 +428,8 @@ func page(ui)->void:
 		if c.structures.has("perfume") and c.level>=4:
 			title(ui,"Аромат · "+("пряный" if state.spicy else "свежий"),func():state.spicy=not state.spicy;m.save_game();ui.rebuild(),not c.perfume_reserved)
 	elif ui.page=="Площадь и вокзал":
-		if c.structures.has("perfume") and not state.gate:title(ui,"Открыть восточную калитку · %d ●"%c.challenge(200),open_gate.bind(ui),m.money>=c.challenge(200))
+		if state.gate:ui.info("Восточная калитка открыта")
+		elif c.structures.has("perfume"):title(ui,"Открыть восточную калитку · %d ●"%c.challenge(200),open_gate.bind(ui),m.money>=c.challenge(200))
 		if c.free:
 			title(ui,"Праздничное фото" if near(m.game.fountain_view.position,5.) else "К фонтану для фото",func():
 				if not near(m.game.fountain_view.position,5.):ui.mark(m.game.fountain_view.position+Vector3.BACK*2.7);return
@@ -505,7 +506,7 @@ func open_gate(ui)->void:
 	state.gate=true
 	gate_layout()
 	m.save_game()
-	ui.close()
+	if ui.modal.visible:ui.rebuild()
 
 func gate_layout()->void:
 	if gatewall:gatewall.queue_free();gatewall=null

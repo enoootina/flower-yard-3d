@@ -63,7 +63,7 @@ func house(ui)->void:
 		var preview:String="%s   ·   Рост гибрида  %.1f → %.1f с"%[beds,e.grow_time(3,level),e.grow_time(3,level+1)]
 		ui.tip17("Откроется комната «%s»"%e.rooms.ROOMS[level],preview.replace(".",","),"up")
 		if e.inside:
-			var offer:Button=ui.primary17("Улучшить дом   ·   %d монет"%due,e.home_upgrade)
+			var offer:Button=ui.primary17("Улучшить дом   ·   %d монет"%due,e.home_upgrade.bind(level))
 			ui.task_readouts.append(func():
 				offer.disabled=m.money<due
 				offer.text="Улучшить дом   ·   %d монет"%due+("   ·   Не хватает %d"%(due-m.money) if offer.disabled else ""))
@@ -164,6 +164,7 @@ func build(ui)->void:
 			option(ui,caption,e.goal.bind(point[0]))
 	elif ui.page=="Постройки" and "growth" in m:
 		m.growth.menu(ui)
+		return
 	elif ui.page in ["Мой дом","Комнаты","Мебель","Расстановка","Стены и пол","Витрина наград","Питомцы"]:
 		option(ui,"Войти в дом",e.rooms.enter)
 	option(ui,"Дом и сад",estate.open_hub)
