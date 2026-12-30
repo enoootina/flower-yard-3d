@@ -361,7 +361,7 @@ jobs:
           image=""
           "$sdk/sdkmanager" --list >"$RUNNER_TEMP/packages"
           grep 'ps16k.*x86_64' "$RUNNER_TEMP/packages" || true
-          for variant in "android-35;google_apis_ps16k" "android-36;google_apis_ps16k"; do
+          for variant in "android-36;google_apis_ps16k" "android-35;google_apis_ps16k"; do
             candidate="system-images;$variant;x86_64"
             if timeout 195 "$sdk/sdkmanager" "$candidate" >/dev/null && test -s "$ANDROID_HOME/${candidate//;/\/}/system.img"; then
               image="$candidate"
@@ -503,6 +503,7 @@ jobs:
           echo "candidate=$candidate" >> "$GITHUB_OUTPUT"
 
   recheck-device:
+    if: "!contains(github.event.head_commit.message, '[pages-only]')"
     needs: recheck-inputs
     uses: ./.github/workflows/android-smoke.yml
     with:
