@@ -138,16 +138,6 @@ func layout()->void:
 	play.add_theme_font_size_override("font_size",clampi(floori(tw/12.),39,52))
 	var start_y:=146. if wide else 34.
 	var archive_h:=116. if games.visible else 0.
-	var button_height:=144.
-	var primary_y:=start_y+70.+archive_h
-	var baseline:=primary_y+button_height+20.
-	var bh:=baseline+(bottom.size()*128. if wide else 146.)+34.
-	var cy:=h*.50 if wide else minf(h-bh*.5-71.,h*.824-primary_y-button_height*.5+bh*.5)
-	place(control_column,center-bw*.5,cy-bh*.5,bw,bh)
-	if wide:place(caption,34,44,tw,70)
-	place(text,34,start_y,tw,48)
-	if games.visible:place(games,34,start_y+64.,tw,95.)
-	place(play,34,primary_y,tw,button_height)
 	var n:=bottom.size()
 	var cell:=floorf((tw-14.*(n-1))/n)
 	for i in n:
@@ -157,8 +147,22 @@ func layout()->void:
 		for key in ["normal","hover","pressed","disabled"]:
 			b.get_theme_stylebox(key).set_content_margin(SIDE_LEFT,30. if wide else 9.)
 		b.add_theme_font_size_override("font_size",37 if wide else clampi(floori(cell/7.7),25,34))
-		if wide:place(b,34,baseline+128*i,tw,111)
-		else:place(b,34.+i*(cell+14.),baseline,cell,146.)
+	var action_h:=111. if wide else 146.
+	for b in bottom:action_h=maxf(action_h,ceilf(b.get_combined_minimum_size().y))
+	var button_height:=maxf(144.,ceilf(play.get_combined_minimum_size().y))
+	var primary_y:=start_y+70.+archive_h
+	var baseline:=primary_y+button_height+20.
+	var bh:=baseline+(n*(action_h+17.) if wide else action_h)+34.
+	var cy:=h*.50 if wide else minf(h-bh*.5-71.,h*.824-primary_y-button_height*.5+bh*.5)
+	place(control_column,center-bw*.5,cy-bh*.5,bw,bh)
+	if wide:place(caption,34,44,tw,70)
+	place(text,34,start_y,tw,48)
+	if games.visible:place(games,34,start_y+64.,tw,95.)
+	place(play,34,primary_y,tw,button_height)
+	for i in n:
+		var b:Button=bottom[i]
+		if wide:place(b,34,baseline+(action_h+17.)*i,tw,action_h)
+		else:place(b,34.+i*(cell+14.),baseline,cell,action_h)
 	place(tagline,center-bw*.5,h-59.,bw,41.)
 	queue_redraw()
 func _draw()->void:
