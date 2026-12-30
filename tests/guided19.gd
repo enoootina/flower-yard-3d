@@ -188,5 +188,5 @@ func run()->void:
 	else:spot.free()
 	g.free()
 	print("Guided19 checks ",checks," taps ",taps," errors ",bad)
-	if bad==0:print("PASS: live level nine controls, missing stock, return to driver and shipment")
+	if bad==0:print("PASS: live level nine controls, greenhouse, irrigation and delivery checks")
 	quit(1 if bad else 0)
