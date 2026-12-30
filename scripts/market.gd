@@ -134,6 +134,7 @@ func start(owner_game,enable_save:bool) -> void:
 	saving=enable_save
 	crew.market=self
 	campaign.m=self
+	campaign.guild.setup(self)
 	add_child(hedge)
 	for k in TYPES.size():
 		shops.append({"open":k==0,"width":1,"seller":false,"stock":0,"lanes":[[],[],[]]})
@@ -147,6 +148,7 @@ func start(owner_game,enable_save:bool) -> void:
 		game.set_meta("yard_region",campaign.region)
 		restore(saved)
 	game.set_meta("yard_region",campaign.region)
+	campaign.guild.prepare()
 	TYPES=campaign.GOODS[campaign.region]
 	dog_owned=dog_owned or campaign.profile.pet
 	game.player.harvested.connect(manual_pick)
@@ -549,8 +551,9 @@ func work_gesture(id:String)->void:
 			tween.tween_property(tool,"rotation",Vector3(.18,.8,.44) if id=="mill" else (Vector3(.06,1.8,.12) if id in ["kettle","jam"] else Vector3(.85,0,0)),.4)
 			tween.tween_property(tool,"rotation",Vector3.ZERO,.28)
 
-func finish_product(id:String,k:int)->void:
+func finish_product(id:String,k:int,away:=false)->void:
 	daylife.finished(k)
+	if away:return
 	if id in ["kettle","perfume"]:game.machines.dispatch(id,k,true)
 	if k==7 and id=="perfume":
 		bottle_time=1.05
@@ -1036,7 +1039,9 @@ func clients(dt:float)->void:
 				var multiplier:=4 if c.has_meta("special_guest") else (3 if c.vip else 1)
 				campaign.retail(k,c.order)
 				var retail:int=daylife.premium(k,c.order,"sell")+c.order*PRICES[k]*multiplier*(3 if k in [5,6] and campaign.exhibition(0) else 1)
-				if multiplier==1:retail=game.climate.retail(k,retail)
+				if multiplier==1:
+					retail=game.climate.retail(k,retail)
+					if campaign.free or campaign.prestige>0:retail+=roundi(retail*.03*campaign.guild.reputation())
 				if campaign.level==5 and campaign.rush_won and not campaign.free:retail*=2
 				drop_cash(stall(k),growth.receipt(k,retail))
 				campaign.record_stat(1)
@@ -1055,14 +1060,14 @@ func clients(dt:float)->void:
 					crew.record(seller)
 		elif not c.vip:c.tag("",Color.WHITE)
 		elif index==0:c.tag("",Color.WHITE)
-func industry(dt:float)->void:
+func industry(dt:float,away:=false)->void:
 	var belt=game.machines
 	var run_mill:bool=campaign.hired_artisans.has("mill") or belt.enabled("mill")
 	if florist and run_mill and output>0 and goods[3]<LIMIT[storage_tier]:
 		var moved:=mini(output,LIMIT[storage_tier]-int(goods[3]))
 		output-=moved
 		goods[3]+=moved
-		belt.dispatch("mill",3,true)
+		if not away:belt.dispatch("mill",3,true)
 		dirty=true
 	if florist and output<6:
 		if run_mill and campaign.available(0,true)+int(inputs[0])>=2 and campaign.available(1,true)+int(inputs[1])>=2:
@@ -1071,13 +1076,13 @@ func industry(dt:float)->void:
 				goods[k]-=missing
 				inputs[k]+=missing
 				if missing>0:
-					belt.dispatch("mill",k)
+					if not away:belt.dispatch("mill",k)
 					dirty=true
 		if crafting<0 and inputs[0]>=2 and inputs[1]>=2:
 			inputs[0]-=2
 			inputs[1]-=2
-			audio.cue("craft")
-			work_gesture("mill")
+			if not away:audio.cue("craft")
+			if not away:work_gesture("mill")
 			crafting=2.
 			dirty=true
 		if crafting>=0:
@@ -1085,7 +1090,7 @@ func industry(dt:float)->void:
 			if crafting<=0:
 				output+=1
 				campaign.record_collection(3)
-				finish_product("mill",3)
+				finish_product("mill",3,away)
 				crafting=-1.
 				dirty=true
 	if jam and (campaign.hired_artisans.has("jam") or belt.enabled("jam")):
@@ -1093,20 +1098,20 @@ func industry(dt:float)->void:
 		if moved>0:
 			jam_output-=moved
 			goods[4]+=moved
-			belt.dispatch("jam",4,true)
+			if not away:belt.dispatch("jam",4,true)
 			dirty=true
 		var missing:=maxi(0,3-jam_input)
 		if jam_output<6 and campaign.available(2,true)>=missing:
 			goods[2]-=missing
 			jam_input+=missing
 			if missing>0:
-				belt.dispatch("jam",2)
+				if not away:belt.dispatch("jam",2)
 				dirty=true
 	if jam and jam_output<6:
 		if jam_time<0 and jam_input>=3:
 			jam_input-=3
-			audio.cue("craft")
-			work_gesture("jam")
+			if not away:audio.cue("craft")
+			if not away:work_gesture("jam")
 			jam_time=2.5
 			dirty=true
 		if jam_time>=0:
@@ -1114,10 +1119,10 @@ func industry(dt:float)->void:
 			if jam_time<=0:
 				jam_output+=1
 				campaign.record_collection(4)
-				finish_product("jam",4)
+				finish_product("jam",4,away)
 				jam_time=-1.
 				dirty=true
-	if not freight_open():return
+	if away or not freight_open():return
 	if truck_pause>0:
 		truck_pause-=dt
 		if truck_pause<=0:freight_clock=60.+belt.extra_time()
@@ -1132,6 +1137,7 @@ func industry(dt:float)->void:
 			for k in loaded.size():value+=int(loaded[k])*int(PRICES[k])
 			drop_cash(FREIGHT,belt.freight_value(2*(value+daylife.premium(7,loaded[7],"truck"))))
 			campaign.shipments+=1
+			campaign.trail_event("freight")
 			if campaign.shipments==1:freight_goal=[18,14,0,0,0,0,0,0] if campaign.region==1 else [12,10,0,0,0,0,0,0]
 			campaign.record_stat(2)
 			campaign.change_gems(2)
@@ -1326,7 +1332,7 @@ func restore(d:ConfigFile)->void:
 		campaign.sector=2 if jam or shops[4].open else (1 if florist or shops[2].open else 0)
 		campaign.income=earned
 func next_task_title()->String:
-	if campaign.free:return "Фестивальная площадь"
+	if campaign.free:return campaign.guild.next_hint()
 	for row in campaign.goals():
 		if not row.ok:return row.label
 	return "Выручка уровня"
@@ -1552,6 +1558,69 @@ func event_meadow()->Vector3:
 			candidates.append(p)
 	return Vector3.INF if candidates.is_empty() else candidates.pick_random()
 
+func process_late(dt:float,away:=false)->void:
+	var speed:float=dt*(1.+.2*campaign.profile.talents[3])
+	if campaign.structures.has("hive"):
+		var blooms:=0
+		for b in game.bushes:
+			if b.visible and not b.infested and b.age>=b.REGROW:blooms+=1
+		blooms_now=blooms
+		if fixtures.has("bees_meter"):fixtures.bees_meter.text="✿".repeat(mini(5,blooms))+"○".repeat(maxi(0,5-blooms))
+		if blooms>=5 and campaign.comb<12:
+			campaign.industry_clocks[0]+=dt*artisan_rate("kettle","hive")
+			if campaign.industry_clocks[0]>=6.:
+				campaign.comb+=1
+				campaign.record_collection(8)
+				campaign.record_stat(5)
+				campaign.industry_clocks[0]=0.
+	if campaign.structures.has("kettle"):
+		var k:=5+campaign.recipe
+		var flower:=0 if k==5 else 2
+		if campaign.alternate and campaign.industry_clocks[1]==0. and (campaign.available(flower,true)==0 or goods[k]>=LIMIT[storage_tier]):
+			var other:=1-campaign.recipe
+			if campaign.available(2 if other==1 else 0,true)>0 and goods[5+other]<LIMIT[storage_tier]:
+				campaign.recipe=other
+				k=5+other
+				flower=2 if other==1 else 0
+		if campaign.comb>0 and daylife.amount(flower)>0 and goods[k]<LIMIT[storage_tier]:
+			if campaign.industry_clocks[1]==0.:
+				if not away:work_gesture("kettle")
+				if not away and not campaign.profile.calm:
+					var honeycomb:=Models.instance(self,District.goods(self,8),facility_at("hive")+Vector3.UP)
+					var pickup:=honeycomb.create_tween()
+					pickup.tween_property(honeycomb,"position",facility_at("kettle")+Vector3.UP*1.3,.55).set_trans(Tween.TRANS_SINE)
+					pickup.tween_callback(honeycomb.queue_free)
+			campaign.industry_clocks[1]+=speed*artisan_rate("kettle")
+			if campaign.industry_clocks[1]>=2.5:
+				campaign.comb-=1
+				if not away and not daylife.state.get("supplies",{}).get(flower,0):game.machines.dispatch("kettle",flower)
+				daylife.consume(flower)
+				if not away:audio.cue("craft")
+				goods[k]+=1
+				campaign.record_collection(k)
+				finish_product("kettle",k,away)
+				campaign.industry_clocks[1]=0.
+				if campaign.alternate:campaign.recipe=1-campaign.recipe
+	if campaign.structures.has("perfume") and goods[7]<LIMIT[storage_tier] and not campaign.perfume_reserved and daylife.amount(3)>0 and daylife.amount(6 if daylife.state.spicy else 5)>0:
+		for ingredient in [3,perfume_honey()]:
+			if not away and not daylife.state.get("supplies",{}).get(ingredient,0):game.machines.dispatch("perfume",ingredient)
+			daylife.consume(ingredient)
+		record_use(3,"фабрика")
+		record_use(perfume_honey(),"фабрика")
+		campaign.perfume_reserved=true
+		if not away:work_gesture("perfume")
+		dirty=true
+	if campaign.perfume_reserved and goods[7]<LIMIT[storage_tier]:
+		campaign.industry_clocks[2]+=speed*artisan_rate("perfume")
+		if campaign.industry_clocks[2]>=(4.5 if daylife.state.spicy else 3.):
+			campaign.perfume_reserved=false
+			if not away:audio.cue("craft")
+			goods[7]+=1
+			campaign.record_collection(7)
+			finish_product("perfume",7,away)
+			campaign.record_stat(9)
+			campaign.industry_clocks[2]=0.
+
 func world_tick(dt:float)->void:
 	campaign.tick(dt)
 	daylife.advance_day(campaign.day)
@@ -1617,67 +1686,7 @@ func world_tick(dt:float)->void:
 	if equity_clock>=2.:
 		if not campaign.free and earned<campaign.challenge(campaign.GOALS[campaign.level]) and campaign.requirements().all(func(ok):return ok):campaign.revenue_wait+=equity_clock
 		equity_clock=0.
-	var speed:float=dt*(1.+.2*campaign.profile.talents[3])
-	if campaign.structures.has("hive"):
-		var blooms:=0
-		for b in game.bushes:
-			if b.visible and not b.infested and b.age>=b.REGROW:blooms+=1
-		blooms_now=blooms
-		if fixtures.has("bees_meter"):fixtures.bees_meter.text="✿".repeat(mini(5,blooms))+"○".repeat(maxi(0,5-blooms))
-		if blooms>=5 and campaign.comb<12:
-			campaign.industry_clocks[0]+=dt*artisan_rate("kettle","hive")
-			if campaign.industry_clocks[0]>=6.:
-				campaign.comb+=1
-				campaign.record_collection(8)
-				campaign.record_stat(5)
-				campaign.industry_clocks[0]=0.
-	if campaign.structures.has("kettle"):
-		var k:=5+campaign.recipe
-		var flower:=0 if k==5 else 2
-		if campaign.alternate and campaign.industry_clocks[1]==0. and (campaign.available(flower,true)==0 or goods[k]>=LIMIT[storage_tier]):
-			var other:=1-campaign.recipe
-			if campaign.available(2 if other==1 else 0,true)>0 and goods[5+other]<LIMIT[storage_tier]:
-				campaign.recipe=other
-				k=5+other
-				flower=2 if other==1 else 0
-		if campaign.comb>0 and daylife.amount(flower)>0 and goods[k]<LIMIT[storage_tier]:
-			if campaign.industry_clocks[1]==0.:
-				work_gesture("kettle")
-				if not campaign.profile.calm:
-					var honeycomb:=Models.instance(self,District.goods(self,8),facility_at("hive")+Vector3.UP)
-					var pickup:=honeycomb.create_tween()
-					pickup.tween_property(honeycomb,"position",facility_at("kettle")+Vector3.UP*1.3,.55).set_trans(Tween.TRANS_SINE)
-					pickup.tween_callback(honeycomb.queue_free)
-			campaign.industry_clocks[1]+=speed*artisan_rate("kettle")
-			if campaign.industry_clocks[1]>=2.5:
-				campaign.comb-=1
-				if not daylife.state.get("supplies",{}).get(flower,0):game.machines.dispatch("kettle",flower)
-				daylife.consume(flower)
-				audio.cue("craft")
-				goods[k]+=1
-				campaign.record_collection(k)
-				finish_product("kettle",k)
-				campaign.industry_clocks[1]=0.
-				if campaign.alternate:campaign.recipe=1-campaign.recipe
-	if campaign.structures.has("perfume") and goods[7]<LIMIT[storage_tier] and not campaign.perfume_reserved and daylife.amount(3)>0 and daylife.amount(6 if daylife.state.spicy else 5)>0:
-		for ingredient in [3,perfume_honey()]:
-			if not daylife.state.get("supplies",{}).get(ingredient,0):game.machines.dispatch("perfume",ingredient)
-			daylife.consume(ingredient)
-		record_use(3,"фабрика")
-		record_use(perfume_honey(),"фабрика")
-		campaign.perfume_reserved=true
-		work_gesture("perfume")
-		dirty=true
-	if campaign.perfume_reserved and goods[7]<LIMIT[storage_tier]:
-		campaign.industry_clocks[2]+=speed*artisan_rate("perfume")
-		if campaign.industry_clocks[2]>=(4.5 if daylife.state.spicy else 3.):
-			campaign.perfume_reserved=false
-			audio.cue("craft")
-			goods[7]+=1
-			campaign.record_collection(7)
-			finish_product("perfume",7)
-			campaign.record_stat(9)
-			campaign.industry_clocks[2]=0.
+	process_late(dt)
 	var calm:bool=campaign.profile.calm
 	if worktable:worktable.spin(2.-crafting,crafting>=0,calm)
 	if stove:stove.spin(2.5-jam_time,jam_time>=0,calm)

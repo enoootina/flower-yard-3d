@@ -29,6 +29,9 @@ var harvest_arms:Array[SkeletonIK3D]=[]
 var harvest_tip:=Marker3D.new()
 var cut_origin:=Vector3.ZERO
 var reach_time:=0.
+var working:=-1
+var picking_up:=false
+var pose_facing:=0.
 var support_arm:=SkeletonIK3D.new()
 var tracks:Array[MeshInstance3D]=[]
 var track_cursor:=0
@@ -66,13 +69,13 @@ func _ready() -> void:
 		cut_arc.show()
 		glints.global_position=position+Vector3.UP*.35
 		glints.show())
-	# Reuse six impressions. Stamps fade by shrinking into the ground, with
+	# Reuse staggered bootprints. Stamps fade by shrinking into the ground, with
 	# no transparent particles, allocation or growing trail during long runs.
 	var imprint:=Models.new()
 	imprint.shape("round",Vector3(0,0,.065),Vector3(.145,.012,.175),Color("#8c8467"))
 	imprint.shape("round",Vector3(0,0,-.074),Vector3(.115,.012,.075),Color("#8c8467"))
 	var mesh:=imprint.finish()
-	for i in 6:
+	for i in 12:
 		var step:=Models.instance(get_parent(),mesh)
 		step.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		step.hide()
@@ -135,6 +138,9 @@ func _physics_process(dt: float) -> void:
 	if last_step.is_finite():
 		var travelled:=position.distance_to(last_step)
 		if travelled<.5:stride_distance+=travelled
+		elif travelled>9.:
+			for mark in tracks:mark.hide()
+			working=-1
 	last_step=position
 	for stamp in tracks:
 		if stamp.visible:
@@ -151,13 +157,27 @@ func _physics_process(dt: float) -> void:
 		stamp.position.y=.095 if position.z>1. and position.z<9.95 else .025
 		stamp.rotation.y=look.rotation.y
 		stamp.scale=Vector3.ONE
-		stamp.set_meta("life",.84)
+		var game=get_parent()
+		var snow:bool=game.market.campaign.region==2 or game.climate.index()==3
+		stamp.set_meta("life",3.3 if snow else .84)
 		stamp.show()
 	reach_time=maxf(0.,reach_time-dt)
 	if reach_time>0.:
-		var tuck:=smoothstep(.38,1.,1.-reach_time/.48)
-		harvest_tip.position=cut_origin.lerp(BASKET_ORIGIN+Vector3(signf(cut_origin.x)*.39,.46,0),tuck)
-		body.rotation.y=signf(cut_origin.x)*.22*sin(PI*reach_time/.48)
+		var t:=1.-reach_time/.48
+		var amount:=sin(t*PI)
+		if working<0:
+			var tuck:=smoothstep(.32,1.,t)
+			harvest_tip.position=cut_origin.lerp(BASKET_ORIGIN+Vector3(signf(cut_origin.x)*.39,.46,0),tuck)+Vector3.UP*.206*amount
+			body.rotation.y=signf(cut_origin.x)*.22*amount
+		else:
+			if pace<.02:look.rotation.y=lerp_angle(look.rotation.y,pose_facing,1.-exp(-18.*dt))
+			var cooking:=working>5
+			var turn:=Vector3(.158*cos(TAU*t),.087*sin(PI*t),.145*sin(TAU*t)) if cooking else Vector3(.20*cos(PI*t),.33*amount,0)
+			var stretch:=smoothstep(.05,.73,t)
+			var a:=1.-stretch if picking_up else stretch
+			harvest_tip.position=Vector3(-.292,.826,.138).lerp(cut_origin,a)+turn
+			body.rotation.y=-.22*amount
+			body.rotation.x=(.146 if cooking else .323)*amount
 	else:body.rotation.y=lerp_angle(body.rotation.y,0.,minf(1.,dt*10.))
 	for arm in harvest_arms:
 		if arm.is_running():
@@ -191,11 +211,24 @@ func _physics_process(dt: float) -> void:
 		item.rotate(Vector3.RIGHT,deflection.z*.22)
 		item.rotate(Vector3.BACK,-deflection.x*.22)
 
+# A brief, non-blocking IK stroke. Travel and all recipe timers continue.
+func work_pose(aim:Vector3,i:int,t:float)->void:
+	pose_facing=atan2(aim.x,aim.z)
+	working=i
+	picking_up=t==0.
+	cut_origin=Vector3(-.305,.97 if i>5 else .566,.639)
+	harvest_tip.position=cut_origin
+	harvest_arms[0].stop()
+	harvest_arms[1].start()
+	reach_time=.48
+	body.action(&"Interact")
+
 func collect(kind: int, from: Vector3) -> bool:
 	if bundles.size()>=CAPACITY:
 		return false
 	var reach:=look.to_local(from)
 	if kind<3 and driving=="":
+		working=-1
 		harvest_tip.position=Vector3(clampf(reach.x,-.77,.77),.79,clampf(reach.z,-.22,.65))
 		var hand:=0 if reach.x>0 else 1
 		harvest_arms[1-hand].stop()

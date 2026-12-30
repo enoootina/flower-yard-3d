@@ -1,7 +1,7 @@
 extends RefCounted
 ## Local operations are scoped to this farm's save file. A restore always
 ## writes a recoverable copy of the active farm before replacing it.
-const LABELS:=["Вручную","Начало дня","До восстановления","Перед обновлением"]
+const LABELS:=["Вручную","Начало дня","До восстановления","Перед обновлением","Из файла"]
 const PIECES:=["Шляпа","Рубашка","Комбинезон","Сапоги","Платок"]
 const FABRICS:=[["Розы","Кепка","Берет","Косы"],["Лён","Небо","Корица","Мята"],["Слива","Океан","Брусника","Олива"],["Коньяк","Лаванда","Коралл","Уголь"],["Золото","Лилия","Вишня","Голубика"]]
 var v
@@ -57,7 +57,9 @@ func standard()->void:
 	wear()
 	v.e.save()
 	ui.rebuild()
-func path(n:int)->String:return m.save_path+".valley-"+str(n)+".cfg"
+func path(n:int)->String:
+	var base:String=m.save_path+".valley-"+str(n)+".cfg"
+	return base+".v13" if n==3 and FileAccess.file_exists(base+".v13") else base
 func valid(file:String)->bool:
 	if not FileAccess.file_exists(file):return false
 	var cfg:=ConfigFile.new()
@@ -73,7 +75,7 @@ func auto_copy()->void:
 	if not m.saving or m.save_path!=m.SAVE or not valid(m.save_path):return
 	var prev:=ConfigFile.new()
 	if prev.load(m.save_path)!=OK:return
-	if not prev.get_value("atlas","profile",{}).has("valley") and not FileAccess.file_exists(path(3)):copy(m.save_path,path(3))
+	if not prev.get_value("atlas","profile",{}).has("guild_best") and not path(3).ends_with(".v13"):copy(m.save_path,path(3)+".v13")
 	check_day()
 func check_day()->void:
 	if not m.saving or m.save_path!=m.SAVE:return
@@ -99,7 +101,7 @@ func ask(n:int)->void:
 	pick=n
 	ui.show_page("Восстановление")
 func restore()->bool:
-	if not m.saving or pick<0 or pick>3 or not valid(path(pick)):return false
+	if not m.saving or pick<0 or pick>4 or not valid(path(pick)):return false
 	var source:=path(pick)
 	var staged:String=m.save_path+".staged"
 	if not copy(source,staged):return false
@@ -197,6 +199,8 @@ func menu(page:String)->void:
 			ui.info("Все фермы и общий профиль сохраняются внутри приложения. Удаление приложения или его данных удалит и эти копии. Альбом хранится отдельно.",24)
 			if not msg.is_empty():ui.info(msg)
 			v.option("Создать ручную копию",backup,m.saving)
+			v.option("Экспорт в файл  ·  .yard",v.portable.choose.bind(true),m.saving)
+			v.option("Импорт из файла  ·  .yard",v.portable.choose.bind(false),m.saving)
 			for i in 4:v.option(label(i),ask.bind(i),m.saving and valid(path(i)))
 		"Восстановление":
 			ui.info("Восстановить все фермы?\n"+label(pick))

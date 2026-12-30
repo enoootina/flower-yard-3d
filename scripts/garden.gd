@@ -54,6 +54,7 @@ var climate:=preload("res://scripts/farm_climate.gd").new()
 var town_life:=preload("res://scripts/town_life.gd").new()
 var guide_time:=0.
 var effects:=preload("res://scripts/field_effects.gd").new()
+var panorama:=preload("res://scripts/panorama.gd").new()
 
 
 func plant_bush(kind:int,at:Vector3,sector:int,angle:=0.)->void:
@@ -175,6 +176,7 @@ func _ready() -> void:
 	fair.setup(self)
 	book.setup(self)
 	valley.setup(self)
+	panorama.setup(self)
 	get_viewport().size_changed.connect(valley.editor.frame)
 	get_viewport().size_changed.connect(fit_window,CONNECT_DEFERRED)
 
@@ -207,7 +209,7 @@ func refresh_guide()->void:
 		var high:=destination+Vector3.UP*1.28
 		if camera.is_position_in_frustum(high):
 			guide.position=high
-			guide.rotation=Vector3(0,deg_to_rad(YAW),0)
+			guide.rotation=Vector3(0,player.camera_yaw,0)
 		else:
 			var toward:=player.position.direction_to(destination)
 			guide.position=player.position+toward*1.35+Vector3.UP*.43
@@ -302,7 +304,10 @@ func boundary(at: Vector3, dimensions: Vector3) -> void:
 
 func position_camera() -> void:
 	var pitch:=deg_to_rad(PITCH)
-	var boom:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,deg_to_rad(YAW))*(64.0 if overview or valley.editor.active else 19.0)
+	var yaw:=deg_to_rad(YAW)+book.orbit
+	player.camera_yaw=yaw
+	var radius:=64.0 if overview or valley.editor.active else maxf(19.,maxf(camera.size,book.zoom_draw)*.84)
+	var boom:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*radius
 	camera.position=focus+boom
 	camera.look_at(focus)
 	book.apply()
@@ -315,6 +320,7 @@ func _physics_process(dt: float) -> void:
 	if valley.kit.photo:
 		player.motion_input=Vector2.ZERO
 		return
+	if market.campaign.guild.active():market.campaign.guild.state.elapsed+=dt
 	valley.passive(dt)
 	if valley.zone>=0:
 		valley.tick(dt)
@@ -343,19 +349,31 @@ func _physics_process(dt: float) -> void:
 	guide_pin.position.y=.14*sin(guide_time*3.6)
 	guide_pin.rotation.y=0.
 
+func graphics_level()->int:
+	var prefs:Dictionary=market.campaign.profile
+	if prefs.get("battery",false):return 0
+	if prefs.get("ultra",false):return 3
+	return clampi(int(prefs.get("detail",1)),0,2)
+
+func frame_limit()->int:
+	var prefs:Dictionary=market.campaign.profile
+	if prefs.get("battery",false):return 30
+	var cap:=int(prefs.get("fps",60))
+	return cap if cap in [30,60,90,120] else 60
+
 func apply_quality()->void:
 	var prefs:Dictionary=market.campaign.profile
-	var quality:=clampi(int(prefs.get("detail",1)),0,2)
-	var limit:=int(prefs.get("fps",60))
-	if limit not in [30,60,90,120]:limit=60
+	var quality:=graphics_level()
+	var limit:=frame_limit()
 	if not has_meta("filming") and DisplayServer.get_name()!="headless":Engine.max_fps=limit
 	var viewport:=get_viewport()
-	viewport.scaling_3d_scale=[.75,.9,1.][quality]
-	viewport.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
+	viewport.scaling_3d_scale=.64 if prefs.get("battery",false) else [.75,.9,1.,1.][quality]
+	viewport.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X,Viewport.MSAA_4X][quality]
 	land.grass_quality(quality)
 	sun.shadow_enabled=quality>0
-	sun.directional_shadow_max_distance=[25.,43.,58.][quality]
+	sun.directional_shadow_max_distance=[25.,43.,58.,72.][quality]
 	sun.shadow_blur=1.45 if quality<2 else 1.8
+	viewport.mesh_lod_threshold=.55 if quality==3 else (2.5 if quality==0 else 1.)
 	fit_window()
 
 func make_showers()->void:
@@ -390,6 +408,8 @@ func set_wide_view(wide:bool,instant:=false)->void:
 	if instant:camera.size=target_camera_size
 
 func _process(dt: float) -> void:
+	book.tick_camera(dt)
+	panorama.draw_world(dt)
 	if estate.inside:
 		if valley.zone>=0:valley.animate(dt)
 		elif voyage.active:voyage.animate(dt)
@@ -501,8 +521,10 @@ func fit_window()->void:
 	var target:=Vector2i(1770,1380) if dims.x>dims.y else Vector2i(1080,1920)
 	if window.content_scale_size!=target:window.content_scale_size=target
 	if OS.get_name()=="Android":
-		var detail:=clampi(int(market.campaign.profile.get("detail",1)),0,2)
+		var detail:=graphics_level()
 		if detail<2:
-			var budget:=1000000. if detail==0 else 2100000.
-			window.scaling_3d_scale=clampf(sqrt(budget/float(dims.x*dims.y)),.52,.75 if detail==0 else .9)
+			var battery:bool=market.campaign.profile.get("battery",false)
+			var budget:=730000. if battery else (1000000. if detail==0 else 2100000.)
+			var ceiling:=.64 if battery else (.75 if detail==0 else .9)
+			window.scaling_3d_scale=clampf(sqrt(budget/float(dims.x*dims.y)),.43 if battery else .52,ceiling)
 		else:window.scaling_3d_scale=1.

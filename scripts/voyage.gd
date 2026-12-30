@@ -525,4 +525,4 @@ func animate(dt:float)->void:
 	if g.guide.visible:
 		var delta:Vector3=ORIGIN+destination-g.player.position
 		g.guide.position=g.player.position+delta.limit_length(1.48)+Vector3.UP*.94
-		g.guide.rotation=Vector3(0,deg_to_rad(28),0)
+		g.guide.rotation=Vector3(0,g.player.camera_yaw,0)

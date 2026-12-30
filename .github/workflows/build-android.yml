@@ -32,7 +32,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin" "$HOME/.local/share/godot/export_templates/4.3.stable" "$HOME/.config/godot"
           install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          unzip -jq "$templates" templates/android_debug.apk templates/android_release.apk -d "$HOME/.local/share/godot/export_templates/4.3.stable"
+          unzip -jq "$templates" templates/android_debug.apk templates/android_source.zip templates/android_release.apk -d "$HOME/.local/share/godot/export_templates/4.3.stable"
           cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<SETTINGS
           [gd_resource type="EditorSettings" format=3]
           [resource]
@@ -48,7 +48,7 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
-          for suite in stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley; do
+          for suite in stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands panorama guild; do
             timeout 120 godot --headless --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
             # Godot 4.3's headless dummy renderer reports an empty mesh on disposal.
@@ -61,6 +61,7 @@ jobs:
               /SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAILED/ { exit 1 }
             ' "$RUNNER_TEMP/$suite.log"
           done
+          bash android/prepare.sh
           godot --headless --export-debug Android build/flower-yard-3d-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs build/flower-yard-3d-debug.apk | tee "$RUNNER_TEMP/apk-cert.txt"
           grep -Fx "Signer #1 certificate SHA-256 digest: 38c5d07de3adbfd4017eb99429ef6fc78d4fa4877a58bb85c6b9fc743a13992a" "$RUNNER_TEMP/apk-cert.txt"
@@ -123,7 +124,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52718882134'
+      previous: '52729112050'
 
   # Recheck two retained APKs without exporting a different binary.
   recheck-inputs:

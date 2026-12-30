@@ -54,6 +54,17 @@ var tray:=PanelContainer.new()
 var open:=false
 var anim:=0.
 var fingers:={}
+# Screen angles are clockwise. Use increments across ±PI and ignore twist
+# jitter until it is clear the gesture isn't just a pinch or a translation.
+var bearing:=0.
+var previous_angle:=0.
+var twist:=0.
+var turning:=false
+var orbit:=0.
+var zoom_draw:=0.
+var drag_draw:=Vector3.ZERO
+var mouse_turn:=false
+const TURN_START:=.108
 var gesture:=false
 var anchor:=Vector2.ZERO
 var distance:=0.
@@ -134,9 +145,12 @@ func arrange()->void:
 	cancel_pointers()
 	clear_panel()
 	var right:float=get_viewport_rect().size.x-hud.end_inset.x
-	launch.position=Vector2(right-130,373+hud.inset.y)
+	# Foldable cover, unfolded canvas and landscape use the same buttons.
+	var bottom:float=get_viewport_rect().size.y-hud.end_inset.y-155.
+	var y:=minf(488.+hud.inset.y,bottom-maxf(704.,tray.get_combined_minimum_size().y))
+	launch.position=Vector2(right-130,maxf(205.,y-115.))
 	reset.position=launch.position+Vector2(0,125)
-	tray.position=Vector2(right+8,488+hud.inset.y)
+	tray.position=Vector2(right+8,y)
 func clear_panel()->void:
 	anim=0.
 	open=false
@@ -151,9 +165,14 @@ func go(page:String)->void:
 func cancel_pointers()->void:
 	fingers.clear()
 	gesture=false
+	mouse_turn=false
+	turning=false
+	twist=0.
 func reset_view()->void:
 	free=false
 	zoom=0.
+	zoom_draw=0.
+	bearing=0.
 	reset.hide()
 	cancel_pointers()
 func _process(dt:float)->void:
@@ -162,7 +181,7 @@ func _process(dt:float)->void:
 	launch.visible=not blocked
 	if blocked and (open or tray.visible):clear_panel()
 	if hud.modal_open() and not fingers.is_empty():cancel_pointers()
-	reset.visible=(zoom>0. or free) and not open and not hud.modal_open() and e.chosen<0 and not indoors()
+	reset.visible=(zoom>0. or free or absf(bearing)>.001) and not open and not hud.modal_open() and e.chosen<0 and not indoors()
 	if not open and anim<=0.:return
 	anim=move_toward(anim,1. if open else 0.,1. if c.profile.calm else dt*6.8)
 	tray.visible=anim>.001
@@ -172,15 +191,24 @@ func button_at(p:Vector2)->bool:
 	for b in [launch,reset,tray,hud.zoom_button,hud.audio_button,hud.toggle,ui.heading,ui.nav,m.daylife.context,m.life.help_button,m.life.day_button]:
 		if b.is_visible_in_tree() and b.get_global_rect().has_point(p):return true
 	return e.blocked(p)
+func on_road()->bool:
+	return "outlands" in g.valley and g.valley.outlands!=null and g.valley.outlands.riding
 func gesture_input(event:InputEvent)->bool:
-	if not g or hud.modal_open() or g.has_meta("filming"):return false
+	if not g or hud.modal_open() or g.has_meta("filming") or on_road():return false
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
+		mouse_turn=event.pressed and not indoors() and not open and not button_at(event.position) and e.chosen<0 and not g.overview
+		if mouse_turn:hud.release()
+		return true
+	if event is InputEventMouseMotion and mouse_turn:
+		bearing=wrapf(bearing+event.relative.x*.006,-PI,PI)
+		return true
 	if event is InputEventMouseButton and event.pressed:
 		if button_at(event.position):return true
 		if open:
 			clear_panel()
 			return true
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and not indoors():
-			zoom=clampf(g.camera.size*(.9 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.1),9.,max_size())
+			zoom=clampf((zoom if zoom>0. else g.camera.size)*(.9 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.1),9.,max_size())
 			return true
 	if event is InputEventScreenTouch:
 		var id:int=event.index
@@ -195,8 +223,11 @@ func gesture_input(event:InputEvent)->bool:
 				var both:=fingers.values()
 				anchor=(both[0]+both[1])*.5
 				distance=maxf(20.,both[0].distance_to(both[1]))
+				previous_angle=both[0].angle_to_point(both[1])
+				twist=0.
+				turning=false
 				zoom=clampf(g.camera.size,9.,max_size())
-				if not free:centre_cam=g.focus
+				if not free:centre_cam=g.focus+drag_draw
 				gesture=true
 				hud.release()
 				g.player.motion_input=Vector2.ZERO
@@ -215,7 +246,16 @@ func gesture_input(event:InputEvent)->bool:
 			var mid:Vector2=(both[0]+both[1])*.5
 			var d:float=maxf(20.,both[0].distance_to(both[1]))
 			var delta:=mid-anchor
-			var world:=Vector3(delta.x,0,delta.y*1.414214).rotated(Vector3.UP,deg_to_rad(28.))
+			var angle:float=both[0].angle_to_point(both[1])
+			var change:=wrapf(angle-previous_angle,-PI,PI)
+			if minf(distance,d)>54. and absf(change)<PI*.66:
+				if not turning:
+					twist+=change
+					turning=absf(twist)>TURN_START
+					change=twist-signf(twist)*TURN_START
+				if turning:bearing=wrapf(bearing+change,-PI,PI)
+			previous_angle=angle
+			var world:=Vector3(delta.x,0,delta.y*1.414214).rotated(Vector3.UP,g.player.camera_yaw)
 			centre_cam-=world*(zoom/maxf(size.y,1.))
 			zoom=clampf(zoom*distance/d,9.,max_size())
 			free=true
@@ -227,7 +267,11 @@ func max_size()->float:return 32. if e.inside else 70.
 func clamp_centre()->void:
 	var origin:=Vector3.ZERO
 	if g.valley.zone>=0:
-		centre_cam=centre_cam.clamp(g.valley.ORIGIN+Vector3(-18.35,.65,-13.35),g.valley.ORIGIN+Vector3(18.35,.65,13.35))
+		var extents:=Vector3(18.35,0,13.35)
+		if g.valley.zone in [1,2]:extents=Vector3(15.35,0,11.35)
+		elif g.valley.zone>=3:extents=Vector3(20.32,0,15.31)
+		var base:Vector3=g.valley.ORIGIN+Vector3.UP*.65
+		centre_cam=centre_cam.clamp(base-extents,base+extents)
 		return
 	if g.voyage.active:
 		centre_cam=centre_cam.clamp(g.voyage.ORIGIN+Vector3(-11.92,.65,-10.05),g.voyage.ORIGIN+Vector3(11.92,.65,10.05))
@@ -236,30 +280,43 @@ func clamp_centre()->void:
 	var lo:Vector3=origin+(Vector3(-8.,.65,-8.) if e.inside else Vector3(-12.4,.65,-15.))
 	var hi:Vector3=origin+(Vector3(8.,.65,8.) if e.inside else Vector3(c.EAST[c.sector],.65,22.))
 	centre_cam=centre_cam.clamp(lo,hi)
-func apply()->void:
-	if not g or g.has_meta("filming"):return
+func tick_camera(dt:float)->void:
 	var current:int=4+g.valley.zone if g.valley.zone>=0 else 3 if indoors() else (2 if g.voyage.active else (1 if e.inside else 0))
-	if where!=current:
+	if where!=current or g.valley.editor.active or g.has_meta("filming") or on_road():
 		where=current
-		reset_view()
-	if zoom<=0 and not free:return
-	if g.player.motion_input.length()>.05 and not gesture:free=false
-	if m.daylife.departure_time>0 or m.daylife.photo_time>0:
-		reset_view()
+		if zoom>0 or free or absf(bearing)>.0001:reset_view()
+		orbit=0.
+		drag_draw=Vector3.ZERO
 		return
-	if zoom>0:g.camera.size=zoom
-	if free:g.camera.position+=centre_cam-g.focus
+	if indoors() or e.chosen>=0 or m.daylife.departure_time>0 or m.daylife.photo_time>0:
+		reset_view()
+		orbit=0.
+		drag_draw=Vector3.ZERO
+		return
+	if g.player.motion_input.length()>.05 and not gesture:free=false
+	var alpha:=1. if c.profile.calm else 1.-exp(-18.*dt)
+	orbit=lerp_angle(orbit,bearing,alpha)
+	if absf(wrapf(bearing-orbit,-PI,PI))<.0002:orbit=bearing
+	if zoom>0.:
+		if zoom_draw<=0.:zoom_draw=g.camera.size
+		zoom_draw=lerpf(zoom_draw,zoom,alpha)
+	drag_draw=drag_draw.lerp(centre_cam-g.focus if free else Vector3.ZERO,alpha)
+	if not free and drag_draw.length_squared()<.00001:drag_draw=Vector3.ZERO
+
+func apply()->void:
+	if not g or g.has_meta("filming") or g.valley.editor.active:return
+	if zoom_draw>0.:g.camera.size=zoom_draw
+	g.camera.position+=drag_draw
 
 func journal()->void:
 	var count:=0
-	var stages:=0
-	for i in 3:
-		if c.profile.mastered[i]:stages+=7
-		elif i==c.region:stages+=c.level
-		else:stages+=c.slots.get(i,{}).get("campaign",{}).get("level",0)
+	var stages:int=c.guild.total()
 	for st in g.voyage.states:count+=3-st.herbarium.count(0)
-	ui.info("Кампания  ·  %d/36 этапов"%[stages+g.voyage.progress()],34)
-	ui.info("Фермы  %d/21    ·    Путешествия  %d/15\nДом  %d/5    ·    Сорта в саду  %d/7"%[stages,g.voyage.progress(),e.data.home,e.data.known.count(true)])
+	ui.info("Кампания  ·  %d/105 этапов"%[stages+g.voyage.progress()],34)
+	ui.info("Фермы  %d/90    ·    Путешествия  %d/15\nДом  %d/5    ·    Сорта в саду  %d/7"%[stages,g.voyage.progress(),e.data.home,e.data.known.count(true)])
+	for i in 3:
+		ui.info("%s   %d/30   %s"%[c.REGIONS[i],c.guild.score(i),c.guild.stars(c.guild.Book.stars(c.guild.score(i)))],25)
+	ui.button(ui.body,"Путь фермы  ·  Глава %d"%(c.guild.Book.chapter(c.guild.number())+1),ui.show_page.bind("Путь фермы"))
 	var today:=Time.get_date_dict_from_system()
 	var stamp:int=today.year*10000+today.month*100+today.day
 	var claimed:bool=c.profile.get("parcel_date",0)>=stamp

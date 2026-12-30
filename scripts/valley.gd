@@ -1,11 +1,11 @@
 extends Node3D
 ## Only the current outlying district is materialised. The farm simulation is
-## suspended while away, as it is in the garden. Production in the valley
+## optional while away, as it is in the garden. Production in the valley
 ## continues in active game time, one shared ledger for all three farms.
 const ORIGIN:=Vector3(187.,0,-161.)
 const START:=Vector3(0,0,8.5)
-const ZONES:=["Речная слобода","Пастбища","Мастерские"]
-const PAGES:=["Долина","Хозяйство","Ателье","Встречи","Планировка","Фотокамера","Копии","Восстановление","Поручения","Местный рынок","Бригады","Перестановка"]
+const ZONES:=["Речная слобода","Пастбища","Мастерские","Фруктовая долина","Озёрный край","Торговый городок"]
+const PAGES:=["Смена на ферме","Знакомства","Долина","Хозяйство","Ателье","Встречи","Планировка","Фотокамера","Копии","Восстановление","Поручения","Местный рынок","Бригады","Перестановка","Окрестности","Гараж","Маршрут","Свои лавки","Аукцион","Караван","Прокат"]
 const Art=preload("res://scripts/riverside.gd")
 var g
 var e
@@ -17,9 +17,12 @@ var zone:=-1
 var map:=Node3D.new()
 var landscape:=Node3D.new()
 var village:=preload("res://scripts/village.gd").new()
+var shift:=preload("res://scripts/away.gd").new()
 var ranch:=preload("res://scripts/ranch.gd").new()
+var outlands:=preload("res://scripts/outlands.gd").new()
 var editor:=preload("res://scripts/parcel.gd").new()
 var kit:=preload("res://scripts/album.gd").new()
+var portable:=preload("res://scripts/portable.gd").new()
 var target:=Vector3.INF
 var action:Button
 var last_text:=""
@@ -42,11 +45,15 @@ func setup(game)->void:
 	add_child(map)
 	map.hide()
 	map.add_child(landscape)
+	map.add_child(outlands)
+	outlands.setup(self)
 	map.add_child(ranch)
 	map.add_child(village)
 	ranch.setup(g)
 	village.setup(self)
+	shift.setup(self)
 	kit.setup(self)
+	portable.setup(self)
 	editor.setup(self)
 	action=ui.button(e.actions,"Осмотреть",use)
 	e.actions.move_child(action,1)
@@ -86,7 +93,7 @@ func site(id:String,at:Vector3,area:Vector2,title:String)->Vector3:
 	subjects[id]={"at":adjusted,"home":at,"size":area,"title":title}
 	return adjusted
 func start(zone_id:int)->void:
-	if zone_id<0 or zone_id>=3 or e.chosen>=0 or (e.inside and zone<0):return
+	if zone_id<0 or zone_id>=ZONES.size() or e.chosen>=0 or (e.inside and zone<0):return
 	ui.close()
 	g.controls.release()
 	g.book.reset_view()
@@ -113,19 +120,23 @@ func start(zone_id:int)->void:
 	g.focus=g.player.position+Vector3(0,.69,-1.34)
 	g.camera.size=19.
 	g.position_camera()
-	e.say(ZONES[zone]+"  ·  "+["Ловите рыбу у реки","Подойдите к загону","Подойдите к мастерской"][zone],3.)
+	e.say(ZONES[zone]+"  ·  "+["Ловите рыбу у реки","Подойдите к загону","Подойдите к мастерской","Соберите фрукты","Прогуляйтесь к пирсу","Откройте торговлю"][zone],3.)
 	update_ui()
 	e.save()
 func build()->void:
 	var kind:int=c.region
 	if "climate" in g:kind=g.climate.index()
+	if zone>=3:
+		outlands.build(kind)
+		return
 	Art.ground(landscape,zone,kind)
 	if zone==0:village.build()
 	else:ranch.build(zone)
 	editor.populate()
 func clear_static()->void:
 	if zone==0:village.clear_map()
-	elif zone>=1:ranch.clear_map()
+	elif zone in [1,2]:ranch.clear_map()
+	outlands.clear_map()
 	subjects.clear()
 	for child in landscape.get_children():
 		landscape.remove_child(child)
@@ -171,7 +182,9 @@ func use()->void:
 	if editor.active:
 		editor.commit()
 		return
-	if zone==0:village.use(local())
+	if outlands.riding:return
+	if zone>=3:outlands.use(local())
+	elif zone==0:village.use(local())
 	else:ranch.use(local())
 	update_ui()
 func bar()->void:
@@ -188,40 +201,50 @@ func bar()->void:
 func update_ui()->void:
 	if zone<0:return
 	var p:=local()
-	last_text=editor.message() if editor.active else (village.prompt(p) if zone==0 else ranch.prompt(p))
+	last_text=editor.message() if editor.active else (outlands.prompt(p) if outlands.riding or zone>=3 else (village.prompt(p) if zone==0 else ranch.prompt(p)))
 	action.text=last_text if last_text!="" else ("Осмотреть" if zone==0 else "Хозяйство")
-	action.disabled=editor.active and not editor.valid
+	action.disabled=outlands.riding or (editor.active and not editor.valid)
 	ui.refresh()
 func heading()->String:
+	if outlands.riding:return outlands.heading()
 	if editor.active:return editor.hint
 	if e.note_left>0:return e.notice
 	if target.is_finite():return "%s   ·   До цели %d м"%[ZONES[zone],ceili(target.distance_to(local()))]
+	if zone>=3:return outlands.heading()
 	return ZONES[zone]+"  ·  "+(village.time_label() if zone==0 else "Подойдите ближе для действия")
 func passive(dt:float)->void:
+	portable.poll()
 	if not g or g.controls.modal_open() or editor.active:return
 	ranch.passive(dt)
+	shift.tick(dt)
+	outlands.passive(dt)
 	day_clock+=dt
 	if day_clock>3.:
 		day_clock=0.
 		roll()
 		kit.check_day()
-		if zone<0 and not e.inside and m.daylife.state.get("collect_till",false) and m.treasury.amount>0:
+		if (not e.inside or shift.state.active) and m.daylife.state.get("collect_till",false) and m.treasury.amount>0:
 			var due:int=m.treasury.amount
 			m.treasury.set_amount(0)
 			m.change_money(due)
 			m.audio.cue("coin")
 			m.dirty=true
 func tick(dt:float)->void:
+	if outlands.riding:
+		outlands.motor(dt)
+		return
 	var p:=local()
 	p.x=clampf(p.x,-18.35,18.35) if zone==0 else clampf(p.x,-15.35,15.35)
 	p.z=clampf(p.z,-13.35,13.35) if zone==0 else clampf(p.z,-11.35,11.35)
 	if zone==0:p=village.project(p)
+	if zone>=3:p=outlands.project(local())
 	g.player.position=ORIGIN+p
 	if editor.active or g.controls.modal_open():
 		g.player.motion_input=Vector2.ZERO
 		return
 	e.note_left=maxf(0.,e.note_left-dt)
-	if zone==0:village.tick(dt,p)
+	if zone>=3:outlands.tick(dt,p)
+	elif zone==0:village.tick(dt,p)
 	else:ranch.tick(dt,p)
 	if target.is_finite() and p.distance_to(target)<1.32:target=Vector3.INF
 	ui_clock-=dt
@@ -241,7 +264,8 @@ func animate(dt:float)->void:
 	g.camera.size=lerpf(g.camera.size,zoom,1.-exp(-10.*dt))
 	g.focus=g.focus.lerp(focus,1.-exp(-8.*dt))
 	g.position_camera()
-	if zone==0:village.animate(dt)
+	if outlands.riding or zone>=3:outlands.animate(dt)
+	elif zone==0:village.animate(dt)
 	g.guide.visible=target.is_finite() and not ui.modal.visible and not editor.active and not g.has_meta("filming") and not kit.photo
 	rings.visible=g.guide.visible
 	if g.guide.visible:
@@ -254,25 +278,33 @@ func option(title:String,cb:Callable,active:=true)->Button:
 	b.disabled=not active
 	return b
 func menu(page:String)->void:
+	if outlands.riding:
+		ui.info(outlands.heading(),30)
+		option("Выйти на ферму",leave)
+		return
 	match page:
 		"Долина":
 			ui.info("Долина   ·   Быстрое перемещение",32)
-			ui.info("Здесь время фермы стоит. Загоны и мастерские работают, пока вы играете.",24)
+			ui.info(shift.title(),24)
 			for i in 3:
 				var desc:String=["Дома, лавки, река и рыбалка","Животные, корм и уход","Готовка, свечи и ресторан"][i]
 				var b:=option(ZONES[i]+("  ·  Вы здесь" if zone==i else "")+"\n"+desc,start.bind(i),zone!=i)
 				g.book.skin(b,["home","flower","gear"][i],56)
+			if zone<3:option("Новые районы   ·   Фруктовый сад, озеро и городок",ui.show_page.bind("Окрестности"))
 			if zone>=0:
-				if zone==0:
+				if zone>=3:option("Карта района и запасы",ui.show_page.bind("Окрестности"))
+				elif zone==0:
 					option("Карта посёлка и жители",ui.show_page.bind("Встречи"))
 					option("Рыбалка   ·   К мосту",aim.bind(Vector3(-3.9,0,5.6)))
 				else:option("Хозяйство   ·   Животные и производство",ui.show_page.bind("Хозяйство"))
-				option("Планировка   ·   Дома, дорожки и ограды",ui.show_page.bind("Планировка"))
+				if zone<3:option("Планировка   ·   Дома, дорожки и ограды",ui.show_page.bind("Планировка"))
+				if outlands.d.vehicle>=0:option("Поездка   ·   Выбрать маршрут",ui.show_page.bind("Маршрут"))
 				option("На ферму",leave)
 			else:
 				option("Перестановка   ·   Поменять лавки местами",ui.show_page.bind("Перестановка"))
 				option("Бригады   ·   Районы работы и сбор денег",ui.show_page.bind("Бригады"))
 				option("Копии   ·   Сохранить или восстановить",ui.show_page.bind("Копии"))
+			option("Смена на ферме   ·   Работа и доставка",ui.show_page.bind("Смена на ферме"))
 			option("Поручения на сегодня",ui.show_page.bind("Поручения"))
 			option("Фотокамера   ·   Снять без интерфейса",ui.show_page.bind("Фотокамера"))
 		"Поручения":
@@ -286,6 +318,8 @@ func menu(page:String)->void:
 		"Хозяйство":
 			ranch.menu()
 			option("Долина",ui.show_page.bind("Долина"))
-		"Встречи","Местный рынок":village.menu(page)
+		"Смена на ферме":shift.menu()
+		"Знакомства","Встречи","Местный рынок":village.menu(page)
+		"Окрестности","Гараж","Маршрут","Свои лавки","Аукцион","Караван","Прокат":outlands.menu(page)
 		"Планировка":editor.menu()
 		_:kit.menu(page)

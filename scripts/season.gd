@@ -1,6 +1,16 @@
 extends "res://scripts/campaign.gd"
 ## Regional seasonal objectives and supply policy. The campaign snapshot owns
 ## these counters so changing regions never transfers a pending order.
+var guild:=preload("res://scripts/guild.gd").new()
+var guild_save:Dictionary:
+	get:return guild.state
+	set(value):guild.state.merge(value,true)
+func trail_event(key:String,units:=1)->void:
+	guild.observe(key,units)
+func ready_to_advance()->bool:
+	return not guild.finished() and percent()==100
+func percent()->int:
+	return guild.percent() if free else super.percent()
 var refunds:={}
 var expired_slot:=-1
 var fair_report:=""
@@ -58,7 +68,7 @@ const FAIRS:=["Медовый фестиваль","Цветочный бум","�
 
 func snapshot()->Dictionary:
 	var d:=super.snapshot()
-	for key in ["rush_time","rush_bonus","visitor_clock","visitor_count","visitor_sales","fair_number","refunds","expired_slot","fair_report","fair_goods","level_seconds","revenue_wait","stage_history","lots","family_clock","family_need","family_total","shortage","idle","missed","yesterday","sold","shipments","meadow","reserve","reserve_order","alternate","shelves","policies","rush_left","rush_sales","rush_shops","rush_won","rush_attempts","royal_priority","festival_priority","festival_orders","last_use","freight_receipt","royal","legacy_choice","fair_clock","fair_left","fair_kind","fair_income","fair_wins","heat"]:d[key]=get(key)
+	for key in ["guild_save","rush_time","rush_bonus","visitor_clock","visitor_count","visitor_sales","fair_number","refunds","expired_slot","fair_report","fair_goods","level_seconds","revenue_wait","stage_history","lots","family_clock","family_need","family_total","shortage","idle","missed","yesterday","sold","shipments","meadow","reserve","reserve_order","alternate","shelves","policies","rush_left","rush_sales","rush_shops","rush_won","rush_attempts","royal_priority","festival_priority","festival_orders","last_use","freight_receipt","royal","legacy_choice","fair_clock","fair_left","fair_kind","fair_income","fair_wins","heat"]:d[key]=get(key)
 	return d
 
 func goal(rows:Array,label:String,ok:bool,at:Vector3)->void:
@@ -91,10 +101,11 @@ func collection_site(k:int)->Vector3:
 func collection_label(k:int)->String:
 	return "%s · %s %d/%d"%["Получить" if k==8 else ("Собрать" if k<3 else "Изготовить"),"Соты" if k==8 else m.TYPES[k],collected[k],COLLECTION_TARGETS[level][k]]
 
-func district_name()->String:
-	if region==0:return NAMES[level]
+func district_name(tier:int=-1)->String:
+	if tier<0:tier=level
+	if region==0:return NAMES[tier]
 	var names:Array=[["Фруктовый сад","Островная лавка","Морской причал","Ванильная роща","Остров эликсиров","Рыночный марафон","Праздник лагуны"],["Зимний сад","Мастерская венков","Снежная доставка","Хвойная пасека","Дом бальзамов","Зимний марафон","Праздник огней"]]
-	return names[region-1][level]
+	return names[region-1][tier]
 
 func goals()->Array:
 	var rows:Array=[]
@@ -148,6 +159,7 @@ func begin_rush()->void:
 func retail(k:int,n:int)->void:
 	if fair_left>0:fair_goods[k]=int(fair_goods.get(k,0))+n
 	sold[k]+=n
+	trail_event("buyer")
 	if rush_left>0:
 		rush_sales+=1
 		rush_shops[k]=true
@@ -161,6 +173,7 @@ func retail(k:int,n:int)->void:
 			m.dirty=true
 
 func on_revenue(n:int)->void:
+	trail_event("earn",n)
 	m.earned+=n
 	income+=n
 	if fair_left>0:
@@ -287,11 +300,15 @@ func exhibition_report(won:bool)->String:
 	return "%s · %s%s"%[fair_name(),"+%d 💎"%fair_prize() if won else "не хватило %d монет"%maxi(0,challenge(550)-fair_income)," · хит: "+str(m.TYPES[top]) if top>=0 else ""]
 
 func advance()->void:
-	if free or percent()<100:return
+	if free:
+		guild.resolve()
+		return
+	if percent()<100:return
 	stage_history[level]=[roundi(level_seconds),roundi(revenue_wait)]
 	level_seconds=0.
 	revenue_wait=0.
 	super.advance()
+	guild.remember()
 
 func festival_need()->Array:return FESTIVAL_BATCHES[festival_orders%FESTIVAL_BATCHES.size()]
 func festival_stock(k:int)->int:
@@ -349,6 +366,7 @@ func replace_offer(i:int)->void:
 	d.gems=2+i+mini(4,floori(value/350.))
 
 func on_contract_paid(amount:int)->void:
+	trail_event("contract")
 	on_revenue(amount)
 	record_stat(6,amount)
 

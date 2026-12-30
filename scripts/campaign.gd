@@ -56,6 +56,7 @@ func record_stat(index:int,amount:=1)->void:
 	rewards_changed.emit()
 
 func has_unclaimed()->bool:
+	if "guild" in self and get("guild").claimable():return true
 	for i in AWARDS.size():
 		var rank:int=profile.ranks[i]
 		if rank<3 and profile.stats[i]>=RANKS[i][rank]:return true

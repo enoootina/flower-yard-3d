@@ -39,11 +39,21 @@ func setup(game)->void:
 	if not c.profile.has("party_cups"):c.profile["party_cups"]=[0,0,0,0,0]
 	refresh_stage()
 
-func ready_for(id:int)->bool:
+func grand_price(id:int)->int:return PRIZE[id]*3+180
+func batch(id:int,large:bool)->Dictionary:
+	if not large:return NEED[id]
+	var goods:Dictionary=NEED[id].duplicate()
+	for k in goods:goods[k]*=2
+	var bonus:int=[7,5,4,3,7][id]
+	goods[bonus]=int(goods.get(bonus,0))+3
+	return goods
+func ready_for(id:int,large:=false)->bool:
+	if large and not c.free:return false
 	if id<0 or id>=5 or c.sector!=4 or data.id>=0 or effect>0:return false
 	if id==2 and g.estate.data.stock[6]==0:return false
-	for k in NEED[id]:
-		if c.available(k)<NEED[id][k]:return false
+	var needs:=batch(id,large)
+	for k in needs:
+		if c.available(k)<needs[k]:return false
 	return true
 
 func menu()->void:
@@ -51,11 +61,13 @@ func menu()->void:
 	if c.sector<4:ui.info("Откройте пятый участок фермы. Площадь находится справа от фонтана.")
 	if data.id>=0:
 		var id:int=data.id
-		ui.info(THEMES[id]+"  ·  "+GOALS[id])
+		ui.info(("Большой заказ   ·   " if data.get("grand",false) else "")+THEMES[id]+"  ·  "+GOALS[id])
 		ui.info("Материалы уже на площади. Постойте на каждой золотой метке около секунды.")
 		ui.button(ui.body,"%d/3 · %s"%[data.step+1,TASKS[id][data.step]],route)
 		return
 	ui.info("Берём только свободные товары со склада. После подготовки в трёх точках пройдёт праздник. За первую победу каждого вида в регионе +3 💎.")
+	if c.free:
+		ui.info("Городские заказы требуют двойную партию и ещё три товара. Награда больше, три этапа подготовки сохраняются.",24)
 	if c.sector==4:ui.button(ui.body,"Показать площадь",ui.mark.bind(SITE+Vector3.BACK*2.7))
 	for n in 5:
 		var id:int=n
@@ -71,11 +83,23 @@ func menu()->void:
 			start.disabled=not ready_for(id)
 			start.text="Гости на площади" if effect>0. else ("Подготовить праздник  ·  награда "+str(PRIZE[id])+" монет"))
 
-func launch(id:int)->void:
-	if not ready_for(id):return
-	for k in NEED[id]:
-		m.goods[k]-=NEED[id][k]
-		if k==7:m.daylife.move_jars(NEED[id][k],"store","")
+		if c.free:
+			var big=ui.button(ui.body,"",launch.bind(id,true))
+			ui.task_readouts.append(func():
+				var parts:=PackedStringArray()
+				var bill:=batch(id,true)
+				for k in bill:parts.append("%s %d/%d"%[m.TYPES[k],c.available(k),bill[k]])
+				if id==2:parts.append("Золотая заря %d/1"%g.estate.data.stock[6])
+				big.text="Большой заказ города   ·   %d монет\n"%grand_price(id)+"   ·   ".join(parts)
+				big.disabled=not ready_for(id,true))
+
+func launch(id:int,large:=false)->void:
+	if not ready_for(id,large):return
+	data.grand=large
+	var bill:=batch(id,large)
+	for k in bill:
+		m.goods[k]-=bill[k]
+		if k==7:m.daylife.move_jars(bill[k],"store","")
 		m.record_use(k,"праздник")
 	if id==2:g.estate.data.stock[6]-=1
 	data.id=id
@@ -101,12 +125,19 @@ func advance()->void:
 		data.wins[id]+=1
 		c.profile.party_cups[id]+=1
 		if data.wins[id]==1:c.change_gems(3)
-		m.change_money(PRIZE[id])
-		c.on_revenue(PRIZE[id])
-		c.record_stat(6,PRIZE[id])
+		var grand:bool=data.get("grand",false)
+		var gold:int=grand_price(id) if grand else PRIZE[id]
+		m.change_money(gold)
+		c.on_revenue(gold)
+		c.record_stat(6,gold)
+		c.trail_event("party")
+		c.trail_event(c.guild.Book.KIND[id])
+		if grand:
+			c.trail_event("grand")
+			c.change_gems(2)
 		c.focus=Vector3.INF
 		m.audio.cue("win")
-		c.announce(THEMES[id]+" · +%d монет"%PRIZE[id])
+		c.announce(THEMES[id]+" · +%d монет"%gold+(" · +2 💎" if grand else ""))
 		data.last=id
 		data.id=-1
 		data.step=0
@@ -147,6 +178,14 @@ func decor(id:int,stage:int)->Mesh:
 				var p:=Vector3((i-6)*.278,2.81-absf(i-6)*.126,-2.46)
 				if id==1:a.orb(p,.49,.59,.56,col if i%2 else Art.GOLD)
 				else:a.rosette(i%3 if id!=0 else 0,p,.64)
+	if data.get("grand",false) and (data.id>=0 or effect>0.):
+		for x in [-2.9,2.9]:
+			a.rod(Vector3(x,0,-2.5),Vector3(x,3.54,-2.5),.084,Art.GOLD)
+			a.orb(Vector3(x,3.66,-2.5),.43,.43,.43,Art.GOLD)
+			for i in 6:
+				a.orb(Vector3(x+.31*sin(i*1.6),2.+.24*i,-2.24+.22*cos(i*1.6)),.46,.57,.46,Art.GOLD if i%2 else col)
+		for j in 17:
+			a.orb(Vector3((j-8)*.35,3.2+.004*pow(j-8,2),-2.5),.14,.20,.14,Art.PALE if j%2 else Art.GOLD)
 	if stage>1:
 		for x in [-2.49,2.49]:
 			a.soft(Vector3(x,.39,.68),1.31,.78,1.86,.13,Art.PALE)

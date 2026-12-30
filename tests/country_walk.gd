@@ -11,7 +11,7 @@ var shot:=-1
 var clock:=0.
 var axis:=Vector3.ZERO
 var roll:=false
-const TIME:=[2.6,2.4,2.45,2.48,2.56,2.37,2.61,2.61,2.2,2.23,2.27,2.3,2.64,2.36,2.57,2.5,2.25,2.56,2.45,2.65,2.25]
+const TIME:=[2.6,2.52,2.2,2.5,2.6,2.48,2.78,2.92,2.25,2.6,2.6,2.96,2.8,2.92,2.8,2.63,2.9,3.8]
 func _initialize()->void:
 	call_deferred("start")
 func start()->void:
@@ -19,7 +19,7 @@ func start()->void:
 	g=load("res://scenes/garden.tscn").instantiate()
 	var cfg:=ConfigFile.new()
 	var path:="user://tour_%d.cfg"%OS.get_process_id()
-	cfg.set_value("farm","campaign",{"level":6,"sector":4,"day":32.,"fountain":3,"structures":{"hive":true,"kettle":true,"perfume":true},"hired_artisans":{"mill":true,"jam":true},"comb":6})
+	cfg.set_value("farm","campaign",{"level":6,"free":true,"royal":[0,0,0],"sector":4,"day":32.,"fountain":3,"structures":{"hive":true,"kettle":true,"perfume":true},"hired_artisans":{"mill":true,"jam":true},"comb":6})
 	cfg.set_value("farm","storage",5)
 	cfg.set_value("farm","money",30000)
 	cfg.set_value("farm","florist",true)
@@ -69,7 +69,7 @@ func cut()->void:
 	shot+=1
 	clock=0.
 	if shot==TIME.size():
-		print("PASS: valley tour, 21 scenes")
+		print("PASS: valley tour, 18 scenes")
 		roll=false
 		quit()
 		return
@@ -79,77 +79,78 @@ func cut()->void:
 			season(0,39.)
 			take(m.stall(1)+Vector3(0,.71,2.1),12.8,m.desk(1))
 		1:
-			season(1,56.)
-			g.climate.rainbow_time=14.
-			take(g.climate.bed.position+Vector3(0,.7,-.34),11.85,g.climate.bed.position+Vector3(1.,0,.47))
+			h.start(3)
+			take(h.ORIGIN+Vector3(-13,1.1,-7.),15.,h.ORIGIN+Vector3(-14.,0,-5.43),Vector3.RIGHT*.7)
 		2:
-			season(2,153.)
-			take(m.stall(3)+Vector3(0,.79,1.53),12.45,m.desk(3))
+			take(h.ORIGIN+Vector3(-13,1.1,4.4),13.1,h.ORIGIN+h.outlands.points.press)
+			h.outlands.d.press=0.
+			h.outlands.update_props()
 		3:
-			season(3,197.)
-			take(m.stall(2)+Vector3(0,.85,1.12),12.7,m.desk(2))
+			h.outlands.d.glass=0.
+			h.outlands.update_props()
+			take(h.ORIGIN+Vector3(13,1.15,4.62),14.7,h.ORIGIN+h.outlands.points.glass)
 		4:
-			season(0,60.)
-			h.start(0)
-			take(h.ORIGIN+Vector3(-6.34,.4,-8.79),11.28,h.ORIGIN+Vector3(-4.18,0,-8.11))
-			h.use()
+			h.start(4)
+			take(h.ORIGIN+Vector3(0,.1,4.66),13.,h.ORIGIN+h.outlands.points.pier)
 		5:
-			h.village.town.clock=177.
-			take(h.ORIGIN+Vector3(-6.43,.57,4.52),12.2,h.ORIGIN+Vector3(-8.72,0,5.6),Vector3(.774,0,0))
+			h.outlands.board()
+			take(h.ORIGIN+Vector3(-8.57,.14,-4.73),11.,h.ORIGIN+Vector3(-7.3,0,-4.3),Vector3(-.44,0,-.055))
 		6:
-			h.village.town.clock=77.
-			take(h.ORIGIN+Vector3(-1.11,1.4,-7.3),12.74,h.ORIGIN+Vector3(-1.,0,-5.27))
+			h.outlands.moor()
+			h.outlands.d.rent[0]=21.
+			h.outlands.update_props()
+			take(h.ORIGIN+Vector3(13,1.,-8.16),14.93,h.ORIGIN+h.outlands.points.cabin0)
 		7:
-			h.data.clothes=[3,3,2,1,1]
-			h.data.style=true
-			h.kit.wear()
-			take(h.ORIGIN+Vector3(5.5,1.28,-6.8),11.61,h.ORIGIN+Vector3(5.7,0,-5.2))
-			g.player.look.rotation.y=.27
-			g.player.body.action(&"Cheer")
-		8,9,10,11:
-			if shot==8:h.start(1)
-			var id:int=[0,1,2,4][shot-8]
-			h.ranch.upgrade(id)
-			h.ranch.upgrade(id)
-			var at:Vector3=h.ranch.sites[id].at
-			take(h.ORIGIN+at+Vector3(0,.76,.64),12.37,h.ORIGIN+at+Vector3(.2,0,3.32))
-			h.use()
+			h.outlands.d.shops=3
+			h.start(5)
+			take(h.ORIGIN+Vector3(-13,1.,-8.),12.7,h.ORIGIN+h.outlands.points.caravan)
+		8:
+			take(h.ORIGIN+Vector3(0,1.1,-7.72),14.5,h.ORIGIN+h.outlands.points.auction)
+		9:
+			take(h.ORIGIN+Vector3(.1,1.,4.31),12.8,h.ORIGIN+h.outlands.points.shop)
+		10:
+			take(h.ORIGIN+Vector3(13.,.92,-7.6),13.4,h.ORIGIN+h.outlands.points.garage)
+		11:
+			h.outlands.d.vehicle=0
+			h.outlands.go(0)
+			take(h.ORIGIN+Vector3(0,.6,-1.62),15.,h.ORIGIN)
 		12:
-			h.start(2)
-			var at:Vector3=h.ranch.sites[6].at
-			take(h.ORIGIN+at+Vector3(0,1.,.34),14.45,h.ORIGIN+at+Vector3(.2,0,3.14))
-		13:
-			take(h.ORIGIN+Vector3(0,.88,2.3),14.4,h.ORIGIN+Vector3(0,0,5.51))
-			for k in [6,7,10]:h.ranch.data.stock[k]=1
-			h.use()
-			h.ranch.passive(4.)
-		14,15,16,17,18:
-			if h.zone>=0:h.leave()
-			if v.active:v.leave()
-			for row in v.states:row.stage=3
-			v.enter(shot-14)
-			var pos:Vector3=[Vector3(-9.8,.85,-2.),Vector3(-10.75,.8,3.8),Vector3(7.4,1.8,-5.7),Vector3(9.5,1.,4.7),Vector3(9.52,1.35,0.)][shot-14]
-			take(v.ORIGIN+pos,13.68,v.ORIGIN+Vector3(pos.x+.88,0,pos.z+1.79))
-			if shot==15:v.state.power=3
-			if shot in [15,17]:v.landscape.ship()
-			if shot==16:v.state.travel=3.4
-			if shot==17:v.state.irrigation=[8,8]
-			if shot==18:v.state.light=2
-		19:
-			v.leave()
 			h.start(0)
-			h.village.town.clock=140.
-			take(h.ORIGIN+Vector3(5.24,.75,-.53),14.62,h.ORIGIN+Vector3(4.,0,1.52))
-		20:
+			h.village.town.clock=70.
+			take(h.ORIGIN+Vector3(-1.11,1.05,-6.8),11.2,h.ORIGIN+h.village.door(2))
+		13:
+			h.ranch.nursery.data.age[0]=2
+			h.ranch.nursery.data.berries[0]=true
+			h.start(1)
+			h.ranch.upgrade(0)
+			var pos:Vector3=h.ranch.sites[0].at
+			take(h.ORIGIN+pos+Vector3(0,.8,.71),12.6,h.ORIGIN+pos+Vector3.BACK*3.22)
+		14:
+			h.start(2)
+			var pos:Vector3=h.ranch.sites[6].at
+			take(h.ORIGIN+pos+Vector3(0,.95,.6),11.5,h.ORIGIN+pos+Vector3.BACK*3.17)
+		15:
 			h.leave()
-			season(0,47.)
+			season(2,157.)
+			g.fair.data.last=0
+			g.fair.data.grand=true
+			g.fair.effect=6.
+			g.fair.refresh_stage()
+			take(g.fair.SITE+Vector3(0,1.,-.7),14.8,g.fair.SITE+Vector3.BACK*2.)
+		16:
+			season(3,188.)
+			take(m.stall(3)+Vector3(0,.84,1.33),12.7,m.desk(3))
+		17:
+			season(0,38.)
+			c.event_left=0.
 			take(Vector3(-4.44,.65,1.8),19.6,Vector3(-4.54,0,.4))
 			g.controls.get_parent().show()
-			g.book.toggle()
+			m.region_menu.show_page("Кампания")
 func _physics_process(dt:float)->bool:
 	if not roll:return false
 	clock+=dt
 	if clock>=TIME[shot]:cut()
+	if shot==11 and h.outlands.riding:g.set_meta("shot_focus",g.player.position+Vector3(0,.6,-1.62))
 	for pair in [["ui_right",axis.x],["ui_left",-axis.x],["ui_down",axis.z],["ui_up",-axis.z]]:
 		if pair[1]>.005 and clock<1.38:Input.action_press(pair[0],pair[1])
 		else:Input.action_release(pair[0])

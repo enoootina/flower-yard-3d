@@ -576,10 +576,10 @@ func animate(dt:float)->void:
 		if (p.z>3.9 and target.z<1.35) or (p.z<1.4 and target.z>3.9):target=Vector3(0,0,2.7)
 		var heading:Vector3=target-p
 		g.guide.position=g.player.position+heading.limit_length(1.38)+Vector3.UP*.97
-		g.guide.rotation=Vector3(0,deg_to_rad(28),0)
+		g.guide.rotation=Vector3(0,g.player.camera_yaw,0)
 	for i in trees.size():
 		var tree:MeshInstance3D=trees[i]
-		var local:Vector3=(tree.position-p).rotated(Vector3.UP,-deg_to_rad(28.))
+		var local:Vector3=(tree.position-p).rotated(Vector3.UP,-g.player.camera_yaw)
 		var block:=absf(local.x)<1.17 and local.z>.22 and local.z<3.42
 		var amount:=.37 if block else (.83+.18*sin(i))
 		tree.scale=tree.scale.lerp(Vector3.ONE*amount,1.-exp(-10.*dt))

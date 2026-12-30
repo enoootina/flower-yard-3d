@@ -149,6 +149,7 @@ func bed_tick(dt:float)->void:
 			hold=0.
 			state.reserve[rendered]+=1
 			state.flowers[rendered]+=1
+			c.trail_event("bloom")
 			state.seconds=REGROW
 			m.dirty=true
 			m.audio.cue("pick")

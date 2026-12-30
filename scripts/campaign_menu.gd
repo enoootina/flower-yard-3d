@@ -32,7 +32,7 @@ func setup(m)->void:
 	heading.offset_top=135+m.hud.inset.y
 	heading.offset_bottom=195+m.hud.inset.y
 	heading.add_theme_font_size_override("font_size",27)
-	heading.pressed.connect(func():show_page("Усадьба" if market.game.estate.inside else "Кампания"))
+	heading.pressed.connect(func():show_page("Кампания" if market.game.valley.zone>=0 and c.free else ("Усадьба" if market.game.estate.inside else "Кампания")))
 	var header_skin:=StyleBoxFlat.new()
 	header_skin.bg_color=Color("#244d42ed")
 	header_skin.set_corner_radius_all(20)
@@ -183,7 +183,7 @@ func update_badge()->void:
 	award_dot.visible=c.has_unclaimed()
 
 func close()->void:
-	if page=="Кампания" and not c.free and c.percent()==100:
+	if page=="Кампания" and c.ready_to_advance():
 		c.victory_dismissed=true
 		market.save_game()
 	modal.hide()
@@ -192,8 +192,9 @@ func close()->void:
 	market.hud.release()
 
 func show_page(title:String)->void:
+	if market.game.valley.outlands.riding:title="Долина"
 	if market.game.valley.editor.active:return
-	if market.game.valley.zone>=0 and title not in market.game.valley.PAGES:title="Долина"
+	if market.game.valley.zone>=0 and title not in market.game.valley.PAGES and title not in ["Кампания","Путь фермы","Знаки отличия"]:title="Долина"
 	if market.game.voyage.active and title not in ["С возвращением","Путешествия","Фотокамера"]:title="Путешествия"
 	if market.game.estate.chosen>=0:market.game.estate.cancel_edit()
 	if title!=page:scroll.scroll_vertical=0
@@ -211,8 +212,11 @@ func arrange_modal()->void:
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT if wide else Control.PRESET_CENTER)
 	modal.offset_left=-862-market.hud.end_inset.x if wide else -425
 	modal.offset_right=-12-market.hud.end_inset.x if wide else 425
-	modal.offset_top=-half
-	modal.offset_bottom=half
+	var usable:float=get_viewport_rect().size.y-market.hud.inset.y-market.hud.end_inset.y
+	var shift:float=(market.hud.inset.y-market.hud.end_inset.y)*.5
+	half=mini(half,maxi(350,floori(usable*.5)-20))
+	modal.offset_top=-half+shift
+	modal.offset_bottom=half+shift
 
 func rebuild()->void:
 	task_readouts.clear()
@@ -220,13 +224,14 @@ func rebuild()->void:
 		body.remove_child(child)
 		child.queue_free()
 	return_button.visible=page!="Новый сезон"
-	return_button.text="Продолжить прогулку" if market.game.valley.zone>=0 else "Вернуться в дом" if market.game.estate.rooms.active else "Продолжить путь" if market.game.voyage.active else "Вернуться в сад" if market.game.estate.inside else "Вернуться на ферму"
+	return_button.text="Продолжить поездку" if market.game.valley.outlands.riding else "Продолжить прогулку" if market.game.valley.zone>=0 else "Вернуться в дом" if market.game.estate.rooms.active else "Продолжить путь" if market.game.voyage.active else "Вернуться в сад" if market.game.estate.inside else "Вернуться на ферму"
 	tabs.visible=not market.game.estate.inside and page not in ["Кампания","Новый сезон"]
 	for tab in tabs.get_children():
 		var selected:bool=tab.get_meta("page")==page
 		tab.set_pressed_no_signal(selected)
-	next_level_button.visible=page=="Кампания" and not c.free and c.percent()==100
+	next_level_button.visible=page=="Кампания" and c.ready_to_advance()
 	next_level_button.text="Открыть фестиваль (+5 💎)" if c.level==6 else "Следующий уровень (+5 💎)"
+	if c.free:next_level_button.text="Завершить уровень %d   ·   +%d 💎"%[c.guild.number(),c.guild.award()]
 	status.text="%s     ·     %d 💎"%[page,c.profile.gems]
 	if page in market.game.valley.PAGES:market.game.valley.menu(page)
 	elif page in market.game.estate.pages.TITLES:
@@ -235,6 +240,8 @@ func rebuild()->void:
 	elif page=="Путешествия":
 		market.game.voyage.menu()
 		button(body,"Фотокамера",show_page.bind("Фотокамера"))
+	elif page=="Путь фермы":c.guild.route_menu(self)
+	elif page=="Знаки отличия":c.guild.medal_menu(self)
 	elif page=="Дневник":market.game.book.journal()
 	elif page=="Праздники":market.game.fair.menu()
 	elif page=="Техника":market.game.machines.menu(self)
@@ -243,7 +250,7 @@ func rebuild()->void:
 		button(body,"Забрать монеты",func():market.claim_offline();close())
 	elif page=="Новый сезон":
 		info(c.REGIONS[c.region],36)
-		info("Ферма начнёт с первого уровня. Кристаллы, таланты и достижения сохранятся. К целям и стоимости построек прибавятся значения первого сезона.")
+		info("Сбросятся постройки и все задания этой фермы, включая незаконченные. Кристаллы, репутация и лучший результат сохранятся. К целям и стоимости построек прибавятся значения первого сезона.")
 		info("Уровень 1 · цель %d · доход ×%.2f → ×%.2f"%[c.next_challenge(c.GOALS[0]),(1.+.25*(c.starting_difficulty+c.prestige))*[1.,2.5,4.][c.region],(1.+.25*(c.starting_difficulty+c.prestige+1))*[1.,2.5,4.][c.region]])
 		info("Другие регионы сохранятся. Выберите наследие:")
 		legacy_picker=OptionButton.new()
@@ -254,13 +261,18 @@ func rebuild()->void:
 		button(body,"Остаться на ферме",close)
 		button(body,"Начать новый сезон",confirm_season)
 	elif page=="Настройки":
-		info("Два пальца меняют масштаб и двигают камеру. Коснитесь прицела справа, чтобы вернуться к герою.",24)
+		info("Двигайте, сводите или поворачивайте два пальца, чтобы осмотреться. Прицел справа вернёт исходный ракурс.",24)
 		if OS.get_name()=="Android":button(body,"Ориентация · "+("портретная" if c.profile.get("portrait",false) else "автоматическая"),market.game.book.flip_orientation)
 		button(body,"Копии   ·   Сохранить или восстановить",show_page.bind("Копии"))
 		button(body,"Надписи над зданиями · "+("все" if c.profile.get("labels",false) else "рядом"),func():c.profile["labels"]=not c.profile.get("labels",false);market.save_game();rebuild())
 		button(body,"Звук · "+("вкл" if c.profile.sound_on else "выкл"),func():market.hud.toggle_sound();rebuild())
-		button(body,"Графика · "+["Экономная","Сбалансированная","Высокая"][int(c.profile.get("detail",1))],cycle_detail)
-		button(body,"Кадры в секунду · "+str(c.profile.get("fps",60)),cycle_fps)
+		var battery:bool=c.profile.get("battery",false)
+		var ultra:bool=c.profile.get("ultra",false)
+		button(body,"Графика · "+["Низкая","Сбалансированная","Высокая","Ультра"][market.game.graphics_level()],cycle_detail).disabled=battery
+		button(body,"Ультра  ·  "+("Выкл" if battery or not ultra else "Вкл")+"  ·  Дальние тени и больше деталей",toggle_ultra).disabled=battery
+		button(body,"Кадры в секунду · "+str(market.game.frame_limit()),cycle_fps).disabled=battery
+		button(body,"Экономия заряда  ·  "+("Вкл  ·  30 кадров/с" if battery else "Выкл"),toggle_battery)
+		if battery:info("Экономия временно снижает детализацию. Выключите её, чтобы вернуть свои настройки.",23)
 		for opt in ["vibrate","calm"]:
 			var key:String=opt
 			button(body,("Вибрация" if key=="vibrate" else "Уменьшенные эффекты")+" · "+("вкл" if c.profile[key] else "выкл"),func():c.profile[key]=not c.profile[key];market.save_game();queue_redraw();rebuild())
@@ -273,6 +285,7 @@ func rebuild()->void:
 			var effects:=["Сбор из казны: %.2f → %.2f м"%[1.12+.32*tier,1.12+.32*next],"При переходе на уровень: %d → %d монет"%[50*tier,50*next],"Двойной сбор +%d%% → +%d%%"%[10*tier,10*next],"Скорость +%d%% → +%d%%"%[20*tier,20*next]]
 			button(body,"%s   %d/5   ·   %s\n%s"%[c.TALENTS[i],tier,"MAX" if tier==5 else str(cost)+" 💎",effects[i]],buy.bind(i)).disabled=tier==5 or c.profile.gems<cost
 	elif page.begins_with("Достижения"):
+		button(body,"Знаки отличия долины  ·  %d/8"%c.profile.guild_badges.size(),show_page.bind("Знаки отличия"))
 		var ranks:=range(10)
 		ranks.sort_custom(func(a,b):return rank_ready(a) and not rank_ready(b))
 		for i in ranks:
@@ -338,13 +351,13 @@ func rebuild()->void:
 		for i in 3:
 			var slot:Dictionary=c.slots.get(i,{})
 			var saved:Dictionary=slot.get("campaign",{})
-			var level:int=c.level+1 if i==c.region else int(saved.get("level",0))+1
+			var level:int=c.guild.number() if i==c.region else (mini(30,8+int(saved.get("guild_save",{}).get("done",0))) if saved.get("free",false) else int(saved.get("level",0))+1)
 			var coins:int=market.money if i==c.region else int(slot.get("money",30))
 			var allowed:bool=c.profile.mastered.has(true) or c.prestige>0
 			var price:int=0 if c.profile.unlocked[i] or (i>0 and c.profile.mastered[i-1]) else [0,15,30][i]
 			var caption:=["🌸  Цветочный дворик","🌴  Тропический остров","❄  Зимняя оранжерея"][i] as String
 			var climate:=["Пионы · Умеренный климат","Манго · Прилив и торговый катер","Остролист · Мороз и обогрев"][i] as String
-			var state:="Вы здесь" if i==c.region else ("После финала или престижа" if not allowed else ("Открыть · %d 💎"%price if price>0 else ("Вернуться" if not slot.is_empty() else "Отправиться")))
+			var state:="Вы здесь" if i==c.region else ("После 7-го уровня" if not allowed else ("Открыть · %d 💎"%price if price>0 else ("Вернуться" if not slot.is_empty() else "Отправиться")))
 			var card:=button(body,"%s\n%s\nУр. %d  ·  %d ●  ·  %s"%[caption,climate,level,coins,state],market.travel.bind(i))
 			if i==c.region or not slot.is_empty():
 				var stamp:int=slot.get("last_seen",0)
@@ -355,7 +368,11 @@ func rebuild()->void:
 			card.disabled=i==c.region or not allowed or price>c.profile.gems
 
 	elif page=="Кампания" and c.free:
-		info("Фестиваль открыт · "+str(c.REGIONS[c.region]),36)
+		c.guild.panel(self)
+		if market.game.valley.zone>=0:
+			button(body,"Вернуться на ферму",market.game.valley.leave)
+			return
+		info("Фестиваль открыт · "+str(c.REGIONS[c.region]),29)
 		info("Фонтан 3/3 · Выставок выиграно: %d"%c.fair_wins)
 		var fair:=info("")
 		task_readouts.append(func():fair.text=c.change_fair_score() if c.fair_left>0 else "До следующей выставки · %d с"%ceili(c.fair_clock))
@@ -395,9 +412,10 @@ func rebuild()->void:
 		summary.add_theme_font_size_override("font_size",27)
 		task_readouts.append(func():
 			var current:Array=c.requirements()
-			summary.text="Уровень %d · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.district_name(),market.earned,c.challenge(c.GOALS[c.level]),current.count(true),current.size()])
+			summary.text="Уровень %d/30 · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.district_name(),market.earned,c.challenge(c.GOALS[c.level]),current.count(true),current.size()])
 		task_readouts.append(func():summary.text+="\nВ казне %d · в кошельке %d"%[market.treasury.amount,market.money])
 		body.add_child(summary)
+		button(body,"Путь фермы   ·   30 уровней",show_page.bind("Путь фермы"))
 		info(["Первая продажа","Мастерская · "+str(market.TYPES[3]),"Полная поставка","От пасеки до витрины","Производство · "+str(market.TYPES[7]),"Испытание рынка","Королевская доставка"][c.level],30)
 		if c.level==2 and c.shipments==0:
 			var missing:=info("")
@@ -413,7 +431,7 @@ func rebuild()->void:
 					return
 				missing.text=("До отправки · "+", ".join(cargo)+("\nДоставляйте частями, в корзине 15 мест" if left>15 else "")) if left>0 else "Фура загружена")
 		if c.level==5:info("После победы в марафоне все продажи в лавках до конца уровня идут по двойной цене.")
-		if c.level==6:info("После королевского заказа отправляйте партии у фонтана по цене ×6.")
+		if c.level==6:info("После королевского заказа отправляйте партии у фонтана по цене ×6. Фестиваль откроет уровень 8 и новые фермы.")
 		if c.level in [4,6]:
 			if c.level==6:
 				info("Фонтан   %d / 3"%c.fountain)
@@ -527,7 +545,30 @@ func info(value:String,points:=26)->Label:
 	body.add_child(label)
 	return label
 
+func toggle_battery()->void:
+	var enable:bool=not c.profile.get("battery",false)
+	c.profile["battery"]=enable
+	if enable:
+		c.profile["before_battery"]=int(c.profile.get("detail",1))
+		c.profile["detail"]=0
+	else:c.profile["detail"]=clampi(c.profile.get("before_battery",1),0,2)
+	market.game.apply_quality()
+	market.save_game()
+	rebuild()
+
+func toggle_ultra()->void:
+	var enable:bool=not c.profile.get("ultra",false)
+	c.profile["ultra"]=enable
+	if enable:
+		c.profile["before_ultra"]=int(c.profile.get("detail",1))
+		c.profile["detail"]=2
+	else:c.profile["detail"]=clampi(c.profile.get("before_ultra",2),0,2)
+	market.game.apply_quality()
+	market.save_game()
+	rebuild()
+
 func cycle_detail()->void:
+	c.profile["ultra"]=false
 	c.profile["detail"]=(int(c.profile.get("detail",1))+1)%3
 	market.game.apply_quality()
 	market.save_game()
@@ -682,12 +723,14 @@ func buy_run()->void:
 	market.buy_run_upgrade()
 	rebuild()
 func advance()->void:
-	if not modal.visible or c.free or c.percent()<100:return
+	if not modal.visible or page!="Кампания" or not c.ready_to_advance():return
+	var first_festival:bool=not c.free
 	c.advance()
 	close()
-	if c.free:
+	if c.free and first_festival:
 		c.celebration=7.
 		market.festival_crowd()
+		c.announce("Уровень 8   ·   "+c.guild.title())
 	refresh()
 func recipe()->void:
 	if c.alternate:
@@ -723,21 +766,24 @@ func refresh()->void:
 		progress.hide()
 		rush_hud.hide()
 		heading.text="Коснитесь земли и выберите место" if e.chosen>=0 else (e.notice if e.note_left>0 else "Японский сад · дом %d/5 · %d из 7 сортов"%[e.data.home,e.data.known.count(true)])
-		if market.game.valley.zone>=0:heading.text=market.game.valley.heading()
+		if market.game.valley.zone>=0:
+			heading.text=market.game.valley.heading()
+			if c.guild.active() and e.note_left<=0. and not market.game.valley.editor.active:heading.text="Ур. %d  ·  %d%%  ·  "%[c.guild.number(),c.percent()]+heading.text
+			if page=="Кампания" and modal.visible and next_level_button.visible!=c.ready_to_advance():rebuild()
 		if market.game.voyage.active:heading.text=market.game.voyage.heading()
 		if e.rooms.active and e.chosen<0:heading.text=e.rooms.title()
-		heading.add_theme_font_size_override("font_size",24)
+		heading.add_theme_font_size_override("font_size",clampi(int(1020./maxi(1,heading.text.length())),18,24))
 		if modal.visible:status.text="%s     ·     %d 💎"%[page,c.profile.gems]
 		return
 	progress.show()
 	progress.value=c.percent()
-	if page=="Кампания" and modal.visible and next_level_button.visible!=(progress.value==100 and not c.free):rebuild()
-	if progress.value==100 and not c.free and not c.victory_dismissed and not market.hud.modal_open():
+	if page=="Кампания" and modal.visible and next_level_button.visible!=c.ready_to_advance():rebuild()
+	if c.ready_to_advance() and not c.victory_dismissed and not market.hud.modal_open():
 		show_page("Кампания")
 	var year=market.game.climate
 	var hour:="Утро" if c.day<26 else "День"
 	if c.evening():hour="Ночь +25%" if c.day>=180 else "Вечер +25%"
-	heading.text="%s · %s · %s · %s"%["Свободная игра" if c.free else ("Уровень пройден!" if c.percent()==100 else "Ур. %d · %d%%"%[c.level+1,c.percent()]),year.SEASON[year.index()],hour,c.weather]
+	heading.text="%s · %s · %s · %s"%["Свободная игра" if c.guild.finished() else ("Уровень пройден!" if c.percent()==100 else "Ур. %d/30 · %d%%"%[c.guild.number(),c.percent()]),year.SEASON[year.index()],hour,c.weather]
 	rush_hud.visible=c.rush_left>0
 	if c.rush_left>0:
 		heading.text=rush_text()

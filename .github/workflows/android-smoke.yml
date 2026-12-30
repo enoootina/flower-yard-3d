@@ -154,7 +154,7 @@ jobs:
           adb shell pidof "$PKG"
           # The station button first appeared in 0.10.0. Preserve the upgrade
           # workflow for older APK pairs too. Screenshots are diagnostic evidence.
-          if grep -Fq 'versionName=0.12.0' result/version.txt; then
+          if grep -Fq 'versionName=0.13.0' result/version.txt; then
             adb shell input tap 208 541
             sleep 7
             adb shell input tap 216 "${point#* }"

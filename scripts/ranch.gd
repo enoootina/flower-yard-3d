@@ -14,7 +14,8 @@ const FISH:=13
 const RIVER_BERRY:=14
 const FARM:=15
 const FISH_PRICE:=132
-const KINDS:=["Загоны","Мастерские","Запасы"]
+const KINDS:=["Загоны","Мастерские","Запасы","Семьи"]
+var nursery:=preload("res://scripts/nursery.gd").new()
 const TRADE:=58
 const MAX_FEED:=36
 const FODDER:=5
@@ -61,13 +62,16 @@ func setup(game)->void:
 		made.resize(12)
 		made.fill(0)
 		data.made=made
+	nursery.setup(self)
 
 func passive(dt:float)->void:
 	if data.is_empty() or dt<=0.:return
 	for i in 12:
 		if data.timers[i]>0.:
 			data.timers[i]=maxf(0.,data.timers[i]-dt)
-			if data.timers[i]==0.:m.dirty=true
+			if data.timers[i]<.000001:
+				data.timers[i]=0.
+				m.dirty=true
 
 func cost(i:int)->int:
 	if i<0 or i>=5 or data.lv[i]>=3:return -1
@@ -106,10 +110,10 @@ func weave()->void:
 # Stock numbers 0..10 live in the valley. Other inputs refer to the current
 # farm or riverside. available() excludes warehouse reservations and orders.
 func stock(i:int)->int:
-	if i==COMB:return c.comb if c.structures.has("hive") else 0
+	if i==COMB:return v.shift.bin_count(i)+(int(c.comb) if c.structures.has("hive") else 0)
 	if i==FISH:return v.data.fish
 	if i==RIVER_BERRY:return v.data.forage
-	if i>=FARM:return c.available(i-FARM)
+	if i>=FARM:return v.shift.bin_count(i)+c.available(i-FARM)
 	return data.stock[i]
 func item(i:int)->String:
 	if i==COMB:return "Соты с пасеки"
@@ -118,6 +122,8 @@ func item(i:int)->String:
 	if i>=FARM:return m.TYPES[i-FARM]
 	return PRODUCT[i]
 func spend(i:int,amount:int)->void:
+	amount=v.shift.consume(i,amount)
+	if amount==0:return
 	if i==COMB:c.comb-=amount
 	elif i==FISH:v.data.fish-=amount
 	elif i==RIVER_BERRY:v.data.forage-=amount
@@ -195,6 +201,22 @@ func use(p:Vector3)->void:
 		ui.show_page("Хозяйство")
 	else:interact(i,i==KITCHEN and missing(i)!="")
 
+func collect_batch(i:int)->int:
+	if i<0 or i>=KITCHEN or data.timers[i]!=0.:return 0
+	var n:=count(i)
+	if n<=0:return 0
+	data.timers[i]=-1. if i!=FODDER else DURATION[i]
+	data.made[i]+=1
+	data.stock[i]+=n
+	nursery.moment=""
+	if i<5:
+		if data.care[i]:nursery.care(i)
+		data.care[i]=false
+	if i!=FODDER:
+		v.increase("ranch")
+		v.shift.event("produce",n)
+	return n
+
 func interact(i:int,fish:=false)->void:
 	if not sites.has(i) or nearest(v.local())!=i:return
 	var time:float=data.timers[i]
@@ -205,24 +227,25 @@ func interact(i:int,fish:=false)->void:
 		if n<=0:
 			g.estate.say("Сначала покормите животных",2.4)
 			return
-		data.timers[i]=-1. if i!=FODDER else DURATION[i]
-		data.made[i]+=1
 		if i==KITCHEN:
+			data.timers[i]=-1.
+			data.made[i]+=1
+			v.increase("ranch")
+			v.shift.event("dish")
 			sale(n,false)
 			data.served+=2
 			data.catch=false
 			msg="Гости довольны   ·   +%d монет"%n
 			for guest in diners:guest.action(&"Cheer")
 		else:
-			data.stock[i]+=n
-			if i<5:data.care[i]=false
-			msg="%s   +%d   ·   В запасе %d"%[PRODUCT[i],n,data.stock[i]]
-		if i!=FODDER:v.increase("ranch")
+			collect_batch(i)
+			msg=nursery.moment if nursery.moment!="" else "%s   +%d   ·   В запасе %d"%[PRODUCT[i],n,data.stock[i]]
 	elif time>0:
 		if i>=5 or data.care[i]:
 			g.estate.say("%s   ·   Ещё %d с"%[NAMES[i],ceili(time)],2.3)
 			return
 		data.care[i]=true
+		v.shift.event("care")
 		data.timers[i]*=.78
 		msg="Животные счастливы   ·   +1 к сбору"
 		sound="wrap"
@@ -236,6 +259,7 @@ func interact(i:int,fish:=false)->void:
 		sound="craft"
 	if ui.modal.visible:ui.close()
 	if i!=KITCHEN or time!=0.:m.audio.cue(sound)
+	g.panorama.hands(i,time,sites[i].at)
 	g.estate.say(msg,2.4)
 	g.estate.save()
 	refresh()
@@ -255,11 +279,14 @@ func select(j:int)->void:
 func menu()->void:
 	var row:=HBoxContainer.new()
 	ui.body.add_child(row)
-	for i in 3:
+	for i in KINDS.size():
 		var b:Button=ui.button(row,KINDS[i],select.bind(i))
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		b.disabled=tab==i
 	ui.info("%d монет   ·   %d корма   ·   %d гостей"%[m.money,stock(FODDER),data.served],26)
+	if tab==3:
+		nursery.panel()
+		return
 	if tab==2:
 		ui.info("Запасы общие для всех ферм. Оставляйте сырьё для рецептов в мастерских.",24)
 		ui.info("Заказ ткачихи   ·   Шерсть %d/2 и пух %d/2"%[stock(2),stock(4)],27)
@@ -294,10 +321,13 @@ func card(i:int,here:bool)->void:
 	else:
 		var desc:="Поехать" if not sites.has(i) else "Показать"
 		v.option("%s   ·   %s"%[desc,state],guide.bind(i))
+	if i<5 and zone==1 and data.lv[i]>=2:
+		v.option("Семьи   ·   "+nursery.summary(i),select.bind(3))
 	if i<5 and cost(i)>0 and zone==1:
 		v.option("Улучшить загон   ·   %d монет"%cost(i),upgrade.bind(i),m.money>=cost(i))
 
 func clear_map()->void:
+	nursery.babies.clear()
 	sites.clear()
 	diners.clear()
 	pets.clear()
@@ -334,11 +364,12 @@ func build(next:int)->void:
 			plot.shelter=Art.instance(node,Art.asset("awning",i,data.lv[i]))
 			plot.feed=Art.instance(node,Art.asset("feed"))
 			for n in data.lv[i]:add_pet(i,n)
+			nursery.spawn(i)
 		elif i==5:
 			Art.instance(node,Art.asset("forage"))
 			plot.crop=Art.instance(node,Art.asset("crop"))
 		else:
-			Art.instance(node,Art.asset("counter",j))
+			g.panorama.attach(Art.instance(node,Art.asset("counter",j)),i)
 			if i==KITCHEN:open_terrace(node)
 			else:plot.work=Art.instance(node,Art.asset("work",j),Vector3(-1.,.51,1.80))
 		if i!=FODDER and i!=KITCHEN:
@@ -461,3 +492,4 @@ func tick(dt:float,p:Vector3)->void:
 	if zone==2:serve(calm)
 	elif not calm:
 		for pet in pets:animal(pet,false)
+		for i in nursery.babies:nursery.walk(i,t,calm)

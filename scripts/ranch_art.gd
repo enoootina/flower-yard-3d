@@ -35,8 +35,8 @@ static func asset(key:String,k:=0,lv:=0)->Mesh:
 		ranch_meshes[id]=a.finish()
 	return ranch_meshes[id]
 
-func animal_body(k:int)->void:
-	var coat:=Color(COAT[k])
+func animal_body(k:int,shade:=Color.WHITE,young:=false)->void:
+	var coat:=shade if young else Color(COAT[k])
 	var size:Vector3=[Vector3(.88,.81,1.31),Vector3(.54,.51,.64),Vector3(.91,.82,1.16),Vector3(.67,.67,1.03),Vector3(.57,.53,.79)][k]
 	var p:Vector3=Vector3.UP*(HIPS[k]+.18)
 	orb(p,size.x,size.y,size.z,coat)
@@ -44,7 +44,7 @@ func animal_body(k:int)->void:
 		0:
 			orb(p+Vector3(.045,.072,-.28),.825,.713,.62,INK)
 			orb(p+Vector3(-.052,.08,.24),.813,.68,.39,INK,Vector3(.24,.18,.18))
-			orb(p+Vector3(0,-.331,-.23),.44,.22,.46,PEACH)
+			if not young:orb(p+Vector3(0,-.331,-.23),.44,.22,.46,PEACH)
 			rod(p+Vector3(0,.14,-.57),p+Vector3(.11,-.23,-.68),.065,coat)
 			orb(p+Vector3(.1,-.28,-.68),.13,.22,.12,INK)
 		1:
@@ -56,7 +56,7 @@ func animal_body(k:int)->void:
 				var a:=i*TAU/8.
 				for j in 3:
 					var f:=Vector3(.33*cos(a),.281*sin(a),.31*(j-1))
-					orb(p+f,.41,.41,.38,FUR.darkened(.04*(j%2)))
+					orb(p+f,.41,.41,.38,(coat if young else FUR).darkened(.04*(j%2)))
 			orb(p+Vector3(0,.04,-.58),.24,.24,.24,FUR)
 		3:
 			orb(p+Vector3(.0,.11,.21),.55,.65,.59,coat)
@@ -77,8 +77,8 @@ func feet(k:int,pair:int)->void:
 		rod(p,p-Vector3.UP*h,w,GOLD if k==1 else fur)
 		orb(p+Vector3(0,-h,.028),w*1.22,.13 if k!=1 else .074,w*1.33 if k<4 and k!=1 else .238,FUR if k==4 else GOLD if k==1 else INK)
 
-func animal_head(k:int)->void:
-	var coat:=Color(COAT[k])
+func animal_head(k:int,shade:=Color.WHITE,young:=false)->void:
+	var coat:=shade if young else Color(COAT[k])
 	var size:float=[.763,.393,.543,.499,.538][k]
 	var at:=Vector3(0,size*.28,size*.25)
 	orb(at,size,size*.89,size*.86,INK if k==2 else coat)
@@ -100,7 +100,8 @@ func animal_head(k:int)->void:
 		shape("post",chime+Vector3.DOWN*.039,Vector3(.171,.048,.161),STRAW)
 		orb(chime+Vector3.DOWN*.075,.061,.048,.062,INK)
 	if k==1:
-		for i in 3:orb(at+Vector3(0,.171,.09*(i-1)),.114,.192,.139,BERRY)
+		if not young:
+			for i in 3:orb(at+Vector3(0,.171,.09*(i-1)),.114,.192,.139,BERRY)
 		orb(at+Vector3(0,-.09,.135),.128,.168,.104,BERRY)
 		orb(at+Vector3(0,-.018,.182),.175,.107,.194,GOLD)
 	if k==4:
@@ -120,7 +121,7 @@ func animal_head(k:int)->void:
 		var eye:=at+Vector3(.237*side,.092,.379)*size
 		orb(eye,.13*size,.168*size,.094*size,Color("#291d22"))
 		orb(eye+Vector3(.008,.025,.038)*size,.045*size,.051*size,.033*size,FUR)
-		if k in [0,3]:
+		if k in [0,3] and not young:
 			var horn:=at+Vector3(.277*side,.321,-.084)*size
 			var mid:=horn+Vector3(.072*side,.146,-.045)
 			rod(horn,mid,.102,DARK if k==3 else WOOD)
@@ -255,7 +256,7 @@ func glint()->void:
 		var theta:=i*TAU/4.
 		orb(Vector3(.131*cos(theta),.131*sin(theta),0),.297,.113,.085,Color("#fff5a2"),Vector3(0,0,theta))
 
-func shop(k:int)->void:
+func shop(k:int,reveal:=false)->void:
 	var dye:=Color(COLORS[k])
 	var terrace:bool=k==5
 	var front:float=.02 if terrace else .465
@@ -263,6 +264,30 @@ func shop(k:int)->void:
 	soft(Vector3(0,.052,0),5.91,.104,4.93,.273,Color("#d79d67"))
 	for i in 8:
 		shape("box",Vector3(0,.107,.232+i*.307),Vector3(5.58,.01,.027),Color("#be8551"))
+	if not reveal:storefront(k,dye,front,half)
+	for side in [-1.,1.]:
+		var bed:=Vector3(side*2.502,.283,-.457)
+		soft(bed,.544,.399,2.161,.168,dye)
+		for i in 4:
+			orb(bed+Vector3(0,.315,.501*(i-1.5)),.619,.571,.673,LEAF.lightened(i*.043))
+			orb(bed+Vector3(.171*side,.59,.501*(i-1.5)),.167,.17,.158,PEACH if i%2 else FUR)
+	if terrace:
+		for side in [-1.,1.]:
+			var table:=Vector3(1.04*side,.112,1.41)
+			shape("post",table+Vector3.UP*.357,Vector3(.177,.735,.176),DARK)
+			shape("post",table+Vector3.UP*.71,Vector3(1.,.122,1.),WOOD)
+			soft(table+Vector3.UP*.773,.675,.029,.677,.018,dye,Vector3(0,.699,0))
+			shape("post",table+Vector3.UP*.825,Vector3(.522,.061,.524),FUR)
+			orb(table+Vector3(.066,.896,-.325),.091,.23,.079,LEAF)
+			orb(table+Vector3(.066,1.032,-.325),.182,.171,.143,PEACH)
+	else:
+		soft(Vector3(0,.488,1.382),3.291,.765,.733,.072,dye.darkened(.18))
+		soft(Vector3(0,.901,1.39),3.462,.138,.839,.047,FUR)
+		for i in 2:product(k+6,Vector3(-1.2+i*.682,.964,1.382),.92)
+		for side in [-1,1]:
+			shape("box",Vector3(side*1.498,1.238,1.25),Vector3(.09,1.277,.093),DARK)
+
+func storefront(k:int,dye:Color,front:float,half:float)->void:
 	soft(Vector3(0,1.029,-1.+front*.5),half*2.,1.893,2.+front,.086,Color("#f8dea0"))
 	soft(Vector3(0,.28,-1.+front*.5),half*2.+.13,.377,2.1+front,.072,DARK)
 	for side in [-1.,1.]:
@@ -312,27 +337,7 @@ func shop(k:int)->void:
 	shape("post",Vector3(0,2.372,front+.41),Vector3(1.223,.169,1.223),FUR,Vector3(PI*.5,0,0))
 	shape("post",Vector3(0,2.372,front+.534),Vector3(1.105,.126,1.105),dye.darkened(.37),Vector3(PI*.5,0,0))
 	product(6+k,Vector3(0,2.147,front+.612),1.52)
-	for side in [-1.,1.]:
-		var bed:=Vector3(side*2.502,.283,-.457)
-		soft(bed,.544,.399,2.161,.168,dye)
-		for i in 4:
-			orb(bed+Vector3(0,.315,.501*(i-1.5)),.619,.571,.673,LEAF.lightened(i*.043))
-			orb(bed+Vector3(.171*side,.59,.501*(i-1.5)),.167,.17,.158,PEACH if i%2 else FUR)
-	if terrace:
-		for side in [-1.,1.]:
-			var table:=Vector3(1.04*side,.112,1.41)
-			shape("post",table+Vector3.UP*.357,Vector3(.177,.735,.176),DARK)
-			shape("post",table+Vector3.UP*.71,Vector3(1.,.122,1.),WOOD)
-			soft(table+Vector3.UP*.773,.675,.029,.677,.018,dye,Vector3(0,.699,0))
-			shape("post",table+Vector3.UP*.825,Vector3(.522,.061,.524),FUR)
-			orb(table+Vector3(.066,.896,-.325),.091,.23,.079,LEAF)
-			orb(table+Vector3(.066,1.032,-.325),.182,.171,.143,PEACH)
-	else:
-		soft(Vector3(0,.488,1.382),3.291,.765,.733,.072,dye.darkened(.18))
-		soft(Vector3(0,.901,1.39),3.462,.138,.839,.047,FUR)
-		for i in 2:product(k+6,Vector3(-1.2+i*.682,.964,1.382),.92)
-		for side in [-1,1]:
-			shape("box",Vector3(side*1.498,1.238,1.25),Vector3(.09,1.277,.093),DARK)
+
 func tray()->void:
 	shape("post",Vector3.ZERO,Vector3(.606,.061,.543),ZINC)
 	product(11,Vector3.UP*.042,.72)

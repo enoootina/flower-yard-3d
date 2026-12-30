@@ -28,6 +28,16 @@ func setup(valley)->void:
 	town=d.get("village",{})
 	d.village=town
 	town.merge({"clock":38.,"catch":0,"chats":[0,0,0,0,0,0,0,0],"berries":[0.,0.,0.,0.],"errands":[-1,-1,-1,-1,-1,-1,-1,-1],"orders":0})
+	for key in ["hearts","gifts","greeted","tokens"]:
+		if town.has(key):continue
+		var values:=[]
+		for i in 8:
+			match key:
+				"hearts":values.append(mini(4,town.chats[i]))
+				"gifts":values.append(0)
+				"greeted":values.append(-1)
+				"tokens":values.append(false)
+		town[key]=values
 func clear_map()->void:
 	people.clear()
 	buildings.clear()
@@ -45,7 +55,7 @@ func build()->void:
 		buildings.append(at)
 		var a:=A.new()
 		a.cottage(i)
-		A.instance(self,a.finish(),at)
+		v.g.panorama.attach(A.instance(self,a.finish(),at),i)
 		A.wall(self,at,4.16,3.54)
 	var square:=A.new()
 	square.soft(Vector3(5.25,.04,-1.34),4.3,.074,2.4,.4,Color("#ebc581"))
@@ -233,6 +243,7 @@ func use(p:Vector3)->void:
 		d.fish+=1
 		town.catch+=1
 		v.increase("fish")
+		v.c.trail_event("fish")
 		v.g.player.body.action(&"Cheer")
 		v.e.say(["Окунь","Карась","Форель"][int(town.catch)%3]+"  ·  На кухню или на рынок")
 		v.m.audio.cue("coin")
@@ -262,7 +273,7 @@ func use(p:Vector3)->void:
 		else:talk(id)
 	v.e.save()
 func talk(id:int)->void:
-	if id<0 or id>=8:return
+	if id<0 or id>=people.size():return
 	var ch=people[id]
 	if ch.node.position.distance_to(v.local())>2.65:
 		v.aim(ch.node.position)
@@ -271,13 +282,15 @@ func talk(id:int)->void:
 	ch.node.rotation.y=atan2(v.local().x-ch.node.position.x,v.local().z-ch.node.position.z)
 	ch.node.action(&"Cheer")
 	v.g.player.body.action(&"Interact")
-	if town.errands[id]!=v.data.tasks.day:
+	v.roll()
+	greet(id)
+	if str(town.errands[id])!=v.data.tasks.day:
 		v.increase("friend")
-		town.chats[id]+=1
 		town.errands[id]=v.data.tasks.day
 		v.m.change_money(4)
-	v.ui.close()
-	v.e.say(NAMES[id]+"  ·  "+CHAT[id],4.7)
+	if v.ui.modal.visible and v.ui.page=="Знакомства":v.ui.rebuild()
+	else:v.ui.close()
+	v.e.say(NAMES[id]+"   ·   %d/5   "%town.hearts[id]+CHAT[id],4.7)
 	v.e.save()
 func sale(key:String,price:int)->void:
 	if d[key]<1 or near(v.local()) not in [2,4]:return
@@ -288,8 +301,11 @@ func sale(key:String,price:int)->void:
 	v.e.save()
 	v.ui.rebuild()
 func menu(page:String)->void:
-	if page=="Встречи":
+	if page=="Знакомства":
+		friendship()
+	elif page=="Встречи":
 		v.ui.info("Речная слобода   ·   "+time_label())
+		v.option("Знакомства   ·   Истории и просьбы",v.ui.show_page.bind("Знакомства"))
 		for i in 6:v.option(HOMES[i]+"   ·   "+str(ceili(door(i).distance_to(v.local())))+" м",v.aim.bind(door(i)))
 		v.ui.info("С утра жители завтракают, днём работают, затем идут на площадь и к реке. Вечером возвращаются домой.")
 		for i in people.size():v.option(NAMES[i]+"   ·   Встреч "+str(town.chats[i])+"   ·   "+("Поговорить" if people[i].node.position.distance_to(v.local())<2.65 else "Найти"),talk.bind(i))
@@ -306,3 +322,80 @@ func lunch()->void:
 	if d.fish<1 or d.forage<1 or near(v.local())!=2:return
 	d.forage-=1
 	sale("fish",42)
+
+# Affinity is earned in play. The existing once-per-calendar-day pocket
+# money remains separate, so greetings can never be farmed by repeated taps.
+const ROLES:=["Повар","Садовник","Портниха","Торговец","Рыбачка","Пекарь","Ткачиха","Смотритель моста"]
+const TOKENS:=["Семейный рецепт","Лейка из меди","Алая лента","Старинные весы","Перламутровый крючок","Форма для хлеба","Коврик с маками","Фонарик у моста"]
+const REQUESTS:=[[0,1,6],[14,15,16],[2,4,14],[1,7,10],[13,10,6],[1,0,8],[4,2,3],[14,13,9]]
+const TALES:=[
+	["Бабушка записала рецепт пирога на салфетке. Дождь смыл последнюю строчку.","Добавлю молоко и взобью яйцо. Кажется, теперь узнаю аромат!","Мы раздали пирог у моста. Даже крошки ушли уткам."],
+	["Сажаю кусты там, где весной затопило берег. Самые крепкие побеги растут у воды.","Под ягодами проклюнулись первые семена. Оставлю просвет для солнца.","Теперь вдоль реки цветёт целая дорожка. Моя лейка пригодится тебе."],
+	["Шью костюм для праздника. По вечерам на площади прохладно, ищу мягкую подкладку.","Пух и шерсть прекрасно сочетаются. Чем бы покрасить ленту?","Ягодная краска дала глубокий алый цвет. Возьми ленту на память!"],
+	["Первую лавку я открыл на старой телеге. На ней остался крючок для корзины.","Сделал новую витрину. Самое трудное — собрать утренний набор для путешественников.","Путники возвращаются за корзинкой с завтраком. Научить тебя взвешивать сыр?"],
+	["Хочу вернуть форель к водопаду. Ищу место, где вода прохладнее.","Я отметила заводь у моста. От горячего чая на рассвете теплеют руки.","В заводи целая стайка мальков! Теперь рыбачу ниже по течению."],
+	["Мечтаю, чтобы весь посёлок просыпался от запаха свежего хлеба.","Тесто поднялось, осталась начинка. У Лады припасено кое-что сладкое.","В шесть утра перед пекарней уже стояла очередь. Первый каравай для тебя!"],
+	["На старом гобелене бабушки выцвели облака. Хочу вплести в них белый пух.","Новая пряжа почти готова. Для мягкости я вымачиваю нити в козьем молоке.","Получилось как на утреннем небе! Этот маленький коврик я соткала для тебя."],
+	["Когда туман застилает реку, гости теряют поворот к мосту. Нужен маячок.","Нашёл старый фонарь в рыбацкой сети. Осталось зажечь его на закате.","Теперь и в тумане виден путь домой. Запасной фонарь оставлю тебе."]]
+func friend_day()->int:
+	return floori(town.clock/240.)
+func beside(id:int)->bool:
+	return v.zone==0 and id>=0 and id<people.size() and people[id].node.position.distance_to(v.local())<=2.65
+func unlock(id:int)->void:
+	if town.hearts[id]<5 or town.tokens[id]:return
+	town.tokens[id]=true
+	v.c.change_gems(2)
+	v.m.audio.cue("coin")
+func profile(id:int)->void:
+	if v.zone!=0 or id<0 or id>=8:return
+	chat=id
+	v.ui.show_page("Знакомства")
+	v.ui.scroll.scroll_vertical=0
+func greet(id:int)->void:
+	if town.greeted[id]==friend_day():return
+	town.greeted[id]=friend_day()
+	town.chats[id]+=1
+	town.hearts[id]=mini(5,town.hearts[id]+1)
+	v.shift.event("friend")
+	unlock(id)
+func gift(id:int,expected:int)->void:
+	if not beside(id) or expected!=town.gifts[id] or expected>=3 or town.chats[id]<1:return
+	var k:int=REQUESTS[id][expected]
+	if v.ranch.stock(k)<1:return
+	v.ranch.spend(k,1)
+	town.gifts[id]+=1
+	town.hearts[id]=mini(5,town.hearts[id]+1)
+	unlock(id)
+	v.g.player.body.handoff()
+	people[id].node.action(&"Cheer")
+	people[id].pause=4.
+	v.m.audio.cue("pick")
+	v.e.save()
+	v.ui.rebuild()
+func friendship()->void:
+	if v.zone!=0 or people.size()!=8:return
+	v.ui.info("Памятные подарки   ·   %d/8"%town.tokens.count(true),28)
+	if chat>=0:
+		var id:=chat
+		var stage:int=town.gifts[id]
+		var close:=beside(id)
+		v.ui.info("%s   ·   %s   ·   Дружба %d/5"%[NAMES[id],ROLES[id],town.hearts[id]],28)
+		v.ui.info(TALES[id][mini(2,stage)],25)
+		if town.tokens[id]:v.ui.info("На память   ·   "+TOKENS[id]+"   ·   Получено 2 кристалла",24)
+		else:v.ui.info("Раз в игровой день разговор даёт +1 дружбы. Помогайте соседям и получайте памятные подарки за 5 очков дружбы.",23)
+		var visited:bool=town.greeted[id]==friend_day()
+		v.option(("Поговорить" if not visited else "Уже говорили сегодня") if close else "Найти   ·   "+NAMES[id],talk.bind(id),not visited or not close)
+		if stage<3:
+			var k:int=REQUESTS[id][stage]
+			var qty:int=v.ranch.stock(k)
+			v.ui.info("Просьба %d из 3   ·   %s   %d/1"%[stage+1,v.ranch.item(k),qty],24)
+			var label:="Передать   ·   +1 дружбы"
+			if not close:label="Подойдите к жителю"
+			elif town.chats[id]<1:label="Сначала познакомьтесь"
+			v.option(label,gift.bind(id,stage),close and qty>0 and town.chats[id]>0)
+		else:v.ui.info("Все три просьбы выполнены",24)
+	v.ui.info("Жители Речной слободы",26)
+	for i in 8:
+		var note:String=TOKENS[i] if town.tokens[i] else "Просьбы %d/3"%town.gifts[i]
+		v.option("%s   ·   %s   ·   %d/5\n%s"%[NAMES[i],ROLES[i],town.hearts[i],note],profile.bind(i))
+	v.option("Вернуться к карте",v.ui.show_page.bind("Встречи"))
