@@ -33,7 +33,7 @@ func dimensions(title)->void:
 		await settle()
 		var rect:=root.get_visible_rect()
 		for b in [title.play,title.help]:
-			check(rect.encloses(b.get_global_rect()),"title button "+b.text+" "+str(sz))
+			check(rect.encloses(b.get_global_rect()),"title button "+b.text+" "+str([sz,b.get_global_rect(),rect,title.play.get_global_rect()]))
 		check(not title.play.get_global_rect().intersects(title.help.get_global_rect()),"title layout")
 		var pos:Vector2=root.get_final_transform()*title.play.get_global_rect().get_center()
 		print("Start ",sz," ",title.play.text," center ",pos.round()," width ",title.play.size.x)

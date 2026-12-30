@@ -107,7 +107,21 @@ func run()->void:
 	check(g.market.money==30 and g.market.campaign.profile.gems==0,"start over without resources")
 	check(g.market.campaign.profile.sound_on and g.graphics_level()==2,"new farm inherits settings")
 	g.market.money=728
-	await home()
+	var journal=g.market.region_menu
+	journal.show_page("Настройки")
+	await settle()
+	var save_button:Button
+	for option in journal.body.get_children():
+		if option is Button and option.text.begins_with("Сохранить и на"):save_button=option
+	check(save_button!=null,"save from scrollable settings")
+	if save_button==null:
+		quit(1)
+		return
+	journal.scroll.ensure_control_visible(save_button)
+	await settle()
+	await tap(save_button)
+	await settle(12)
+	check(current_scene.get_script()==Start and not paused,"back from settings")
 	t=current_scene
 	check(t.games.visible and t.archives.size()==1,"previous game retained")
 	check(FileAccess.get_sha256(t.archives[0].file)==sha,"archive exact bytes")

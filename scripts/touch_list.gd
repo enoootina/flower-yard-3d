@@ -25,6 +25,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return
+	var owner_viewport:=get_viewport()
 	var local := make_input_local(event)
 	var point: Vector2 = local.position
 	if event is InputEventScreenTouch and event.pressed:
@@ -69,5 +70,7 @@ func _input(event: InputEvent) -> void:
 				click.button_index = MOUSE_BUTTON_LEFT
 				click.pressed = down
 				click.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-				get_viewport().push_input(click, true)
-	get_viewport().set_input_as_handled()
+				owner_viewport.push_input(click, true)
+				if not is_inside_tree():break
+	# A menu action can synchronously switch to the title scene.
+	if is_instance_valid(owner_viewport):owner_viewport.set_input_as_handled()

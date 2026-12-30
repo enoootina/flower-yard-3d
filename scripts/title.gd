@@ -77,9 +77,21 @@ func _ready()->void:
 	games.visible=not archives.is_empty()
 	tagline=PanelUI.caption("v0.17.0",23,Color("#fff5d9"))
 	add_child(tagline)
-	resized.connect(layout)
+	resized.connect(reflow)
+	reflow()
+var settling:=0
+func reflow()->void:
+	# A size change can arrive before the first font and icon measures.
+	# Let the new parent bounds and button minimum sizes settle as well.
 	layout()
-	layout.call_deferred()
+	settling=3
+	set_process(true)
+func _process(_delta:float)->void:
+	if settling<=0:
+		set_process(false)
+		return
+	settling-=1
+	layout()
 func shortcut(label:String,symbol:String,action:Callable)->Button:
 	var b:=PanelUI.make_button(label,action,false,32)
 	b.icon=Guide.icon(symbol)
@@ -88,6 +100,8 @@ func shortcut(label:String,symbol:String,action:Callable)->Button:
 	b.add_theme_constant_override("v_separation",0)
 	b.add_theme_constant_override("h_separation",16)
 	b.custom_minimum_size.y=105.
+	b.clip_text=true
+	b.add_theme_constant_override("icon_max_width",64)
 	control_column.add_child(b)
 	bottom.append(b)
 	return b
