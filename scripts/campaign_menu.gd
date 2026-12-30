@@ -949,7 +949,7 @@ func refresh()->void:
 	progress.show()
 	progress.value=c.percent()
 	if page=="Кампания" and modal.visible and next_level_button.visible!=c.ready_to_advance():rebuild()
-	if market.game.edition.ready and c.ready_to_advance() and not c.victory_dismissed and not market.hud.modal_open():
+	if market.game.edition.ready and c.ready_to_advance() and not c.victory_dismissed and not market.hud.modal_open() and not market.showing_new_plot():
 		show_page("Кампания")
 	var year=market.game.climate
 	var hour:="Утро" if c.day<26 else "День"

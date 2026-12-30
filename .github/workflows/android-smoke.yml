@@ -117,7 +117,7 @@ jobs:
           cat result/version-before.txt result/version.txt
           # Actual button centres at 432x768. Retain the old layout for
           # explicit rechecks of an archived 0.16 APK.
-          if grep -Eq 'versionName=0[.](1[789]|20|21)[.]0[[:space:]]*$' result/version.txt; then
+          if grep -Eq 'versionName=0[.]((1[789]|20)[.]0|21[.][01])[[:space:]]*$' result/version.txt; then
             paper=true
             declare -A taps=(
               [start]="216 631" [delivery]="307 305" [cart]="125 265"
@@ -164,7 +164,7 @@ jobs:
           bar=portion(pine,(78,164,107,191))>.045
           hud=portion((47,86,71),(15,19,88,24))>.08
           world=not header and not paused and hud and paper<.08
-          guided=open("result/version.txt").read().strip() in ("versionName=0.19.0","versionName=0.20.0","versionName=0.21.0")
+          guided=open("result/version.txt").read().strip() in ("versionName=0.19.0","versionName=0.20.0","versionName=0.21.0","versionName=0.21.1")
           summary=portion(pine,(15,46,93,67))>.14
           primary=portion(gold,(14,63,94,105))>.055
           progress=portion((225,239,217),(14,63,94,104))>.09
@@ -252,16 +252,20 @@ jobs:
           PY
             )
             adb shell input tap $point
-            for delay in 3 5 7 11 15 18; do
-              sleep "$delay"
+            for n in {1..20}; do
+              sleep 2
               adb shell pidof "$PKG" >/dev/null
-              adb exec-out screencap -p >"result/gate-$delay.png"
+              adb exec-out screencap -p >"result/gate-$n.png"
               adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/expanded.cfg
               if grep -Eq '"sector": *1' result/expanded.cfg; then break; fi
             done
             grep -Eq '"sector": *1' result/expanded.cfg
             grep -Fx money=0 result/expanded.cfg
-            sleep 7
+            for n in {1..5}; do
+              sleep 2
+              adb exec-out screencap -p >"result/plot-$n.png"
+            done
+            sleep 12
             adb exec-out screencap -p >result/new-plot.png
             adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
             if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR' result/game.log; then cat result/game.log; exit 1; fi
@@ -487,7 +491,7 @@ jobs:
           wait_panel sunny-gardens site 12
           tap_control enter
           wait_panel greenhouse workshop 5
-          if grep -Eq 'versionName=0[.](19|20|21)[.]0' result/version.txt; then
+          if grep -Eq 'versionName=0[.]((19|20)[.]0|21[.][01])' result/version.txt; then
             # Only tap a fully rendered, full-width gold action on this
             # disposable level 8 fixture. The device insets vary by image.
             buy_y=$(python - <<'PY'

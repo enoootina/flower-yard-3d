@@ -34,6 +34,8 @@ func run()->void:
 		g.set_meta("shot_focus",Vector3(-1.11,.57,17.4-2.27*smoothstep(.0,50.,j)))
 		await process_frame
 	shot(Vector3(-1.23,0,11.02),Vector3(.92,.44,12.41),12.65,149.)
+	g.controls.get_parent().show()
+	g.controls.modal_layer.show()
 	var entering=m.orchard
 	for j in 21:await process_frame
 	var balance:int=m.money
@@ -42,6 +44,7 @@ func run()->void:
 	for j in 93:
 		if m.campaign.sector==1 and passed<0:passed=j
 		if passed>=0:
+			if m.showing_new_plot():require(not m.region_menu.modal.visible,"Reward covers gate")
 			var t:=smoothstep(.0,48.,j-passed)
 			g.set_meta("shot_focus",Vector3(.92+2.82*t,.44,12.41-1.42*t))
 			g.set_meta("shot_size",12.65+3.13*t)

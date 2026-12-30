@@ -1452,6 +1452,11 @@ func manual_pick(k:int)->void:
 		campaign.record_collection(k)
 
 var orchard:Roads.Gate
+var gate_reveal:Tween
+
+func showing_new_plot()->bool:
+	return gate_reveal!=null and gate_reveal.is_running()
+
 var paved_lanes:Array=[]
 func lay_paths()->void:
 	var widths:=[0,0,0,0,0,0,0,0]
@@ -1473,7 +1478,7 @@ func apply_sector(reveal:=false)->void:
 		if orchard:
 			if reveal and not campaign.profile.get("calm",false):
 				orchard.reparent(self)
-				orchard.open()
+				gate_reveal=orchard.open()
 				if game.graphics_level()>0:
 					for i in 22:
 						var at:=orchard.position+Vector3(.37,1.36,1.34*(1. if i%2 else -1.))

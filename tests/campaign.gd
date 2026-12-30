@@ -73,6 +73,9 @@ func run():
 	check(c.sector==1 and m.pads.has("mill") and c.percent()==100,"First border opens eastern garden")
 	var menu=m.region_menu
 	menu.refresh()
+	check(m.showing_new_plot() and not menu.modal.visible,"Gate opening must stay visible on a level win")
+	if m.showing_new_plot():await m.gate_reveal.finished
+	menu.refresh()
 	check(menu.modal.visible and menu.next_level_button.visible and menu.next_level_button.text=="Следующий уровень (+5 💎)","Explicit completion action")
 	check(hud.modal_layer.layer==25 and not hud.is_processing_input(),"Modal owns input")
 	await tap_control(menu.modal.get_child(0).get_child(-1))

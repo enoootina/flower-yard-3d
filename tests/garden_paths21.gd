@@ -61,13 +61,16 @@ func expand(index:int)->void:
 	check(player.position.x>c.EAST[index],"Old boundary retained")
 	check_sector(index+1)
 	if calm:
-		check(not is_instance_valid(gate),"Reduced motion retained gate")
+		check(not is_instance_valid(gate) and not m.showing_new_plot(),"Reduced motion retained gate or delayed the reward")
 	else:
 		check(is_instance_valid(gate) and gate.get_parent()==m,"Missing transition")
 		for i in 33:await process_frame
 		check(is_instance_valid(gate) and gate.get_node("GardenDoor0").rotation.y>1.35 and gate.get_node("GardenDoor1").rotation.y< -1.35,"Doors not opening")
 		for i in 51:await process_frame
 		check(not is_instance_valid(gate),"Old gate left over")
+		check(m.showing_new_plot() and not m.region_menu.modal.visible,"New path covered too early")
+		for i in 72:await process_frame
+		check(not m.showing_new_plot(),"Reveal still blocks automatic reward")
 
 func run()->void:
 	for r in 3:

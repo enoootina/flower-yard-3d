@@ -23,7 +23,6 @@ static var glass_mesh:ArrayMesh
 var glow:=OmniLight3D.new()
 var _glass:StandardMaterial3D
 var _wings:Array[MeshInstance3D]=[]
-var _opening:=false
 
 func build(east:float,region:int,sector:int)->void:
 	position=Vector3(east,0,GATE_Z)
@@ -66,10 +65,10 @@ func ready_light(active:bool)->void:
 	# Amber even when locked. The active gate also glows in daylight.
 	if _glass:_glass.emission_energy_multiplier=3.0 if active else .86
 
-func open()->void:
-	if _opening:return
-	_opening=true
-	var motion:=create_tween().set_parallel()
+func open()->Tween:
+	# The market outlives the doors. Keep the newly connected path in
+	# view for a moment after removing the hedge, even on a level win.
+	var motion:=get_parent().create_tween().set_parallel()
 	for i in _wings.size():
 		motion.tween_property(_wings[i],"rotation:y",deg_to_rad(90.)*(1-2*i),.59).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	motion.tween_property(self,"position:y",-.12,.39).set_delay(.69)
@@ -77,6 +76,8 @@ func open()->void:
 	motion.tween_property(_glass,"emission_energy_multiplier",.0,.37).set_delay(.56)
 	motion.tween_property(glow,"light_energy",.0,.62).set_delay(.35)
 	motion.chain().tween_callback(queue_free)
+	motion.chain().tween_interval(1.34)
+	return motion
 
 static func _leaf(s:int)->ArrayMesh:
 	var a:=Art.new()
