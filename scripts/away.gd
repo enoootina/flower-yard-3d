@@ -181,26 +181,29 @@ func tick(dt:float)->void:
 		m.save_game()
 
 func menu()->void:
-	v.ui.info("Смена   ·   "+c.REGIONS[c.region],30)
+	var ui=v.ui
+	var nav=g.expansion.nav
+	nav.team_bar()
+	ui.tip17("Когда вы уехали с фермы","В саду, в долине и в поездках помощники смогут работать дальше. Выручка попадёт в казну. Для продаж нужен продавец у лавки.","crew")
 	v.option("Работа в отъезде   ·   "+("Вкл" if state.active else "Выкл"),toggle.bind("active"))
 	var workers:=[0,0,0]
 	for w in m.workers:
 		var role:int=["gatherer","porter","seller"].find(w.role)
 		if role>=0:workers[role]+=1
-	v.ui.info("Сборщики %d   ·   Грузчики %d   ·   Продавцы %d"%workers,24)
-	v.ui.info("Пока вы в Долине, дома или в путешествии, наёмные работники собирают урожай и развозят товары. Мастерские перерабатывают сырьё. Продавец раз в 6 с продаёт одну свободную единицу. Деньги идут в казну.",23)
-	v.ui.info("Очередь и таймеры срочных заданий ждут вашего возвращения. Продажи в отъезде в марафон не входят. Сотрудники без кофейни могут уснуть.",23)
-	v.ui.info("Продажи в отъезде   ·   %d шт. на %d монет"%[state.sales,state.coins],25)
+	ui.info("Сборщики %d   ·   Грузчики %d   ·   Продавцы %d"%workers,25)
+	if state.sales>0:ui.info("Продано в отъезде   ·   %d шт. на %d монет"%[state.sales,state.coins],25)
+	ui.info("Таймеры заданий ждут возвращения. Продажи в отъезде не идут в зачёт марафона.",23)
 	v.option("Доставка в долину   ·   "+("Вкл" if state.route else "Выкл"),toggle.bind("route"))
-	v.ui.info("Каждые 6 с курьер доставляет до двух свободных ингредиентов в мастерские. На ферме остаются резервы и ещё две единицы. В обратный рейс курьер забирает готовую партию из загона или мастерской. За кормом и счётом ресторана приходите сами.",23)
-	v.ui.info("Перевезено   ·   %d шт."%state.units+("     "+state.last if state.last!="" else ""),24)
+	ui.info("Каждые 6 с курьер везёт в долину до двух ингредиентов и забирает готовые товары. На ферме остаются резервы и ещё две штуки.",24)
 	var pieces:=PackedStringArray()
 	var total:=0
 	for i in INPUTS.size():
 		var n:=bin_count(INPUTS[i])
 		total+=n
-		pieces.append("%s   %d/%d"%[r.item(INPUTS[i]),n,CAP[i]])
-	v.ui.info("Полка мастерских\n"+"\n".join(pieces),25)
-	v.ui.info("Рецепты сначала расходуют товары с полки. Она сохраняется отдельно для каждой фермы. Для возврата отключите доставку и освободите место на складе.",23)
-	v.option("Вернуть на склад",return_stock,total>0 and not state.route)
-	v.option("Долина",v.ui.show_page.bind("Долина"))
+		if n>0:pieces.append("%s %d/%d"%[r.item(INPUTS[i]),n,CAP[i]])
+	if state.units>0:ui.info("Перевезено   ·   %d шт."%state.units+("     "+state.last if state.last!="" else ""),24)
+	if total>0:
+		ui.info("На полке в долине   ·   "+", ".join(pieces),25)
+		ui.info("Мастерские берут сырьё с полки в первую очередь. Чтобы вернуть остатки, отключите доставку и освободите место на складе.",23)
+		v.option("Вернуть на склад",return_stock,not state.route)
+	v.option("Рыбалка и животные   ›",ui.show_page.bind("Долина"))

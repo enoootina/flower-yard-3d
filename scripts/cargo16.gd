@@ -358,7 +358,7 @@ func site_link(_host,n:int)->void:
 	if not visited(n):return
 	for i in d.fleet.size():
 		if d.fleet[i].n==n:
-			button("Автопарк   ·   "+TRUCKS[i]+"   ›",ui.show_page.bind("Автопарк"))
+			button("Автопарк   ·   "+TRUCKS[i]+"   ›",show_driver.bind(i))
 			return
 	for i in d.fleet.size():
 		var t:Dictionary=d.fleet[i]

@@ -10,6 +10,7 @@ var scroll:=preload("res://scripts/touch_list.gd").new()
 var body:=VBoxContainer.new()
 var retired:=Control.new()
 var page:=""
+const FarmPages=preload("res://scripts/farm_pages24.gd")
 const Upgrades=preload("res://scripts/upgrade17.gd")
 var tabs:=GridContainer.new()
 var upgrade_offsets:Dictionary={}
@@ -24,6 +25,8 @@ var refresh_timer:=0.
 var status:=Label.new()
 var all_goals:=false
 var return_button:Button
+var find_button:Button
+var finder=preload("res://scripts/find24.gd").new()
 const Paper=preload("res://scripts/paper17.gd")
 const Lesson=preload("res://scripts/lesson18.gd")
 const Guide=preload("res://scripts/menu_guide.gd")
@@ -134,6 +137,7 @@ func setup(m)->void:
 	root_button.custom_minimum_size.x=150
 	rows.add_child(tabs)
 	tabs.hide()
+	finder.setup(self,rows)
 	rows.add_child(scroll)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
@@ -148,7 +152,18 @@ func setup(m)->void:
 	for state in ["normal","hover","pressed"]:next_level_button.add_theme_stylebox_override(state,gold)
 	for color in ["font_color","font_hover_color","font_pressed_color"]:next_level_button.add_theme_color_override(color,Color("#283e34"))
 	next_level_button.hide()
-	return_button=button(rows,"Вернуться на ферму",close)
+	var footer:=HBoxContainer.new()
+	footer.add_theme_constant_override("separation",12)
+	rows.add_child(footer)
+	find_button=button(footer,"Все занятия",show_page.bind(finder.PAGE))
+	find_button.icon=Guide.pictogram(self,"find")
+	find_button.add_theme_constant_override("icon_max_width",47)
+	find_button.add_theme_constant_override("h_separation",10)
+	find_button.custom_minimum_size.x=331
+	Paper.skin(find_button,Color("#ffe3a2"),Color("#e2af55"),Paper.INK,25,6,9)
+	Paper.weight(find_button,30,true)
+	return_button=button(footer,"Вернуться на ферму",close)
+	return_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	Paper.journal(self,rows,bar)
 	add_child(rush_hud)
 	rush_hud.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -219,6 +234,9 @@ func home()->void:
 const Panels19=preload("res://scripts/panels19.gd")
 func back()->void:
 	if not modal.visible:return
+	if page==finder.PAGE and finder.query.has_focus():
+		finder.query.release_focus()
+		return
 	if Panels19.inner(self):
 		Panels19.back(self)
 		return
@@ -228,7 +246,7 @@ func back()->void:
 	var prior:Dictionary=trail.pop_back()
 	Panels19.restore(self,prior)
 	show_page(prior.name,true)
-	restore_scroll.call_deferred(prior.name,prior.offset)
+	restore_after_layout(prior.name,prior.offset,redraw_serial)
 
 # The HUD resumes the most recent tab and row on this farm. A named
 # shortcut from help or the journal always opens its stated destination.
@@ -264,6 +282,7 @@ func dismiss_victory()->void:
 
 func close()->void:
 	scroll.cancel_gesture()
+	finder.dismiss()
 	dismiss_victory()
 	trail.clear()
 	if page in Upgrades.TABS:
@@ -276,7 +295,7 @@ func close()->void:
 
 # Checking supplies and help should keep the district, vehicle selection
 # and Back stack. Travel actions and farm markers exit explicitly.
-const REMOTE_PAGES:=["Кампания","Путь фермы","Знаки отличия","Настройки","Как играть","Меню","Запасы","Первые шаги","Доставка","Управление","Лавки","Таланты 💎","Постройки","Сводка дня","Карта мира","Ферма","Награды","Задания"]
+const REMOTE_PAGES:=["Копии","Восстановление","Все занятия","Прилавки","Кампания","Путь фермы","Знаки отличия","Настройки","Как играть","Меню","Запасы","Первые шаги","Доставка","Управление","Лавки","Таланты 💎","Постройки","Сводка дня","Карта мира","Ферма","Награды","Задания"]
 
 func show_page(title:String,going_back:=false)->void:
 	# A welcome overlay pauses the current view without triggering travel.
@@ -295,6 +314,9 @@ func show_page(title:String,going_back:=false)->void:
 		select_upgrade(title)
 		return
 	if title!=page:
+		if title==finder.PAGE and not going_back and not trail.any(func(p):return p.name==title):
+			finder.query.text=""
+			finder.group=6 if market.game.expansion.world.active else 0
 		dismiss_victory()
 		if title=="Меню" or not modal.visible or title=="С возвращением":
 			trail.clear()
@@ -338,7 +360,10 @@ func title_bar()->void:
 	var details:=PackedStringArray()
 	var cash:String=str(market.money) if upgrading or page=="Запасы" else market.hud.short_number(market.money)
 	details.append("%s мон.   ·   %d 💎"%[cash,c.profile.gems])
-	if upgrading:
+	if page==finder.PAGE:
+		current_detail.text="Выберите тему или введите слово"
+		return
+	if upgrading or page=="Меню" or page in Guide.GROUPS:
 		current_detail.text=details[0]
 		return
 	if page in ["Настройки","Экспедиции","Новый сезон","С возвращением"]:
@@ -353,6 +378,7 @@ func rebuild()->void:
 	redraw_serial+=1
 	scroll.cancel_gesture()
 	Upgrades.header(self)
+	if page!=finder.PAGE:finder.dismiss()
 	if tabs.visible:restore_after_layout(page,scroll.scroll_vertical,redraw_serial)
 	body.set_meta("large_cards",c.profile.get("ui15",1)==2 and (tabs.visible or page in ["Районы","Автопарк","Автомаршруты","Предприятие","Производства"]))
 	task_readouts.clear()
@@ -362,6 +388,7 @@ func rebuild()->void:
 		child.reparent(retired,false)
 		child.queue_free()
 	return_button.visible=page!="Новый сезон"
+	find_button.visible=page not in [finder.PAGE,"С возвращением","Восстановление","Новый сезон"] and not market.game.estate.inside and not market.game.voyage.active and market.game.valley.zone<0 and not market.game.expansion.world.riding
 	return_button.text="Продолжить поездку" if market.game.valley.outlands.riding else "Продолжить прогулку" if market.game.valley.zone>=0 else "Вернуться в дом" if market.game.estate.rooms.active else "Продолжить путь" if market.game.voyage.active else "Вернуться в сад" if market.game.estate.inside else "Вернуться на ферму"
 	back_button.visible=(not trail.is_empty() or Panels19.inner(self)) and page!="С возвращением"
 	root_button.visible=page not in ["С возвращением","Новый сезон","Восстановление"] and not market.game.estate.inside
@@ -374,7 +401,9 @@ func rebuild()->void:
 	if market.game.expansion.world.active:return_button.text="Продолжить поездку" if market.game.expansion.world.riding else "Вернуться в район"
 	if page in ["Меню","Долина"] and market.offline_credit>0:
 		button(body,"Забрать монеты за отсутствие   ·   +%d"%market.offline_credit,show_page.bind("С возвращением"))
-	if page=="Первые шаги":market.game.first17.panel(self)
+	if page==finder.PAGE:finder.show_results()
+	elif page=="Прилавки":Guide.shops(self)
+	elif page=="Первые шаги":market.game.first17.panel(self)
 	elif market.game.edition.handles(page):market.game.edition.panel(self,page)
 	elif market.game.expansion.handles(page):market.game.expansion.menu(self,page)
 	elif page=="Меню" or page in Guide.GROUPS:Guide.build(self)
@@ -410,31 +439,7 @@ func rebuild()->void:
 		button(body,"Остаться на ферме",close)
 		if c.guild.finished():button(body,"Начать новый сезон",confirm_season)
 		else:info("Новый сезон станет доступен после 30 уровня.")
-	elif page=="Настройки":
-		info("Управление",31)
-		button(body,"Камера, автосбор и подсветка пути",show_page.bind("Камера и сбор"))
-		button(body,"Переместить кнопки на экране",show_page.bind("Расположение кнопок"))
-		button(body,"Джойстик и размер интерфейса",show_page.bind("Управление игрой"))
-		info("Двигайте, сводите или поворачивайте два пальца, чтобы осмотреться. Прицел справа вернёт исходный ракурс.",24)
-		if OS.get_name()=="Android":button(body,"Ориентация · "+("портретная" if c.profile.get("portrait",false) else "автоматическая"),market.game.book.flip_orientation)
-		info("Звук и изображение",31)
-		button(body,"Надписи над зданиями · "+("все" if c.profile.get("labels",false) else "рядом"),func():c.profile["labels"]=not c.profile.get("labels",false);market.save_game();rebuild())
-		button(body,"Звук · "+("вкл" if c.profile.sound_on else "выкл"),func():market.hud.toggle_sound();rebuild())
-		var battery:bool=c.profile.get("battery",false)
-		var ultra:bool=c.profile.get("ultra",false)
-		button(body,"Графика · "+["Низкая","Сбалансированная","Высокая","Ультра"][market.game.graphics_level()],cycle_detail).disabled=battery
-		button(body,"Ультра  ·  "+("Выкл" if battery or not ultra else "Вкл")+"  ·  Дальние тени и больше деталей",toggle_ultra).disabled=battery
-		button(body,"Кадры в секунду · "+str(market.game.frame_limit()),cycle_fps).disabled=battery
-		button(body,"Экономия заряда  ·  "+("Вкл  ·  30 кадров/с" if battery else "Выкл"),toggle_battery)
-		if battery:info("Экономия временно снижает детализацию. Выключите её, чтобы вернуть свои настройки.",23)
-		for opt in ["vibrate","calm"]:
-			var key:String=opt
-			button(body,("Вибрация" if key=="vibrate" else "Уменьшенные эффекты")+" · "+("вкл" if c.profile[key] else "выкл"),func():c.profile[key]=not c.profile[key];market.save_game();queue_redraw();rebuild())
-		info("Сохранение и выход",31)
-		button(body,"Сделать копию или перенести игру",show_page.bind("Копии"))
-		if market.saving:
-			button(body,"Сохранить и на стартовый экран",leave_to_title17)
-			button(body,"Тест производительности",benchmark)
+	elif page=="Настройки":preload("res://scripts/options24.gd").build(self)
 	elif page.begins_with("Таланты"):
 		tip17("За кристаллы","Таланты действуют на всех фермах. Кристаллы дают за уровни, заказы и достижения.","star")
 		for i in 4:
@@ -444,6 +449,7 @@ func rebuild()->void:
 			var effects:=["Сбор из казны: %.2f → %.2f м"%[1.12+.32*tier,1.12+.32*next],"При переходе на уровень: %d → %d монет"%[50*tier,50*next],"Двойной сбор +%d%% → +%d%%"%[10*tier,10*next],"Скорость производства +%d%% → +%d%%"%[20*tier,20*next]]
 			button(body,"%s   %d/5   ·   %s\n%s"%[c.TALENTS[i],tier,"Максимум" if tier==5 else str(cost)+" 💎",effects[i]],buy.bind(i)).disabled=tier==5 or c.profile.gems<cost
 	elif page.begins_with("Достижения"):
+		tip17("Награды за игру","Нажмите на выполненное достижение, чтобы забрать кристаллы. Их можно потратить на таланты.","cup")
 		var earned_badges:String="Забрать приз" if c.guild.claimable() else "%d/8"%c.profile.guild_badges.size()
 		button(body,"Знаки отличия долины  ·  "+earned_badges,show_page.bind("Знаки отличия"))
 		var ranks:=range(10)
@@ -459,6 +465,7 @@ func rebuild()->void:
 			gauge.custom_minimum_size.y=9
 			body.add_child(gauge)
 	elif page.begins_with("Заказы"):
+		tip17("Как выполнить заказ","Заказы доступны со второго уровня. Собирайте товары на складе, чтобы потом обменять их на монеты и кристаллы." if c.level==0 else "Выберите один заказ. Таймер начнётся сразу. Нужный товар можно сдавать со склада по частям.","box")
 		if not c.family_need.is_empty():
 			button(body,"Семейный заказ · показать столик",mark.bind(market.life.FAMILY_AT))
 		if not c.refunds.is_empty():info("Возврат ожидает места на складе")
@@ -476,33 +483,21 @@ func rebuild()->void:
 					var left:int=d.need.get(k,0)
 					var take:=mini(left,c.contract_stock(k))
 					if take>0:shipment.append("%s × %d"%[market.TYPES[k],take])
-					parts.append("%s · сдано %d/%d · не хватает %d"%[market.TYPES[k],initial[k]-left,initial[k],left-take])
+					var amount:="%s   ·   %d из %d"%[market.TYPES[k],initial[k]-left,initial[k]] if c.active==i else "%s × %d"%[market.TYPES[k],initial[k]]
+					parts.append(amount+("   ·   Не хватает %d"%(left-take) if left>take else "   ✓"))
 				var seconds:=ceili(c.remaining) if c.active==i else 180+60*i
 				btn.text=("● Активный · " if c.active==i else "")+["Лёгкий","Средний","Сложный","Наследие"][i]+" · %d с"%seconds+"\n"+"\n".join(parts)+"\nНаграда   %d ●    %d 💎"%[d.gold,d.gems]
-				btn.text+=(("\nСдать: "+", ".join(shipment) if not shipment.is_empty() else "\nЖдём товар") if c.active==i else ("\nПринять" if c.level>=1 else "\nСо 2 уровня"))
+				btn.text+=(("\nСдать   ·   "+", ".join(shipment) if not shipment.is_empty() else "\nЖдём товар") if c.active==i else ("\nПринять" if c.level>=1 else "\nСо 2 уровня"))
+				btn.visible=c.active<0 or c.active==i
 				btn.disabled=c.level<1 or (c.active>=0 and (c.active!=i or shipment.is_empty()))
 				if c.expired_slot==i and c.active<0:btn.text="Время вышло · новый заказ\n"+btn.text)
-		button(body,"Резерв для заказа · "+("вкл" if c.reserve_order else "выкл"),toggle_policy.bind("reserve_order"))
+		if c.level>=1:button(body,"Оставлять товар для заказа   ·   "+("вкл" if c.reserve_order else "выкл"),toggle_policy.bind("reserve_order"))
 	elif page in ["Двор","Люди и доставка","Сад и торговля","Площадь и вокзал"]:
 		if page=="Двор":
 			button(body,"Дом и сад",show_page.bind("Усадьба"))
 			for address in ["Техника","Праздники","Дневник"]:button(body,address,show_page.bind(address))
 		market.daylife.page(self)
-	elif page=="Запасы":
-		tip17("Склад   ·   %d мест на каждый вид"%market.LIMIT[market.storage_tier],"У склада корзина разгружается сама. Ниже выберите, сколько оставить для мастерских и заказов.","box")
-		var plan=market.game.first17.plan
-		var swap:int=plan.exchange_kind()
-		if swap>=0:
-			primary17("Обменять   ·   %s × 2 → %s × 2"%[market.TYPES[swap],market.TYPES[0]],plan.exchange.bind(swap))
-		if market.storage_tier<5:Upgrades.storage(self,false)
-		for k in market.TYPES.size():
-			if market.daylife.near(market.DOCK):market.daylife.stock_buttons(self,k)
-			var cell:=button(body,"",cycle_stock.bind(k))
-			task_readouts.append(func():
-				var note:String=c.stock_note(k)
-				cell.text="%s · свободно %d из %d\n%s"%[market.TYPES[k],c.available(k),market.goods[k],["Продажа","Производство · запас 2","Заказ со склада"][c.policies.get(k,0)]]
-				if note!="":cell.text+="\n"+note)
-		button(body,"Сводка дня",report)
+	elif page=="Запасы":FarmPages.stock(self)
 	elif page=="Сводка дня":
 		var summary:=info("",27)
 		task_readouts.append(func():summary.text="Сегодня\n"+c.day_report()+("\n\nВчера\n"+c.yesterday if not c.yesterday.is_empty() else ""))
@@ -786,11 +781,6 @@ func submit_royal()->void:
 	c.submit_royal()
 	rebuild()
 
-func cycle_stock(k:int)->void:
-	c.policies[k]=(int(c.policies.get(k,0))+1)%3
-	market.save_game()
-	rebuild()
-
 func report()->void:
 	show_page("Сводка дня")
 
@@ -854,19 +844,15 @@ func handcart()->void:
 func operations()->void:
 	if page=="Управление":Upgrades.build(self)
 	if page=="Производство":
-		tip17("Из цветов в товары","Из двух пионов и двух фиалок флорист соберёт букет. Отнесите сырьё к столу, затем заберите букет для лавки." if c.region==0 else "Изготовьте набор из двух единиц каждого из первых двух сортов. Готовый товар можно продать в четвёртой лавке.","bouquet")
-		if not market.florist and not c.structures.has("hive") and c.region!=2:info("Откройте мастерскую на втором уровне, чтобы управлять производством.")
-		button(body,"На склад   ·   Товары и резервы",show_page.bind("Запасы"))
-		if c.structures.has("perfume"):
-			var state:=info("")
-			task_readouts.append(func():state.text=market.workshop_hint("perfume"))
-		if market.florist:
-			button(body,("Для %s: резерв по 2 × %s / %s · "%[market.TYPES[7],market.TYPES[3],market.TYPES[market.perfume_honey()]])+("вкл" if c.reserve else "выкл"),toggle_policy.bind("reserve"))
+		FarmPages.workshop(self)
+		if market.florist and (c.level>=4 or c.structures.has("perfume")):
+			button(body,("Для %s   ·   По 2 × %s / %s   ·   "%[market.TYPES[7],market.TYPES[3],market.TYPES[market.perfume_honey()]])+("вкл" if c.reserve else "выкл"),toggle_policy.bind("reserve"))
 		if c.structures.has("hive"):
 			button(body,"Медоносная полоса · "+("сохранить цветы ✓" if c.meadow else "отдать пчёлам 6 кустов"),toggle_policy.bind("meadow"))
 		if c.structures.has("kettle"):
 			var label:String="Чередовать" if c.alternate else market.TYPES[5+c.recipe]
 			button(body,"Рецепт · "+label,recipe).disabled=c.level<4
+		market.game.machines.lines_menu(self)
 	if page=="Поставки":
 		if market.freight_open():
 			button(body,"Моя тележка   ·   Найти и загрузить",show_page.bind("Моя тележка"))
@@ -892,7 +878,7 @@ func operations()->void:
 			button(body,"Теплица · %d с"%ceili(c.heat) if c.heat>0 else "Обогреть теплицу · 2 цветка · 120 с",warm).disabled=c.heat>0
 	if page=="Лавки":
 		Upgrades.shelves(self)
-	if c.free and not tabs.visible:
+	if c.free and c.fair_left>0 and not tabs.visible:
 		var fair:=Label.new()
 		body.add_child(fair)
 		task_readouts.append(func():fair.text=c.change_fair_score()+"\n"+c.fair_report)

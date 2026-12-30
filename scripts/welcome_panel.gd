@@ -8,7 +8,7 @@ const LESSONS:=[
 	["flower","1. Соберите пионы","Ведите пальцем к розовым кустам. Вблизи герой срежет цветы. Зажмите пион, чтобы собрать соседние цветы."],
 	["home","2. Обслужите покупателя","Подойдите с пионами к своей лавке. Встаньте за прилавком на отметку продавца и дождитесь продажи."],
 	["star","3. Откройте вторую лавку","Заберите монеты из казны. Встаньте на площадку «Фиалки». Когда внесёте всю сумму, появится лавка."],
-	["book","Как найти следующую цель","Откройте «Меню» → «Первые шаги». Кнопка уровня вверху показывает, сколько осталось до награды."],
+	["book","Как найти следующую цель","Нажмите «Идти» у цели. Чтобы найти занятие, откройте «Меню» → «Все занятия» и введите, например, «мёд»."],
 	["route","Когда захочется исследовать мир","В «Доме и саду» выращивайте редкие сорта. В Долине ловите рыбу и ухаживайте за животными."]]
 var card:=PanelContainer.new()
 var rows:=VBoxContainer.new()
@@ -122,14 +122,18 @@ func pause_page()->void:
 	title.icon=Guide.icon("home")
 	title.add_theme_constant_override("h_separation",18)
 	rows.add_child(title)
-	var hint:=caption("На старте можно начать новую игру, вернуться к прежней или изменить настройки.",27,Color("#506954"))
-	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	rows.add_child(hint)
+	if paused_game.valley.zone<0 and not paused_game.valley.outlands.riding and not paused_game.valley.editor.active and not paused_game.voyage.active and not paused_game.estate.inside:
+		var settings:=make_button("Настройки",open_options,false,36)
+		rows.add_child(settings)
 	message=caption("",27,Color("#984435"))
 	message.hide()
 	rows.add_child(message)
 	card.size=Vector2(minf(765.,size.x-50.),50.)
 	fit.call_deferred()
+func open_options()->void:
+	var ui=paused_game.market.region_menu
+	dismiss()
+	ui.show_page("Настройки")
 func help_page()->void:
 	clear()
 	help_mode=true

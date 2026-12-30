@@ -1,9 +1,11 @@
 extends RefCounted
+const Shortcuts=preload("res://scripts/business_links24.gd")
 ## Compact cards built with the same touch targets as the campaign menu.
-const CREAM:=Color("#fff5d4")
-const MUTED:=Color("#b7ded1")
-const GOLD:=Color("#ffe09a")
-const MINT:=Color("#adf6c0")
+const TRADE:={"Экономика":"Обзор","Цены и спрос":"Цены","Оптовики":"Опт","Банк":"Банк","Отчёт":"Отчёт"}
+const CREAM:=Color("#1c463c")
+const MUTED:=Color("#506454")
+const GOLD:=Color("#73411f")
+const MINT:=Color("#28705a")
 const ROSE:=Color("#ffb9aa")
 const REGIONS:=["Дворик","Остров","Оранжерея"]
 const ADJUST:=["−20%","База","+20%","+40%"]
@@ -38,25 +40,8 @@ func row()->HBoxContainer:
 func link(label:String,to:String)->Button:
 	return ui.button(ui.body,label,ui.show_page.bind(to))
 func chip(parent:Control,s:String,action:Callable,on:=false)->Button:
-	var b:Button=ui.button(parent,s,action)
-	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size.y=99.
-	b.add_theme_font_size_override("font_size",25)
-	b.add_theme_color_override("font_disabled_color",Color("#95b8af"))
-	var base:StyleBoxFlat=b.get_theme_stylebox("normal").duplicate()
-	base.bg_color=Color("#ffdc89" if on else "#265f52")
-	base.border_color=Color("#e4ad55" if on else "#428570")
-	for key in ["normal","hover"]:b.add_theme_stylebox_override(key,base)
-	var muted:StyleBoxFlat=base.duplicate()
-	muted.bg_color=Color("#1c493e")
-	muted.border_color=Color("#285347")
-	b.add_theme_stylebox_override("disabled",muted)
-	var down:StyleBoxFlat=base.duplicate()
-	down.bg_color=Color("#52836b")
-	b.add_theme_stylebox_override("pressed",down)
-	if on:
-		b.add_theme_color_override("font_color",Color("#2b4633"))
-		b.add_theme_color_override("font_hover_color",Color("#2b4633"))
+	var b:=Shortcuts.action(ui,parent,s,action,on)
+	b.custom_minimum_size.y=106.
 	return b
 func live_message()->void:
 	watch(text("",26,MINT),func(t):
@@ -80,9 +65,11 @@ func show_panel(game,host,page:String)->void:
 	if page=="Империя":
 		hub()
 		return
-	wallet()
+	if page!="Экономика":
+		Shortcuts.peers(ui,TRADE if e.available() else {"Экономика":"Обзор","Отчёт":"Отчёт"})
+	wallet(false)
 	if page in ["Банк","Цены и спрос","Оптовики"] and not e.available():
-		text("Доступно со второго уровня")
+		ui.tip17("Откроется на уровне 2","Сейчас собирайте цветы и продавайте их в лавке. Заработанные монеты ждут вас в казне.","shop")
 		link("Цель уровня","Кампания")
 		return
 	match page:
@@ -91,24 +78,35 @@ func show_panel(game,host,page:String)->void:
 		"Оптовики":trade()
 		"Банк":savings()
 		"Отчёт":report()
+	# Notices must not shift a payment or withdrawal button mid-tap.
+	live_message()
 func overview()->void:
-	watch(text(""),func(t):
-		var today:Dictionary=d.record
-		t.text="День %d    ·    Заказов в лавках %d\nПоступило %d ●    ·    Потрачено %d ●"%[today.day+1,today.orders,today.inflow,today.expense])
-	link("Цены и спрос    ·    Настроить лавки","Цены и спрос")
-	var bulk:=link("Оптовики","Оптовики")
-	watch(bulk,func(b):
-		var deal:Dictionary=d.contract
-		if deal.is_empty():b.text="Оптовики    ·    Договоры и разовая продажа"
-		else:b.text="Опт    ·    %s    ·    %d/%d    ·    %s"%[m.TYPES[deal.sku],deal.done,e.TERMS[deal.type],"Приём открыт" if deal.left<=0. else "%d с"%ceili(deal.left)])
-	watch(link("Банк","Банк"),func(b):b.text="Банк    ·    Вклад %d ●"%e.bank.fund)
-	link("Отчёт    ·    Прибыль и расходы","Отчёт")
-	link("Империя    ·    Сеть магазинов и кубок","Империя")
-	if not e.available():note("Цены, опт и вклад откроются на втором уровне.")
-	title("Оплата труда")
-	if not m.campaign.free:
-		note("Первые семь уровней зарплаты покрывает город. Дальше фонд зависит от оборота лавок и числа работников.")
+	if not e.available():
+		ui.tip17("Заработок на ферме","Продавайте цветы у прилавка. Чтобы получить монеты, подойдите к казне. Цены, опт и вклад откроются на втором уровне.","shop")
+		ui.primary17("Моя цель",ui.show_page.bind("Кампания"))
+		var reports:=Shortcuts.row(ui.body)
+		Shortcuts.peer(ui,reports,"Отчёт о доходах","Отчёт",TRADE)
+		Shortcuts.link(ui,reports,"Итоги дня","Сводка дня")
 		return
+	watch(text("",29),func(t):
+		var today:Dictionary=d.record
+		t.text="Сегодня   ·   Получено %d монет   ·   Расходы %d"%[today.inflow,today.expense])
+	var top:=Shortcuts.row(ui.body)
+	Shortcuts.peer(ui,top,"Цены и спрос\nНастроить лавки","Цены и спрос",TRADE)
+	Shortcuts.peer(ui,top,"Оптовики\nПродать со склада","Оптовики",TRADE)
+	var more:=Shortcuts.row(ui.body)
+	Shortcuts.peer(ui,more,"Банк\nВклад под 2% в день","Банк",TRADE)
+	Shortcuts.peer(ui,more,"Отчёт\nДоходы и расходы","Отчёт",TRADE)
+	if e.unlocked():link("Империя   ·   Земля и магазины","Империя")
+	var balance:=text("",27,MINT)
+	watch(balance,func(t):
+		var deal:Dictionary=d.contract
+		t.text="На вкладе %d монет"%e.bank.fund
+		if not deal.is_empty():t.text+="   ·   Опт   %s %d/%d"%[m.TYPES[deal.sku],deal.done,e.TERMS[deal.type]])
+	if not m.campaign.free:
+		note("До уровня 8 город платит зарплату работникам. Потом вы сможете назначить премии.")
+		return
+	title("Оплата труда")
 	if m.workers.is_empty():
 		note("Наймите первого работника, чтобы выбрать условия оплаты.")
 		link("Управление бригадой","Команда")
@@ -123,21 +121,23 @@ func overview()->void:
 
 func shop()->void:
 	var k:int=e.sku
-	title(m.TYPES[k])
+	ui.tip17("Цена в лавке «%s»"%m.TYPES[k],"Скидка привлекает больше гостей. Наценка приносит больше монет за товар, но гостей может стать меньше.","shop")
 	var band:=row()
-	for i in 4:
-		chip(band,ADJUST[i],e.change_policy.bind(k,i),e.policy(k)==i)
+	for i in 4:chip(band,ADJUST[i],e.change_policy.bind(k,i),e.policy(k)==i)
 	watch(text(""),func(t):
-		t.text="Базовая цена   %d → %d ●    ·    Спрос   %d%%\nРейтинг   %d/100    ·    Покупок   %d"%[m.PRICES[k],e.price(k,m.PRICES[k]),e.demand(k),e.rating(k),d.counts[k]])
-	note("Цена за единицу до бонусов региона и сезона. Каждую четверть дня меняются предпочтения гостей. Выше спрос — чаще приходят и быстрее покупают.")
+		t.text="Цена за 1 шт.   %d → %d мон.   ·   Спрос %d%%\nРейтинг %d/100   ·   Покупок %d"%[m.PRICES[k],e.price(k,m.PRICES[k]),e.demand(k),e.rating(k),d.counts[k]])
 	title("Выберите лавку")
+	var shops:HBoxContainer
+	var count:=0
 	for i in 8:
 		if not m.shops[i].open:continue
-		var b:=chip(ui.body,"",e.select.bind(i),i==k)
+		if count%2==0:shops=row()
+		var b:=chip(shops,"",e.select.bind(i),i==k)
 		var j:int=i
 		watch(b,func(bttn):
-			bttn.text="%s   ·   %s    |    спрос %d%%    ·    ★ %d"%[m.TYPES[j],ADJUST[e.policy(j)],e.demand(j),e.rating(j)])
-	note("Успешная продажа повышает рейтинг, уход недовольного покупателя его снижает. Выставьте товар дня на доске у площади, чтобы привлечь больше гостей.")
+			bttn.text="%s   ·   %s\nСпрос %d%%   ·   ★ %d"%[m.TYPES[j],ADJUST[e.policy(j)],e.demand(j),e.rating(j)])
+		count+=1
+	note("Спрос меняется четыре раза в день. Если гость ушёл без покупки, рейтинг лавки снижается. Цены указаны до сезонных и региональных бонусов.")
 func selector()->void:
 	var current:HBoxContainer
 	var id:=0
@@ -150,7 +150,8 @@ func trade()->void:
 	var deal:Dictionary=d.contract
 	var k:int=e.sku if deal.is_empty() else deal.sku
 	if deal.is_empty():
-		title("Товар для отгрузки")
+		title("Что продать со склада?")
+		note("Выберите товар. Разовая продажа сразу приносит монеты. Договор выгоднее, но потребует нескольких поставок.")
 		selector()
 	else:title(e.OFFERS[deal.type])
 	watch(text(""),func(t):
@@ -191,7 +192,7 @@ func savings()->void:
 	title("Накопительный счёт")
 	watch(text("",31),func(t):
 		t.text="%s    ·    %d ●\nК рассвету накоплено   %.2f ●"%[REGIONS[m.campaign.region],e.bank.fund,e.bank.accrued])
-	note("Доход 2% за полный игровой день. Учитывается время, пока деньги лежат на счёте и день на ферме идёт. Доли монеты переходят на следующий день.")
+	note("За полный игровой день каждые 100 монет приносят 2 монеты. Снять вклад можно в любой момент.")
 	title("Пополнить")
 	var band:=row()
 	for n in AMOUNTS:

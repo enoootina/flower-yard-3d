@@ -208,25 +208,35 @@ func camera()->void:
 	for i in 6:
 		if FileAccess.file_exists(file(i,true)):v.option("Из старого альбома   ·   "+str(i+1),show_image.bind(i,true))
 func zone_shift(w)->void:
-	if not m.workers.has(w):return
-	w.set_meta("assignment",(int(w.get_meta("assignment",0))+1)%4)
+	if m.workers.has(w):set_area((int(w.get_meta("assignment",0))+1)%4,w)
+
+func set_area(index:int,w)->void:
+	if not m.workers.has(w) or index<0 or index>3 or index==w.get_meta("assignment",0):return
+	w.set_meta("assignment",index)
 	if w.bag.is_empty():w.job={}
 	v.e.save()
 	ui.rebuild()
+
 func management()->void:
-	ui.info("Выручка и работа бригад",30)
-	if v.c.free:
-		v.option("Защита посадок   ·   "+("Вкл" if v.c.profile.get("patrol",true) else "Выкл"),func():v.c.profile.patrol=not v.c.profile.get("patrol",true);v.e.save();ui.rebuild())
-		ui.info("Раз в 9 секунд сборщики освобождают один куст от вредителей. Награду приносит только ручной уход.",23)
+	var nav=m.game.expansion.nav
+	nav.team_bar()
 	var state:Dictionary=m.daylife.state
-	v.option("Сбор монет раз в 3 с   ·   "+("Вкл" if state.get("collect_till",false) else "Выкл"),func():state.collect_till=not state.get("collect_till",false);v.e.save();ui.rebuild())
-	ui.info("Сборщики работают в выбранной зоне. Грузчики сначала обслуживают свой участок. Продавцы остаются у своих касс.",24)
+	v.option("Забирать выручку каждые 3 с   ·   "+("Вкл" if state.get("collect_till",false) else "Выкл"),func():state.collect_till=not state.get("collect_till",false);v.e.save();ui.rebuild())
+	if v.c.free:
+		v.option("Убирать вредителей каждые 9 с   ·   "+("Вкл" if v.c.profile.get("patrol",true) else "Выкл"),func():v.c.profile.patrol=not v.c.profile.get("patrol",true);v.e.save();ui.rebuild())
+		ui.info("Сборщики лечат по одному кусту. Монеты дают только за ручной уход.",23)
+	if not m.workers.any(func(w):return w.role in ["gatherer","porter"]):
+		ui.tip17("Кому назначить участок","Сборщику можно выбрать часть поля, а грузчику — куда нести товар в первую очередь.","crew")
+		if nav.at_team_desk():nav.recruitment()
+		else:ui.info("Наймите сборщика или грузчика на ферме.",24)
+		return
+	ui.info("Сборщик работает только на своём участке. Для грузчика выбранное место будет первым в очереди.",25)
 	for w in m.workers:
 		if w.role not in ["gatherer","porter"]:continue
-		var choices:=["Вся ферма","Запад","Центр","Восток"] if w.role=="gatherer" else ["Вся ферма","Погрузка","Цеха","Прилавки"]
-		v.option(w.get_meta("worker_name","")+"  ·  "+("Сбор" if w.role=="gatherer" else "Доставка")+"\n"+choices[w.get_meta("assignment",0)],zone_shift.bind(w))
-	if m.workers.is_empty():ui.info("Наймите сборщиков и грузчиков на ферме.")
-	v.option("Долина",ui.show_page.bind("Долина"))
+		var choices:=["Всё поле","Запад","Центр","Восток"] if w.role=="gatherer" else ["Везде","Погрузка","Цеха","Лавки"]
+		ui.info(w.get_meta("worker_name","")+"  ·  "+m.crew.ROLES[w.role],28)
+		nav.choose(choices,w.get_meta("assignment",0),set_area.bind(w),"Area_"+w.get_meta("cargo_id"))
+
 func menu(page:String)->void:
 	match page:
 		"Бригады":management()
@@ -234,13 +244,13 @@ func menu(page:String)->void:
 		"Ателье":collection()
 		"Фотокамера":camera()
 		"Копии":
-			ui.info("Копии этой игры",29)
-			ui.info("Ручная копия хранится в приложении. Для переноса прогресса сохраните файл .yard. Фотографии и локальные копии в файл не входят.",24)
+			ui.tip17("Игра сохраняется сама","Перед важным решением сделайте ручную копию. Чтобы перенести прогресс на другой телефон, экспортируйте файл .yard. Фото и копии останутся здесь.","book")
 			if not msg.is_empty():ui.info(msg)
 			v.option("Обновить ручную копию" if valid(path(0)) else "Создать ручную копию",backup,m.saving)
 			v.option("Экспорт всех игр  ·  .yard",v.portable.choose.bind(true),m.saving)
 			v.option("Импорт из файла  ·  .yard",v.portable.choose.bind(false),m.saving)
-			for i in 4:v.option(label(i),ask.bind(i),m.saving and valid(path(i)))
+			for i in 4:
+				if valid(path(i)):v.option(label(i),ask.bind(i),m.saving)
 			if valid(path(9)):v.option(label(9),ask.bind(9),m.saving)
 			if DirAccess.dir_exists_absolute(Slots.folder(m.save_path)):
 				v.option("Экспорт только этой игры",v.portable.choose.bind(true,false),m.saving)

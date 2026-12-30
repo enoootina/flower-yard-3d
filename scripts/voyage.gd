@@ -139,35 +139,65 @@ func local_stock()->String:
 		2:return "Сено %d   ·   Вода %d   ·   Молоко %d%s"%[state.material,state.water,state.power,"   ·   Кабинка в пути" if state.travel>0 else ""]
 		3:return "Вода %d   ·   Север %d   ·   Юг %d"%[state.water,state.irrigation[0],state.irrigation[1]]
 	return "Поймано роёв %d   ·   Огоньки %d"%[state.material,state.light]
+func next_stop()->String:
+	var at:=target()
+	if not at.is_finite():return "Дождаться молока" if state.travel>0 else "Подождать, пока вырастут цветы"
+	for plant in plots:
+		if plant.pos==at:return "Собрать   ·   "+PLANTS[region][plant.kind]
+	if at==WORK:return "Приготовить   ·   "+product()
+	if at==dock():return "Сдать заказ   ·   "+SIGNS[region]
+	return destination_text(at)
+
 func menu()->void:
 	if not active:
-		ui.info("Путешествия  ·  %d/15 этапов"%progress(),31)
-		ui.info("В каждом краю соберите три сорта, освойте местный рецепт и выполните заказ. Следующий край откроется после двух этапов. Ферма на время поездки встаёт на паузу.")
+		ui.tip17("Поездки для отдыха   ·   %d/15 этапов"%progress(),"Соберите три сорта, приготовьте местный товар и сдайте заказ. Ферма в это время отдыхает. Следующий край откроется после двух этапов.","route")
+		var recommended:=-1
 		for id in 5:
-			var btn:Button=ui.button(ui.body,NAMES[id]+"  ·  "+TITLE[id]+"\n"+("Этапы %d/3  ·  Улучшения %d/3  ·  В путь"%[states[id].stage,states[id].tier] if unlocked(id) else "Пройдите два этапа · "+NAMES[id-1]),enter.bind(id))
-			btn.disabled=not unlocked(id)
+			var allowed:=unlocked(id)
+			var hint:="Пройдите два этапа в краю «%s»"%NAMES[id-1]
+			if allowed:
+				var stage:int=states[id].stage
+				var action:="Начать" if states[id].visits==0 else "Продолжить"
+				hint=action+"   ·   Пройдено %d/3"%stage if stage<3 else "Повторить заказы   ·   3/3"
+				if stage<3 and recommended<0:recommended=id
+			var btn:Button=ui.button(ui.body,NAMES[id]+"   ·   "+TITLE[id]+"\n"+hint,enter.bind(id))
+			btn.disabled=not allowed
+			if recommended==id:ui.Paper.primary(btn)
 		ui.button(ui.body,"Гербарий и статистика",ui.show_page.bind("Дневник"))
 		return
-	ui.info(NAMES[region]+" · "+task(),31)
-	ui.info(TIPS[region])
-	ui.info(local_stock(),27)
-	ui.info(["Соберите хотя бы по одному цветку каждого сорта.","Подготовьте несколько партий в мастерской.","Состав меняется после каждой партии. Готовые товары можно сдавать по одному.","Каждые три новые поставки дают ещё %d монет. Выполнено заказов · %d"%[bonus(),state.contracts]][state.stage])
-	ui.info(KITCHENS[region]+"  ·  "+product(),28)
-	for i in 3:ui.info("%s   %d / %d"%( [PLANTS[region][i],state.stock[i],recipe()[i]] ))
-	ui.info("%s  ·  готово %d  ·  по %d монет"%[SIGNS[region],state.boxes,price()])
+	var guide:String=["Пройдите рядом с каждым сортом. Цветы попадут в запас сами.","Приготовьте товар из собранных цветов. Стрелка укажет на то, чего не хватает.","Отнесите готовый товар к месту отправки. Сдавайте партии по одной.","Каждые три новые поставки дают ещё %d монет. Заказов выполнено %d."%[bonus(),state.contracts]][state.stage]
+	ui.tip17(NAMES[region]+"   ·   "+task(),guide,"check")
+	var focus:Button=ui.primary17("",follow)
+	ui.task_readouts.append(func():
+		if active:focus.text="К цели   ·   "+next_stop())
+	var herbs:=PackedStringArray()
+	var portion:=recipe()
+	for i in 3:
+		if state.stage==0:
+			herbs.append(PLANTS[region][i]+("   ✓" if state.herbarium[i]>0 else ""))
+		else:herbs.append("%s   %d/%d"%[PLANTS[region][i],state.stock[i],portion[i]])
+	if state.stage>0:ui.info(KITCHENS[region]+"   ·   "+product(),28)
+	ui.info("   ·   ".join(herbs),26)
+	if state.stage>0 or region in [3,4]:
+		ui.info(local_stock(),26)
+		ui.info(TIPS[region],24)
+	if state.stage>0:ui.info("%s   ·   Готово %d   ·   По %d монет"%[SIGNS[region],state.boxes,price()])
 	if state.stage>=3:
-		ui.info("Выручка %d монет  ·  Особых поставок %d"%[state.income,state.premium_sales])
+		ui.info("Выручка %d монет   ·   Особых поставок %d"%[state.income,state.premium_sales])
 		if state.tier==0:ui.info("Первое улучшение откроет дополнительный рецепт.")
 		else:
 			ui.info("За особый рецепт платят на 80% больше. Для смены рецепта сначала сдайте все партии.")
 			var offer:Button=ui.button(ui.body,"Вернуть обычный рецепт" if state.special else "Заказ  ·  "+SELECT[region],special_order)
 			offer.disabled=state.boxes>0
-	ui.info("%s  ·  %d/4  ·  Рост за %.2f с"%[BUILDINGS[region],state.tier+1,duration()],28)
 	if state.tier<3:
-		ui.info("Быстрее рост, выше цена и больше запасов с одного цикла. Требуется пройти этап %d."%(state.tier+1))
-		var buy:Button=ui.button(ui.body,"Улучшить  ·  %d монет  /  в кошельке %d"%[UPGRADE[state.tier],m.money],upgrade)
+		var fee:int=UPGRADE[state.tier]
+		var preview:String=("%s   ·   Рост %.2f → %.2f с"%[BUILDINGS[region],duration(),duration()-1.25]).replace(".",",")
+		var label:="Улучшить   ·   %d монет"%fee
+		if state.stage<=state.tier:label="Откроется после этапа %d"%(state.tier+1)
+		elif m.money<fee:label+="   ·   Не хватает %d"%(fee-m.money)
+		var buy:Button=ui.button(ui.body,preview+"\n"+label,upgrade)
 		buy.disabled=not upgrade_ready()
-	ui.button(ui.body,"Показать следующую цель",follow)
+	else:ui.info(BUILDINGS[region]+"   ·   Максимальный уровень")
 	ui.button(ui.body,"На ферму",leave)
 func follow()->void:
 	ui.close()

@@ -73,8 +73,10 @@ func settings()->void:
 	ui.button(ui.body,"Камера и сбор   ·   Удержание, метки пути",ui.show_page.bind("Камера и сбор"))
 	ui.button(ui.body,"Расположение кнопок",ui.show_page.bind("Расположение кнопок"))
 	ui.info("Перетяните палец, чтобы идти. Нажмите точку на большой карте для автопути. Задержите палец на здании полсекунды, чтобы открыть его меню.",25)
-	ui.button(ui.body,"Джойстик   ·   "+["Малый","Обычный","Большой","Очень большой"][int(c.profile.get("stick15",1))],cycle.bind("stick15",4))
-	ui.button(ui.body,"Интерфейс   ·   "+ZOOM[int(c.profile.get("ui15",1))],cycle.bind("ui15",3))
+	ui.info("Размер джойстика",27)
+	choose(["Малый","Обычный","Большой","Огромный"],c.profile.get("stick15",1),choose_size.bind("stick15"),"StickSize")
+	ui.info("Размер интерфейса",27)
+	choose(ZOOM,c.profile.get("ui15",1),choose_size.bind("ui15"),"DisplaySize")
 	for item in [["auto15","Автопуть по карте"],["notify15","Подсказки о нехватке товара"],["hold15","Удержание на здании"]]:
 		ui.button(ui.body,item[1]+"   ·   "+("Вкл" if c.profile.get(item[0],true) else "Выкл"),toggle.bind(item[0]))
 	ui.button(ui.body,"Детализация по нагрузке   ·   "+("Вкл" if g.expansion.data.adaptive else "Выкл"),toggle.bind("adaptive"))
@@ -85,8 +87,8 @@ func toggle(k:String)->void:
 	stop()
 	m.save_game()
 	ui.rebuild()
-func cycle(k:String,num:int)->void:
-	c.profile[k]=(int(c.profile.get(k,1))+1)%num
+func choose_size(index:int,k:String)->void:
+	c.profile[k]=index
 	configure()
 	m.save_game()
 	ui.rebuild()
@@ -267,9 +269,50 @@ func alerts()->void:
 	find_alerts()
 	if chores.is_empty():ui.info("Сейчас мастерским хватает сырья.")
 	for row in chores:
-		ui.button(ui.body,PLACES[row[0]]+"   ›\n"+row[1],go.bind(m.workshop_location(row[0])))
-	ui.button(ui.body,"Склад и резервы",ui.show_page.bind("Запасы"))
-	ui.button(ui.body,"Назначить работников",ui.show_page.bind("Команда"))
+		ui.button(ui.body,"Идти   ·   "+m.growth.title(row[0])+"   ›\n"+row[1],go.bind(m.workshop_location(row[0])))
+	ui.button(ui.body,"Склад и резервы   ›",ui.show_page.bind("Запасы"))
+	ui.button(ui.body,"Рецепты и конвейеры   ›",ui.show_page.bind("Производство"))
+	ui.button(ui.body,"Поручить доставку   ›",ui.show_page.bind("Люди и доставка"))
+# These four pages are siblings. A tab changes the view without adding
+# another stop to Back or causing travel when the player is away.
+func at_team_desk()->bool:
+	return not g.estate.inside and not g.expansion.world.active and not g.voyage.active and g.valley.zone<0
+
+func team_bar()->void:
+	if not at_team_desk():return
+	var row:=HBoxContainer.new()
+	row.name="TeamTabs"
+	row.add_theme_constant_override("separation",10)
+	ui.body.add_child(row)
+	var tabs:={"Команда":"Работники","Бригады":"Участки","Люди и доставка":"Доставка","Смена на ферме":"В отъезде"}
+	for page in tabs:
+		var selected:bool=page==ui.page or (page=="Команда" and ui.page=="Сотрудники")
+		var tab:Button=ui.button(row,tabs[page],ui.show_page.bind(page,true))
+		tab.set_meta("team_page",page)
+		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tab.custom_minimum_size.y=88
+		tab.focus_mode=Control.FOCUS_NONE
+		if selected:tab.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		Paper.skin(tab,Paper.LEAF if selected else Paper.PALE,Paper.PINE if selected else Paper.LINE,Paper.PALE if selected else Paper.INK,18,4,5)
+		Paper.weight(tab,29 if c.profile.get("ui15",1)==2 else 26,selected)
+
+# All choices are visible. Selecting a skill, area or priority is a single
+# non-paid action, with no cycling through the previous values.
+func choose(labels:Array,current:int,action:Callable,key:String)->void:
+	var row:=HBoxContainer.new()
+	row.name=key
+	row.add_theme_constant_override("separation",9)
+	ui.body.add_child(row)
+	for i in labels.size():
+		var selected:bool=i==current
+		var b:Button=ui.button(row,labels[i],action.bind(i))
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y=85
+		b.focus_mode=Control.FOCUS_NONE
+		if selected:b.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		Paper.skin(b,Paper.LEAF if selected else Paper.PALE,Paper.PINE if selected else Paper.LINE,Paper.PALE if selected else Paper.INK,17,4,8)
+		Paper.weight(b,28 if c.profile.get("ui15",1)==2 else 26,selected)
+
 func recruitment()->void:
 	var row:=HBoxContainer.new()
 	row.add_theme_constant_override("separation",14)
@@ -283,9 +326,9 @@ func recruitment()->void:
 		if limit>0:label+="  ·  %d/%d"%[count,limit]
 		var b:Button=ui.button(row,"",recruit.bind(role,price))
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y=112
-		Paper.skin(b,Paper.LEAF,Paper.PINE,Paper.PALE)
-		Paper.weight(b,30 if c.profile.get("ui15",1)==2 else 27,true)
+		b.custom_minimum_size.y=126
+		Paper.skin(b,Paper.HONEY,Color("#d59136"),Paper.BROWN,21,5,8)
+		Paper.weight(b,28 if c.profile.get("ui15",1)==2 else 27,true)
 		ui.task_readouts.append(func():
 			b.disabled=price<0 or price>m.money
 			var detail:="%d монет"%price
@@ -299,23 +342,17 @@ func recruit(role:int,price:int)->void:
 	ui.rebuild()
 
 func staff()->void:
-	ui.info("В команде   ·   %d"%m.workers.size(),31)
-	recruitment()
-	ui.button(ui.body,"Сотрудники   ·   Карьера и управляющий",ui.show_page.bind("Сотрудники"))
-	ui.button(ui.body,"Участки и приоритеты",ui.show_page.bind("Бригады"))
-	ui.button(ui.body,"Работа в отъезде",ui.show_page.bind("Смена на ферме"))
-	ui.button(ui.body,"Зарплаты и бюджет",ui.show_page.bind("Отчёт"))
-	for w in m.workers:
-		ui.info(m.crew.worker_info(w),28)
-		m.crew.career(w,ui)
-		ui.button(ui.body,"Сменить навык",change_skill.bind(w))
-		if w.rest=="sleep":ui.button(ui.body,"Разбудить",wake.bind(w))
-		ui.button(ui.body,"Показать работника",go.bind(w.position))
-func change_skill(w)->void:
-	m.crew.rotate_skill(w)
+	g.edition.town.panel(ui,"Команда")
+
+func priority(index:int)->void:
+	if index<0 or index>2 or m.mode==index:return
+	m.set_mode(index)
 	ui.rebuild()
+
 func wake(w)->void:
+	if not m.workers.has(w) or w.rest!="sleep":return
 	m.crew.wake(w)
+	m.save_game()
 	ui.rebuild()
 func hire()->void:
 	ui.close()

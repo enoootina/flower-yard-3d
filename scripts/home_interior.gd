@@ -323,14 +323,33 @@ func toggle_award(id:int)->void:
 	e.save()
 	e.ui.rebuild()
 
+const ROOMS_BAR:={"Комнаты":"Комнаты","Мебель":"Мебель","Стены и пол":"Отделка","Питомцы":"Питомцы","Витрина наград":"Награды"}
+func room_bar(ui)->void:
+	var bar:=HBoxContainer.new()
+	bar.add_theme_constant_override("separation",8)
+	ui.body.add_child(bar)
+	var selected:String="Мебель" if ui.page=="Расстановка" else ui.page
+	for key in ROOMS_BAR:
+		var b:Button=ui.button(bar,ROOMS_BAR[key],ui.show_page.bind(key,true))
+		b.set_meta("room_tab",key)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y=90
+		b.focus_mode=Control.FOCUS_NONE
+		var on:bool=key==selected
+		ui.Paper.skin(b,ui.Paper.LEAF if on else ui.Paper.PALE,ui.Paper.PINE if on else ui.Paper.LINE,ui.Paper.PALE if on else ui.Paper.INK,19,4,6)
+		ui.Paper.weight(b,26,on)
+
 func menu(ui)->void:
 	var opt=e.pages
 	var current_room:Dictionary=state.rooms[current]
+	if ui.page in ROOMS_BAR or ui.page=="Расстановка":room_bar(ui)
 	match ui.page:
 		"Мой дом","Усадьба":
-			ui.tip17(ROOMS[current]+"   ·   "+str(e.m.money)+" монет","Выберите комнату и обставьте её. Мебель и питомцы нужны для уюта. На рост цветов влияет уровень дома.","home")
-			for key in ["Комнаты","Мебель","Стены и пол","Питомцы","Витрина наград"]:
-				opt.option(ui,key,ui.show_page.bind(key))
+			ui.tip17(ROOMS[current]+"   ·   Дом %d/5"%e.data.home,"Обставьте комнату на свой вкус. Чтобы цветы росли быстрее, улучшите дом в саду.","home")
+			opt.option(ui,"Комнаты   ·   Открыто %d из 5"%e.data.home,ui.show_page.bind("Комнаты"))
+			opt.option(ui,"Мебель   ·   Добавить в комнату",ui.show_page.bind("Мебель"))
+			if not items().is_empty():opt.option(ui,"Переставить или убрать мебель",ui.show_page.bind("Расстановка"))
+			for key in ["Стены и пол","Питомцы","Витрина наград"]:opt.option(ui,key,ui.show_page.bind(key))
 			if state.pets.has(true):opt.option(ui,"Позвать питомцев",pet)
 			opt.option(ui,"Выйти в сад",leave)
 			return
@@ -343,39 +362,47 @@ func menu(ui)->void:
 				var suffix:="" if e.data.home>i else "  ·  дом "+str(i+1)+"/5"
 				opt.option(ui,("✓  " if current==i else "")+ROOMS[i]+suffix,open_room.bind(i),i<e.data.home and i!=current)
 		"Мебель":
-			ui.info(ROOMS[current]+"   ·   %d монет\nПосле выбора коснитесь пола. Оплата при установке. Центральные проходы оставьте свободными."%e.m.money)
-			opt.option(ui,"Переставить или убрать в запас",ui.show_page.bind("Расстановка"),not items().is_empty())
+			ui.tip17(ROOMS[current]+"   ·   Предметы %d/%d"%[items().size(),MAX_ITEMS],"Выберите мебель и коснитесь пола. Монеты спишутся при установке. Оставьте проход в центре.","home")
+			if not items().is_empty():opt.option(ui,"Переставить или убрать в запас",ui.show_page.bind("Расстановка",true))
 			for i in ITEMS.size():
 				var free:int=state.stock.count(i)
 				var caption:String=ITEMS[i]+("  ·  в запасе "+str(free) if free else "  ·  "+str(COST[i])+" монет")
 				opt.option(ui,caption,e.begin_place.bind(i),items().size()<MAX_ITEMS and (free>0 or e.m.money>=COST[i]))
 		"Расстановка":
-			ui.info("В запасе мебель доступна во всех комнатах. Перестановка бесплатна.")
+			ui.tip17(ROOMS[current]+"   ·   Перестановка бесплатна","Уберите предмет в запас, чтобы использовать его в другой комнате.","box")
+			opt.option(ui,"Выбрать новую мебель",ui.show_page.bind("Мебель",true))
 			for i in items().size():
 				var item:Dictionary=items()[i]
 				var caption:=str(ITEMS[item.id])+" №"+str(i+1)
-				opt.option(ui,"Перенести  ·  "+caption,e.begin_place.bind(item.id,i))
-				opt.option(ui,"Убрать  ·  "+caption,e.store_item.bind(i))
-			opt.option(ui,"К списку мебели",ui.show_page.bind("Мебель"))
+				var row:=HBoxContainer.new()
+				row.add_theme_constant_override("separation",10)
+				ui.body.add_child(row)
+				var place:Button=ui.button(row,"Перенести   ·   "+caption,e.begin_place.bind(item.id,i))
+				place.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				ui.Paper.skin(place,ui.Paper.PALE,ui.Paper.LINE,ui.Paper.INK)
+				var storage:Button=ui.button(row,"В запас",e.store_item.bind(i))
+				storage.custom_minimum_size.x=197
+				ui.Paper.skin(storage,Color("#e1efd9"),Color("#acd2a8"),ui.Paper.INK)
 		"Стены и пол":
-			ui.info("Купленные покрытия доступны во всех комнатах. Отделка каждой комнаты сохраняется отдельно.")
+			ui.tip17(ROOMS[current]+"   ·   Отделка","Купите покрытие один раз и используйте его в любой комнате. Отделка изменится только здесь.","home")
 			for kind in 2:
 				ui.info(["Обои","Пол"][kind],30)
 				for i in SURFACE[kind].size():
 					var used:bool=current_room[["wall","floor"][kind]]==i
 					var fee:int=0 if finish_owned(kind,i) else RATE[kind][i]
-					var suffix:="  ·  "+str(fee)+" монет" if fee else ""
+					var suffix:="  ·  "+str(fee)+" монет" if fee else ("" if used else "   ·   Применить бесплатно")
 					opt.option(ui,("✓  " if used else "")+SURFACE[kind][i]+suffix,apply_finish.bind(kind,i),not used and e.m.money>=fee)
 		"Питомцы":
-			ui.info("Кошка и пёс будут встречать вас дома и переходить за вами в другие комнаты.")
+			ui.tip17("Домашние любимцы","Кошка и пёс будут встречать вас дома и переходить за вами в другие комнаты.","home")
 			for i in 2:
 				var owned:bool=state.pets[i]
 				opt.option(ui,PETS[i]+("  ·  дома" if owned else "  ·  "+str(PET_PRICE[i])+" монет"),adopt.bind(i),not owned and e.m.money>=PET_PRICE[i])
 			if state.pets.has(true):opt.option(ui,"Позвать питомцев",pet)
 		"Витрина наград":
-			ui.info("На полке три места. Пройдите регион, вырастите Золотую зарю или получите первую награду за достижение.")
+			ui.tip17("Витрина   ·   %d/3"%state.awards.size(),"Пройдите регион, вырастите «Золотую зарю» или получите первую награду за достижение.","cup")
 			for i in TROPHIES.size():
 				var on_shelf:bool=i in state.awards
 				var caption:String=("Снять  ·  " if on_shelf else ("Поставить  ·  " if earned(i) else "Закрыто  ·  "))+TROPHIES[i]
 				opt.option(ui,caption,toggle_award.bind(i),earned(i) and (on_shelf or state.awards.size()<3))
-	opt.option(ui,"Обстановка дома",ui.show_page.bind("Мой дом"))
+	if ui.trail.is_empty() or ui.trail.back().name not in ["Мой дом","Усадьба"]:
+		opt.option(ui,"Обстановка дома",ui.show_page.bind("Мой дом",true))

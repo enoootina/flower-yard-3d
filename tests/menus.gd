@@ -45,7 +45,7 @@ func layout()->void:
 	check(ui.return_button.is_visible_in_tree() and ui.body.size.x<=ui.scroll.size.x+1.,"page width "+ui.page)
 	if ui.page=="Меню" or ui.page in ui.Guide.GROUPS:
 		check(not ui.scroll.get_v_scroll_bar().visible,"scrollbar on "+ui.page+" "+str(ui.body.size)+" "+str(ui.scroll.size))
-		for row in (ui.Guide.HOME if ui.page=="Меню" else ui.Guide.GROUPS[ui.page]):
+		for row in (ui.Guide.home_rows(ui) if ui.page=="Меню" else ui.Guide.GROUPS[ui.page]):
 			var b:=link(ui.body,row[0])
 			check(b!=null and ui.scroll.get_global_rect().encloses(b.get_global_rect()),"missing tile "+str(row))
 			if b:
@@ -75,7 +75,10 @@ func run()->void:
 		await tap(ui.back_button)
 		check(ui.page=="Меню","back from goals")
 		for pair in [["Ферма","Техника"],["Доставка","Моя тележка"],["Доставка","Люди и доставка"],["Награды","Достижения 🏆"],["Задания","Заказы 📜"],["Карта мира","Долина"]]:
-			await go(pair[0])
+			if link(ui.body,pair[0]):await go(pair[0])
+			else:
+				ui.show_page(pair[0])
+				await settle()
 			layout()
 			await go(pair[1])
 			layout()
@@ -83,7 +86,7 @@ func run()->void:
 			check(ui.page==pair[0],"parent "+pair[0])
 			await tap(ui.root_button)
 			check(ui.page=="Меню" and ui.trail.is_empty(),"clear trail")
-		for to in ["Настройки","Копии","Усадьба"]:
+		for to in ["Настройки","Копии","Усадьба","Долина","Прилавки","Запасы","Управление","Первые шаги"]:
 			await go(to)
 			layout()
 			ui.back()

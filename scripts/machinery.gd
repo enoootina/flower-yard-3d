@@ -535,18 +535,30 @@ func tick(dt:float)->void:
 
 func button_text(id:String)->String:
 	var label:=title(id)
-	if id in LINES:label="Конвейер · "+label
+	var purpose:=""
+	match id:
+		"mower":purpose="Собирает цветы широкой полосой в корзину"
+		"tractor":purpose="Едет на 40% быстрее. В прицепе 32 места"
+		"sprinklers":purpose="Полив каждые 3 с ускоряет рост в 1,5 раза"
+		"freight":purpose="За уровень +5 с на погрузку и +20% к оплате"
+		_:label="Конвейер   ·   "+label
 	if not unlocked(id):
-		var lock:="со 2-го уровня" if id in ["mower","sprinklers"] else ("откройте поставки" if id in ["tractor","freight"] else "постройте мастерскую")
-		return label+"\n"+lock
+		var lock:="С уровня 2" if id in ["mower","sprinklers"] else ("Нужны поставки" if id in ["tractor","freight"] else "Нужна мастерская")
+		return label+"   ·   "+lock+"\n"+purpose
 	if owned(id):
-		if id in ["mower","tractor"]:return ("Оставить · " if active==id else "Взять · ")+label
-		return label+(" · выключить" if enabled(id) else " · включить")
+		if id in ["mower","tractor"]:return label+("   ·   Сойти" if active==id else "   ·   Сесть за руль")+"\n"+purpose
+		return label+("   ·   Выключить" if enabled(id) else "   ·   Включить")+("\n"+purpose if purpose!="" else "")
 	if id=="freight":
-		if state.freight>=3:return label+" · 4/4 · максимум"
-		label+=" · "+str(state.freight+1)+" → "+str(state.freight+2)
-	return label+" · "+str(cost(id))+" монет"
-func press(ui,id:String)->void:
+		if state.freight>=3:return label+"   ·   4/4   ·   Максимум\n+15 с на погрузку и +60% к оплате"
+		label+="   ·   %d → %d"%[state.freight+1,state.freight+2]
+	var action:="Купить и сесть" if id in ["mower","tractor"] else ("Улучшить" if id=="freight" else "Купить")
+	var amount:=cost(id)
+	if amount>m.money:action="%d монет   ·   Не хватает %d"%[amount,amount-m.money]
+	else:action+=" за %d монет"%amount
+	return label+"   ·   "+action+("\n"+purpose if purpose!="" else "")
+
+func press(ui,id:String,price:int)->void:
+	if price!=cost(id):return
 	if owned(id):
 		if id in ["tractor","mower"]:
 			if drive("" if id==active else id):ui.close()
@@ -557,21 +569,33 @@ func press(ui,id:String)->void:
 			drive(id)
 			ui.close()
 		else:ui.rebuild()
+
 func offer(ui,id:String)->void:
-	var button:Button=ui.button(ui.body,button_text(id),press.bind(ui,id))
-	game.book.skin(button,{"mill":"bouquet","jam":"jam","perfume":"perfume","kettle":"honey","sprinklers":"flower","freight":"route"}.get(id,"tractor"),42)
+	var button:Button=ui.button(ui.body,button_text(id),press.bind(ui,id,cost(id)))
+	button.name="Machine_"+id
+	game.book.skin(button,{"mill":"bouquet","jam":"jam","perfume":"perfume","kettle":"honey","sprinklers":"flower","freight":"route"}.get(id,"tractor"),48)
 	ui.task_readouts.append(func():
 		var price:=cost(id)
 		button.disabled=not unlocked(id) or (not owned(id) and (price<=0 or price>m.money))
 		button.text=button_text(id))
+
+# The same purchase is available beside a recipe and in the equipment list.
+func lines_menu(ui,show_locked:=false)->void:
+	var opened:=0
+	for id in LINES:
+		if not unlocked(id):continue
+		if opened==0:
+			ui.tip17("Конвейеры","Везут сырьё со склада и возвращают готовый товар. Мастерская работает на 20% быстрее.","route")
+		opened+=1
+		offer(ui,id)
+	if opened==0 and show_locked:
+		ui.tip17("Конвейеры","Постройте мастерскую. Тогда можно будет соединить её со складом и ускорить работу на 20%.","route")
+
 func menu(ui)->void:
-	var budget:Label=ui.info("",28)
-	ui.task_readouts.append(func():budget.text=c.REGIONS[c.region]+"  ·  "+str(m.money)+" монет")
-	ui.info("Управляйте джойстиком. Нажмите на машину повторно, чтобы идти пешком. В саду техника остаётся на ферме.",24)
+	ui.tip17("Урожай и полив","Управляйте машиной джойстиком. Чтобы снова идти пешком, нажмите «Сойти» в этом окне.","tractor")
 	offer(ui,"mower")
-	ui.info("Срезает цветы широкой полосой в корзину. Участки для пчёл и заражённые растения пропускает.",23)
+	offer(ui,"sprinklers")
 	offer(ui,"tractor")
-	ui.info("Едет на 40% быстрее и собирает урожай в прицеп. Подъезжайте к прилавку, складу, фуре или мастерской. Груз остаётся в прицепе после выхода.",23)
 	if owned("tractor"):
 		var cargo:Label=ui.info("")
 		ui.task_readouts.append(func():
@@ -596,12 +620,6 @@ func menu(ui)->void:
 				ui.button(ui.body,"Маршрут на погрузку",ui.mark.bind(m.loading_point()))
 				ui.button(ui.body,"Отменить доставку",func():cancel_order();ui.rebuild())
 			ui.button(ui.body,"Маршрут к складу",ui.mark.bind(m.DOCK))
-	offer(ui,"sprinklers")
-	ui.info("Все открытые грядки каждые 3 с. Рост в 1,5 раза быстрее. Капельные ленты не нужны.",23)
-	ui.info("Транспортные линии",29)
-	ui.info("Со склада приходят ингредиенты, обратно идут продукты. Автоподача работает и без мастера. Конвейер ускоряет работу на 20%.",23)
-	for id in LINES:offer(ui,id)
-	ui.info("Доставка",29)
+	ui.info("Поставки",29)
 	offer(ui,"freight")
-	ui.info("За ступень улучшения получите ещё 5 с на погрузку и +20%% к оплате полной партии. Сейчас +%d с и +%d%%."%[state.freight*5,state.freight*20],23)
-	ui.button(ui.body,"Усадьба",ui.show_page.bind("Усадьба"))
+	lines_menu(ui,true)

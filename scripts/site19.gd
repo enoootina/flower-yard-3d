@@ -1,4 +1,5 @@
 extends RefCounted
+const Shortcuts=preload("res://scripts/business_links24.gd")
 ## A visited enterprise presents the next batch first. Sales, travel and
 ## upgrades keep their original controllers, outside the production path.
 const Paper=preload("res://scripts/paper17.gd")
@@ -97,8 +98,11 @@ static func render(x)->void:
 	if finale and send>0:
 		ui.primary17(ship,story.deliver.bind(chapter,n)).name="ChapterShip"
 		again=true
+	var linked_to_jobs:=false
+	var linked_to_driver:=false
 	if x.data.orders.has(n):
 		pending(x,n,seconds)
+		linked_to_jobs=x.data.orders[n].left>0
 	elif x.g.edition.cargo.incoming(n)>=0:
 		var fleet=x.g.edition.cargo
 		var driver:int=fleet.incoming(n)
@@ -109,10 +113,12 @@ static func render(x)->void:
 		Card.text(shipping,"Водитель сам запустит производство. Покупать сырьё не нужно.",26,Paper.INK)
 		var inspect:Button=ui.primary17("Посмотреть доставку",fleet.show_driver.bind(driver))
 		emphasize(inspect,not again)
+		linked_to_driver=true
 	elif x.data.orders.size()>=w.capacity():
 		ui.tip17("Все бригады заняты","Заберите готовую партию на другом предприятии, чтобы освободить бригаду.","crew")
 		var list:Button=ui.primary17("Все производства",ui.show_page.bind("Производства"))
 		emphasize(list,not again)
+		linked_to_jobs=true
 	else:
 		prepare(x,n,r,seconds,again)
 	if n==9 and x.data.made.has(9):
@@ -120,7 +126,20 @@ static func render(x)->void:
 	if n==22:
 		ui.button(ui.body,"Родители   ·   "+w.PAIRS[x.data.variety]+"   ›",ui.show_page.bind("Селекция"))
 	if send>0 and not finale:ui.button(ui.body,ship,story.deliver.bind(chapter,n))
-	var more:Button=ui.button(ui.body,"Ещё   ·   Продажа, доставка и улучшения   ›",func():
+	# The common actions live beside the batch. Keep full selling and map
+	# controls in the details sheet to avoid an accidental bulk sale.
+	if w.stock(n)>0:
+		var quote:int=w.rate(n)
+		var quick:=Shortcuts.row(ui.body)
+		var sale:=Shortcuts.action(ui,quick,"Продать 1   ·   +%d мон."%quote,func():
+			if ui.page=="Предприятие" and x.choice==n and w.rate(n)==quote and w.stock(n)>story.remaining(n):w.sell(n,1))
+		sale.name="SellSpare"
+		ui.task_readouts.append(func():
+			sale.disabled=w.stock(n)<=story.remaining(n)
+			sale.text="Для заказа главы" if sale.disabled else "Продать 1   ·   +%d мон."%quote)
+		if not linked_to_jobs:Shortcuts.link(ui,quick,"Все производства","Производства")
+	if not linked_to_driver:x.g.edition.cargo.site_link(ui,n)
+	var more:Button=ui.button(ui.body,"Ещё   ·   Продажа, улучшения и поездка   ›",func():
 		x.details19=true
 		ui.scroll.scroll_vertical=0
 		ui.rebuild())
@@ -214,7 +233,6 @@ static func extras(x,n:int)->void:
 	var story=x.g.edition.story
 	if not x.c.guild.finished() and story.NEED[story.chapter()].has(n):
 		ui.button(ui.body,"Проверить весь заказ",story.open.bind(story.chapter()))
-	x.g.edition.cargo.site_link(ui,n)
 	ui.button(ui.body,"Все производства",ui.show_page.bind("Производства"))
 	var src:int=w.ROWS[n-8][2]
 	if src>=8:ui.button(ui.body,"К поставщику   ·   "+x.title(src),x.open_site.bind(src))

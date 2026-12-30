@@ -243,10 +243,24 @@ func interact()->void:
 	if c:
 		c.order=m.shops[c.shop_id].stock
 		m.save_game()
-	elif not target_station().is_empty():send_porter(target_station())
+	elif context.text=="Витрина дня":m.region_menu.show_page("Сад и торговля")
+	elif not target_station().is_empty():
+		var id:=target_station()
+		if not send_porter(id):m.region_menu.show_page("Люди и доставка")
 	else:m.region_menu.show_page("Двор")
 
-func send_porter(id:String)->void:
+func send_porter(id:String)->bool:
+	var plan:=dispatch_plan(id)
+	if not plan.has("worker"):return false
+	var worker=plan.worker
+	worker.job={}
+	dispatch[worker]=plan.job
+	m.dirty=true
+	return true
+
+# Display only an offer the courier can actually fulfil. Recompute the plan
+# at release, before assigning a worker or touching an inventory.
+func dispatch_plan(id:String)->Dictionary:
 	var best
 	var distance:=INF
 	for w in m.workers:
@@ -255,7 +269,7 @@ func send_porter(id:String)->void:
 		if d<distance:
 			distance=d
 			best=w
-	if not best:return
+	if not best:return {"reason":"Все грузчики заняты или отдыхают"}
 	var kinds:Array
 	match id:
 		"mill":kinds=[0,1]
@@ -269,10 +283,9 @@ func send_porter(id:String)->void:
 		if id=="mill":needed=2-int(m.inputs[k])
 		if id=="jam":needed=3-m.jam_input
 		if needed<=0 or m.campaign.available(k,id!="truck")<=0:continue
-		best.job={}
-		dispatch[best]={"id":id,"k":k,"qty":mini(needed,best.CAPACITY),"taken":false}
-		m.dirty=true
-		return
+		var job:={"id":id,"k":k,"qty":mini(needed,best.CAPACITY),"taken":false}
+		return {"worker":best,"job":job,"qty":mini(job.qty,m.campaign.available(k,id!="truck"))}
+	return {"reason":"Нет подходящего товара или места"}
 
 func courier(w,dt:float)->bool:
 	if not dispatch.has(w):return false
@@ -394,39 +407,89 @@ func title(menu,label:String,action:Callable,enabled:=true)->Button:
 	btn.disabled=not enabled
 	return btn
 
+func dispatch_button(ui,id:String)->void:
+	var name:String=m.game.machines.title("freight") if id=="truck" else m.growth.title(id)
+	var b:Button=ui.button(ui.body,"",func():
+		send_porter(id)
+		ui.refresh())
+	b.name="Dispatch_"+id
+	ui.task_readouts.append(func():
+		for w in dispatch:
+			if dispatch[w].id==id:
+				b.text=name+"   ·   В пути\n"+str(w.get_meta("worker_name"))+" везёт товар"
+				b.disabled=true
+				return
+		var plan:=dispatch_plan(id)
+		b.disabled=not plan.has("worker")
+		if b.disabled:b.text=name+"\n"+plan.reason
+		else:b.text="Отправить   ·   "+name+"\n%s × %d"%[m.TYPES[plan.job.k],plan.qty])
+
+func dispatch_page(ui)->void:
+	var nav=m.game.expansion.nav
+	nav.team_bar()
+	var porter:bool=m.workers.any(func(w):return w.role=="porter")
+	if not porter:
+		ui.tip17("Нужен грузчик","Грузчик сам отвозит товар со склада. После найма можно назначить ему срочный рейс.","cart")
+		nav.recruitment()
+	else:
+		ui.info("Куда везти товар в первую очередь",28)
+		nav.choose(["По очереди","На рейс","В мастерские"],m.mode,nav.priority,"Priority")
+		var stops:=0
+		for id in ["truck","mill","jam","kettle","perfume"]:
+			if not (m.freight_open() if id=="truck" else m.workshop_built(id)):continue
+			if stops==0:ui.info("Срочный рейс   ·   Выберите один пункт",27)
+			stops+=1
+			dispatch_button(ui,id)
+		if stops==0:ui.info("Пока грузчики наполняют лавки. Срочные рейсы откроются с первой мастерской или поставкой.",24)
+	if m.freight_open():
+		title(ui,"Моя тележка   ·   %d/12   ›"%state.cart.size(),ui.show_page.bind("Моя тележка"))
+		if at_dock():
+			title(ui,"Загрузить ящик в тележку",func():load_cart();ui.rebuild(),can_load_cart())
+			if not state.cart.is_empty():
+				var fits:bool=state.cart.any(func(k):return m.goods[k]<m.LIMIT[m.storage_tier])
+				title(ui,"Вернуть груз на склад" if fits else "На складе нет места",func():return_cart();ui.rebuild(),fits)
+	title(ui,"Запасы и резервы   ›",ui.show_page.bind("Запасы"))
+	for w in m.workers:
+		if w.role!="gatherer":continue
+		title(ui,"Следить за сборщиком   ·   "+str(w.get_meta("worker_name")),func():watch=w;watch_delivery=false;ui.close())
+
+func crops(ui)->void:
+	var c=m.campaign
+	if state.ad_day==state.days and state.feature>=0:
+		ui.tip17("Сегодня на витрине   ·   "+str(m.TYPES[state.feature]),"Этот товар будут чаще спрашивать. Следующий выбор завтра.","shop")
+	else:
+		ui.tip17("Витрина дня","Выберите товар, чтобы люди чаще его покупали. Бесплатно один раз за игровой день.","shop")
+		var grid:=GridContainer.new()
+		grid.columns=2
+		grid.add_theme_constant_override("h_separation",12)
+		grid.add_theme_constant_override("v_separation",10)
+		ui.body.add_child(grid)
+		for k in 8:
+			if not m.shops[k].open:continue
+			var b:Button=ui.button(grid,"Рекламировать\n"+str(m.TYPES[k]),set_feature.bind(k,ui))
+			b.name="Advertise%d"%k
+			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			b.custom_minimum_size.y=103
+			ui.Paper.skin(b,ui.Paper.PALE,ui.Paper.LINE,ui.Paper.INK)
+	if c.sector>=1:
+		ui.info("Свободная грядка   ·   Выберите сорт",28)
+		var crop:Label=ui.info("",25)
+		ui.task_readouts.append(func():
+			crop.text="Посадка бесплатна" if state.plant<0 else "Растут "+str(m.TYPES[state.plant])
+			if state.has("next_plant"):crop.text+="   ·   После сбора "+str(m.TYPES[state.next_plant]))
+		m.game.expansion.nav.choose([m.TYPES[0],m.TYPES[1],m.TYPES[2]],state.get("next_plant",state.plant),sow.bind(ui),"PlantChoice")
+	else:ui.info("Свободная грядка откроется во втором секторе.",24)
+	if c.structures.has("perfume") and c.level>=4:
+		title(ui,"Аромат   ·   "+("Пряный" if state.spicy else "Свежий")+"\n"+("Дождитесь готовой партии" if c.perfume_reserved else "Сменить рецепт"),func():state.spicy=not state.spicy;m.save_game();ui.rebuild(),not c.perfume_reserved)
+
 func page(ui)->void:
 	var c=m.campaign
 	if ui.page=="Двор":
 		for item in ["Люди и доставка","Сад и торговля","Площадь и вокзал"]:title(ui,item,ui.show_page.bind(item))
 	elif ui.page=="Люди и доставка":
-		if m.freight_open():
-			title(ui,"Моя тележка   ·   Найти и загрузить",ui.show_page.bind("Моя тележка"))
-			title(ui,"Загрузить ящик · %d/12"%state.cart.size(),func():load_cart();ui.rebuild(),can_load_cart())
-			if not state.cart.is_empty():
-				var fits:bool=state.cart.any(func(k):return m.goods[k]<m.LIMIT[m.storage_tier])
-				title(ui,"Вернуть груз на склад" if at_dock() else "Как вернуть груз",func():
-					if not at_dock():ui.show_page("Моя тележка");return
-					return_cart()
-					ui.rebuild(),fits or not at_dock())
-				if not fits:ui.info("Освободите место на складе, чтобы вернуть груз.")
-		if not m.workers.is_empty():ui.info("Нажмите на имя, чтобы сменить навык.")
-		for w in m.workers:
-			title(ui,m.crew.worker_info(w),func():m.crew.rotate_skill(w);ui.rebuild())
-			m.crew.career(w,ui)
-			if w.role=="gatherer":
-				title(ui,"Следить · %s · %d/%d"%[w.get_meta("worker_name"),w.bag.size(),w.CAPACITY],func():watch=w;watch_delivery=false;ui.close())
-		for id in ["truck","mill","jam","kettle","perfume"]:
-			if (m.freight_open() if id=="truck" else m.workshop_built(id)):
-				var target:String=id
-				title(ui,"Один рейс · "+{"truck":"Фура","mill":"Флорист","jam":"Варка","kettle":"Медоварня","perfume":"Парфюмер"}[id],func():send_porter(target);ui.close())
+		dispatch_page(ui)
 	elif ui.page=="Сад и торговля":
-		for k in 8:
-			if m.shops[k].open:
-				title(ui,"На доску дня · "+str(m.TYPES[k]),set_feature.bind(k,ui),state.ad_day!=state.days)
-		if c.sector>=1:
-			for k in 3:title(ui,"Посадить · "+str(m.TYPES[k]),sow.bind(k,ui),true)
-		if c.structures.has("perfume") and c.level>=4:
-			title(ui,"Аромат · "+("пряный" if state.spicy else "свежий"),func():state.spicy=not state.spicy;m.save_game();ui.rebuild(),not c.perfume_reserved)
+		crops(ui)
 	elif ui.page=="Площадь и вокзал":
 		if state.gate:ui.info("Восточная калитка открыта")
 		elif c.structures.has("perfume"):title(ui,"Открыть восточную калитку · %d ●"%c.challenge(200),open_gate.bind(ui),m.money>=c.challenge(200))
@@ -440,7 +503,8 @@ func page(ui)->void:
 				m.hud.get_parent().hide())
 			if latest_photo:title(ui,"Посмотреть снимок",show_photo.bind(ui))
 			if c.fair_wins>0:
-				for i in 3:title(ui,["Длинный стол","Скамьи под цветами","Чайная площадка"][i],decorate.bind(i,ui))
+				ui.info("Оформление площади   ·   Бесплатно",26)
+				for i in 3:title(ui,["Длинный стол","Скамьи под цветами","Чайная площадка"][i]+("   ✓" if state.decor==i else ""),decorate.bind(i,ui),state.decor!=i)
 		if c.profile.mastered[2] or c.profile.get("train_rewarded",false):
 			var ledger:Array=[6,6,6] if c.profile.get("train_rewarded",false) else c.profile.get("train",[0,0,0])
 			ui.info("Королевский поезд · %d/3 вагонов"%ledger.count(6))
@@ -458,7 +522,7 @@ func page(ui)->void:
 				if ledger[c.region]==6:ui.info("Ваш вагон готов. Остальные загрузите в экспедициях.")
 				else:title(ui,"Погрузить · %s × %d"%[m.TYPES[k],n] if n>0 else "На складе нет свободного товара",deliver_train.bind(ui),n>0)
 		if not c.free and not c.structures.has("perfume") and not c.profile.mastered[2]:ui.info("Калитка открывается с парфюмерией, площадь — после фестиваля.")
-	title(ui,"Все разделы",ui.show_page.bind("Меню"))
+
 
 func show_photo(ui)->void:
 	var view:=TextureRect.new()
@@ -473,19 +537,20 @@ func set_feature(k:int,ui)->void:
 	state.feature=k
 	state.ad_day=state.days
 	m.save_game()
-	ui.close()
+	if ui.modal.visible:ui.rebuild()
 
 func sow(k:int,ui)->void:
-	if not custom_patch:return
-	if state.plant>=0 and custom_patch.age>.5:
+	if not custom_patch or k not in [0,1,2]:return
+	if k==state.plant:
+		state.erase("next_plant")
+	elif state.plant>=0 and custom_patch.age>.5:
 		state["next_plant"]=k
-		m.save_game()
-		ui.close()
-		return
-	state.plant=k
-	replant(k)
+	else:
+		state.erase("next_plant")
+		state.plant=k
+		replant(k)
 	m.save_game()
-	ui.close()
+	if ui.modal.visible:ui.rebuild()
 
 func replant(k:int)->void:
 	var b=custom_patch
@@ -535,7 +600,7 @@ func decorate(i:int,ui)->void:
 	state.decor=i
 	refresh_plaza()
 	m.save_game()
-	ui.close()
+	if ui.modal.visible:ui.rebuild()
 
 func refresh_plaza()->void:
 	if plaza:plaza.free()
@@ -589,11 +654,12 @@ func deliver_train(ui)->void:
 	c.profile["train"]=counts
 	var complete:=reward_train()
 	m.save_game()
-	ui.close()
 	if complete:
 		m.audio.cue("win")
+		if not c.profile.calm:ui.close()
 		play_departure()
 	else:build_train()
+	if ui.modal.visible:ui.rebuild()
 
 func place_station()->void:
 	if is_instance_valid(station):return

@@ -1,4 +1,5 @@
 extends RefCounted
+const Shortcuts=preload("res://scripts/business_links24.gd")
 ## The garden, brand and acquisitions follow the passport. Contracts stay
 ## with the producing farm so changing a region cannot multiply their price.
 const Art=preload("res://scripts/district15_art.gd")
@@ -179,23 +180,32 @@ func ship(num:int,i:int)->void:
 			break
 	save(note,true)
 func link(label:String,page:String)->void:ui.button(ui.body,label,ui.show_page.bind(page))
+func flower_grid(varieties:Array,owned:Array)->void:
+	var line:HBoxContainer
+	for i in varieties.size():
+		if i%2==0:line=Shortcuts.row(ui.body)
+		var title:String=("✓   " if i in owned else "○   ")+varieties[i]
+		var item:=Shortcuts.Paper.label(line,title,25,Shortcuts.Paper.LEAF if i in owned else Shortcuts.Paper.SOFT,i in owned)
+		item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+
 func panel(host,page:String)->void:
 	var title:String=d.brand if d.brand!="" else "Моя компания"
 	if page=="Гербарий":
 		ui.info("Редкие сорта   ·   %d/6"%d.rare.size(),30)
-		ui.info("За каждый из первых шести международных заказов вы получаете новый сорт для усадьбы. Коллекция общая для трёх ферм.",25)
-		for i in 6:
-			ui.info(("✓   " if i in d.rare else "%d   ·   "%(i+1))+RARE[i],27).add_theme_color_override("font_color",Color("#ffdf8a") if i in d.rare else Color("#bccec4"))
-		link("Загородный сад","Загородный сад")
-		link("Бессрочные заказы","Бессрочные заказы")
+		ui.info("Первые шесть международных заказов дадут по новому сорту для сада на всех фермах.",25)
+		flower_grid(RARE,d.rare)
+		if x.unlocked(31):
+			var menu:=Shortcuts.row(ui.body)
+			Shortcuts.link(ui,menu,"Загородный сад","Загородный сад")
+			Shortcuts.link(ui,menu,"Международные заказы","Бессрочные заказы")
+		else:ui.info("Сад и заказы откроются после уровня 30.",25)
 		ui.info("Гибриды фермы   ·   %d/6"%x.data.breed.size(),30)
-		for i in 6:ui.info(("✓   " if i in x.data.breed else "○   ")+w.HYBRIDS[i],24)
+		flower_grid(w.HYBRIDS,x.data.breed)
 		ui.button(ui.body,"Селекция   ·   Уровень 22",x.open_site.bind(22))
 		return
 	if not x.unlocked(31):
-		ui.info("Завершите 30 уровней хотя бы на одной ферме.",30)
-		ui.info("Затем появятся свой бренд, сделки с соседними хозяйствами, зарубежные филиалы и сад с редкими сортами.",26)
-		link("Кампания","Кампания")
+		ui.tip17("Компания откроется после уровня 30","Завершите все уровни на одной ферме. Затем вы сможете открыть магазины и собирать прибыль филиалов.","shop")
+		ui.primary17("К цели уровня",ui.show_page.bind("Кампания"))
 		return
 	ui.info(ICONS[d.logo]+"   "+title+"   ·   %d монет"%m.money,30).add_theme_color_override("font_color",Color(INKS[d.color]).lightened(.38))
 	match page:
@@ -231,13 +241,18 @@ func panel(host,page:String)->void:
 				link("Кампания","Кампания")
 				return
 			ui.info("Контракт № %d   ·   %s"%[local.done+1,CITIES[local.done%3]],30)
-			ui.info("Время не ограничено. Каждые три контракта объём растёт. Принимаем по частям. Награда за комплект — %d монет и %d 💎."%[price(),3+mini(12,int((local.done+1)/3))],25)
+			ui.tip17("За комплект   ·   %d монет и %d 💎"%[price(),3+mini(12,int((local.done+1)/3))],"Отправляйте товары частями в удобное время. Срока нет. Нажмите на предприятие, чтобы сделать ещё одну партию.","cart")
 			for i in 3:
 				var k:int=order()[i]
 				ui.info("%s   ·   %d/%d"%[w.label(k),amount(i)-due(i),amount(i)],27)
 				if due(i)>0:
-					ui.button(ui.body,"Отправить   ·   В наличии %d"%w.stock(k),ship.bind(local.done,i)).disabled=w.stock(k)<1
-					ui.button(ui.body,"К производству   ·   "+x.title(k),x.open_site.bind(k))
+					var strip:=Shortcuts.row(ui.body)
+					var submit:=Shortcuts.action(ui,strip,"",ship.bind(local.done,i),true)
+					ui.task_readouts.append(func():
+						var qty:=mini(w.stock(k),due(i))
+						submit.disabled=qty<=0
+						submit.text="Отправить   ·   %d шт."%qty if qty>0 else "Нет на складе")
+					Shortcuts.action(ui,strip,x.title(k)+"  ›",x.open_site.bind(k))
 			if local.done>0:ui.info("Последняя выплата   ·   %d монет"%local.amount,24)
 			link("Награды   ·   Гербарий","Гербарий")
 		"Загородный сад":
@@ -248,16 +263,19 @@ func panel(host,page:String)->void:
 			elif d.garden<3:ui.button(ui.body,GARDEN[d.garden+1]+"\n%d монет"%COST[d.garden],garden.bind(d.garden)).disabled=m.money<COST[d.garden]
 			link("Гербарий   ·   %d/6"%d.rare.size(),"Гербарий")
 		_:
-			link("Мой бренд   ·   Название и логотип","Мой бренд")
-			link("Поглощения и филиалы   ·   %d/3"%d.cities.size(),"Поглощения")
+			if d.brand=="":ui.tip17("Дайте компании имя","Выберите название и вывеску. После покупки компании откройте филиал, чтобы получать прибыль каждую минуту.","shop")
+			elif d.cities.is_empty():ui.tip17("Откройте филиал","Купите одну из компаний и откройте её филиал. Каждую минуту игры вам будет поступать прибыль.","shop")
 			if not d.cities.is_empty():
 				ui.info("Филиалы приносят %d монет за минуту игры. Лимит кассы — 50 000."%dividend(),24)
 				var button=ui.button(ui.body,"Забрать прибыль",withdraw)
 				ui.task_readouts.append(func():
 					button.text="Забрать прибыль   ·   %d"%d.vault
 					button.disabled=d.vault==0)
-			link("Бессрочные заказы   ·   Выполнено %d"%local.done,"Бессрочные заказы")
-			link("Загородный сад   ·   "+GARDEN[d.garden],"Загородный сад")
-			link("Гербарий   ·   %d/6"%d.rare.size(),"Гербарий")
-			link("Личный транспорт","Личный транспорт")
+			var grid:=GridContainer.new()
+			grid.columns=2
+			grid.add_theme_constant_override("h_separation",12)
+			grid.add_theme_constant_override("v_separation",12)
+			ui.body.add_child(grid)
+			for item in [["Мой бренд","Мой бренд","Имя и вывеска","shop"],["Поглощения","Филиалы","Открыто %d из 3"%d.cities.size(),"route"],["Бессрочные заказы","Экспорт","Заказы без срока","cart"],["Гербарий","Гербарий","Собрано %d из 6"%d.rare.size(),"flower"],["Загородный сад","Сад","Редкие сорта","home"],["Личный транспорт","Машины","Личный транспорт","tractor"]]:
+				ui.Guide.tile(ui,grid,item,146)
 			link("Империя   ·   Земля и магазины","Империя")

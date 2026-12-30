@@ -1,8 +1,8 @@
 extends Control
 ## Quick access drawer and two-finger camera. No separate input layer over the joystick.
-const PAGES:=["Путешествия","Техника","Праздники","Дом и одежда","Украшения","Доставка","Дневник","Настройки","Долина","Фотокамера"]
-const SHORT:=["Поездки","Техника","Праздники","Мой дом","Декор","Доставка","Дневник","Настройки","Рыбалка","Фото"]
-const ICONS:=["route","tractor","party","home","flower","crew","book","gear","valley","photo"]
+const PAGES:=["Все занятия","Прилавки","Запасы","Производство","Команда","Моя тележка","Дневник","Настройки","Долина","Фотокамера"]
+const SHORT:=["Найти","Лавки","Склад","Мастерские","Команда","Тележка","Дневник","Настройки","Рыбалка","Фото"]
+const ICONS:=["find","shop","box","honey","crew","cart","book","gear","valley","photo"]
 const PAGE_ICONS:={"Усадьба":"home","Дом и одежда":"home","Постройки":"home","Календарь":"book","Скрещивание":"flower","Карта сада":"route","Карта двора":"route","Экспедиции":"route","Заказы 📜":"book","Люди и доставка":"crew","Двор":"tractor","Производство":"gear","Управление":"gear","Таланты 💎":"star","Достижения 🏆":"star","Лавки":"flower"}
 static var textures:={}
 static func icon(key:String)->Texture2D:
@@ -142,16 +142,15 @@ func setup(game)->void:
 		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_font_size_override("font_size",27)
 		skin(b,ICONS[n],64)
-		if PAGES[n]=="Доставка":b.icon=preload("res://scripts/menu_guide.gd").pictogram(ui,"cart")
+		b.icon=ui.Guide.pictogram(ui,ICONS[n])
+		b.set_meta("target",PAGES[n])
+		if n==0:
+			ui.Paper.skin(b,ui.Paper.HONEY,Color("#d59136"),ui.Paper.INK,21,5,6)
+			b.add_theme_constant_override("icon_max_width",60)
 	tray.hide()
 	skin(hud.toggle,"crew",49)
 	skin(e.hub,"home",48)
 	skin(ui.nav.get_child(0),"menu",44)
-	for b in ui.tabs.get_children():
-		var id:String=b.get_meta("page")
-		skin(b,PAGE_ICONS.get(id,"star"),30)
-		b.add_theme_font_size_override("font_size",21)
-		b.add_theme_constant_override("h_separation",3)
 	arrange()
 	get_viewport().size_changed.connect(arrange)
 
@@ -346,36 +345,42 @@ func apply()->void:
 	if zoom_draw>0.:g.camera.size=zoom_draw
 	g.camera.position+=drag_draw
 
-func journal()->void:
-	var count:=0
-	var stages:int=c.guild.total()
-	for st in g.voyage.states:count+=3-st.herbarium.count(0)
-	ui.info("Кампания  ·  %d/105 этапов"%[stages+g.voyage.progress()],34)
-	ui.info("Фермы  %d/90    ·    Путешествия  %d/15\nДом  %d/5    ·    Сорта в саду  %d/7"%[stages,g.voyage.progress(),e.data.home,e.data.known.count(true)])
-	for i in 3:
-		ui.info("%s   %d/30   %s"%[c.REGIONS[i],c.guild.score(i),c.guild.stars(c.guild.Book.stars(c.guild.score(i)))],25)
-	ui.button(ui.body,"Путь фермы  ·  Глава %d"%(c.guild.Book.chapter(c.guild.number())+1),ui.show_page.bind("Путь фермы"))
+func daily_gift()->void:
 	var today:=Time.get_date_dict_from_system()
 	var stamp:int=today.year*10000+today.month*100+today.day
 	var claimed:bool=c.profile.get("parcel_date",0)>=stamp
 	var streak:int=c.profile.get("parcel_count",0)
 	var n:=streak%7+1
 	var prize:=10+5*n
-	var daily:Button=ui.button(ui.body,"Подарок получен" if claimed else "День %d/7  ·  +%d монет%s"%[n,prize,"  и  3 💎" if n==7 else ""],claim.bind(stamp))
+	var daily:Button=ui.primary17("Подарок сегодня получен" if claimed else "Забрать подарок   ·   День %d/7   ·   +%d монет%s"%[n,prize,"  и  3 💎" if n==7 else ""],claim.bind(stamp))
 	daily.disabled=claimed
+
+func journal()->void:
+	daily_gift()
+	var count:=0
+	var stages:int=c.guild.total()
+	for st in g.voyage.states:count+=3-st.herbarium.count(0)
+	ui.info("Кампания  ·  %d/105 этапов"%[stages+g.voyage.progress()],34)
+	ui.info("Фермы  %d/90    ·    Путешествия  %d/15\nДом  %d/5    ·    Сорта в саду  %d/7"%[stages,g.voyage.progress(),e.data.home,e.data.known.count(true)])
+	for i in 3:
+		if i!=c.region and c.guild.score(i)==0:continue
+		ui.info("%s   %d/30   %s"%[c.REGIONS[i],c.guild.score(i),c.guild.stars(c.guild.Book.stars(c.guild.score(i)))],25)
+	ui.button(ui.body,"Путь фермы  ·  Глава %d"%(c.guild.Book.chapter(c.guild.number())+1),ui.show_page.bind("Путь фермы"))
 	g.climate.panel(ui)
-	ui.info("Гербарий   ·   %d/15"%count,29)
+	ui.info("Гербарий   ·   %d/15"%count if count else "В путешествиях можно собрать гербарий.",27)
 	for i in 5:
+		if g.voyage.states[i].herbarium.count(0)==3:continue
 		var names:=PackedStringArray()
 		for j in 3:
 			var num:int=g.voyage.states[i].herbarium[j]
 			names.append(g.voyage.PLANTS[i][j]+" × "+str(num) if num else "…")
 		ui.info(g.voyage.NAMES[i]+"   ·   "+"  /  ".join(names))
 	ui.button(ui.body,"Карта путешествий",ui.show_page.bind("Путешествия"))
-	ui.info("Статистика всех ферм",30)
+	if c.profile.stats.max()>0 or c.profile.party_cups.max()>0:ui.info("Статистика всех ферм",30)
 	for pair in [[0,"Собрано вручную"],[1,"Продаж в лавках"],[2,"Полных поставок"],[3,"Прогнано вредителей"],[4,"Разбужено работников"],[5,"Сот в пасеках"],[6,"Общая выручка"],[8,"Редких цветов"],[9,"Флаконов духов"]]:
-		ui.info(pair[1]+"   ·   "+str(c.profile.stats[pair[0]]),25)
-	for i in 5:ui.info(g.fair.THEMES[i]+"   ·   "+str(c.profile.party_cups[i]),25)
+		if c.profile.stats[pair[0]]>0:ui.info(pair[1]+"   ·   "+str(c.profile.stats[pair[0]]),25)
+	for i in 5:
+		if c.profile.party_cups[i]>0:ui.info(g.fair.THEMES[i]+"   ·   "+str(c.profile.party_cups[i]),25)
 	ui.info("На этой ферме",30)
 	ui.info(c.day_report())
 	for k in 8:

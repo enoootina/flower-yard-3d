@@ -1,4 +1,5 @@
 extends RefCounted
+const Shortcuts=preload("res://scripts/business_links24.gd")
 ## A preview only. The existing cargo system still owns every shipment.
 const Paper=preload("res://scripts/paper17.gd")
 const Layout=preload("res://scripts/lesson18.gd")
@@ -100,7 +101,13 @@ static func summary(f)->void:
 	main.name="RouteAction"
 	var wait:Button=ui.button(ui.body,"Отправить, когда появится груз",activate.bind(f,state,true))
 	wait.name="RouteWait"
-	ui.button(ui.body,"Изменить маршрут и условия   ›",turn.bind(f,true))
+	# These three switches only edit a draft. Sending the truck still takes
+	# the explicit, price-checked action above, just as on the full form.
+	var choices:=Shortcuts.row(ui.body)
+	Shortcuts.action(ui,choices,"Сменить пункт  ›",f.choose.bind(-1)).name="RouteDestination"
+	Shortcuts.action(ui,choices,"На производство" if f.sale else "На продажу",func():f.sale=not f.sale;ui.rebuild()).name="RouteMode"
+	Shortcuts.action(ui,choices,"Один рейс" if f.looping else "Повторять",func():f.looping=not f.looping;ui.rebuild()).name="RouteRepeat"
+	ui.button(ui.body,"Изменить маршрут и запас   ·   Оставлять %d шт.   ›"%f.reserve,turn.bind(f,true))
 	# A sale or collection can be completed while the finger is down.
 	for b in [main,wait]:
 		b.set_meta("intent_owner",state)

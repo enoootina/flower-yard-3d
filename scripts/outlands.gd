@@ -499,9 +499,8 @@ func lot()->void:
 	d.nextbid=0
 	credit(amount)
 	event("auction")
-	ui.close()
 	hosts[1].action(&"Cheer")
-	tell("Продано за %d монет"%amount)
+	tell("Продано за %d монет"%amount,true)
 func barter()->void:
 	if not here("caravan") or fruits()<3:return
 	for i in 3:
@@ -512,8 +511,7 @@ func barter()->void:
 	d.barter+=1
 	credit(amount)
 	event("caravan")
-	ui.close()
-	tell("Караван принял ящик  ·  +%d"%amount)
+	tell("Караван принял ящик  ·  +%d"%amount,true)
 func buy_auto(i:int)->void:
 	if not here("garage") or i<0 or i>1:return
 	if d.tune[i]==0:
@@ -666,6 +664,23 @@ func closest_tree(kind:int)->String:
 			best=score
 			found=id
 	return found
+func go_to(id:String)->void:
+	var area:=5 if id in MARKET else (4 if id in ["cabin0","cabin1","pier","fish"] else 3)
+	if riding or v.editor.active:return
+	if v.zone!=area:v.start(area)
+	if v.zone==area:target(closest_tree(0) if id=="apples" else id)
+
+func need_directions(page:String)->bool:
+	var locations:={"Гараж":"garage","Прокат":"cabin0","Аукцион":"auction","Свои лавки":"shop","Караван":"caravan"}
+	if not locations.has(page):return false
+	var id:String=locations[page]
+	if here(id) or (page=="Прокат" and here("cabin1")) or (page=="Свои лавки" and store_here()):return false
+	var purpose:String={"Гараж":"Купите машину или трактор для поездок. Собирайте ящики в пути и получайте монеты.","Прокат":"Сдайте домик у озера. Для завтрака понадобится рыба или сок.","Аукцион":"Продайте орхидею, выращенную в теплице Фруктовой долины.","Свои лавки":"Выложите фрукты, сок или орхидеи на полку. Покупатели придут сами.","Караван":"Продавайте любые три фрукта за 33 монеты или больше."}[page]
+	var area:=4 if page=="Прокат" else 5
+	ui.tip17(v.ZONES[area],purpose,"route")
+	ui.primary17(("Показать место" if v.zone==area else "Поехать бесплатно")+"   ·   "+page,go_to.bind(id))
+	return true
+
 func directory()->void:
 	if v.zone>=3:
 		var tip:String=[
@@ -731,10 +746,20 @@ func market_page()->void:
 	for i in 5:
 		ui.info("%s   ·   Запас %d   ·   На полке %d/12"%[GOODS[i],d.stock[i],d.shelf[i]],26)
 		var caption:="Цена %d монет   ·   %.1f с на продажу"%[value(i),sale_time(d.price[i],d.shops)]
-		v.option(caption.replace(".",","),set_price.bind(i),d.shelf[i]==0)
-		v.option("Выложить 1",supply.bind(i),d.stock[i]>0 and d.shelf[i]<12)
-		if d.stock[i]>1:v.option("Заполнить полку",supply.bind(i,true),d.shelf[i]<12)
+		var row:=HBoxContainer.new()
+		row.add_theme_constant_override("separation",10)
+		ui.body.add_child(row)
+		var price:Button=ui.button(row,caption.replace(".",",").replace("   ·   ","\n"),set_price.bind(i))
+		price.disabled=d.shelf[i]>0
+		price.custom_minimum_size.x=344
+		ui.Paper.skin(price,ui.Paper.PALE,ui.Paper.LINE,ui.Paper.INK)
+		for all_units in [false,true]:
+			var add:Button=ui.button(row,"Заполнить" if all_units else "Выложить 1",supply.bind(i,all_units))
+			add.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			add.disabled=d.stock[i]<(2 if all_units else 1) or d.shelf[i]>=12
+			ui.Paper.skin(add,ui.Paper.LEAF,ui.Paper.PINE,ui.Paper.PALE)
 func menu(page:String)->void:
+	if need_directions(page):return
 	match page:
 		"Окрестности":directory()
 		"Прокат":
@@ -749,13 +774,16 @@ func menu(page:String)->void:
 		"Аукцион":
 			ui.info("Аукцион орхидей    ·    В запасе %d"%d.stock[4],29)
 			ui.info("Вырастите орхидею в теплице. Можно продать сразу или дождаться следующей ставки. Когда покупатели уходят, цветок остаётся у вас.",25)
-			if d.stock[4]>0:
+			if d.stock[4]<=0:
+				ui.primary17("К теплице   ·   Вырастить орхидею",go_to.bind("glass"))
+			else:
 				ui.info("Лучший покупатель   ·   "+["Мила","Лада","Лука","Аня"][d.nextbid])
 				v.option("Продать орхидею   ·   %d монет"%bid(),lot)
 				v.option("Следующая ставка   ·   %d/3"%d.nextbid,advance_bid,d.nextbid<3)
 		"Караван":
 			ui.info("Караван принимает любые три плода. За каждый третий ящик торговец платит больше.")
 			v.option("Фрукты %d/3   ·   Продать за %d монет"%[fruits(),33 if d.barter%3<2 else 57],barter,fruits()>=3)
+			if fruits()<3:ui.primary17("К яблоням   ·   Собрать фрукты",go_to.bind("apples"))
 		"Гараж":
 			ui.tip17("Гараж   ·   %d монет"%m.money,"Ведите влево и вправо, чтобы подобрать до 5 ящиков. Машина быстрее и приносит 5 монет за ящик, трактор — 9.","tractor")
 			for i in 2:
@@ -770,9 +798,13 @@ func menu(page:String)->void:
 				else:ui.info("Двигатель   ·   Максимальный уровень")
 				v.option("Выбрать маршрут",ui.show_page.bind("Маршрут"))
 		"Маршрут":
-			if d.vehicle<0:return
+			if d.vehicle<0 or v.zone<0:
+				ui.tip17("Поездка за рулём","Сначала посетите городской гараж. Там можно выбрать транспорт и поехать за ящиками.","tractor")
+				ui.primary17("В гараж",go_to.bind("garage"))
+				return
 			ui.info("%s   ·   Собирайте ящики по дороге"%CARS[d.vehicle],28)
 			for i in v.ZONES.size():v.option(v.ZONES[i],go.bind(i),i!=v.zone)
 		"Свои лавки":market_page()
-	if page!="Окрестности":v.option("Карта района и запасы",ui.show_page.bind("Окрестности"))
-	v.option("Все места долины",ui.show_page.bind("Долина"))
+	if page!="Окрестности" and (ui.trail.is_empty() or ui.trail.back().name!="Окрестности"):
+		v.option("Карта района и запасы",ui.show_page.bind("Окрестности"))
+	v.places_link()

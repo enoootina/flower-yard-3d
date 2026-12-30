@@ -276,7 +276,7 @@ func talk(id:int)->void:
 	if id<0 or id>=people.size():return
 	var ch=people[id]
 	if ch.node.position.distance_to(v.local())>2.65:
-		v.aim(ch.node.position)
+		v.find_resident(id)
 		return
 	ch.pause=5.
 	ch.node.rotation.y=atan2(v.local().x-ch.node.position.x,v.local().z-ch.node.position.z)
@@ -304,11 +304,25 @@ func menu(page:String)->void:
 	if page=="Знакомства":
 		friendship()
 	elif page=="Встречи":
-		v.ui.info("Речная слобода   ·   "+time_label())
-		v.option("Знакомства   ·   Истории и просьбы",v.ui.show_page.bind("Знакомства"))
-		for i in 6:v.option(HOMES[i]+"   ·   "+str(ceili(door(i).distance_to(v.local())))+" м",v.aim.bind(door(i)))
-		v.ui.info("С утра жители завтракают, днём работают, затем идут на площадь и к реке. Вечером возвращаются домой.")
-		for i in people.size():v.option(NAMES[i]+"   ·   Встреч "+str(town.chats[i])+"   ·   "+("Поговорить" if people[i].node.position.distance_to(v.local())<2.65 else "Найти"),talk.bind(i))
+		if v.zone!=0:
+			v.ui.primary17("Поехать в Речную слободу",v.start.bind(0))
+			return
+		v.ui.tip17("Речная слобода   ·   "+time_label(),"Выберите жителя. Стрелка покажет, где он сейчас. Выполняйте просьбы, чтобы получить подарок за дружбу.","valley")
+		for i in people.size():
+			var row:=HBoxContainer.new()
+			row.add_theme_constant_override("separation",10)
+			v.ui.body.add_child(row)
+			var action:String="Поговорить" if beside(i) else "Найти"
+			var contact:Button=v.ui.button(row,NAMES[i]+"   ·   "+action,talk.bind(i))
+			contact.name="Visit"+str(i)
+			contact.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			v.ui.Paper.skin(contact,v.ui.Paper.PALE,v.ui.Paper.LINE,v.ui.Paper.INK)
+			var note:Button=v.ui.button(row,"Просьбы   ·   %d/3"%town.gifts[i],profile.bind(i))
+			note.name="Story"+str(i)
+			note.custom_minimum_size.x=331
+			v.ui.Paper.skin(note,Color("#e1efd9"),Color("#acd2a8"),v.ui.Paper.INK)
+		v.ui.info("Здания   ·   Показать дорогу",29)
+		for i in [4,2,3,0,1,5]:v.option(HOMES[i]+"   ·   "+str(ceili(door(i).distance_to(v.local())))+" м",v.aim.bind(door(i)))
 	else:
 		var shop:=near(v.local())
 		if shop==2:
@@ -399,4 +413,5 @@ func friendship()->void:
 	for i in 8:
 		var note:String=TOKENS[i] if town.tokens[i] else "Просьбы %d/3"%town.gifts[i]
 		v.option("%s   ·   %s   ·   %d/5\n%s"%[NAMES[i],ROLES[i],town.hearts[i],note],profile.bind(i))
-	v.option("Вернуться к карте",v.ui.show_page.bind("Встречи"))
+	if v.ui.trail.is_empty() or v.ui.trail.back().name!="Встречи":
+		v.option("Жители и лавки",v.ui.show_page.bind("Встречи"))

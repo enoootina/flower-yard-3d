@@ -303,8 +303,13 @@ func panel(host,page:String)->void:
 	if page=="Афиша":agenda()
 	elif page=="Заказ главы":goal_panel()
 	else:
-		ui.info("Путь к империи   ·   %d/30"%c.guild.cleared(),31)
-		for i in TITLES.size():
+		ui.tip17("Пройдено %d из 30 уровней"%c.guild.cleared(),"В каждой главе пять уровней. Откройте текущую главу, чтобы проверить, каких товаров не хватает для заказа.","book")
+		var order:=range(TITLES.size())
+		order.erase(chapter())
+		order.push_front(chapter())
+		for i in order:
 			var end:=Book.last_level(i)
-			ui.button(ui.body,"%d–%d   ·   %s\n%s"%[Book.first_level(i),end,TITLES[i],("✓   " if c.guild.cleared()>=end else "")+CLIENTS[i]],open.bind(i))
+			var line:="%d–%d   ·   %s\n%s"%[Book.first_level(i),end,TITLES[i],("✓   " if c.guild.cleared()>=end else "")+CLIENTS[i]]
+			if i==chapter() and not c.guild.finished():ui.primary17(line,open.bind(i))
+			else:ui.button(ui.body,line,open.bind(i))
 		ui.button(ui.body,"Афиша   ·   Редкие события",ui.show_page.bind("Афиша"))

@@ -1,4 +1,5 @@
 extends RefCounted
+const Shortcuts=preload("res://scripts/business_links24.gd")
 ## One useful next step. Opening the directory never charges for supplies,
 ## takes a batch, or starts an order. Its only state is the open subpage.
 const Paper=preload("res://scripts/paper17.gd")
@@ -139,6 +140,10 @@ static func render(x)->void:
 			runs.text="Мои производства"
 			if ready:runs.text+="   ·   Можно забрать"
 			elif total:runs.text+="   ·   В работе %d"%total)
+		var fleet:=Shortcuts.row(ui.body)
+		Shortcuts.link(ui,fleet,"Автопарк","Автопарк")
+		if x.unlocked(9):Shortcuts.link(ui,fleet,"Заказы края","Заказы края")
+		Shortcuts.link(ui,fleet,"Экономика","Экономика")
 	link(ui,"Все районы","route",show.bind(x,"map"))
 	link(ui,"Заказы и управление" if x.unlocked(8) else "Управление фермой","check",show.bind(x,"tools"))
 	if x.world.active:link(ui,"На ферму   ·   "+x.c.REGIONS[x.c.region],"home",x.back_home)
@@ -147,7 +152,7 @@ static func places(x)->void:
 	var ui=x.ui
 	var world=x.world
 	if x.group<0 or x.group>=world.ZONES.size():
-		ui.tip17("Выберите район","Нажмите на название, чтобы увидеть его предприятия и условия открытия.","route")
+		ui.tip17("Куда отправиться?","Зелёные кнопки открывают предприятия сразу. Нажмите на район, чтобы узнать, что откроется позже.","route")
 		for i in world.ZONES.size():
 			var sites:Array=world.SITES[i]
 			var count:=0
@@ -155,6 +160,13 @@ static func places(x)->void:
 				if x.unlocked(n):count+=1
 			var info:="Открыто %d из %d"%[count,sites.size()] if count else "С уровня %d"%sites.min()
 			ui.button(ui.body,"%s   ·   %s   ›"%[world.ZONES[i],info],show.bind(x,"map",i))
+			var line:HBoxContainer
+			var shown:=0
+			for n in sites:
+				if not x.unlocked(n):continue
+				if shown%2==0:line=Shortcuts.row(ui.body)
+				Shortcuts.action(ui,line,x.title(n),x.open_site.bind(n)).name="DistrictSite%d"%n
+				shown+=1
 	else:
 		ui.tip17(world.ZONES[x.group],"Откройте нужное здание, чтобы попасть к нему или проверить производство.","tractor")
 		for n in world.SITES[x.group]:

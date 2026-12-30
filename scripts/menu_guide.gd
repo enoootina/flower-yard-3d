@@ -4,71 +4,67 @@ extends RefCounted
 const LABELS:={
 	"Меню":"Моя ферма","Усадьба":"Дом и сад","Долина":"Рыбалка и животные","Карта мира":"Куда поехать","Кампания":"Цель уровня","Экспедиции":"Мои фермы","Заказы 📜":"Заказы",
 	"Достижения 🏆":"Достижения","Таланты 💎":"Таланты","Управление":"Улучшения",
-	"Люди и доставка":"Работники","Копии":"Сохранения","Поставки":"Грузовые рейсы",
+	"Люди и доставка":"Поручения грузчикам","Прилавки":"Лавки и казна","Производство":"Мастерские","Сотрудники":"Команда","Подсказки фермы":"Чего не хватает","Смена на ферме":"Работа в отъезде","Сад и торговля":"Посадки и реклама","Камера и сбор":"Камера и автосбор","Специализация":"Профиль дела","Копии":"Сохранения","Поставки":"Грузовые рейсы",
 	"Окрестности":"Сад, озеро и город","Запасы":"Склад","Лавки":"Витрины лавок",
 	"Двор":"Дела во дворе","Бригады":"Участки бригады","Перестановка":"Перенос лавок",
 	"Автомаршруты":"Маршрут грузовика","Производства":"Мои производства"
 }
-const HOME:=[
-	["Ферма","Ферма","Лавки и склад","tractor"],
-	["Доставка","Доставка","Тележка и грузы","cart"],
-	["Задания","Задания","Заказы и события","check"],
-	["Награды","Награды","Таланты и призы","cup"],
-	["Карта мира","Карта мира","Куда поехать","route"],
-	["Усадьба","Дом и сад","Редкие сорта","home"],
-	["Настройки","Настройки","Звук и графика","gear"],
-	["Копии","Сохранения","Копия и перенос","save"]
-]
+# Common destinations are direct actions. The catalog also includes advanced
+# activities, so the first farm doesn't need a tile for every future system.
+static func home_rows(ui)->Array:
+	var level:int=ui.c.guild.number()
+	var gift:=["Награды","Награды","Подарок дня и призы","cup"]
+	var garden:=["Усадьба","Дом и сад","Вырастить редкий сорт","home"]
+	var sell:=["Прилавки","Лавки и казна","Где забрать монеты","shop"]
+	var crew:=["Команда","Команда","Нанять помощников","crew"]
+	if level==1:return [sell,gift,["Долина","Рыбалка","Поймать рыбу в реке","valley"],garden]
+	var delivery:=["Доставка","Доставка","Загрузить тележку","cart"]
+	var workshop:=["Производство","Мастерские","Рецепты и конвейер","honey"]
+	var orders:=["Заказы 📜","Заказы","Обменять товар на приз","check"]
+	var world:=["Карта мира","Куда поехать","Рыбалка и животные","route"]
+	if level==2:return [crew,workshop,orders,gift,world,garden]
+	if level>=8:return [["Производства","Предприятия","Собрать продукцию","box"],delivery,["Заказы края","Заказы края","Сдать продукцию","check"],gift,world,garden]
+	return [crew,delivery,orders,gift,workshop,garden]
+
 const GROUPS:={
 	"Ферма":[
-		["Запасы","Склад","Товары и запасы","box"],
+		["Прилавки","Лавки и казна","Где забрать монеты","shop"],
+		["Запасы","Склад","Запасы и вместимость","box"],
 		["Производство","Мастерские","Рецепты и сырьё","honey"],
 		["Управление","Улучшения","Бег и расширение","up"],
 		["Техника","Техника","Машины и полив","tractor"],
 		["Сад и торговля","Посадки","Кусты и реклама","flower"],
-		["Лавки","Лавки","Размер витрин","shop"],
-		["Перестановка","Переставить","Поменять места","swap"],
-		["Сводка дня","Итоги дня","Продажи и доход","book"],
-		["Экономика","Экономика","Цены, банк, опт","shop"],
-		["Команда","Команда","Найм и работа","crew"],
-		["Постройки","Постройки","Доход и скорость","home"],
-		["Сотрудники","Сотрудники","Навыки и форма","crew"]],
+		["Команда","Команда","Найм и навыки","crew"],
+		["Сводка дня","Итоги дня","Продажи и доход","book"]],
 	"Доставка":[
 		["Моя тележка","Моя тележка","Найти и загрузить","cart"],
-		["Поставки","Рейсы","Груз и маршрут","box"],
-		["Люди и доставка","Работники","Навыки и задания","crew"],
-		["Бригады","Бригада","Сбор и доставка","route"],
-		["Смена на ферме","Моя смена","Работа в отъезде","tractor"],
-		["Площадь и вокзал","Вокзал","Поезд и площадь","shop"],
-		["Автопарк","Автопарк","Грузовики и водители","tractor"],
+		["Поставки","Рейсы","Что ждёт водитель","box"],
+		["Люди и доставка","Поручения","Направить грузчика","crew"],
+		["Бригады","Участки","Где собирать урожай","route"],
+		["Автопарк","Автопарк","Машины и водители","tractor"],
 		["Автомаршруты","Маршруты","Автодоставка","route"]],
 	"Задания":[
 		["Кампания","Цель уровня","Что делать дальше","check"],
 		["Заказы 📜","Заказы","Принять и сдать","box"],
-		["Поручения","Поручения","Задачи долины","valley"],
+		["Поручения","Просьбы жителей","Помочь в долине","valley"],
 		["Календарь","Календарь","Задания на день","book"],
 		["Праздники","Праздники","Заказы города","party"],
-		["Путь фермы","Путь фермы","Все 30 уровней","route"],
-		["История","Шесть глав","Крупные заказы","book"],
-		["Афиша","Афиша","Редкие события","party"]],
+		["Путь фермы","Все уровни","Что откроется дальше","route"]],
 	"Награды":[
-		["Достижения 🏆","Достижения","Забрать призы","cup"],
-		["Таланты 💎","Таланты","Усилить героя","up"],
-		["Знаки отличия","Медали","Успехи в долине","star"],
-		["Дневник","Дневник","Подарок дня","book"],
-		["Компания","Компания","Бренд и филиалы","shop"],
-		["Гербарий","Гербарий","Редкие растения","flower"]],
+		["Достижения 🏆","Достижения","Забрать кристаллы","cup"],
+		["Таланты 💎","Таланты","Обменять на бонус","up"],
+		["Знаки отличия","Медали","Награды долины","star"],
+		["Дневник","Дневник","Итоги и коллекции","book"]],
 	"Карта мира":[
-		["Карта двора","Карта фермы","Здания и цели","route"],
-		["Долина","Долина","Рыбалка и звери","valley"],
+		["Долина","Долина","Рыбалка и животные","valley"],
+		["Усадьба","Дом и сад","Редкие сорта","home"],
 		["Окрестности","Окрестности","Сад, озеро и город","flower"],
 		["Путешествия","Поездки","Пять маршрутов","bouquet"],
-		["Экспедиции","Мои фермы","Другие регионы","home"],
-		["Фотокамера","Фото","Снимки и альбом","photo"],
-		["Районы","Районы","Бизнес с ур. 8","tractor"],
-		["Империя","Империя","После уровня 30","cup"]]
+		["Экспедиции","Мои фермы","Другие регионы","route"],
+		["Районы","Районы","Предприятия с ур. 8","tractor"]]
 }
 const DRAWINGS:={
+	"find":'<circle cx="27" cy="27" r="20" fill="#d8f6dd" stroke="#194d3d" stroke-width="6"/><path d="M42 42L57 57" fill="none" stroke="#194d3d" stroke-width="10"/><path d="M15 27Q16 16 28 15" fill="none" stroke="white" stroke-width="5"/>',
 	"cart":'<path d="M6 13H14L23 43H53M18 22H59L53 40H23" fill="#e99157" stroke-width="4"/><path d="M19 26H57M22 34H54" stroke="#ffe3a0"/><circle cx="27" cy="50" r="7" fill="#75c5be"/><circle cx="49" cy="50" r="7" fill="#75c5be"/><path d="M24 21L29 10H40L45 21" fill="#fabc59"/>',
 	"cup":'<path d="M19 15H5Q6 35 25 32M45 15H59Q58 35 39 32" stroke="#ffba48" stroke-width="6" fill="none"/><path d="M16 9H48Q49 34 36 39V46L47 50V56H17V50L28 46V39Q15 34 16 9Z" fill="#ffd655"/><path d="M32 13L35 20L42 21L37 26L38 32L32 29L26 32L27 26L22 21L29 20Z" fill="#ed8056"/>',
 	"check":'<rect x="10" y="9" width="44" height="48" rx="6" fill="#ffeecc"/><rect x="22" y="5" width="20" height="10" rx="3" fill="#f6ad51"/><path d="M19 31L28 40L45 22" fill="none" stroke="#1b9566" stroke-width="7"/>',
@@ -99,9 +95,9 @@ const POINTERS:={
 	"Карта мира":["Поездки по желанию","Начните на ферме. В Долине можно заработать на рыбалке, а дома вырастить редкие цветы.","route"]
 }
 const SHADES:=["#def0d5","#deeff6","#ffe2c9","#ffedb9","#d0ede5","#f3e3f7","#fffdf1","#fffdf1"]
-static func tile(ui,parent:Control,row:Array,height:int,hero:=false)->Button:
+static func tile(ui,parent:Control,row:Array,height:int,hero:=false,action:=Callable())->Button:
 	var address:String=row[0]
-	var b:Button=ui.button(parent,"",ui.show_page.bind(address))
+	var b:Button=ui.button(parent,"",action if action.is_valid() else ui.show_page.bind(address))
 	b.name="Link"+str(parent.get_child_count())
 	b.set_meta("target",address)
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -109,6 +105,8 @@ static func tile(ui,parent:Control,row:Array,height:int,hero:=false)->Button:
 	b.focus_mode=Control.FOCUS_NONE
 	var main:bool=ui.page=="Меню"
 	var paint:=Art.HONEY if hero else (Color(SHADES[b.get_index()%8]) if main else Art.PALE)
+	if ui.page=="Все занятия":
+		paint=Color("#fffdf3") if (b.get_index()/2)%2==0 else Color("#f0f5e4")
 	Art.skin(b,paint,Color("#cf8e3f") if hero else paint.lerp(Color("#725739"),.23),Art.INK,26,6,9)
 	var parts:=HBoxContainer.new()
 	b.add_child(parts)
@@ -164,30 +162,49 @@ static func tile(ui,parent:Control,row:Array,height:int,hero:=false)->Button:
 			note.add_theme_color_override("font_color",Color("#a44a17") if reward else Art.SOFT))
 	return b
 
+static func links(ui,items:Array,light:=false)->void:
+	var bar:=HBoxContainer.new()
+	bar.add_theme_constant_override("separation",12)
+	ui.body.add_child(bar)
+	for p in items:
+		var b:Button=ui.button(bar,LABELS.get(p,p),ui.show_page.bind(p))
+		b.set_meta("target",p)
+		b.custom_minimum_size.y=90 if light else 99
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		if light:
+			b.icon=pictogram(ui,"gear" if p=="Настройки" else "save")
+			b.add_theme_constant_override("icon_max_width",47)
+			b.add_theme_constant_override("h_separation",15)
+			Art.skin(b,Art.PALE,Art.LINE,Art.INK)
+		else:Art.skin(b,Art.LEAF if p=="Первые шаги" else Art.PINE,Color("#103c2d"),Art.PALE)
+		Art.weight(b,27 if items.size()>3 else 30,true)
+
 static func build(ui)->void:
 	var rows:Array
 	var free:int=int(ui.modal.offset_bottom-ui.modal.offset_top)-320
-	if ui.page=="Меню":
+	var level:int=ui.c.guild.number()
+	var main:bool=ui.page=="Меню"
+	if main:
 		tile(ui,ui.body,["Кампания","Цель уровня","Мои цели","star"],154,true)
-		var bar:=HBoxContainer.new()
-		bar.add_theme_constant_override("separation",14)
-		ui.body.add_child(bar)
 		var shortcuts:=["Первые шаги","Управление","Запасы"]
-		if ui.c.guild.number()>=8:shortcuts.append("Автопарк")
-		for p in shortcuts:
-			var b:Button=ui.button(bar,LABELS.get(p,p),ui.show_page.bind(p))
-			b.set_meta("target",p)
-			b.custom_minimum_size.y=99
-			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			Art.skin(b,Art.LEAF if p=="Первые шаги" else Art.PINE,Color("#103c2d"),Art.PALE)
-			Art.weight(b,28 if shortcuts.size()>3 else 31,true)
-		free-=279
-		if ui.c.guild.number()>=8:free-=111
-		rows=HOME
+		if level>=8:shortcuts.append("Автопарк")
+		links(ui,shortcuts)
+		free-=382
+		if level>=8:free-=111
+		rows=home_rows(ui)
+		if level==1:
+			ui.tip17("Как заработать","Соберите цветы, встаньте за прилавком и дождитесь оплаты. Монеты заберите из казны.","shop")
+			free-=191
 	else:
 		var text:Array=POINTERS[ui.page]
+		if ui.page=="Награды":
+			ui.market.game.book.daily_gift()
+			text=["Зачем нужны кристаллы","Забирайте призы за достижения и тратьте их на таланты. Бонусы действуют на всех фермах.","cup"]
+			free-=115
+		if ui.page=="Доставка" and not ui.market.freight_open():
+			text=["Как открыть рейсы","Откройте третью лавку и расширьте ферму до третьего участка. Для большой партии пригодится тележка.","cart"]
 		ui.tip17(text[0],text[1],text[2])
-		free-=184
+		free-=192
 		rows=GROUPS[ui.page]
 	var grid:=GridContainer.new()
 	grid.columns=2
@@ -195,17 +212,44 @@ static func build(ui)->void:
 	grid.add_theme_constant_override("v_separation",14)
 	ui.body.add_child(grid)
 	var count:=ceili(rows.size()*.5)
-	var height:=clampi(floori((free+14.)/count)-14,115,221)
+	var height:=clampi(floori((free+14.)/count)-14,119,204)
 	for row in rows:tile(ui,grid,row,height)
-	if ui.page=="Меню" and ui.c.guild.number()>=8:ui.market.game.expansion.home_link(ui)
+	if main:
+		if level>=8:ui.market.game.expansion.home_link(ui)
+		links(ui,["Настройки","Копии"],true)
+
+static func shops(ui)->void:
+	var m=ui.market
+	var c=ui.c
+	var nav=m.game.expansion.nav
+	ui.tip17("Как получить монеты","Соберите цветы и встаньте за прилавком нужной лавки. Когда покупатель уйдёт, заберите деньги из казны.","shop")
+	var bank:Button=ui.primary17("",nav.go.bind(m.TREASURY))
+	bank.name="Till"
+	ui.task_readouts.append(func():
+		var action:="Идти к казне" if c.profile.get("auto15",true) and m.game.machines.active=="" and not m.daylife.towing else "Показать казну"
+		bank.text=action+("   ·   Забрать %d монет"%m.treasury.amount if m.treasury.amount>0 else "   ·   Пока пусто"))
+	for k in m.shops.size():
+		if not m.shops[k].open:continue
+		var b:Button=ui.button(ui.body,"",nav.go.bind(m.desk(k)))
+		b.name="Desk"+str(k)
+		b.icon=pictogram(ui,["flower","purple","red","bouquet","jam","honey","royal","perfume"][k])
+		b.add_theme_constant_override("icon_max_width",66)
+		ui.task_readouts.append(func():
+			var stock:int=m.shops[k].stock
+			var carried:int=m.game.player.count_kind(k)
+			var what:="Принесите товар" if stock+carried==0 else ("Продаёт помощник" if m.available_seller(k) else "Встаньте за прилавком")
+			b.text="%s   ·   В корзине %d   ·   В лавке %d\n%s   ›"%[m.TYPES[k],carried,stock,what])
+	ui.button(ui.body,"Увеличить витрины   ›",ui.show_page.bind("Лавки"))
+	ui.button(ui.body,"Цены и спрос   ›",ui.show_page.bind("Цены и спрос"))
 
 static func help(ui)->void:
-	ui.tip17("Как пройти уровень","Сначала выполните цель на золотой карточке в меню. Остальные разделы можно осваивать постепенно.","star")
+	ui.tip17("Что делать сейчас",ui.market.game.first17.action(),"star")
 	ui.primary17("Показать мой следующий шаг   ›",ui.show_page.bind("Первые шаги"))
 	for item in preload("res://scripts/welcome_panel.gd").LESSONS.slice(0,3):ui.tip17(item[1],item[2],item[0])
-	ui.tip17("Куда вложить первые монеты","Сначала откройте фиалки. Когда денег станет больше, ускорьте бег героя. Если лавки быстро пустеют, расширьте витрины.","tractor")
+	ui.button(ui.body,"Лавки и казна   ›",ui.show_page.bind("Прилавки"))
+	ui.tip17("Куда вложить первые монеты","Сначала откройте вторую лавку. Когда начнёте зарабатывать, ускорьте бег героя или расширьте склад.","tractor")
 	ui.button(ui.body,"Выбрать улучшение   ›",ui.show_page.bind("Управление"))
-	ui.tip17("Куда поехать в свободное время","В Долине ловите рыбу и выполняйте поручения. В «Доме и саду» скрещивайте цветы. С уровня 8 появятся районы с предприятиями.","route")
+	ui.tip17("Что можно отложить","Рыбалка, сад и поездки — отдельные занятия. Для первых продаж они не нужны. Новые места ищите в «Все занятия».","route")
 	ui.button(ui.body,"Открыть карту мира   ›",ui.show_page.bind("Карта мира"))
 static func caption(parent:Control,text:String,points:int,color:Color)->Label:
 	var node:=Label.new()

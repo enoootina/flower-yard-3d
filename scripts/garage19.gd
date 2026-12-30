@@ -1,4 +1,5 @@
 extends RefCounted
+const Shortcuts=preload("res://scripts/business_links24.gd")
 ## Show the fleet as a set of trucks. Numbers and individual controls belong
 ## to a specific truck, and every purchase is a separate explicit action.
 const Paper=preload("res://scripts/paper17.gd")
@@ -69,12 +70,27 @@ static func row(f,i:int)->void:
 	if t.hired:title+="   ·   "+f.DRIVERS[i]
 	L.text(words,title,32,Paper.INK,true)
 	var line2:=L.text(words,"",26,Paper.SOFT)
-	var more:=L.text(line,"›",54,Paper.INK,true)
-	more.size_flags_horizontal=Control.SIZE_SHRINK_END
-	more.autowrap_mode=TextServer.AUTOWRAP_OFF
+	# The row still opens details. Its independent right-hand button does
+	# one explicit job without selecting the truck in a second window.
+	var direct:Button
+	if not t.hired:
+		direct=Shortcuts.action(ui,line,"Нанять\n%d монет"%f.HIRE,f.hire.bind(i),true)
+		ui.task_readouts.append(func():
+			direct.disabled=t.hired or f.m.money<f.HIRE
+			direct.text="Не хватает\n%d монет"%(f.HIRE-f.m.money) if f.m.money<f.HIRE else "Нанять\n%d монет"%f.HIRE)
+	elif t.phase==f.DEPOT and not t.on and suggest(f)>0:
+		direct=Shortcuts.action(ui,line,"Маршрут  ›",configure.bind(f,i),true)
+	elif t.phase==f.ROAD:
+		direct=Shortcuts.action(ui,line,"Показать  ›",f.watch.bind(i))
+	else:
+		direct=Shortcuts.action(ui,line,"Подробнее  ›",switch_truck.bind(f,i))
+	direct.name="TruckAction%d"%i
+	direct.size_flags_horizontal=Control.SIZE_SHRINK_END
+	direct.custom_minimum_size=Vector2(226,96)
+	direct.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	ui.task_readouts.append(func():
-		if not t.hired:line2.text="Нет водителя"
-		elif not t.n:line2.text="Свободна   ·   Выбрать маршрут"
+		if not t.hired:line2.text="Водитель   ·   "+f.DRIVERS[i]
+		elif not t.n:line2.text="Свободна   ·   До %d шт."%f.capacity(t)
 		elif t.phase==f.ROAD:line2.text="В пути   ·   %d с до разгрузки"%ceili(t.left)
 		elif t.phase==f.ARRIVED:
 			var order:Dictionary=f.x.data.orders.get(t.n,{})
@@ -87,6 +103,11 @@ static func row(f,i:int)->void:
 		elif f.load_size(t)==0:line2.text="Ждёт груз   ·   "+f.w.label(f.source(t.n,t.sale))
 		elif not f.road_clear(t):line2.text="В очереди на погрузку"
 		else:line2.text="Готова к погрузке")
+
+static func configure(f,i:int)->void:
+	if i<0 or i>=f.d.fleet.size():return
+	var t:Dictionary=f.d.fleet[i]
+	if t.phase==f.DEPOT and t.hired and not t.on:f.edit(i,0)
 
 static func price(f,title:String,cost:int,callable:Callable,primary:=false)->void:
 	var b:Button=f.ui.button(f.ui.body,title+"   ·   %d монет"%cost,callable)
@@ -164,11 +185,10 @@ static func render(f)->void:
 		ui.tip17("Поручите доставку водителю","Грузовик сам привезёт сырьё и заберёт товар. После покупки наймите водителя за %d монет."%f.HIRE,"route")
 		price(f,"Купить «%s»"%f.TRUCKS[0],f.COST[0],f.buy,true)
 	elif driver>=0 and i<0:
-		ui.tip17("Машина без водителя","Назначьте водителя для автоматической доставки.","crew")
-		ui.primary17("Выбрать водителя   ·   «%s»"%f.TRUCKS[driver],switch_truck.bind(f,driver))
+		ui.tip17("Наймите водителя","Нажмите «Нанять» рядом с машиной. Водитель сам отвезёт сырьё и заберёт товар.","crew")
 	elif n==0:
 		ui.tip17("Сначала откройте предприятие","Зайдите в первое здание через золотую кнопку у входа. Потом туда можно отправить грузовик.","tractor")
-		ui.primary17("Открыть районы",ui.show_page.bind("Районы"))
+		ui.primary17("К первому предприятию   ·   Теплица",f.x.open_site.bind(8))
 	elif active==0 and i>=0:
 		var target:int=f.d.fleet[i].n
 		if not f.visited(target):target=n
@@ -176,8 +196,7 @@ static func render(f)->void:
 		if target==9 and not f.d.fleet[i].sale:why="Водитель привезёт саженцы из теплицы и сам запустит производство лент для полива."
 		if f.d.fleet[i].sale:why="Водитель отвезёт товар оптовику. За каждую продажу вы получите монеты."
 		ui.tip17("Как работают грузовики",why,"route")
-		var action:Button=ui.primary17("Настроить рейс   ·   «%s»"%f.TRUCKS[i],f.edit.bind(i,0))
-		action.name="PlanTrip"
+		# Each available truck now has its own one-tap route button.
 	else:
 		var tip:=Paper.note(ui,"Рейсы","Нажмите на машину, чтобы посмотреть груз, изменить маршрут или остановить рейсы.","route")
 		var title:Label=tip.get_child(0).get_child(1).get_child(0)

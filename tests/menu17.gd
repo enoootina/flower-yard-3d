@@ -54,7 +54,7 @@ func layout()->void:
 	check(ui.body.size.x<=ui.scroll.size.x+1.,"Menu too wide "+ui.page)
 	read_card(ui.body)
 	if ui.page=="Меню" or ui.page in ui.Guide.GROUPS:
-		var rows:Array=ui.Guide.HOME if ui.page=="Меню" else ui.Guide.GROUPS[ui.page]
+		var rows:Array=ui.Guide.home_rows(ui) if ui.page=="Меню" else ui.Guide.GROUPS[ui.page]
 		for row in rows:
 			var b:=link(ui.body,row[0])
 			check(b!=null and row[1] in words(b),"Missing card "+str(row))
@@ -91,7 +91,10 @@ func routes(dim:Vector2i,scale:int)->void:
 	layout()
 	await tap(ui.root_button)
 	for group in ui.Guide.GROUPS:
-		await go(group)
+		# Advanced hub pages still support old direct routes. Early farms
+		# get a shorter home page and access to every activity via search.
+		ui.show_page(group)
+		await settle()
 		layout()
 		if group=="Ферма":
 			await go("Управление")

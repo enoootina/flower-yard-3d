@@ -24,6 +24,7 @@ var editor:=preload("res://scripts/parcel.gd").new()
 var kit:=preload("res://scripts/album.gd").new()
 var portable:=preload("res://scripts/portable.gd").new()
 var target:=Vector3.INF
+var follow_resident:=-1
 var action:Button
 var last_text:=""
 var rings:MeshInstance3D
@@ -146,6 +147,7 @@ func refresh_area()->void:
 	build()
 	update_ui()
 func despawn()->void:
+	follow_resident=-1
 	editor.stop()
 	target=Vector3.INF
 	g.guide.hide()
@@ -171,7 +173,14 @@ func leave()->void:
 	ui.refresh()
 	e.save()
 func local()->Vector3:return g.player.position-ORIGIN
+func find_resident(id:int)->void:
+	if zone!=0 or id<0 or id>=village.people.size():return
+	aim(village.people[id].node.position)
+	follow_resident=id
+	e.say("Найдите жителя по стрелке   ·   "+village.NAMES[id],3.4)
+
 func aim(at:Vector3)->void:
+	follow_resident=-1
 	ui.close()
 	g.book.reset_view()
 	target=at
@@ -214,7 +223,12 @@ func heading()->String:
 	return ZONES[zone]+"  ·  "+(village.time_label() if zone==0 else "Подойдите ближе для действия")
 func passive(dt:float)->void:
 	portable.poll()
-	if not g or g.controls.modal_open() or editor.active:return
+	if not g or editor.active:return
+	if g.controls.modal_open():
+		# A player can feed, care for and collect from the same pen without
+		# closing its page. Keep all other valley activities paused.
+		if ui.modal.visible and ui.page=="Хозяйство":ranch.passive(dt)
+		return
 	ranch.passive(dt)
 	shift.tick(dt)
 	outlands.passive(dt)
@@ -247,7 +261,12 @@ func tick(dt:float)->void:
 	if zone>=3:outlands.tick(dt,p)
 	elif zone==0:village.tick(dt,p)
 	else:ranch.tick(dt,p)
-	if target.is_finite() and p.distance_to(target)<1.32:target=Vector3.INF
+	if zone==0 and follow_resident>=0 and follow_resident<village.people.size():
+		target=village.people[follow_resident].node.position
+		rings.position=target
+	if target.is_finite() and p.distance_to(target)<1.32:
+		target=Vector3.INF
+		follow_resident=-1
 	ui_clock-=dt
 	if ui_clock<=0:
 		ui_clock=.14
@@ -283,13 +302,17 @@ func fishing_spot()->void:
 		aim(Vector3(Art.BANK,0,Art.CROSS[1]))
 		e.say("У реки нажмите «Забросить», при клёве — «Подсечь»",4.4)
 
+const TRIPS:=["Рыбалка и встречи с жителями","Кормите животных и продавайте молоко","Пеките хлеб и готовьте сыр","Собирайте фрукты для сока и продажи","Ловите рыбу и ищите клад на лодке","Продайте фрукты или купите машину"]
 func travel_menu()->void:
 	if zone<0:
 		ui.primary17("На рыбалку   ·   Речная слобода",fishing_spot)
-		ui.tip17("Долина   ·   6 мест для поездок","Здесь можно подзаработать. Начните у реки и продайте рыбу на местном рынке за 15 монет. Переходы между местами бесплатны.","valley")
+		ui.tip17("На выбор   ·   6 бесплатных поездок","Хотите заработать? Забросьте удочку у реки. Когда поплавок нырнёт, подсеките и продайте рыбу на рынке за 15 монет.","valley")
 	elif zone==0:
-		ui.primary17("Показать место для рыбалки",fishing_spot)
-		if data.fish>0:option("К рынку   ·   15 монет за рыбу",aim.bind(village.door(4)))
+		if data.fish>0 or data.forage>0:
+			var price:="15 монет за рыбу" if data.fish>0 else "6 монет за ягоды"
+			ui.primary17("К рынку   ·   "+price,aim.bind(village.door(4)))
+			option("Показать место для рыбалки",fishing_spot)
+		else:ui.primary17("Показать место для рыбалки",fishing_spot)
 		option("Найти жителей и лавки",ui.show_page.bind("Встречи"))
 	elif zone<3:
 		ui.primary17("Загоны и корм" if zone==1 else "Мастерские и рецепты",ranch_page.bind(zone-1))
@@ -304,22 +327,45 @@ func travel_menu()->void:
 	var suffix:="Забрать награду" if available>0 else "Выполнено %d/3"%data.tasks.taken.size()
 	option("Поручения на сегодня   ·   "+suffix,ui.show_page.bind("Поручения"))
 	if zone>=0:ui.info("Поехать бесплатно",29)
-	for i in 3:
+	for i in ZONES.size():
 		if zone==i or (i==0 and zone<0):continue
-		var desc:String=["Рыбалка и встречи с жителями","Кормите животных и продавайте молоко","Готовьте из продуктов с пастбищ"][i]
-		var b:=option(ZONES[i]+"\n"+desc,start.bind(i))
-		g.book.skin(b,["home","flower","gear"][i],50)
-	if zone<3:option("Окрестности   ·   Фрукты, озеро и городок",ui.show_page.bind("Окрестности"))
+		var b:=option(ZONES[i]+"\n"+TRIPS[i],start.bind(i))
+		b.icon=ui.Guide.pictogram(ui,["home","flower","gear","red","valley","shop"][i])
+		b.add_theme_constant_override("icon_max_width",55)
+		b.add_theme_constant_override("h_separation",12)
+	if zone<3:option("Окрестности   ·   Запасы фруктов, рыбы и сока",ui.show_page.bind("Окрестности"))
 	if zone>=0:
 		if zone<3:option("Планировка   ·   Дома, дорожки и ограды",ui.show_page.bind("Планировка"))
 		if outlands.d.vehicle>=0:option("На машине   ·   Выбрать маршрут",ui.show_page.bind("Маршрут"))
-	ui.info("Пока вы в отъезде",29)
-	option(shift.title(),ui.show_page.bind("Смена на ферме"))
-	if zone<0:
-		option("Поменять лавки на ферме местами",ui.show_page.bind("Перестановка"))
-		option("Бригады   ·   Настроить работу и сбор денег",ui.show_page.bind("Бригады"))
-		option("Копии сохранений",ui.show_page.bind("Копии"))
+	option("Работа фермы в отъезде   ·   "+("Включена" if shift.state.active else "Выключена"),ui.show_page.bind("Смена на ферме"))
 	option("Сделать фото без интерфейса",ui.show_page.bind("Фотокамера"))
+
+# A daily task is also its own directions button. Claiming is a separate
+# explicit gesture even if a new day starts while the page is open.
+func task_route(key:String)->void:
+	match key:
+		"fish":fishing_spot()
+		"friend":
+			if zone!=0:start(0)
+			if zone!=0:return
+			var who:=-1
+			var distance:=INF
+			for i in village.people.size():
+				if str(village.town.errands[i])==data.tasks.day:continue
+				var next:float=local().distance_squared_to(village.people[i].node.position)
+				if next<distance:
+					who=i
+					distance=next
+			if who>=0:find_resident(who)
+		"ranch":
+			for i in ranch.data.timers.size():
+				if i!=ranch.FODDER and ranch.data.timers[i]==0.:
+					ranch.guide(i)
+					return
+			ranch.guide(ranch.FODDER if ranch.stock(ranch.FODDER)<=0 else 0)
+
+func places_link()->void:
+	if ui.trail.is_empty() or ui.trail.back().name!="Долина":option("Все места долины",ui.show_page.bind("Долина"))
 
 func ranch_page(tab:int)->void:
 	ranch.tab=tab
@@ -334,19 +380,19 @@ func menu(page:String)->void:
 		"Долина":travel_menu()
 		"Поручения":
 			roll()
-			ui.tip17("Поручения до полуночи","За каждое выполненное поручение заберите здесь 45 монет и 1 кристалл. Нажмите на задание, когда оно будет готово.","check")
+			ui.tip17("До полуночи   ·   +45 монет и 1 кристалл за задание","Выберите задание, чтобы увидеть путь. Когда закончите, нажмите на него ещё раз и заберите награду.","check")
 			var labels:={"fish":"Поймать рыбу","friend":"Поговорить с жителями","ranch":"Собрать продукцию"}
 			for k in labels:
 				var done:bool=data.tasks.taken.has(k)
 				var ready:bool=data.tasks[k]>=goal(k)
-				var where:String={"fish":"В Речной слободе или у озера","friend":"В Речной слободе","ranch":"На пастбищах или в мастерских"}[k]
-				var detail:String="Получено" if done else ("Забрать награду" if ready else where)
-				option(labels[k]+"   %d/%d\n"%[mini(goal(k),data.tasks[k]),goal(k)]+detail,reward.bind(k),not done and ready)
-			if data.tasks.fish<goal("fish"):option("К месту рыбалки",fishing_spot)
-			option("Все места долины",ui.show_page.bind("Долина"))
+				var where:String={"fish":"К месту рыбалки","friend":"Найти жителя в слободе","ranch":"К животным или готовым товарам"}[k]
+				var detail:String="Получено" if done else ("Забрать награду" if ready else where+"   ›")
+				var b:=option(labels[k]+"   %d/%d\n"%[mini(goal(k),data.tasks[k]),goal(k)]+detail,reward.bind(k) if ready else task_route.bind(k),not done)
+				if ready and not done:ui.Paper.primary(b)
+			places_link()
 		"Хозяйство":
 			ranch.menu()
-			option("Все места долины",ui.show_page.bind("Долина"))
+			places_link()
 		"Смена на ферме":shift.menu()
 		"Знакомства","Встречи","Местный рынок":village.menu(page)
 		"Окрестности","Гараж","Маршрут","Свои лавки","Аукцион","Караван","Прокат":outlands.menu(page)

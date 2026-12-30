@@ -219,6 +219,38 @@ func cross(i:int)->void:
 	m.dirty=true
 	m.save_game()
 	ui.back()
+# Only collect visible, finished manual orders. A driver must finish and
+# account for their own delivery, even if a tap arrives during unloading.
+func ready_jobs()->Array:
+	var jobs:=[]
+	for n in d.orders:
+		var job:Dictionary=d.orders[n]
+		if job.left<=0. and not job.has("carrier"):jobs.append(n)
+	return jobs
+
+func collect_ready(b:Button)->void:
+	if not is_instance_valid(b) or ui.page!="Производства" or not b.is_visible_in_tree() or b.disabled:return
+	var jobs:=ready_jobs()
+	if jobs.is_empty() or jobs!=b.get_meta("intent",[]):
+		ui.refresh()
+		return
+	for n in jobs:collect(n,true)
+	m.audio.cue("coin")
+	save()
+
+func collect_control()->void:
+	var b:Button=ui.primary17("",func():collect_ready(ui.body.get_node_or_null("CollectReady")))
+	b.name="CollectReady"
+	ui.task_readouts.append(func():
+		var jobs:=ready_jobs()
+		b.set_meta("intent",jobs)
+		b.visible=not jobs.is_empty()
+		b.disabled=not b.visible
+		if jobs.size()==1:
+			var id:int=jobs[0]
+			b.text="Забрать   ·   %s × %d"%[label(id),d.orders[id].amount]
+		else:b.text="Забрать готовые партии   ·   %d"%jobs.size())
+
 func inventory_line(need:Dictionary)->String:
 	var result:=PackedStringArray()
 	for k in need:result.append("%s %d/%d"%[label(k),stock(k),need[k]])
@@ -226,15 +258,24 @@ func inventory_line(need:Dictionary)->String:
 func page(name:String)->void:
 	match name:
 		"Селекция":
+			if not g.expansion.unlocked(22):
+				ui.tip17("Новые сорта с уровня 22","В лаборатории можно получить шесть гибридов и заработать кристаллы.","flower")
+				ui.primary17("К цели уровня",ui.show_page.bind("Кампания"))
+				return
 			ui.info("Питомник сортов   ·   %d/6"%d.breed.size(),30)
 			ui.info("Выберите пару и вырастите партию. Каждый новый сорт появится у лаборатории и дворца и принесёт 2 кристалла.")
 			for i in HYBRIDS.size():
 				ui.button(ui.body,PAIRS[i]+"\n"+(HYBRIDS[i]+"   ✓" if i in d.breed else "Новый сорт"),cross.bind(i))
 		"Специализация":
-			ui.info("Текущая   ·   "+branch_text(),30)
-			ui.info("Первая специализация бесплатна. Смена стоит 500 монет. Выбор действует только на этой ферме.")
+			if not c.free:
+				ui.tip17("Бонус для фермы с уровня 8","Пройдите фестиваль. Затем выберите, на чём хотите зарабатывать больше.","star")
+				ui.primary17("К цели уровня",ui.show_page.bind("Кампания"))
+				return
+			ui.tip17("Бонус для этой фермы","Первый выбор бесплатный. Чтобы сменить бонус позже, понадобится 500 монет.","star")
 			for i in SPEC.size():
-				ui.button(ui.body,SPEC[i]+"\n"+HELP[i],branch.bind(i)).disabled=d.branch==i or (d.branch!=-1 and m.money<500)
+				var state:="Выбрать бесплатно" if d.branch<0 else ("Выбрано   ✓" if d.branch==i else "Сменить за 500 монет")
+				var pick:Button=ui.button(ui.body,SPEC[i]+"   ·   "+state+"\n"+HELP[i],branch.bind(i))
+				ui.task_readouts.append(func():pick.disabled=d.branch==i or (d.branch!=-1 and m.money<500))
 		"Производства":
 			var x=g.expansion
 			var ids:Array=d.orders.keys()
@@ -255,7 +296,8 @@ func page(name:String)->void:
 			if ids.is_empty():
 				ui.tip17("Бригады свободны","Выберите, что произвести. У каждого товара указано, сколько уже есть на складе.","tractor")
 			else:
-				ui.tip17(heading,"Нажмите на готовую партию и заберите товар. Бригада освободится для следующего заказа.","box")
+				ui.tip17(heading,"Заберите готовые партии, чтобы освободить бригады. Водители забирают свои партии сами.","box")
+				collect_control()
 			for n in ids:order_button(n)
 			# Put the current recipe and its supplier first. Keep a short path to
 			# the greenhouse even after opening all twenty-three businesses.
@@ -270,15 +312,15 @@ func page(name:String)->void:
 					ui.rebuild())
 			ui.button(ui.body,"Заказы края   ·   Продать набор товаров",ui.show_page.bind("Заказы края"))
 		"Заказы края":
-			ui.info("Соберите набор и получите в полтора раза больше обычной цены и 1 кристалл. Нажмите на название товара, чтобы открыть предприятие.",25)
+			ui.tip17("За комплект платят в 1,5 раза больше","Нажмите на недостающий товар, чтобы открыть его производство. За каждый комплект получите ещё 1 кристалл.","cart")
 			for i in DEALS.size():
 				var bill:Dictionary=DEALS[i]
 				if not g.expansion.unlocked(bill.keys().max()):continue
-				ui.info(STORES[i]+"   ·   %d монет"%offer(bill),29)
+				ui.info(STORES[i],29)
 				for k in bill:
 					var product:Button=ui.button(ui.body,"",g.expansion.open_site.bind(k))
-					ui.task_readouts.append(func():product.text="%s    %d/%d   ›"%[label(k),stock(k),bill[k]])
-				var submit:Button=ui.button(ui.body,"Сдать комплект",ship.bind(i))
+					ui.task_readouts.append(func():product.text="%s    %d/%d   ·   %s   ›"%[label(k),stock(k),bill[k],"Хватает" if stock(k)>=bill[k] else "К производству"])
+				var submit:Button=ui.button(ui.body,"Сдать комплект   ·   +%d монет   ·   +1 💎"%offer(bill),ship.bind(i))
 				ui.task_readouts.append(func():submit.disabled=not can(bill))
 			if not g.expansion.unlocked(9):ui.info("Первый заказ откроется на 9 уровне.")
 		"Праздник уровня":
@@ -288,7 +330,10 @@ func page(name:String)->void:
 				var step:=(i+1)*5
 				ui.info("%d   ·   %s"%( [step,event_name(step)] ),28)
 				if step in d.cups:ui.info("Кубок получен   ✓",23);continue
-				if not g.expansion.unlocked(step):ui.info("Откроется на уровне %d"%step,23);continue
+				if not g.expansion.unlocked(step):
+					ui.info("Следующий кубок откроется на уровне %d"%step,23)
+					ui.button(ui.body,"Моя цель",ui.show_page.bind("Кампания"))
+					break
 				var bill:Dictionary=NEED[i]
 				ui.info("Награда   ·   %d монет   ·   %d 💎"%[step*100*(c.region+1),5+i])
 				for k in bill:

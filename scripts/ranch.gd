@@ -260,7 +260,7 @@ func interact(i:int,fish:=false)->void:
 		if i==KITCHEN:data.catch=fish
 		msg=NAMES[i]+"   ·   "+("Корм в кормушке" if i<5 else ("Рыбный обед" if fish else "Заказ принят"))
 		sound="craft"
-	if ui.modal.visible:ui.close()
+	if ui.modal.visible and ui.page=="Хозяйство":ui.rebuild()
 	if i!=KITCHEN or time!=0.:m.audio.cue(sound)
 	g.panorama.hands(i,time,sites[i].at)
 	g.estate.say(msg,2.4)
@@ -291,17 +291,26 @@ func menu()->void:
 		if tab==i:
 			b.add_theme_stylebox_override("disabled",ui.Paper.box(ui.Paper.LEAF,ui.Paper.PINE,18,4,6))
 			b.add_theme_color_override("font_disabled_color",ui.Paper.PALE)
-	ui.info("%d монет   ·   %d корма   ·   %d гостей"%[m.money,stock(FODDER),data.served],26)
+	if tab==0:ui.info("Корм   ·   %d/%d"%[stock(FODDER),MAX_FEED],26)
+	elif tab==1:ui.info("Приготовьте товар или обслужите гостей   ·   Гостей %d"%data.served,26)
 	if tab==3:
 		nursery.panel()
 		return
 	if tab==2:
-		ui.info("Запасы общие для всех ферм. Оставляйте сырьё для рецептов в мастерских.",24)
+		var trading:=false
+		for i in 11:
+			if i==FODDER or stock(i)==0:continue
+			trading=true
+		if not trading:
+			ui.tip17("Пока нечего продавать","Покормите коров и заберите молоко. В «Запасах» его можно продать за 7 монет или оставить для сыроварни.","box")
+			ui.primary17("К коровам" if stock(FODDER)>0 else "За кормом",guide.bind(0 if stock(FODDER)>0 else FODDER))
+		else:
+			ui.tip17("Что продать","За одно нажатие продаётся один товар. Оставляйте ингредиенты для мастерских и заказов.","box")
+			for i in 11:
+				if i==FODDER:continue
+				v.option("%s  × %d   ·   Продать 1 за %d монет"%[item(i),stock(i),PRICE[i]],sell.bind(i),stock(i)>0)
 		ui.info("Заказ ткачихи   ·   Шерсть %d/2 и пух %d/2"%[stock(2),stock(4)],27)
 		v.option("Отдать материалы   ·   +%d монет"%TRADE,weave,stock(2)>=2 and stock(4)>=2)
-		for i in 11:
-			if i==FODDER:continue
-			v.option("%s  × %d   ·   Продать 1 за %d"%[item(i),stock(i),PRICE[i]],sell.bind(i),stock(i)>0)
 		return
 	if tab==0:
 		ui.tip17("Как получить молоко","Дайте коровам 1 корм. Пока ждёте, приласкайте их для ускорения и ещё одной порции. Продавайте молоко в «Запасах».","box")
@@ -316,29 +325,41 @@ func menu()->void:
 func card(i:int,here:bool)->void:
 	var title:String=NAMES[i]+"   ·   "+("Ур. %d/3"%data.lv[i] if i<5 else PRODUCT[i])
 	if here:title+="   ·   Вы здесь"
-	ui.info(title,29)
 	var state:=activity(i)
-	if data.timers[i]>0. and i<5 and not data.care[i]:state+="   ·   %d с"%ceili(data.timers[i])
+	if data.timers[i]>0.:
+		var prefix:String=title+"\n"+("" if here else ("Показать   ·   " if sites.has(i) else "Поехать   ·   "))
+		var timer:Button=v.option(prefix+state,interact.bind(i) if here else guide.bind(i))
+		if here:ui.Paper.primary(timer)
+		ui.task_readouts.append(func():
+			var waiting:bool=data.timers[i]>0.
+			var pet:bool=waiting and i<5 and not data.care[i]
+			timer.text=prefix+activity(i)+("   ·   %d с"%ceili(data.timers[i]) if pet else "")
+			timer.disabled=here and not pet and (waiting or count(i)<=0))
+	elif here:
+		var allowed:bool=(data.timers[i]==0. and count(i)>0) or (data.timers[i]<0 and missing(i)=="")
+		if i==KITCHEN and data.timers[i]<0.:state="Подать обед   ·   %d монет"%PRICE[i]
+		var action:Button=v.option(title+"\n"+state,interact.bind(i),allowed)
+		if allowed:ui.Paper.primary(action)
+	else:
+		var desc:="Поехать" if not sites.has(i) else "Показать"
+		v.option("%s\n%s   ·   %s"%[title,desc,state],guide.bind(i))
 	if i>=6 and data.timers[i]<0.:ui.info(instructions(i),24)
 	if i==KITCHEN and data.timers[i]<0.:
 		ui.info("Рыбный обед   ·   "+instructions(i,true),24)
 		if here:v.option("Подать рыбный обед   ·   %d монеты"%FISH_PRICE,interact.bind(i,true),missing(i,true)=="")
-	if here:
-		var allowed:bool=data.timers[i]==0. or (data.timers[i]>0 and i<5 and not data.care[i]) or (data.timers[i]<0 and missing(i)=="")
-		if i==KITCHEN and data.timers[i]<0.:state="Подать обед   ·   %d монет"%PRICE[i]
-		v.option(state,interact.bind(i),allowed)
-	else:
-		var desc:="Поехать" if not sites.has(i) else "Показать"
-		v.option("%s   ·   %s"%[desc,state],guide.bind(i))
-	if i<5 and zone==1 and data.lv[i]>=2:
-		v.option("Семьи   ·   "+nursery.summary(i),select.bind(3))
+	if here and data.timers[i]<0.:
+		for ingredient in recipe(i):
+			if stock(ingredient)<recipe(i)[ingredient] and ingredient<11:
+				v.option("Где взять   ·   "+item(ingredient),guide.bind(ingredient))
+				break
 	if i<5 and cost(i)>0 and zone==1:
 		var level:int=data.lv[i]
 		var details:String="%s  %d → %d   ·   Ожидание  %.1f → %.1f с"%[PRODUCT[i],level,level+1,batch_time(i,level),batch_time(i,level+1)]
 		var fee:=cost(i)
-		ui.info(details.replace(".",",")+("   ·   Откроются семьи" if level==1 else ""),24)
 		var shortfall:="   ·   Не хватает %d"%(fee-m.money) if m.money<fee else ""
-		v.option("Улучшить загон   ·   %d монет"%fee+shortfall,upgrade.bind(i),m.money>=fee)
+		v.option("Улучшить загон   ·   %d монет"%fee+shortfall+"\n"+details.replace(".",","),upgrade.bind(i),m.money>=fee)
+	if i<5 and zone==1 and data.lv[i]>=2:
+		v.option("Семьи   ·   "+nursery.summary(i),select.bind(3))
 
 func clear_map()->void:
 	nursery.babies.clear()
