@@ -205,11 +205,20 @@ jobs:
           summary=portion(pine,(15,46,93,67))>.14
           primary=portion(gold,(14,63,94,105))>.055
           progress=portion((225,239,217),(14,63,94,104))>.09
+          # Godot keeps the hover tint until Android's pointer leaves the tab.
+          # Compare the selected tab and its neighbour at native resolution,
+          # avoiding the pine header and button labels blended by resampling.
+          def selected_tab(x):
+              rect=frame.crop((x-28,146,x+28,211))
+              paints=((40,112,90),(66,125,97))
+              return sum(n for n,px in rect.getcolors(rect.width*rect.height)
+                         if any(max(abs(a-b) for a,b in zip(px,color))<9 for color in paints))>.20*rect.width*rect.height
+          farm_tab,build_tab=selected_tab(72),selected_tab(144)
           checks={
               "title":portion(pine,(10,155,97,181))>.2,
               "home":header and blue and top,
-              "upgrades":header and portion((40,112,90),(11,34,26,52))>.14,
-              "construction":header and portion((40,112,90),(29,34,44,52))>.14,
+              "upgrades":header and farm_tab and not build_tab,
+              "construction":header and build_tab and not farm_tab,
               "delivery":header and not top and cream>.40,
               "cart":header and not top and paper>.30 and cream<.40,
               "farm":world and bar and not drawer,
@@ -559,8 +568,14 @@ jobs:
             wait_panel construction construction 5
             adb shell input tap 178 $((245+panel_shift))
             wait_panel building-paid construction 5
-            adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/building-paid.cfg
+            for t in {1..10}; do
+              adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/building-paid.cfg
+              if grep -Eq '"open0": *2' result/building-paid.cfg; then break; fi
+              sleep 2
+            done
             grep -Eq '"open0": *2' result/building-paid.cfg
+            grep -Fx money=36635 result/building-paid.cfg
+            wait_panel building-result construction 5
             adb shell input keyevent 4
             wait_panel back-from-upgrades home 5
           fi
