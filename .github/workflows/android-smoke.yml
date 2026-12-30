@@ -201,9 +201,14 @@ jobs:
                     "tiles",round(delivery,3),round(garden,3),file=sys.stderr)
               if paper<.04 or gold<.10 or len(rows)<12 or min(delivery,garden)<.025:
                   raise SystemExit(1)
-              # Account for an Android safe-area offset. Nominal header
-              # centre is y=124 on the 432x768 test display.
-              print(round((rows[0]+rows[-1]+1)*384/h)-124)
+              # The HUD and the chapter bar above the journal are also
+              # pine green. Find the gold task inside the journal instead.
+              task=[y for y in range(int(.15*h),int(.36*h))
+                    if sum(near(im.getpixel((x,y)),(255,207,97)) for x in xs)>.45*len(xs)]
+              if len(task)<.044*h:raise SystemExit(1)
+              shift=round((task[0]+task[-1]+1)*384/h)-183
+              if abs(shift)>32:raise SystemExit(1)
+              print(shift)
           else:
               panel=coverage((20,63,57),.2,.34,.8,.67)
               tiles=coverage((35,95,82),.2,.34,.8,.67)
