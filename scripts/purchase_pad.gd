@@ -1,6 +1,7 @@
 extends Node3D
 const Art=preload("res://scripts/market_art.gd")
 const Badge=preload("res://scripts/market_badge.gd")
+const GATE_RADIUS:=.735
 signal paid(pad)
 var code:String
 var price:int
@@ -87,12 +88,12 @@ func threshold()->void:
 		var v:=Vector3(cos((i+1)*TAU/40.),0,sin((i+1)*TAU/40.))
 		var centre:=Vector3.UP*.068
 		b.triangle(centre,centre+u*.591,centre+v*.591,pine)
-		for edge in [[.591,.628,Art.CREAM],[.628,.704,rim if i%2 else Art.HONEY],[.704,.735,Art.WALNUT]]:
+		for edge in [[.591,.628,Art.CREAM],[.628,.704,rim if i%2 else Art.HONEY],[.704,GATE_RADIUS,Art.WALNUT]]:
 			b.triangle(centre+u*edge[0],centre+u*edge[1],centre+v*edge[1],edge[2])
 			b.triangle(centre+u*edge[0],centre+v*edge[1],centre+v*edge[0],edge[2])
 		var bottom:=Vector3.DOWN*.056
-		b.triangle(centre+u*.735,centre+u*.735+bottom,centre+v*.735+bottom,Art.WALNUT)
-		b.triangle(centre+u*.735,centre+v*.735+bottom,centre+v*.735,Art.WALNUT)
+		b.triangle(centre+u*GATE_RADIUS,centre+u*GATE_RADIUS+bottom,centre+v*GATE_RADIUS+bottom,Art.WALNUT)
+		b.triangle(centre+u*GATE_RADIUS,centre+v*GATE_RADIUS+bottom,centre+v*GATE_RADIUS,Art.WALNUT)
 	var disc:=Art.instance(self,b.finish())
 	disc.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var arrow:=Art.new()
@@ -107,7 +108,7 @@ func threshold()->void:
 		enamel.emission_energy_multiplier=.86 if node==emblem else .24
 		node.material_override=enamel
 	var plate:=Badge.new()
-	plate.setup(self,Vector3(1.34,2.91,0),2.68,.46,"Новый участок",.246)
+	plate.setup(self,Vector3(1.34,3.55,0),2.68,.46,"Новый участок",.246)
 	signs=[plate,plate.lettering]
 	caption=plate.lettering
 	object_label=caption
@@ -124,6 +125,10 @@ func refresh() -> void:
 	else:
 		caption.text=str(remaining)
 		caption.pixel_size=minf(.37,1.71/caption.text.length())/64.
+func contains_feet(offset:Vector3)->bool:
+	if code=="gate":return offset.x*offset.x+offset.z*offset.z<=GATE_RADIUS*GATE_RADIUS
+	return absf(offset.x)<=.60 and absf(offset.z)<=.40
+
 func tick(dt:float,player,market) -> void:
 	var offset:Vector3=player.position-position
 	# Stopping to unload must not start a purchase under the player's feet.
@@ -132,18 +137,22 @@ func tick(dt:float,player,market) -> void:
 		hold=0.
 		pulse=0.
 		meter.hide()
-		wait_exit=absf(offset.x)<=.60 and absf(offset.z)<=.40
+		wait_exit=contains_feet(offset)
 		return
 	var detailed:bool=market.nearest_pad==self and offset.length_squared()<12.25 and not (market.freight_open() and market.truck_pause<=0 and player.position.distance_to(market.loading_point())<1.6)
-	for sign_view in signs:sign_view.visible=detailed or code=="gate"
+	if code=="gate":
+		var guide=market.game.first17
+		var named:bool=is_instance_valid(guide.banner) and guide.banner.is_visible_in_tree() and guide.plan.kind=="gate"
+		detailed=not market.game.has_meta("filming") and (not named or market.campaign.profile.get("labels",false))
+	for sign_view in signs:sign_view.visible=detailed
 
 	phase=fmod(phase+dt*2.,TAU)
 	if code=="gate":
-		emblem.position.x=0. if market.campaign.profile.get("calm",false) else .055*sin(phase*1.6)
+		emblem.position.x=0. if market.campaign.profile.get("calm",false) else .055*sin(phase*2.)
 	else:
 		emblem.position.y=(.27 if code.begins_with("open") else .88)+.044*sin(phase)
 		emblem.rotation.y=.27*sin(phase*.5)
-	if absf(offset.x)>.60 or absf(offset.z)>.40:
+	if not contains_feet(offset):
 		hold=0
 		pulse=0
 		wait_exit=false

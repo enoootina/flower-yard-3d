@@ -46,6 +46,11 @@ func run()->void:
 			g.set_meta("shot_focus",Vector3(.92+2.82*t,.44,12.41-1.42*t))
 			g.set_meta("shot_size",12.65+3.13*t)
 		await process_frame
+	# The offline movie uses 24 fps. A faster logic test still needs
+	# to wait for the real-time swing and retraction to complete.
+	for frame_index in 90:
+		if not is_instance_valid(entering):break
+		await process_frame
 	require(passed>=0 and m.money==balance and not is_instance_valid(entering),"Free gate must open and retire")
 	print("Gate opened at ",passed,". Player ",g.player.position,", wallet ",m.money)
 	g.free()

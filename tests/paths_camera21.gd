@@ -7,9 +7,9 @@ const PHONE:=Vector2i(658,1536)
 const MAP:=Vector2i(1740,1420)
 const VIEWS:=[
 	["gate",0,Vector3(.34,0,11.46)],
-	["night",0,Vector3(.34,0,11.46)],
 	["barn",0,Vector3(-10.84,0,-9.6)],
 	["entry",0,Vector3(-1.85,0,16.9)],
+	["night",0,Vector3(.34,0,11.46)],
 	["area0",0,Vector3(-4.9,0,3.8)],
 	["opened",1,Vector3(.34,0,11.46)],
 	["gate1",1,Vector3(10.,0,11.46)],

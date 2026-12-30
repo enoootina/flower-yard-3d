@@ -682,7 +682,8 @@ func refresh_status()->void:
 			nearest_pad=p
 	for pad in pads.values():
 		var delta:Vector3=game.player.position-pad.position
-		if not daylife.towing and pad.visible and absf(delta.x)<.72 and absf(delta.z)<.55:
+		var near_pad:bool=pad.contains_feet(delta) if pad.code=="gate" else absf(delta.x)<.72 and absf(delta.z)<.55
+		if not daylife.towing and pad.visible and near_pad:
 			hud.pad_title=({"hire_jam":"Автоподача · 2,5 → 1,25 с","hire_mill":"Автоподача · 2 → 1 с","hire_kettle":"Соты 6 → 3 с · мёд 2,5 → 1,25 с","hire_perfume":"Духи · 3 → 1,5 с"}.get(pad.code,pad.title))
 			break
 	hud.depot_near=game.player.position.distance_squared_to(DOCK)<1.55*1.55

@@ -185,12 +185,14 @@ func verges(plan:Mason,region:int)->void:
 				clear=false
 				break
 		if not clear:continue
+		# Heights must never advance the placement RNG. A newly paved
+		# field must not shift the grass in the rest of the garden.
 		var at:=Vector3(p.x,-.03,p.y)
 		for j in 6:
 			var a:=2.40*j+p.y
 			var dir:=Vector3(cos(a),0,sin(a))
 			var root:=at+dir*.061
-			var tip:=root+dir*.069+Vector3.UP*rng.randf_range(.093,.234)
+			var tip:=root+dir*.069+Vector3.UP*(.162+.069*sin(i*1.37+j*4.74))
 			var wing:=Vector3(-dir.z,0,dir.x)*.019
 			triangle(root-wing,tip,root+wing,blade.lightened(.08*(j%3)))
 		if i%6==0:
@@ -280,7 +282,19 @@ func grounds(sector:int,region:int,widths:Array,base:MeshInstance3D)->ArrayMesh:
 		var last:int=[1,3,4,6][i]
 		var leg:=exit_x(last)
 		var at:=gate_at(i)
-		plan.add(leg-.59,GATE_Z-1.08,at.x+1.21,GATE_Z+1.08)
+		# The open gate always joins a through path. A vacant shop
+		# without a cross aisle gets a curved approach to its building site.
+		if i==0 or i==2:
+			var side:float=PASSAGES[0 if i==0 else 1]
+			plan.add(leg-.59,GATE_Z-1.08,side,GATE_Z+1.08)
+			for s in [-1,1]:
+				posy(at.x+.65,GATE_Z+s*1.72,region,.9)
+				posy(at.x-.02,GATE_Z+s*1.79,region,.74)
+		else:
+			var to:float=STALLS[pitch]
+			plan.add(leg-.59,GATE_Z-1.08,to+.79,GATE_Z+1.08)
+			plan.add(to-.79,7.99,to+.79,GATE_Z+1.08)
+			posy(at.x+.48,GATE_Z+1.86,region,.92)
 		if widths[last]==0:plan.add(leg-.59,7.99,leg+.59,GATE_Z+1.08)
 		rosette(Vector2(at.x,GATE_Z),.71,region)
 	verges(plan,region)

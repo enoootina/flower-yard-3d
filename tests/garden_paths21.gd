@@ -44,7 +44,11 @@ func expand(index:int)->void:
 	var calm:bool=(index+region)%2==1
 	c.profile.calm=calm
 	check(gate!=null and gate.get_node("LanternGlass").material_override.emission_energy_multiplier>1.,"Active light absent")
-	player.position=pad.position
+	player.position=pad.position+Vector3.BACK*.79
+	player.motion_input=Vector2.ZERO
+	pad.tick(.51,player,m)
+	check(c.sector==index and pad.hold==0.,"Gate triggered outside the round marker")
+	player.position=pad.position+Vector3.BACK*.69
 	player.motion_input=Vector2.RIGHT
 	pad.tick(.51,player,m)
 	player.motion_input=Vector2.ZERO

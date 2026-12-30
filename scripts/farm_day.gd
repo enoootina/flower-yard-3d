@@ -73,7 +73,16 @@ func setup(owner_market)->void:
 	board=m.sign_at(Vector3(-2.36,1.05,19.67),"",.006)
 	var easel:=Art.new()
 	for side in [-1,1]:easel.shape("box",Vector3(.34*side,.56,0),Vector3(.08,1.1,.09),Art.WALNUT,Vector3(0,0,.1*side))
-	easel.slab(Vector3(0,.84,0),1.2,.12,.76,.045,Color("#34584b"),Art.HONEY)
+	easel.slab(Vector3(0,.88,0),1.26,.16,.74,.042,Art.HONEY,Art.WALNUT)
+	easel.shape("box",Vector3(0,.51,.084),Vector3(1.11,.591,.022),Color("#245549"))
+	easel.slab(Vector3(0,.925,0),1.38,.26,.062,.047,Art.CREAM,Art.HONEY)
+	for s in [-1,1]:
+		easel.shape("petal",Vector3(.326*s,.475,.107),Vector3(.268,.097,.038),Color("#aed67a"),Vector3(0,0,s*.44))
+		easel.shape("petal",Vector3(.321*s,.59,.107),Vector3(.18,.075,.038),Color("#79b768"),Vector3(0,0,-s*.3))
+	for i in 6:
+		var a:=i*TAU/6.
+		easel.shape("petal",Vector3(.123*cos(a),.52+.123*sin(a),.109),Vector3(.164,.102,.049),Art.CREAM,Vector3(0,0,a))
+	easel.shape("petal",Vector3(0,.52,.139),Vector3(.147,.147,.053),Art.HONEY)
 	Art.instance(self,easel.finish(),Vector3(-2.36,0,19.67))
 	board.position+=Vector3.BACK*.13
 	shelves=Node3D.new()
