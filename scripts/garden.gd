@@ -7,6 +7,7 @@ const Controls = preload("res://scripts/controls.gd")
 const Library = preload("res://scripts/model_library.gd")
 const Market = preload("res://scripts/market.gd")
 var edition=preload("res://scripts/edition16.gd").new()
+var first17=preload("res://scripts/first17.gd").new()
 var market:=Market.new()
 var fair:=preload("res://scripts/fairground.gd").new()
 var book:=preload("res://scripts/field_guide.gd").new()
@@ -186,6 +187,7 @@ func _ready() -> void:
 	expansion.setup(self)
 	living15.setup(self)
 	edition.setup(self)
+	first17.setup(self)
 	get_viewport().size_changed.connect(valley.editor.frame)
 	get_viewport().size_changed.connect(fit_window,CONNECT_DEFERRED)
 
@@ -193,6 +195,7 @@ func refresh_guide()->void:
 	var destination:=Vector3.INF
 	var best:=INF
 	var task:Vector3=market.demand_target()
+	if first17.pin().is_finite():task=first17.pin()
 	if task.is_finite():
 		destination=task
 		best=player.position.distance_squared_to(task)
@@ -332,6 +335,7 @@ func _physics_process(dt: float) -> void:
 	if market.campaign.guild.active():market.campaign.guild.state.elapsed+=dt
 	expansion.tick(dt)
 	edition.tick(dt)
+	first17.tick(dt)
 	valley.passive(dt)
 	if expansion.world.active:
 		expansion.world.tick(dt)

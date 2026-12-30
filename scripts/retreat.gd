@@ -72,7 +72,7 @@ func setup(game)->void:
 	g.controls.add_child(actions)
 	actions.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	actions.add_theme_constant_override("separation",10)
-	hub=ui.button(actions,"Усадьба",open_hub)
+	hub=ui.button(actions,"Дом и сад",open_hub)
 	back=ui.button(actions,"На ферму",go_back)
 	spin=ui.button(actions,"Повернуть",rotate_preview)
 	confirm=ui.button(actions,"Поставить",place)
@@ -83,11 +83,16 @@ func setup(game)->void:
 		btn.add_theme_font_size_override("font_size",29)
 		btn.custom_minimum_size.y=84.
 	var berry:=StyleBoxFlat.new()
-	berry.bg_color=Color("#b84462")
+	berry.bg_color=Color("#a74937")
 	berry.border_color=Color("#ffddad")
 	berry.set_border_width_all(3)
 	berry.set_corner_radius_all(24)
-	for state in ["normal","hover","pressed"]:hub.add_theme_stylebox_override(state,berry)
+	for state in ["normal","hover","pressed"]:
+		var panel:=berry.duplicate() as StyleBoxFlat
+		if state=="pressed":panel.bg_color=panel.bg_color.darkened(.2)
+		elif state=="hover":panel.bg_color=panel.bg_color.lightened(.1)
+		hub.add_theme_stylebox_override(state,panel)
+		hub.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("#fff6d8"))
 	rooms.setup(self)
 	g.controls.add_child(mini)
 	mini.setup(self,false)
@@ -178,7 +183,7 @@ func refresh_bar()->void:
 	rooms.doorway.visible=not placing and (rooms.active or rooms.near_door())
 	rooms.doorway.text="Комнаты" if rooms.active else "Войти в дом"
 	back.text="В сад" if rooms.active else "На ферму"
-	hub.text="Обставить" if rooms.active else ("Японский сад" if inside else "Усадьба")
+	hub.text="Обставить" if rooms.active else "Дом и сад"
 	var wide:=440. if placing else (415. if rooms.doorway.visible else (262. if inside else 144.))
 	actions.offset_left=-wide
 	actions.offset_right=wide
@@ -404,7 +409,11 @@ func enter()->void:
 	g.position_camera()
 	g.guide.hide()
 	for arrow in g.route_marks:arrow.hide()
-	say("Соберите три сорта у цветущих кустов",3.3)
+	if not data.known[3] and data.beds[0].is_empty() and (data.stock[0]==0 or data.stock[1]==0):
+		var next:int=0 if data.stock[0]==0 else 1
+		walk_goal=GROVES[next]
+		say("Идите по стрелке к "+("сакуре" if next==0 else "ирису"),3.3)
+	else:say("Подойдите к цветущему кусту для сбора",3.3)
 	refresh_beds()
 	refresh_bar()
 	rebuild_props()
@@ -447,14 +456,16 @@ func home_upgrade()->void:
 	if "growth" in m:m.growth.construction("home",house.global_position,house)
 	m.audio.cue("craft")
 	ui.close()
-	say(HOME_STAGE[stage]+" · дом "+str(stage+1)+"/5",3.)
+	say("Новая комната · "+rooms.ROOMS[stage]+"   ·   Грядки "+str(capacity()),3.)
 	save()
 
 func timers(elapsed:float)->void:
 	for i in 3:
 		data.grow[i]=maxf(0.,data.grow[i]-elapsed)
 		if not data.beds[i].is_empty():data.beds[i].left=maxf(0.,data.beds[i].left-elapsed)
-func capacity()->int:return mini(3,1+floori(int(data.home)/2.))
+func slots_at(level:int)->int:return mini(3,1+floori(level/2.))
+func capacity()->int:return slots_at(data.home)
+func grow_time(id:int,level:int)->float:return (38. if id==6 else 19.)*(1.-.08*(level-1))
 func can_cross(id:int)->bool:
 	if id<3 or id>6:return false
 	for k in PAIRS[id-3]:
@@ -467,7 +478,7 @@ func breed(id:int)->void:
 	for i in capacity():
 		if not data.beds[i].is_empty():continue
 		for k in PAIRS[id-3]:data.stock[k]-=1
-		var duration:float=(38. if id==6 else 19.)*(1.-.08*(data.home-1))
+		var duration:float=grow_time(id,data.home)
 		data.beds[i]={"id":id,"left":duration,"duration":duration}
 		refresh_beds()
 		m.audio.cue("wrap")
@@ -477,14 +488,16 @@ func breed(id:int)->void:
 func reap(i:int)->void:
 	if not inside or i<0 or i>=capacity() or data.beds[i].is_empty() or data.beds[i].left>0:return
 	var id:int=data.beds[i].id
+	var reward:=0
 	if not data.known[id]:
 		data.known[id]=true
-		c.change_gems(3 if id!=6 else 7)
+		reward=3 if id!=6 else 7
+		c.change_gems(reward)
 	data.stock[id]+=1
 	data.picked+=1
 	data.beds[i]={}
 	m.audio.cue("craft")
-	say(FLOWERS[id]+" · новый цветок")
+	say(FLOWERS[id]+("   ·   +%d 💎"%reward if reward>0 else "   ·   +1"))
 	refresh_beds()
 	save()
 	if ui.modal.visible:ui.rebuild()
@@ -532,7 +545,7 @@ func handle_input(dt:float)->void:
 	g.player.position=ORIGIN+p
 	if ui.modal.visible or chosen>=0:return
 	if g.player.motion_input.length()>.08:terrace_time=0.
-	if walk_goal.is_finite() and p.distance_to(walk_goal)<1.26:walk_goal=Vector3.INF
+	if walk_goal.is_finite() and p.distance_to(walk_goal)<1.16:walk_goal=Vector3.INF
 	for i in 3:
 		if p.distance_to(GROVES[i])<1.17 and data.grow[i]<=0:
 			data.stock[i]+=1
@@ -540,7 +553,12 @@ func handle_input(dt:float)->void:
 			data.picked+=1
 			m.audio.cue("pick")
 			g.player.body.action(&"Interact")
-			say(FLOWERS[i]+" +1 · всего "+str(data.stock[i]))
+			if i<2 and not data.known[3] and data.beds[0].is_empty() and not walk_goal.is_finite():
+				if data.stock[1-i]==0:
+					walk_goal=GROVES[1-i]
+					say(FLOWERS[i]+" +1   ·   Теперь к "+("ирису" if i==0 else "сакуре"),3.6)
+				else:say("Откройте «Дом и сад» и скрестите цветы",4.)
+			else:say(FLOWERS[i]+" +1 · всего "+str(data.stock[i]))
 			m.dirty=true
 			save()
 		if p.distance_to(POTS[i])<1.18:reap(i)
@@ -554,7 +572,7 @@ func tick(dt:float)->void:
 		tick_clock=.25
 		if inside and not rooms.active:refresh_beds()
 		roll_date()
-		if not inside:hub.text="Усадьба  •" if reward_ready() else "Усадьба"
+		if not inside:hub.text="Дом и сад  •" if reward_ready() else "Дом и сад"
 	if rooms.active:rooms.tick(dt)
 	elif inside:
 		handle_input(dt)
@@ -563,6 +581,17 @@ func reward_ready()->bool:
 	for i in 3:
 		if not data.claimed[i] and progress(i)==TARGETS[i]:return true
 	return not data.festival_today and data.stock[festival_plant()]>0
+# Point directly at a visible destination. The same pin lies flat and
+# points along the path when the destination is beyond the screen.
+func point_guide(destination:Vector3)->void:
+	var high:=destination+Vector3.UP*1.35
+	if g.camera.is_position_in_frustum(high):
+		g.guide.position=high
+		g.guide.rotation=Vector3(0,g.player.camera_yaw,0)
+	else:
+		var toward:Vector3=g.player.position.direction_to(destination)
+		g.guide.position=g.player.position+toward*1.35+Vector3.UP*.43
+		g.guide.rotation=Vector3(-PI*.5,atan2(toward.x,toward.z),0)
 func animate(dt:float)->void:
 	if not inside:return
 	if rooms.active:
@@ -583,9 +612,7 @@ func animate(dt:float)->void:
 	if g.guide.visible:
 		var target:=walk_goal
 		if (p.z>3.9 and target.z<1.35) or (p.z<1.4 and target.z>3.9):target=Vector3(0,0,2.7)
-		var heading:Vector3=target-p
-		g.guide.position=g.player.position+heading.limit_length(1.38)+Vector3.UP*.97
-		g.guide.rotation=Vector3(0,g.player.camera_yaw,0)
+		point_guide(ORIGIN+target)
 	for i in trees.size():
 		var tree:MeshInstance3D=trees[i]
 		var local:Vector3=(tree.position-p).rotated(Vector3.UP,-g.player.camera_yaw)

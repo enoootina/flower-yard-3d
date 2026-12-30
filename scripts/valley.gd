@@ -195,7 +195,7 @@ func bar()->void:
 	e.rooms.doorway.hide()
 	e.actions.offset_left=-476.
 	e.actions.offset_right=476.
-	e.hub.text="Готово" if editor.active else "Долина"
+	e.hub.text="Готово" if editor.active else "Места"
 	e.back.text="Отмена" if editor.active else "На ферму"
 	e.hub.icon=null if editor.active else g.book.icon("route")
 func update_ui()->void:
@@ -270,55 +270,82 @@ func animate(dt:float)->void:
 	g.guide.visible=target.is_finite() and not ui.modal.visible and not editor.active and not g.has_meta("filming") and not kit.photo
 	rings.visible=g.guide.visible
 	if g.guide.visible:
-		var delta:=target-local()
-		g.guide.position=g.player.position+delta.limit_length(1.38)+Vector3.UP*.94
-		g.guide.rotation.y=atan2(-delta.x,-delta.z)
+		e.point_guide(ORIGIN+target)
 		rings.rotation.y=frame_t*.6
 func option(title:String,cb:Callable,active:=true)->Button:
 	var b:Button=ui.button(ui.body,title,cb)
 	b.disabled=not active
 	return b
+func fishing_spot()->void:
+	if zone!=0:start(0)
+	if zone==0:
+		aim(Vector3(-3.9,0,5.6))
+		e.say("У реки нажмите «Забросить», при клёве — «Подсечь»",4.4)
+
+func travel_menu()->void:
+	if zone<0:
+		ui.primary17("На рыбалку   ·   Речная слобода",fishing_spot)
+		ui.tip17("Долина   ·   6 мест для поездок","Здесь можно подзаработать. Начните у реки и продайте рыбу на местном рынке за 15 монет. Переходы между местами бесплатны.","valley")
+	elif zone==0:
+		ui.primary17("Показать место для рыбалки",fishing_spot)
+		if data.fish>0:option("К рынку   ·   15 монет за рыбу",aim.bind(village.door(4)))
+		option("Найти жителей и лавки",ui.show_page.bind("Встречи"))
+	elif zone<3:
+		ui.primary17("Загоны и корм" if zone==1 else "Мастерские и рецепты",ranch_page.bind(zone-1))
+		option("Продать продукцию",ranch_page.bind(2))
+	else:
+		ui.primary17(ZONES[zone]+"   ·   Карта и запасы",ui.show_page.bind("Окрестности"))
+	if zone>=0:option("Вернуться на ферму",leave)
+	roll()
+	var available:=0
+	for key in ["fish","friend","ranch"]:
+		if key not in data.tasks.taken and data.tasks[key]>=goal(key):available+=1
+	var suffix:="Забрать награду" if available>0 else "Выполнено %d/3"%data.tasks.taken.size()
+	option("Поручения на сегодня   ·   "+suffix,ui.show_page.bind("Поручения"))
+	if zone>=0:ui.info("Поехать бесплатно",29)
+	for i in 3:
+		if zone==i or (i==0 and zone<0):continue
+		var desc:String=["Рыбалка и встречи с жителями","Кормите животных и продавайте молоко","Готовьте из продуктов с пастбищ"][i]
+		var b:=option(ZONES[i]+"\n"+desc,start.bind(i))
+		g.book.skin(b,["home","flower","gear"][i],50)
+	if zone<3:option("Окрестности   ·   Фрукты, озеро и городок",ui.show_page.bind("Окрестности"))
+	if zone>=0:
+		if zone<3:option("Планировка   ·   Дома, дорожки и ограды",ui.show_page.bind("Планировка"))
+		if outlands.d.vehicle>=0:option("На машине   ·   Выбрать маршрут",ui.show_page.bind("Маршрут"))
+	ui.info("Пока вы в отъезде",29)
+	option(shift.title(),ui.show_page.bind("Смена на ферме"))
+	if zone<0:
+		option("Поменять лавки на ферме местами",ui.show_page.bind("Перестановка"))
+		option("Бригады   ·   Настроить работу и сбор денег",ui.show_page.bind("Бригады"))
+		option("Копии сохранений",ui.show_page.bind("Копии"))
+	option("Сделать фото без интерфейса",ui.show_page.bind("Фотокамера"))
+
+func ranch_page(tab:int)->void:
+	ranch.tab=tab
+	ui.show_page("Хозяйство")
+
 func menu(page:String)->void:
 	if outlands.riding:
 		ui.info(outlands.heading(),30)
 		option("Выйти на ферму",leave)
 		return
 	match page:
-		"Долина":
-			ui.info("Долина   ·   Быстрое перемещение",32)
-			ui.info(shift.title(),24)
-			for i in 3:
-				var desc:String=["Дома, лавки, река и рыбалка","Животные, корм и уход","Готовка, свечи и ресторан"][i]
-				var b:=option(ZONES[i]+("  ·  Вы здесь" if zone==i else "")+"\n"+desc,start.bind(i),zone!=i)
-				g.book.skin(b,["home","flower","gear"][i],56)
-			if zone<3:option("Новые районы   ·   Фруктовый сад, озеро и городок",ui.show_page.bind("Окрестности"))
-			if zone>=0:
-				if zone>=3:option("Карта района и запасы",ui.show_page.bind("Окрестности"))
-				elif zone==0:
-					option("Карта посёлка и жители",ui.show_page.bind("Встречи"))
-					option("Рыбалка   ·   К мосту",aim.bind(Vector3(-3.9,0,5.6)))
-				else:option("Хозяйство   ·   Животные и производство",ui.show_page.bind("Хозяйство"))
-				if zone<3:option("Планировка   ·   Дома, дорожки и ограды",ui.show_page.bind("Планировка"))
-				if outlands.d.vehicle>=0:option("Поездка   ·   Выбрать маршрут",ui.show_page.bind("Маршрут"))
-				option("На ферму",leave)
-			else:
-				option("Перестановка   ·   Поменять лавки местами",ui.show_page.bind("Перестановка"))
-				option("Бригады   ·   Районы работы и сбор денег",ui.show_page.bind("Бригады"))
-				option("Копии   ·   Сохранить или восстановить",ui.show_page.bind("Копии"))
-			option("Смена на ферме   ·   Работа и доставка",ui.show_page.bind("Смена на ферме"))
-			option("Поручения на сегодня",ui.show_page.bind("Поручения"))
-			option("Фотокамера   ·   Снять без интерфейса",ui.show_page.bind("Фотокамера"))
+		"Долина":travel_menu()
 		"Поручения":
 			roll()
-			ui.info("Задания долины   ·   "+data.tasks.day,30)
+			ui.tip17("Поручения до полуночи","За каждое выполненное поручение заберите здесь 45 монет и 1 кристалл. Нажмите на задание, когда оно будет готово.","check")
 			var labels:={"fish":"Поймать рыбу","friend":"Поговорить с жителями","ranch":"Собрать продукцию"}
 			for k in labels:
 				var done:bool=data.tasks.taken.has(k)
-				option(labels[k]+"   %d/%d\n"%[mini(goal(k),data.tasks[k]),goal(k)]+("Получено" if done else "45 монет и 1 кристалл"),reward.bind(k),not done and data.tasks[k]>=goal(k))
-			option("Долина",ui.show_page.bind("Долина"))
+				var ready:bool=data.tasks[k]>=goal(k)
+				var where:String={"fish":"В Речной слободе или у озера","friend":"В Речной слободе","ranch":"На пастбищах или в мастерских"}[k]
+				var detail:String="Получено" if done else ("Забрать награду" if ready else where)
+				option(labels[k]+"   %d/%d\n"%[mini(goal(k),data.tasks[k]),goal(k)]+detail,reward.bind(k),not done and ready)
+			if data.tasks.fish<goal("fish"):option("К месту рыбалки",fishing_spot)
+			option("Все места долины",ui.show_page.bind("Долина"))
 		"Хозяйство":
 			ranch.menu()
-			option("Долина",ui.show_page.bind("Долина"))
+			option("Все места долины",ui.show_page.bind("Долина"))
 		"Смена на ферме":shift.menu()
 		"Знакомства","Встречи","Местный рынок":village.menu(page)
 		"Окрестности","Гараж","Маршрут","Свои лавки","Аукцион","Караван","Прокат":outlands.menu(page)

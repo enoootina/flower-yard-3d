@@ -1,0 +1,310 @@
+extends RefCounted
+## A read-only recommendation assembled from the real inventory and checks.
+## A step is never recorded as complete merely because its button was tapped.
+var g
+var m
+var c
+var p
+var kind:=""
+var heading:=""
+var body:=""
+var here:=Vector3.INF
+var page:=""
+var icon:="route"
+var pad:=""
+var crop:=-1
+var foot:=""
+var label:=""
+
+func setup(game)->void:
+	g=game
+	p=g.player
+	m=g.market
+	c=m.campaign
+
+func step(id:String,title:String,detail:String,at:=Vector3.INF,glyph:="route",to:="")->void:
+	kind=id
+	heading=title
+	body=detail
+	here=at
+	page=to
+	icon=glyph
+	label="Идти" if at.is_finite() else "Открыть"
+
+func carried(k:int)->int:
+	return p.count_kind(k)
+
+func name_for(k:int)->String:
+	return str(m.TYPES[k])
+
+func full()->bool:
+	return p.bundles.size()>=p.CAPACITY
+
+func at(station:Vector3,radius:=1.)->bool:
+	return p.position.distance_squared_to(station)<radius*radius
+
+func nearest(k:int)->Vector3:
+	var dist:=INF
+	var match_at:=Vector3.INF
+	for plant in g.bushes:
+		if plant.kind!=k or not plant.visible or m.protected_patch(plant):continue
+		var cost:float=p.position.distance_squared_to(plant.position)
+		if plant.infested:cost+=700.
+		elif plant.age<plant.REGROW:cost+=1400.+(plant.REGROW-plant.age)*20.
+		if cost<dist:
+			match_at=plant.position
+			dist=cost
+	return match_at
+
+func gather(k:int,quantity:int,reason:="")->void:
+	if full():
+		make_room()
+		return
+	var spot:=nearest(k)
+	if not spot.is_finite():
+		step("map","Найти урожай","На карте видны грядки и мастерские.",Vector3.INF,"route","Карта двора")
+		return
+	crop=k
+	var name:=name_for(k)
+	var detail:=reason if reason!="" else "Идите к кустам. Сбор рядом с ними автоматический."
+	if c.level==0 and c.sold[0]==0 and k==0 and c.region==0:
+		detail="Ведите пальцем к розовым кустам или нажмите «Идти»."
+	if at(spot,1.35):detail="Остановитесь у куста. Герой сам соберёт урожай."
+	step("gather","Сбор · %s %d/%d"%[name,mini(carried(k),quantity),quantity],detail,spot,"flower")
+
+func make_room()->void:
+	for item in p.bundles:
+		var k:int=item.get_meta("kind")
+		if m.shops[k].open and m.shops[k].stock<m.display_capacity(k):
+			sell(k)
+			return
+	for item in p.bundles:
+		var k:int=item.get_meta("kind")
+		if m.goods[k]<m.LIMIT[m.storage_tier]:
+			step("unload","Корзина полна","Остановитесь у склада. Товар перейдёт в запас.",m.DOCK,"box")
+			return
+	for item in p.bundles:
+		var k:int=item.get_meta("kind")
+		if m.shops[k].open:
+			sell(k)
+			return
+	step("supply","Проверьте запасы","Корзина и склад заполнены. Освободите место.",Vector3.INF,"box","Запасы")
+
+func cash()->void:
+	step("cash","Казна · +%d"%m.treasury.amount,"Подойдите к казне, чтобы забрать выручку.",m.TREASURY,"cup")
+
+func sell(k:int)->void:
+	var desk:Vector3=m.desk(k)
+	var detail:="Встаньте за прилавком. Продажа идёт автоматически."
+	if at(desk,1.08):detail="Стойте за прилавком, пока покупатель не заплатит."
+	step("sell","Лавка · "+name_for(k),detail,desk,"shop")
+
+func demand(k:int)->int:
+	if c.level==0 and k==0 and c.sold[0]==0:return 2
+	var need:=999
+	for lane in m.shops[k].lanes:
+		if lane.is_empty():continue
+		var head=lane[0]
+		if not head.leaving:need=mini(need,head.order)
+	return need if need<999 else 1
+
+func ready_for_sale(k:int)->bool:
+	return m.shops[k].open and m.shops[k].stock+carried(k)+m.retail_stock(k)>=demand(k)
+
+func earn(goal:String="",cost:=0)->void:
+	if goal!="":foot="%s · в кошельке %d из %d"%[goal,m.money,cost]
+	else:foot="Выручка за уровень · %d из %d"%[m.earned,c.challenge(c.GOALS[c.level])]
+	if m.treasury.amount>0 and (m.treasury.amount+m.money>=cost or p.bundles.is_empty()):
+		cash()
+		return
+	if full():
+		make_room()
+		return
+	# Continue a sale from either the player's hands or a stocked counter.
+	for k in m.shops.size():
+		if ready_for_sale(k) and (at(m.desk(k),1.09) or carried(k)>0):
+			sell(k)
+			return
+	for k in [7,6,5,4,3,2,1,0]:
+		if ready_for_sale(k) and not m.available_seller(k):
+			sell(k)
+			return
+	if m.treasury.amount>0:
+		cash()
+		return
+	for k in [0,1,2]:
+		if not m.shops[k].open:continue
+		var need:int=demand(k)-m.shops[k].stock-m.retail_stock(k)
+		if need>0:
+			gather(k,need,"Для новой лавки нужно %d монет. Соберите ещё урожай."%cost if c.level==0 and cost>0 else "")
+			return
+	sell(0)
+
+func buy(id:String)->bool:
+	if not m.pads.has(id):return false
+	var tile=m.pads[id]
+	var price:int=tile.remaining
+	var title:String=tile.title
+	if id.begins_with("open"):title="Лавка «"+title+"»"
+	if m.money<price:
+		earn(title,price)
+		return true
+	pad=id
+	if id=="gate":
+		step("gate","Расширьте ферму","Встаньте на стрелку у ворот. Проход бесплатный.",tile.position,"up")
+	else:
+		var effect:="Стойте на площадке до полной оплаты."
+		if id=="open1":effect="Стойте на площадке. Монеты спишутся за новую лавку."
+		elif id=="mill":effect="Оплатите стол, чтобы делать товар «%s»."%name_for(3)
+		elif id=="jam":effect="Оплатите постройку для варки товара «%s»."%name_for(4)
+		elif id=="hive":effect="Оплатите пасеку. Пчёлы начнут приносить соты."
+		elif id=="kettle":effect="Оплатите медоварню для переработки сот."
+		elif id=="perfume":effect="Здесь из двух товаров делают «%s»."%name_for(7)
+		elif id=="fountain" and tile.wait_exit:effect="Сойдите с площадки и вернитесь для следующей оплаты."
+		step("buy",title+" · "+str(price),effect,tile.position,"up")
+		label="К месту"
+	return true
+
+func hire(role:int)->bool:
+	if m.workers.any(func(worker):return worker.role==["gatherer","porter"][role]):return false
+	var cost:int=m.hire_cost(role)
+	if cost<=0:return false
+	var title:String=["Нанять сборщика","Нанять грузчика"][role]
+	if m.money<cost:earn(title,cost)
+	else:
+		var reason:String=["Сборщик сам соберёт урожай и отнесёт на склад.","Грузчик доставит товар со склада в лавки."][role]
+		step("hire",title+" · "+str(cost),reason,Vector3.INF,"crew","Бригада")
+		label="Бригада"
+	return true
+
+func crop_goal()->bool:
+	for k in 3:
+		var n:int=c.COLLECTION_TARGETS[c.level][k]-c.collected[k]
+		if n>0:
+			gather(k,carried(k)+n,"Подойдите к растениям этого сорта. Сбор автоматический.")
+			if kind=="gather":heading="Собрать · %s %d/%d"%[name_for(k),c.collected[k],c.COLLECTION_TARGETS[c.level][k]]
+			return true
+	return false
+
+func flowers()->void:
+	if c.sold[0]==0:
+		if ready_for_sale(0):sell(0)
+		else:gather(0,maxi(1,2-int(m.shops[0].stock)-m.retail_stock(0)))
+		return
+	if not m.shops[1].open and buy("open1"):return
+	if c.sector==0 and buy("gate"):return
+	if crop_goal():return
+	earn()
+
+func produce(k:int)->void:
+	if k in [3,4]:
+		if full():
+			make_room()
+			return
+		var place:Vector3=m.MILL if k==3 else m.KITCHEN
+		var held:int=m.output if k==3 else m.jam_output
+		if held>0:
+			step("take","Заберите · "+name_for(k),"Подойдите к мастерской за готовым товаром.",place,"box")
+			return
+		if (m.crafting if k==3 else m.jam_time)<0.:
+			for i in ([0,1] if k==3 else [2]):
+				var need:int=(2-int(m.inputs[i]) if k==3 else 3-m.jam_input)-c.available(i,true)
+				if carried(i)<need:
+					gather(i,need,"Нужен урожай для мастерской · "+name_for(k))
+					return
+		var detail:="%s × 2 и %s × 2. Стойте у стола."%[name_for(0),name_for(1)] if k==3 else "Для варки нужны %s × 3. Стойте у котла."%name_for(2)
+		step("make","Изготовить · "+name_for(k),detail,place,"flower")
+		return
+	if k in [5,6,8]:
+		if k==8 and c.comb>=12:
+			produce(5+c.recipe)
+			return
+		if k==8 or c.comb==0:
+			step("bees","Дождитесь сот","Оставьте 5 зрелых кустов. Пчёлы соберут нектар.",m.facility_at("hive"),"flower")
+			return
+		var plant:=0 if k==5 else 2
+		if c.recipe!=k-5 and not c.alternate:
+			step("recipe","Смените рецепт","Выберите в медоварне «%s» или чередование."%name_for(k),Vector3.INF,"flower","Производство")
+			return
+		if m.daylife.amount(plant)==0 and carried(plant)==0:
+			gather(plant,1,"Медоварне нужны соты и цветы.")
+			return
+		step("brew","Произвести · "+name_for(k),"Отнесите %s к медоварне. Соты поступят с пасеки."%name_for(plant),m.facility_at("kettle"),"flower")
+		return
+	if k==7:
+		if not c.perfume_reserved:
+			for i in [3,m.perfume_honey()]:
+				if m.daylife.amount(i)>0:continue
+				if carried(i)>0:
+					step("bring","Фабрика · "+name_for(7),"Доставьте ингредиент · "+name_for(i),m.facility_at("perfume"),"box")
+				else:produce(i)
+				return
+		step("perfume","Фабрика · "+name_for(7),"Нужны %s и %s. Фабрика берёт их со склада."%[name_for(3),name_for(m.perfume_honey())],m.facility_at("perfume"),"flower")
+
+func freight()->void:
+	if m.truck_pause>0:
+		step("wait","Ожидайте транспорт","Подготовьте груз к следующему рейсу.",Vector3.INF,"cart","Поставки")
+		return
+	for k in m.freight_goal.size():
+		var amount:int=m.freight_goal[k]-m.loaded[k]
+		if amount<=0:continue
+		if carried(k)>0:
+			step("load","Погрузка · "+name_for(k),"Встаньте у транспорта. Осталось загрузить %d."%amount,m.loading_point(),"cart")
+			return
+		if k<3:gather(k,mini(amount,p.CAPACITY),"Соберите товар для рейса. Затем идите к машине.")
+		else:step("freight","Заполните кузов","Проверьте список недостающих товаров.",Vector3.INF,"cart","Поставки")
+		return
+	step("freight","Отправьте груз","Проверьте готовность рейса.",Vector3.INF,"cart","Поставки")
+
+func later()->void:
+	var level:int=c.level
+	if level in [1,4,5,6] and hire(0):return
+	if level>=4 and hire(1):return
+	var plan:Array=[[],["mill","open2","open3"],["jam","open4"],["hive","kettle","open5"],["open6","perfume","open7"],[],[]][level]
+	for id in plan:
+		if buy(id):return
+	if level==2 and c.shipments==0:
+		freight()
+		return
+	var product:int=[-1,3,-1,5,7,-1,-1][level]
+	if product>=0:
+		var sold:int=c.sold[product]+(c.sold[6] if product==5 else 0)
+		if sold<(5 if level==4 else 3):
+			if ready_for_sale(product):sell(product)
+			else:produce(product)
+			return
+	if level<4 and c.sector<=level and buy("gate"):return
+	if level==5 and not c.rush_won:
+		step("rush","Рыночный марафон","За 90 секунд обслужите 12 покупателей в 3 лавках.",Vector3.INF,"cup","Кампания")
+		return
+	if level==6:
+		if c.fountain<3 and buy("fountain"):return
+		if c.royal!=[0,0,0]:
+			step("royal","Королевский заказ","Сдавайте товары со склада на щите фестиваля.",Vector3.INF,"cup","Щит фестиваля")
+			return
+	if crop_goal():return
+	for k in range(3,9):
+		if c.collected[k]<c.COLLECTION_TARGETS[c.level][k]:
+			produce(k)
+			return
+	earn()
+
+func update()->void:
+	crop=-1
+	pad=""
+	foot=""
+	if c.guild.finished():
+		step("end","Развивайте компанию","Создайте бренд или возьмите международный заказ.",Vector3.INF,"cup","Компания")
+	elif c.ready_to_advance():
+		step("victory","Заберите награду","Все цели выполнены. Подтвердите переход к следующему уровню.",Vector3.INF,"star","Кампания")
+	elif c.free:
+		var n:int=c.guild.number()
+		if g.edition.story.needs_run(n):step("enterprise","Первая партия","Запустите производство · "+g.expansion.title(n),Vector3.INF,"shop","Районы")
+		elif n%5==0 and not g.edition.story.complete(g.edition.story.chapter()):step("order","Заказ главы","Передайте товары заказчику в разделе «Шесть глав».",Vector3.INF,"box","Заказ главы")
+		else:step("guild","Цель уровня",c.guild.next_hint(),Vector3.INF,"check","Кампания")
+	elif c.level==0:flowers()
+	else:later()
+	if c.level==0 and kind=="gather" and c.sold[0]>0 and c.sector>0 and crop>=0 and c.collected[crop]>=c.COLLECTION_TARGETS[0][crop] and c.collected[1]>=c.COLLECTION_TARGETS[0][1]:
+		body="Собирайте и продавайте. "+foot
+	if not c.profile.get("auto15",true) and "«Идти»" in body:
+		body="Ведите пальцем к метке. Сбор автоматический."

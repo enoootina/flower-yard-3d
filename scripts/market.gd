@@ -148,6 +148,7 @@ func start(owner_game,enable_save:bool) -> void:
 		game.set_meta("yard_region",campaign.region)
 		restore(saved)
 	game.set_meta("yard_region",campaign.region)
+	if saving:preload("res://scripts/start17_prefs.gd").apply(save_path,campaign.profile)
 	campaign.guild.prepare()
 	TYPES=campaign.GOODS[campaign.region]
 	dog_owned=dog_owned or campaign.profile.pet

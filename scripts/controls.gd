@@ -95,6 +95,7 @@ func stick_value() -> Vector2:
 func _input(e: InputEvent) -> void:
 	if market!=null:
 		if modal_open():return
+		if market.game.first17.blocked(e):return
 		if market.game.expansion.ready and market.game.expansion.nav.handle(e):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and market.game.pause_menu.pause_key.is_visible_in_tree() and market.game.pause_menu.pause_key.get_global_rect().has_point(e.position):return
 		if market.game.valley.kit.photo or market.game.valley.editor.pointer(e):return

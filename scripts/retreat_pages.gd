@@ -6,6 +6,71 @@ func option(ui,title:String,action:Callable,active:=true)->Button:
 	var btn:Button=ui.button(ui.body,title,action)
 	btn.disabled=not active
 	return btn
+func in_garden(page:String)->void:
+	var e=estate
+	if e.rooms.active:e.rooms.leave()
+	if not e.inside:e.enter()
+	if e.inside:e.ui.show_page(page)
+
+func hub(ui)->void:
+	var e=estate
+	var d:Dictionary=e.data
+	if not e.inside:
+		ui.primary17("Войти в сад   ·   Бесплатно",e.enter)
+		var tip:="Соберите сакуру и ирис. Скрестите их в меню «Дом и сад». За первый новый сорт получите 3 кристалла."
+		if d.known[3]:tip="Продавайте редкие цветы за монеты или подарите один на празднике. Нужный сорт указан в календаре."
+		ui.tip17("Редкие цветы и свой дом",tip,"flower")
+	else:
+		var budding:=false
+		for i in e.capacity():
+			if not d.beds[i].is_empty():budding=true
+		var hint:="Цветы собираются при подходе к кусту и вырастают снова через 14 с."
+		if budding or e.can_cross(3) or e.can_cross(4) or e.can_cross(5) or e.can_cross(6):
+			ui.primary17("Грядки и скрещивание   ·   %d/7 сортов"%d.known.count(true),ui.show_page.bind("Скрещивание"))
+			hint="Откройте грядки, чтобы посадить цветы, собрать новый сорт или продать его за монеты."
+		else:
+			var first:int=0 if d.stock[0]==0 else 1
+			ui.primary17("Показать куст   ·   "+e.FLOWERS[first],e.goal.bind(e.GROVES[first]))
+			option(ui,"Грядки и скрещивание   ·   %d/7 сортов"%d.known.count(true),ui.show_page.bind("Скрещивание"))
+		ui.tip17("Японский сад",hint,"flower")
+		option(ui,"Вернуться на ферму",e.leave)
+	var level:int=d.home
+	var label:="Дом и одежда   ·   %d/5"%level
+	if level<5:label+="   ·   Ускорить рост цветов"
+	option(ui,label,ui.show_page.bind("Дом и одежда"))
+	var calendar:=option(ui,"Календарь   ·   "+("Забрать награду" if e.reward_ready() else "Задания и подарки"),ui.show_page.bind("Календарь"))
+	e.g.book.skin(calendar,"book",50)
+	var decor:=option(ui,"Украсить "+("сад" if e.inside else "двор фермы")+"   ·   %d/24"%e.placements().size(),ui.show_page.bind("Украшения"))
+	e.g.book.skin(decor,"flower",50)
+	option(ui,"Карта сада" if e.inside else "Карта двора",ui.show_page.bind("Карта сада" if e.inside else "Карта двора"))
+	if not e.inside:
+		option(ui,"Улучшить постройки фермы",ui.show_page.bind("Постройки"))
+		option(ui,"Поездки в долину   ·   Рыбалка и животные",ui.show_page.bind("Долина"))
+		option(ui,"Настройки",ui.show_page.bind("Настройки"))
+
+func house(ui)->void:
+	var e=estate
+	var m=e.m
+	var level:int=e.data.home
+	var current:String="Грядки в саду  %d/3   ·   Время роста гибридов  −%d%%"%[e.capacity(),8*(level-1)]
+	if level==1:current="Одна грядка в саду. Первый гибрид растёт 19 с."
+	if level==5:current+="\nВсе комнаты открыты."
+	ui.tip17("%s   ·   Дом %d/5"%[e.HOME_STAGE[level-1],level],current,"home")
+	option(ui,"Войти в дом   ·   Комнаты, мебель и питомцы",e.rooms.enter)
+	if level<5:
+		var due:int=e.HOME_COST[level-1]
+		var beds:="Грядки  %d → %d"%[e.capacity(),e.slots_at(level+1)] if e.capacity()!=e.slots_at(level+1) else "Грядки  %d/3"%e.capacity()
+		var preview:String="%s   ·   Рост гибрида  %.1f → %.1f с"%[beds,e.grow_time(3,level),e.grow_time(3,level+1)]
+		ui.tip17("Откроется комната «%s»"%e.rooms.ROOMS[level],preview.replace(".",","),"up")
+		if e.inside:
+			var offer:Button=ui.primary17("Улучшить дом   ·   %d монет"%due,e.home_upgrade)
+			ui.task_readouts.append(func():
+				offer.disabled=m.money<due
+				offer.text="Улучшить дом   ·   %d монет"%due+("   ·   Не хватает %d"%(due-m.money) if offer.disabled else ""))
+		else:
+			option(ui,"К улучшению в саду   ·   %d монет"%due,in_garden.bind("Дом и одежда"))
+			ui.info("Сначала войдите в сад. Оплата только при улучшении.",24)
+
 func build(ui)->void:
 	var e=estate
 	var m=e.m
@@ -16,28 +81,10 @@ func build(ui)->void:
 		e.rooms.menu(ui)
 		return
 	if ui.page=="Усадьба":
-		if e.inside:
-			ui.info("Японский сад · ферма на паузе\nПодойдите к кусту за цветком. После сбора он зацветёт снова через 14 с.",26)
-			option(ui,"Скрещивание  ·  %d/7 сортов"%data.known.count(true),ui.show_page.bind("Скрещивание"))
-		else:
-			option(ui,"Войти в японский сад\nСакура, дом и редкие цветы",e.enter)
-			option(ui,"Долина   ·   Деревня, пастбища, мастерские",ui.show_page.bind("Долина"))
-			option(ui,"Улучшить постройки",ui.show_page.bind("Постройки"))
-		option(ui,"Дом и одежда  ·  %d/5"%data.home,ui.show_page.bind("Дом и одежда"))
-		option(ui,"Календарь  ·  "+e.EVENTS[e.season_kind()]+("  •" if e.reward_ready() else ""),ui.show_page.bind("Календарь"))
-		option(ui,"Украшения  ·  %d/24"%e.placements().size(),ui.show_page.bind("Украшения"))
-		option(ui,"Карта и подсказки",ui.show_page.bind("Карта сада" if e.inside else "Карта двора"))
-		if e.inside:option(ui,"Вернуться на ферму",e.leave)
-		else:option(ui,"Настройки",ui.show_page.bind("Настройки"))
+		hub(ui)
 		return
 	if ui.page=="Дом и одежда":
-		ui.info("Ваш дом · "+e.HOME_STAGE[data.home-1]+"\nГрядок %d  ·  Время выращивания −%d%%"%[e.capacity(),8*(data.home-1)])
-		option(ui,"Войти в дом  ·  мебель, питомцы и награды",e.rooms.enter)
-		if not e.inside:option(ui,"К дому в японском саду",e.enter)
-		elif data.home<5:
-			var due:int=e.HOME_COST[data.home-1]
-			var offer:=option(ui,"%s · %d монет"%[e.HOME_STAGE[data.home],due],e.home_upgrade,m.money>=due)
-			ui.task_readouts.append(func():offer.disabled=m.money<due)
+		house(ui)
 		var skin=m.game.player.body
 		if skin.has_method("change_outfit"):
 			ui.info("Наряд на всех фермах",29)
@@ -45,19 +92,23 @@ func build(ui)->void:
 				var picked:bool=c.profile.get("outfit",0)==index
 				option(ui,("✓  " if picked else "")+skin.WARDROBE[index],outfit.bind(index),not picked)
 	elif ui.page=="Календарь":
-		ui.info(e.EVENTS[e.season_kind()]+" · "+["зима","весна","лето","осень"][e.season_kind()],31)
-		ui.info("Вырастите сорт «%s» и подарите его на празднике. За день принимают один подарок.\nНаграда  ·  65 монет, 2 💎 и «%s»"%[e.FLOWERS[e.festival_plant()],e.FURNITURE[e.gift()]])
+		ui.tip17(e.EVENTS[e.season_kind()],"Подарите один цветок «%s» и получите 65 монет, 2 кристалла и украшение «%s». Один подарок в день."%[e.FLOWERS[e.festival_plant()],e.FURNITURE[e.gift()]],"star")
 		option(ui,"Подарок вручен" if data.festival_today else ("Подарить · "+e.FLOWERS[e.festival_plant()]),e.present,not data.festival_today and data.stock[e.festival_plant()]>0)
 		ui.info("Задания до полуночи · за все три +2 💎")
 		for index in 3:
 			var id:int=index
 			var btn:=option(ui,"",e.claim_daily.bind(id))
 			ui.task_readouts.append(func():
-				btn.text="%s  ·  %d/%d\n%s"%[e.DAILY[id],e.progress(id),e.TARGETS[id],"Награда получена" if data.claimed[id] else "Забрать "+str([30,45,20][id])+" монет"]
+				btn.text="%s  ·  %d/%d\n%s"%[e.DAILY[id],e.progress(id),e.TARGETS[id],"Награда получена" if data.claimed[id] else ("Забрать " if e.progress(id)>=e.TARGETS[id] else "Награда   ·   ")+str([30,45,20][id])+" монет"]
 				btn.disabled=data.claimed[id] or e.progress(id)<e.TARGETS[id])
 		option(ui,"Скрестить сорта" if e.inside else "Войти в японский сад",ui.show_page.bind("Скрещивание") if e.inside else e.enter)
 	elif ui.page=="Скрещивание":
-		ui.info("Соберите по цветку каждого родительского сорта. За первое цветение нового сорта вы получите 3 💎, за золотой — 7 💎.")
+		if not e.inside:
+			ui.primary17("Войти в сад для скрещивания",in_garden.bind("Скрещивание"))
+			ui.tip17("Нужны цветы из сада","Начните с сакуры и ириса. Для первого скрещивания нужна одна свободная грядка.","flower")
+			option(ui,"Дом и сад",estate.open_hub)
+			return
+		ui.tip17("Как вывести новый сорт","Возьмите по цветку из рецепта. Нажмите «Посадить» и соберите урожай с грядки. Открытие сорта даёт 3 кристалла, золотого — 7.","flower")
 		var stock:=PackedStringArray()
 		for k in 7:
 			if data.known[k]:stock.append("%s × %d"%[e.FLOWERS[k],data.stock[k]])
@@ -74,12 +125,19 @@ func build(ui)->void:
 				btn.disabled=bed.left>0)
 		for k in range(3,7):
 			var parents:=PackedStringArray()
-			for i in e.PAIRS[k-3]:parents.append(e.FLOWERS[i])
-			option(ui," + ".join(parents)+"\n→ "+e.FLOWERS[k],e.breed.bind(k),e.can_cross(k))
+			var missing:=-1
+			for i in e.PAIRS[k-3]:
+				parents.append(e.FLOWERS[i])
+				if missing<0 and data.stock[i]<1:missing=i
+			var action:String="Посадить" if e.can_cross(k) else ("Грядки заняты" if missing<0 else "Не хватает цветов")
+			var duration:String=("%.1f с"%e.grow_time(k,data.home)).replace(".",",")
+			option(ui,"%s   ·   %s\n%s   ·   %s"%[action,e.FLOWERS[k]," + ".join(parents),duration],e.breed.bind(k),e.can_cross(k))
+			if k==3 and missing>=0 and not data.known[k]:
+				option(ui,"Показать куст   ·   "+e.FLOWERS[missing],e.goal.bind(e.GROVES[missing]))
 			if data.stock[k]>0:option(ui,"Продать · "+e.FLOWERS[k]+(" · 80 монет" if k==6 else " · 16 монет"),e.sell.bind(k))
-		option(ui,"Больше грядок · улучшить дом",ui.show_page.bind("Дом и одежда"))
+		if data.home<5:option(ui,"Ускорить выращивание   ·   Улучшить дом",ui.show_page.bind("Дом и одежда"))
 	elif ui.page=="Украшения":
-		ui.info(("Японский сад" if e.inside else c.REGIONS[c.region])+"  ·  %d монет\nВыберите украшение и укажите место на земле. Плата списывается при установке."%m.money)
+		ui.tip17(("Японский сад" if e.inside else c.REGIONS[c.region])+"  ·  %d монет"%m.money,"Украшения меняют внешний вид участка. Выберите предмет и место. Оплата при установке, перенос бесплатный.","flower")
 		for k in e.FURNITURE.size():
 			var spare:int=data.rewards.count(k)
 			option(ui,e.FURNITURE[k]+("  ·  в запасе %d"%spare if spare>0 else "  ·  %d монет"%e.PRICES[k]),e.begin_place.bind(k),e.placements().size()<24 and (spare>0 or m.money>=e.PRICES[k]))
@@ -108,7 +166,7 @@ func build(ui)->void:
 		m.growth.menu(ui)
 	elif ui.page in ["Мой дом","Комнаты","Мебель","Расстановка","Стены и пол","Витрина наград","Питомцы"]:
 		option(ui,"Войти в дом",e.rooms.enter)
-	option(ui,"Назад в усадьбу",estate.open_hub)
+	option(ui,"Дом и сад",estate.open_hub)
 
 func outfit(index:int)->void:
 	var body=estate.g.player.body

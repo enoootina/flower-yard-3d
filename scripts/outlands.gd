@@ -546,13 +546,15 @@ func set_price(i:int)->void:
 	d.price[i]=(d.price[i]+1)%4
 	v.e.save()
 	ui.rebuild()
+func sale_time(price:int,shops:int)->float:
+	return DELAY[price]/(1.+.45*(shops-1))
 func queue_sale()->void:
 	d.wait=0.
 	for offset in 5:
 		var idx:int=(d.queue+offset)%5
 		if d.shelf[idx]<=0:continue
 		d.queue=idx
-		d.wait=DELAY[d.price[idx]]/(1.+.45*(d.shops-1))
+		d.wait=sale_time(d.price[idx],d.shops)
 		break
 func supply(i:int,all_units:=false)->void:
 	if not store_here() or i<0 or i>=5 or d.stock[i]<1:return
@@ -612,6 +614,8 @@ func go(dest:int)->void:
 	v.g.focus=p.position+Vector3(0,.68,-2.)
 	v.g.position_camera()
 	v.update_ui()
+func road_speed(car:int,level:int)->float:
+	return (6.72 if car==0 else 5.37)*(.79+.21*level)
 func motor(dt:float)->void:
 	if not riding or dt<=0.:return
 	var left:float=p.motion_input.x
@@ -621,8 +625,7 @@ func motor(dt:float)->void:
 	var old_z:float=v.local().z
 	swerve=clampf(swerve+left*dt*6.67,-3.22,3.22)
 	wheel_yaw=clampf((swerve-old_x)/dt*.039,-.26,.26)
-	var speed:=6.72 if d.vehicle==0 else 5.37
-	progress=minf(1.,progress+dt*speed*(.79+.21*d.tune[d.vehicle])/51.)
+	progress=minf(1.,progress+dt*road_speed(d.vehicle,d.tune[d.vehicle])/51.)
 	p.position=v.ORIGIN+Vector3(swerve,0,-51.*progress)
 	# Sweep the complete road segment, including a frame with several pickups.
 	# Show collected cargo on the rear rack until the trip is settled.
@@ -665,14 +668,24 @@ func closest_tree(kind:int)->String:
 	return found
 func directory()->void:
 	if v.zone>=3:
-		ui.info(v.ZONES[v.zone]+"  ·  Места",29)
+		var tip:String=[
+			"Подойдите к дереву и нажмите на название плода. Три любых плода можно сдать каравану в городке за 33 монеты или больше.",
+			"Сдайте домик за 51 монету с рыбой или за 82 с соком. С причала можно бесплатно отправиться за кладом.",
+			"Продайте фрукты каравану, а орхидею — на аукционе. В своих лавках можно назначить цену и ждать покупателей."
+		][v.zone-3]
+		ui.tip17(v.ZONES[v.zone],tip,"valley")
+		if not afloat:ui.info("Выберите место, чтобы увидеть стрелку",26)
 		if v.zone==3:
 			for i in 3:
 				var id:=closest_tree(i)
 				var left:int=ceili(d.trees[int(id.substr(4))])
-				v.option(GOODS[i]+("  ·  Собрать" if left==0 else "  ·  Через %d с"%left),target.bind(id))
-			v.option("Пресс   ·   Яблоко, груша и вишня → сок",target.bind("press"))
-			v.option("Теплица   ·   Полейте орхидею для аукциона",target.bind("glass"))
+				v.option(GOODS[i]+("  ·  Показать дерево" if left==0 else "  ·  Через %d с"%left),target.bind(id))
+			var juice:="Яблоко, груша и вишня → сок за 8 с"
+			if d.press>=0.:juice="Забрать сок" if d.press==0. else "Сок через %d с"%ceili(d.press)
+			var orchid:="Полейте орхидею для аукциона"
+			if d.glass>=0.:orchid="Срезать орхидею" if d.glass==0. else "Орхидея через %d с"%ceili(d.glass)
+			v.option("Пресс   ·   "+juice,target.bind("press"))
+			v.option("Теплица   ·   "+orchid,target.bind("glass"))
 		elif afloat:
 			v.option("Найти клад",v.aim.bind(chest_at()))
 			v.option("Вернуться на причал",moor)
@@ -683,23 +696,42 @@ func directory()->void:
 		if v.zone==4:
 			ui.info("Отплывите на лодке от причала. Ищите золотой круг или забросьте удочку. Рыба пригодится для заселения гостей.",25)
 			ui.info("Коллекция  ·  %d/5"%mini(d.finds,5))
-			for j in mini(d.finds,5):ui.info(FINDS[j],23)
+			if d.finds>0:ui.info("   ·   ".join(FINDS.slice(0,mini(d.finds,5))),23)
 		if d.vehicle>=0:v.option("Выбрать маршрут   ·   "+CARS[d.vehicle],ui.show_page.bind("Маршрут"))
-	ui.info("Быстрый переход",29)
+	if v.zone<3:
+		ui.tip17("Куда поехать бесплатно","Начните с фруктов. Отвезите их в городок для продажи или выжмите сок и угостите отдыхающих у озера.","route")
+	else:ui.info("Поехать бесплатно",29)
 	for i in 3:
-		var desc:String=["Фрукты, сок и редкие орхидеи","Домики, рыбалка, лодка и клады","Гараж, аукцион, караван и торговля"][i]
-		v.option(v.ZONES[i+3]+"\n"+desc,v.start.bind(i+3),v.zone!=i+3)
-	ui.info("В запасе   ·   Рыба %d"%v.data.fish,27)
-	for i in 5:ui.info("%s   × %d   ·   На витрине %d"%[GOODS[i],d.stock[i],d.shelf[i]],23)
-	ui.info("Свои лавки   ·   Продано %d на %d монет"%[d.sold,d.revenue])
+		if v.zone==i+3:continue
+		var desc:String=["Собрать фрукты и вырастить орхидею","Сдать домик или найти клад","Продать урожай и купить машину"][i]
+		var title:String=v.ZONES[i+3]+"\n"+desc
+		if i==0 and v.zone<3:ui.primary17(title,v.start.bind(i+3))
+		else:v.option(title,v.start.bind(i+3))
+	if v.zone>=0:v.option("Вернуться на ферму",v.leave)
+	ui.info("Рыба   × %d   ·   Продажи лавок   %d монет"%[v.data.fish,d.revenue],27)
+	var goods:=PackedStringArray()
+	for i in 5:goods.append("%s × %d"%[GOODS[i],d.stock[i]])
+	ui.info("В запасе   ·   "+"   ·   ".join(goods),24)
+	var shelf:=PackedStringArray()
+	for i in 5:
+		if d.shelf[i]>0:shelf.append("%s × %d"%[GOODS[i],d.shelf[i]])
+	if not shelf.is_empty():ui.info("На витрине   ·   "+"   ·   ".join(shelf),24)
+
+func price_label(fee:int)->String:
+	var shortfall:="   ·   Не хватает %d"%(fee-m.money) if m.money<fee else ""
+	return "%d монет"%fee+shortfall
+
 func market_page()->void:
-	ui.info("Мои лавки   ·   %d/3   ·   %d монет"%[d.shops,m.money],30)
-	ui.info("Цена задаётся до выкладки партии. Высокую цену покупатели принимают реже. Новые филиалы ускорят торговлю. Заказы выполняются во время игры, даже когда вы в другом районе.",24)
-	if d.shops<3:v.option("Открыть филиал   ·   %d монет"%(d.shops*180),expand,m.money>=d.shops*180)
+	ui.tip17("Мои лавки   ·   %d/3   ·   %d монет"%[d.shops,m.money],"Выберите цену, пока полка пуста. Чем выше цена, тем дольше ждать. Продажи идут и в других районах.","shop")
+	if d.shops<3:
+		var preview:String="Лавки  %d → %d   ·   Продажа по обычной цене  %.1f → %.1f с"%[d.shops,d.shops+1,sale_time(1,d.shops),sale_time(1,d.shops+1)]
+		ui.info(preview.replace(".",","))
+		v.option("Открыть филиал   ·   "+price_label(d.shops*180),expand,m.money>=d.shops*180)
 	ui.info("Продано %d на %d монет"%[d.sold,d.revenue])
 	for i in 5:
 		ui.info("%s   ·   Запас %d   ·   На полке %d/12"%[GOODS[i],d.stock[i],d.shelf[i]],26)
-		v.option("Цена %d монет   ·   %.1f с на продажу"%[value(i),DELAY[d.price[i]]/(1.+.45*(d.shops-1))],set_price.bind(i),d.shelf[i]==0)
+		var caption:="Цена %d монет   ·   %.1f с на продажу"%[value(i),sale_time(d.price[i],d.shops)]
+		v.option(caption.replace(".",","),set_price.bind(i),d.shelf[i]==0)
 		v.option("Выложить 1",supply.bind(i),d.stock[i]>0 and d.shelf[i]<12)
 		if d.stock[i]>1:v.option("Заполнить полку",supply.bind(i,true),d.shelf[i]<12)
 func menu(page:String)->void:
@@ -725,14 +757,17 @@ func menu(page:String)->void:
 			ui.info("Караван принимает любые три плода. За каждый третий ящик торговец платит больше.")
 			v.option("Фрукты %d/3   ·   Продать за %d монет"%[fruits(),33 if d.barter%3<2 else 57],barter,fruits()>=3)
 		"Гараж":
-			ui.info("Автосалон   ·   %d монет"%m.money,30)
-			ui.info("Машина едет быстрее. Трактор перевозит больше груза. Ведите влево и вправо к ящикам на дороге.",24)
+			ui.tip17("Гараж   ·   %d монет"%m.money,"Ведите влево и вправо, чтобы подобрать до 5 ящиков. Машина быстрее и приносит 5 монет за ящик, трактор — 9.","tractor")
 			for i in 2:
-				v.option(CARS[i]+("   ·   %d монет"%CAR_COST[i] if d.tune[i]==0 else ("   ·   Выбран" if i==d.vehicle else "   ·   Выбрать")),buy_auto.bind(i),d.vehicle!=i and (d.tune[i]>0 or m.money>=CAR_COST[i]))
+				v.option(CARS[i]+("   ·   Купить за "+price_label(CAR_COST[i]) if d.tune[i]==0 else ("   ·   Выбран" if i==d.vehicle else "   ·   Выбрать")),buy_auto.bind(i),d.vehicle!=i and (d.tune[i]>0 or m.money>=CAR_COST[i]))
 			if d.vehicle>=0:
 				var step:int=d.tune[d.vehicle]
 				v.option("Перекрасить   ·   "+TINT[d.color[d.vehicle]],customize.bind(false))
-				v.option("Двигатель %d/3"%step+("   ·   Улучшить за %d монет"%(step*90) if step<3 else ""),customize.bind(true),step<3 and m.money>=step*90)
+				if step<3:
+					var timing:="Двигатель %d/3   ·   Время поездки  %.1f → %.1f с"%[step,51./road_speed(d.vehicle,step),51./road_speed(d.vehicle,step+1)]
+					ui.info(timing.replace(".",","))
+					v.option("Улучшить двигатель   ·   "+price_label(step*90),customize.bind(true),m.money>=step*90)
+				else:ui.info("Двигатель   ·   Максимальный уровень")
 				v.option("Выбрать маршрут",ui.show_page.bind("Маршрут"))
 		"Маршрут":
 			if d.vehicle<0:return
@@ -740,4 +775,4 @@ func menu(page:String)->void:
 			for i in v.ZONES.size():v.option(v.ZONES[i],go.bind(i),i!=v.zone)
 		"Свои лавки":market_page()
 	if page!="Окрестности":v.option("Карта района и запасы",ui.show_page.bind("Окрестности"))
-	v.option("Долина",ui.show_page.bind("Долина"))
+	v.option("Все места долины",ui.show_page.bind("Долина"))

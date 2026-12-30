@@ -325,18 +325,20 @@ func menu(ui)->void:
 	var current_room:Dictionary=state.rooms[current]
 	match ui.page:
 		"Мой дом","Усадьба":
-			ui.info(ROOMS[current]+"   ·   "+str(e.m.money)+" монет",30)
+			ui.tip17(ROOMS[current]+"   ·   "+str(e.m.money)+" монет","Выберите комнату и обставьте её. Мебель и питомцы нужны для уюта. На рост цветов влияет уровень дома.","home")
 			for key in ["Комнаты","Мебель","Стены и пол","Питомцы","Витрина наград"]:
 				opt.option(ui,key,ui.show_page.bind(key))
 			if state.pets.has(true):opt.option(ui,"Позвать питомцев",pet)
 			opt.option(ui,"Выйти в сад",leave)
 			return
 		"Комнаты":
-			ui.info("Новые комнаты открываются при улучшении дома в японском саду.")
+			if e.data.home<5:
+				ui.tip17("Открыто комнат   ·   %d/5"%e.data.home,"Следующая комната — «%s». Улучшайте дом в саду, чтобы открывать комнаты и быстрее выращивать цветы."%ROOMS[e.data.home],"home")
+				ui.primary17("К улучшению в саду   ·   %d монет"%e.HOME_COST[e.data.home-1],opt.in_garden.bind("Дом и одежда"))
+			else:ui.info("Все комнаты открыты")
 			for i in ROOMS.size():
 				var suffix:="" if e.data.home>i else "  ·  дом "+str(i+1)+"/5"
 				opt.option(ui,("✓  " if current==i else "")+ROOMS[i]+suffix,open_room.bind(i),i<e.data.home and i!=current)
-			if e.data.home<5:opt.option(ui,"В сад для улучшения дома",leave)
 		"Мебель":
 			ui.info(ROOMS[current]+"   ·   %d монет\nПосле выбора коснитесь пола. Оплата при установке. Центральные проходы оставьте свободными."%e.m.money)
 			opt.option(ui,"Переставить или убрать в запас",ui.show_page.bind("Расстановка"),not items().is_empty())

@@ -1,23 +1,33 @@
 extends Control
-## No simulation, autosave, market or movement until the first explicit press.
+## No market, timers or save writes until the user chooses an action.
 const PanelUI=preload("res://scripts/welcome_panel.gd")
+const Guide=preload("res://scripts/field_guide.gd")
+const Slots=preload("res://scripts/start17_slots.gd")
+const Dialog=preload("res://scripts/start17_dialog.gd")
 const COVER=preload("res://art/flower_yard.webp")
 const FARM="res://scenes/garden.tscn"
-const NAMES:=["Цветочный дворик","Тропический остров","Зимняя оранжерея"]
+const NAMES:=Slots.NAMES
 var file:="user://courtyard-trade.cfg"
 var play:Button
+var new_game:Button
+var settings:Button
+var games:Button
 var help:Button
 var popup
 var text:Label
 var tagline:Label
 var caption:Label
 var picture:=TextureRect.new()
-var control_column:=VBoxContainer.new()
+var control_column:=Panel.new()
 var busy:=false
 var has_save:=false
+var broken:=false
+var archives:=[]
 var ready_farm:PackedScene
 var wide:=false
 var split:=0.
+var bottom:=[]
+var previous_back:=-500
 func _ready()->void:
 	get_tree().quit_on_go_back=false
 	var summary:=read_profile()
@@ -29,48 +39,72 @@ func _ready()->void:
 	fade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var tint:=GradientTexture2D.new()
 	tint.gradient=Gradient.new()
-	tint.gradient.colors=PackedColorArray([Color("#103e3300"),Color("#123d32bf")])
+	tint.gradient.colors=PackedColorArray([Color("#103e3300"),Color("#123d32ce")])
 	tint.fill_from=Vector2(.5,.67)
 	tint.fill_to=Vector2(.5,1.)
 	fade.texture=tint
 	add_child(fade)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(control_column)
-	control_column.add_theme_constant_override("separation",24)
-	caption=PanelUI.caption("С возвращением!" if has_save else "Ваша первая ферма",54,PanelUI.CREAM)
+	var frame:=PanelUI.face(Color("#fff7df"),Color("#e5b16a"),50)
+	frame.shadow_size=18
+	frame.shadow_color=Color("#392c204d")
+	frame.shadow_offset=Vector2(0,12)
+	control_column.add_theme_stylebox_override("panel",frame)
+	caption=PanelUI.caption("С возвращением!" if has_save else "Ваша первая ферма",47,PanelUI.GREEN)
 	control_column.add_child(caption)
-	text=PanelUI.caption(summary,31,PanelUI.CREAM)
-	text.add_theme_color_override("font_outline_color",Color("#254936"))
-	text.add_theme_constant_override("outline_size",7)
+	text=PanelUI.caption(summary,32,PanelUI.GREEN)
 	control_column.add_child(text)
-	play=PanelUI.make_button("Продолжить" if has_save else "Играть",enter,true,59)
-	play.custom_minimum_size.y=152
+	play=PanelUI.make_button("Продолжить" if has_save else ("Моя ферма" if broken else "Новая игра"),enter,true,51)
+	play.custom_minimum_size.y=129
 	var glyph:=Image.new()
 	glyph.load_svg_from_string('<svg width="48" height="52" xmlns="http://www.w3.org/2000/svg"><path fill="#774021" d="M5 8Q5 1 11 4L43 22Q49 26 43 30L11 48Q5 51 5 44Z"/></svg>')
 	play.icon=ImageTexture.create_from_image(glyph)
-	play.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	play.add_theme_constant_override("h_separation",16)
-	for tag in ["normal","hover","pressed","disabled"]:
-		play.get_theme_stylebox(tag).set_content_margin(SIDE_LEFT,44.)
+	for key in ["normal","hover","pressed","disabled"]:
+		play.get_theme_stylebox(key).set_content_margin(SIDE_LEFT,36.)
+	play.add_theme_constant_override("h_separation",20)
 	control_column.add_child(play)
-	help=PanelUI.make_button("Как играть",instructions,false,39)
-	control_column.add_child(help)
-	tagline=PanelUI.caption("v0.16.0",23,Color("#fff5d9c9"))
+	if has_save:
+		new_game=shortcut("Новая игра","flower",dialog.bind("new"))
+	else:new_game=play
+	settings=shortcut("Настройки","gear",dialog.bind("settings"))
+	help=shortcut("Как играть","book",instructions)
+	games=PanelUI.make_button("Мои игры",dialog.bind("list"),false,33)
+	games.icon=Guide.icon("home")
+	games.custom_minimum_size.y=95.
+	games.add_theme_constant_override("h_separation",15)
+	control_column.add_child(games)
+	games.visible=not archives.is_empty()
+	tagline=PanelUI.caption("v0.17.0",23,Color("#fff5d9"))
 	add_child(tagline)
 	resized.connect(layout)
 	layout()
 	layout.call_deferred()
+func shortcut(label:String,symbol:String,action:Callable)->Button:
+	var b:=PanelUI.make_button(label,action,false,32)
+	b.icon=Guide.icon(symbol)
+	b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+	b.add_theme_constant_override("v_separation",0)
+	b.add_theme_constant_override("h_separation",16)
+	b.custom_minimum_size.y=105.
+	control_column.add_child(b)
+	bottom.append(b)
+	return b
 func read_profile()->String:
-	var cfg:=ConfigFile.new()
-	if cfg.load(file)!=OK or not cfg.has_section_key("farm","money"):return ""
-	var region:int=clampi(int(cfg.get_value("atlas","region",0)),0,2)
-	var c:Dictionary=cfg.get_value("farm","campaign",{})
-	var level:int=8+int(c.get("guild_save",{}).get("done",0)) if c.get("free",false) else 1+int(c.get("level",0))
-	has_save=true
-	return NAMES[region]+("   ·   Сезон пройден" if level>30 else "   ·   Уровень %d/30"%maxi(1,level))
+	var state:=Slots.read(file)
+	has_save=not state.is_empty()
+	broken=not has_save and FileAccess.file_exists(file)
+	archives=Slots.list_saves(file)
+	if has_save:return state.summary
+	if broken:return "Не удалось открыть сохранение"
+	return "Первая ферма   ·   30 монет на старте"
+func place(node:Control,x:float,y:float,w:float,h:float)->void:
+	node.size=Vector2(w,h).floor()
+	node.position=Vector2(x,y).round()
 func layout()->void:
 	if not play or size.x<=0 or size.y<=0:return
-	wide=size.x/size.y>.83
+	wide=size.x/size.y>.78
 	var w:float=size.x
 	var h:float=size.y
 	split=minf(w*.52,h*.72) if wide else w
@@ -80,15 +114,38 @@ func layout()->void:
 	picture.position=Vector2(0,maxf(0.,(h-art_height)*.29))
 	var space:=w-split if wide else w
 	var center:=w-space*.5
-	var bw:=minf(720.,space*.87)
+	var bw:=minf(956.,space*.921)
+	var tw:=bw-68.
 	caption.visible=wide
-	caption.add_theme_font_size_override("font_size",clampi(floori(bw/14.),35,53))
-	text.visible=has_save or busy or not text.text.is_empty()
-	var height:=control_column.get_combined_minimum_size().y
-	var cy:=h*.50 if wide else minf(h-height*.5-110.,h*.842)
-	control_column.size=Vector2(bw,height)
-	control_column.position=Vector2(center-control_column.size.x*.5,cy-height*.5).round()
-	tagline.position=Vector2(center-tagline.size.x*.5,h-78.)
+	caption.add_theme_font_size_override("font_size",clampi(floori(bw/15.),36,51))
+	text.add_theme_font_size_override("font_size",clampi(floori(tw/21.2),27,34))
+	while text.get_combined_minimum_size().x>tw and text.get_theme_font_size("font_size")>22:
+		text.add_theme_font_size_override("font_size",text.get_theme_font_size("font_size")-1)
+	play.add_theme_font_size_override("font_size",clampi(floori(tw/12.),39,52))
+	var start_y:=146. if wide else 34.
+	var archive_h:=116. if games.visible else 0.
+	var button_height:=144.
+	var primary_y:=start_y+70.+archive_h
+	var baseline:=primary_y+button_height+20.
+	var bh:=baseline+(bottom.size()*128. if wide else 146.)+34.
+	var cy:=h*.50 if wide else minf(h-bh*.5-71.,h*.824-primary_y-button_height*.5+bh*.5)
+	place(control_column,center-bw*.5,cy-bh*.5,bw,bh)
+	if wide:place(caption,34,44,tw,70)
+	place(text,34,start_y,tw,48)
+	if games.visible:place(games,34,start_y+64.,tw,95.)
+	place(play,34,primary_y,tw,button_height)
+	var n:=bottom.size()
+	var cell:=floorf((tw-14.*(n-1))/n)
+	for i in n:
+		var b:Button=bottom[i]
+		b.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_CENTER if wide else VERTICAL_ALIGNMENT_TOP
+		for key in ["normal","hover","pressed","disabled"]:
+			b.get_theme_stylebox(key).set_content_margin(SIDE_LEFT,30. if wide else 9.)
+		b.add_theme_font_size_override("font_size",37 if wide else clampi(floori(cell/7.7),25,34))
+		if wide:place(b,34,baseline+128*i,tw,111)
+		else:place(b,34.+i*(cell+14.),baseline,cell,146.)
+	place(tagline,center-bw*.5,h-59.,bw,41.)
 	queue_redraw()
 func _draw()->void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#134e43"))
@@ -105,34 +162,47 @@ func instructions()->void:
 	if busy or is_instance_valid(popup):return
 	popup=PanelUI.new()
 	add_child(popup)
+func dialog(mode:String)->void:
+	if busy or is_instance_valid(popup):return
+	popup=Dialog.new()
+	popup.host=self
+	popup.mode=mode
+	add_child(popup)
+func prepare_play()->bool:
+	if ready_farm==null:ready_farm=load(FARM)
+	return ready_farm!=null
 func enter()->void:
 	if busy or is_instance_valid(popup):return
+	if broken:
+		dialog("broken")
+		return
 	busy=true
-	play.disabled=true
-	help.disabled=true
+	for b in bottom+[play,games]:b.disabled=true
 	play.text="Загрузка…"
 	play.icon=null
-	# Allow the pressed state to be presented before loading the 3D assets.
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if not is_inside_tree():return
-	ready_farm=load(FARM)
-	if ready_farm!=null and get_tree().change_scene_to_packed(ready_farm)==OK:return
+	if prepare_play() and get_tree().change_scene_to_packed(ready_farm)==OK:return
 	text.text="Не удалось загрузить ферму"
 	play.text="Повторить"
-	play.disabled=false
-	help.disabled=false
+	for b in bottom+[play,games]:b.disabled=false
 	busy=false
 	layout()
 func back()->void:
 	if busy:return
 	if is_instance_valid(popup):popup.back()
 	elif get_tree().current_scene==self:get_tree().quit()
+func system_back()->void:
+	var now:=Time.get_ticks_msec()
+	if now-previous_back<210:return
+	previous_back=now
+	back()
 func _notification(what:int)->void:
-	if what==NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree():back()
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree():system_back()
 func _input(e:InputEvent)->void:
 	if e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode==KEY_ESCAPE:back()
+		if e.keycode==KEY_ESCAPE:system_back()
 		elif e.keycode in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER]:
 			if is_instance_valid(popup):popup.back()
 			else:enter()

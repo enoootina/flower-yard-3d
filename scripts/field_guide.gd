@@ -206,6 +206,7 @@ func _process(dt:float)->void:
 	tray.position=Vector2(maxf(8.,target_x),panel_y(view.y))
 func indoors()->bool:return "rooms" in e and e.rooms.active
 func button_at(p:Vector2)->bool:
+	if g and g.first17.contains(p):return true
 	for b in [launch,reset,tray,g.pause_menu.pause_key,hud.zoom_button,hud.audio_button,hud.toggle,ui.heading,ui.nav,m.daylife.context,m.life.help_button,m.life.day_button]:
 		if b.is_visible_in_tree() and b.get_global_rect().has_point(p):return true
 	return e.blocked(p)

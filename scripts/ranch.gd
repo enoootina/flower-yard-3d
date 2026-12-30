@@ -73,6 +73,9 @@ func passive(dt:float)->void:
 				data.timers[i]=0.
 				m.dirty=true
 
+func batch_time(i:int,level:int)->float:
+	return DURATION[i]*(1.-.085*(level-1) if i<5 else 1.)
+
 func cost(i:int)->int:
 	if i<0 or i>=5 or data.lv[i]>=3:return -1
 	return [90,215][data.lv[i]-1]
@@ -253,7 +256,7 @@ func interact(i:int,fish:=false)->void:
 		if i==FODDER or missing(i,fish)!="":return
 		var needs:=recipe(i,fish)
 		for j in needs:spend(j,needs[j])
-		data.timers[i]=DURATION[i]*(1.-.085*(data.lv[i]-1) if i<5 else 1.)
+		data.timers[i]=batch_time(i,data.lv[i] if i<5 else 1)
 		if i==KITCHEN:data.catch=fish
 		msg=NAMES[i]+"   ·   "+("Корм в кормушке" if i<5 else ("Рыбный обед" if fish else "Заказ принят"))
 		sound="craft"
@@ -283,6 +286,11 @@ func menu()->void:
 		var b:Button=ui.button(row,KINDS[i],select.bind(i))
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		b.disabled=tab==i
+		ui.Paper.skin(b,ui.Paper.PALE,ui.Paper.LINE,ui.Paper.INK,18,4,6)
+		ui.Paper.weight(b,24,tab==i)
+		if tab==i:
+			b.add_theme_stylebox_override("disabled",ui.Paper.box(ui.Paper.LEAF,ui.Paper.PINE,18,4,6))
+			b.add_theme_color_override("font_disabled_color",ui.Paper.PALE)
 	ui.info("%d монет   ·   %d корма   ·   %d гостей"%[m.money,stock(FODDER),data.served],26)
 	if tab==3:
 		nursery.panel()
@@ -296,9 +304,10 @@ func menu()->void:
 			v.option("%s  × %d   ·   Продать 1 за %d"%[item(i),stock(i),PRICE[i]],sell.bind(i),stock(i)>0)
 		return
 	if tab==0:
-		ui.info("В поле собирайте овёс. Подойдите к загону, накормите животных и приласкайте их для ускорения и бонуса. Улучшение даёт ещё одно животное и ускоряет сбор.",24)
+		ui.tip17("Как получить молоко","Дайте коровам 1 корм. Пока ждёте, приласкайте их для ускорения и ещё одной порции. Продавайте молоко в «Запасах».","box")
 	else:
-		ui.info("На складе расходуются только свободные товары. Для свечей нужен воск из сот с пасеки. Ягоды с берега заменяют первый ингредиент чая. Для обеда можно выбрать рыбу вместо сыра.",24)
+		ui.tip17("Из сырья в готовый товар","Соберите молоко и яйца на пастбищах. В пекарне добавьте корм, чтобы испечь хлеб. Его можно продать в «Запасах» или отдать в ресторан.","shop")
+		ui.info("Для свечей нужны соты с пасеки. Ягоды с берега заменят первый ингредиент чая, а рыба заменит сыр в обеде.",24)
 	var near:=nearest(v.local())
 	if near>=0 and int(near/6)==tab:card(near,true)
 	for j in 6:
@@ -324,7 +333,12 @@ func card(i:int,here:bool)->void:
 	if i<5 and zone==1 and data.lv[i]>=2:
 		v.option("Семьи   ·   "+nursery.summary(i),select.bind(3))
 	if i<5 and cost(i)>0 and zone==1:
-		v.option("Улучшить загон   ·   %d монет"%cost(i),upgrade.bind(i),m.money>=cost(i))
+		var level:int=data.lv[i]
+		var details:String="%s  %d → %d   ·   Ожидание  %.1f → %.1f с"%[PRODUCT[i],level,level+1,batch_time(i,level),batch_time(i,level+1)]
+		var fee:=cost(i)
+		ui.info(details.replace(".",",")+("   ·   Откроются семьи" if level==1 else ""),24)
+		var shortfall:="   ·   Не хватает %d"%(fee-m.money) if m.money<fee else ""
+		v.option("Улучшить загон   ·   %d монет"%fee+shortfall,upgrade.bind(i),m.money>=fee)
 
 func clear_map()->void:
 	nursery.babies.clear()

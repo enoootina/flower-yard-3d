@@ -53,7 +53,7 @@ func run()->void:
 	change_scene_to_file(main)
 	await settle()
 	var title=current_scene
-	check(not title.has_save and title.play.text=="Играть","cold start")
+	check(not title.has_save and title.play.text=="Новая игра","cold start")
 	await dimensions(title)
 	check(not FileAccess.file_exists(path),"must not simulate or save while waiting")
 	await tap(title.play)
