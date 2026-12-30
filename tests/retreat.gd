@@ -154,11 +154,48 @@ func run()->void:
 	check(g.player.position.y>.36,"bridge height")
 	await tap(e.back)
 	check(not e.inside and g.player.position.is_equal_approx(p),"touch leave")
+	# A resumed Android app can open the offline earnings dialog mid-move.
+	var free_spot:=Vector3.INF
+	e.begin_place(1)
+	for x in range(-10,0):
+		for z in range(-6,10):
+			e.cursor=Vector3(x,0,z)
+			if e.can_place():free_spot=e.cursor
+	check(free_spot.is_finite(),"free plot")
+	e.cursor=free_spot
+	e.place()
+	check(e.placements().size()==1,"local furniture")
+	e.begin_place(1,0)
+	e.store_item(0)
+	check(e.placements().size()==1,"guard held furniture")
+	m.hire("gatherer")
+	m._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	m.suspended_at-=150
+	m._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	check(e.chosen<0 and ui.page=="С возвращением" and e.placements().size()==1,"resume safely cancels edit")
+	m.claim_offline()
+	ui.close()
 	var date:=Time.get_datetime_dict_from_system()
 	for month in [3,6,9,12]:
 		e.roll_date({"year":date.year+1,"month":month,"day":3})
 		check(e.season_kind()==(month/3)%4 and not e.data.festival_today and e.data.claimed.count(true)==0,"calendar roll")
-	g.free()
+	var stored:int=e.data.rewards.count(1)
+	m.campaign.free=true
+	current_scene=g
+	node_added.connect(func(node):
+		if node.get_script()==preload("res://scripts/garden.gd"):node.trade_save_path=file)
+	m.start_new_season()
+	var cfg:=ConfigFile.new()
+	check(cfg.load(file)==OK and cfg.get_value("atlas","profile").garden_v1.rewards.count(1)==stored+1,"season returns placed object")
+	check(e.data.rewards.count(1)==stored and cfg.get_value("atlas","profile").garden_v1.placed.size()==1,"no live duplication or lost garden items")
+	var previous:int=g.get_instance_id()
+	for i in 12:
+		await process_frame
+		if current_scene and current_scene.get_instance_id()!=previous:break
+	if current_scene:
+		check(current_scene.get_instance_id()!=previous and current_scene.market.campaign.prestige==1 and current_scene.estate.placements().is_empty(),"reloaded new season")
+		current_scene.free()
+	else:check(false,"missing scene after new season")
 	DirAccess.remove_absolute(file)
 	print("Retreat QA checks ",checks)
 	print("FAILED" if errors else "PASS: garden, touch, aspect changes, crossing, home, outfits, furniture, daily and seasonal progress, reload")

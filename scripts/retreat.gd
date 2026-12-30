@@ -227,6 +227,10 @@ func begin_place(id:int,index:=-1)->void:
 	if index>=0 and int(placements()[index].id)!=id:return
 	ui.close()
 	g.controls.release()
+	m.daylife.watch=null
+	if m.daylife.departure_time>0:m.daylife.clear_departure()
+	m.growth.preview=null
+	terrace_time=0.
 	chosen=id
 	edit=index
 	turn=0
@@ -262,6 +266,9 @@ func draw_ghost()->void:
 	confirm.disabled=not good
 func place()->void:
 	if chosen<0 or not can_place() or m.money<place_cost():return
+	if edit>=0 and (edit>=placements().size() or placements()[edit].id!=chosen):
+		cancel_edit()
+		return
 	var row:={"at":cursor,"turn":turn,"id":chosen}
 	if edit>=0:placements()[edit]=row
 	else:
@@ -272,7 +279,7 @@ func place()->void:
 	cancel_edit()
 	save()
 func store_item(index:int)->void:
-	if index<0 or index>=placements().size():return
+	if chosen>=0 or index<0 or index>=placements().size():return
 	data.rewards.append(placements()[index].id)
 	placements().remove_at(index)
 	rebuild_props()
@@ -323,6 +330,7 @@ func create_garden()->void:
 	refresh_beds()
 func enter()->void:
 	if inside or chosen!=-1:return
+	m.daylife.watch=null
 	if m.daylife.towing:
 		m.daylife.towing=false
 	if m.daylife.departure_time>0:m.daylife.clear_departure()

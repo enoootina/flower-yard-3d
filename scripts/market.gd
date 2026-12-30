@@ -1318,6 +1318,12 @@ func claim_offline()->void:
 func _notification(what:int)->void:
 	if initialized and what==NOTIFICATION_APPLICATION_PAUSED:suspended_at=int(Time.get_unix_time_from_system())
 	if initialized and what==NOTIFICATION_APPLICATION_RESUMED and suspended_at>0:
+		if game.estate.chosen>=0:game.estate.cancel_edit()
+		if game.estate.g:
+			game.estate.timers(maxf(0.,Time.get_unix_time_from_system()-float(game.estate.data.stamp)))
+			game.estate.data.stamp=Time.get_unix_time_from_system()
+			game.estate.roll_date()
+			if game.estate.inside:game.estate.refresh_beds()
 		offline_since(suspended_at)
 		suspended_at=0
 		if offline_credit>0:region_menu.show_page("С возвращением")
@@ -1769,8 +1775,14 @@ func start_new_season(choice:int=0)->void:
 	var cfg:=ConfigFile.new()
 	var slots:=campaign.slots.duplicate(true)
 	slots.erase(campaign.region)
+	var next_profile:=campaign.profile.duplicate(true)
+	# This plot is cleared for prestige. Return owned objects to the shared
+	# inventory in the new save only, so a failed write cannot duplicate them.
+	if next_profile.has("garden_v1"):
+		for item in daylife.state.get("decorations",[]):
+			next_profile.garden_v1.rewards.append(item.id)
 	cfg.set_value("atlas","region",campaign.region)
-	cfg.set_value("atlas","profile",campaign.profile)
+	cfg.set_value("atlas","profile",next_profile)
 	cfg.set_value("atlas","slots",slots)
 	cfg.set_value("farm","storage",1 if choice==0 else 0)
 	cfg.set_value("farm","money",30+50*campaign.profile.talents[1])

@@ -185,6 +185,7 @@ func close()->void:
 	market.hud.release()
 
 func show_page(title:String)->void:
+	if market.game.estate.chosen>=0:market.game.estate.cancel_edit()
 	if title!=page:scroll.scroll_vertical=0
 	page=title
 	market.hud.panel.hide()
@@ -381,6 +382,9 @@ func rebuild()->void:
 					var need:int=maxi(0,market.freight_goal[k]-market.loaded[k])
 					if need>0:cargo.append("%s × %d"%[market.TYPES[k],need])
 					left+=need
+				if c.shipments>0:
+					missing.text="Первая поставка отправлена"
+					return
 				missing.text=("До отправки · "+", ".join(cargo)+("\nДоставляйте частями, в корзине 15 мест" if left>15 else "")) if left>0 else "Фура загружена")
 		if c.level==5:info("После победы в марафоне все продажи в лавках до конца уровня идут по двойной цене.")
 		if c.level==6:info("После королевского заказа отправляйте партии у фонтана по цене ×6.")
