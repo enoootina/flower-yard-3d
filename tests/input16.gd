@@ -220,7 +220,7 @@ func positions(name:String,expected:Array)->void:
 	var crew:Rect2=keys.toggle.get_global_rect()
 	check(rect.encloses(men) and rect.encloses(crew) and not men.intersects(crew),"bounds "+name)
 	check((men.position.x<crew.position.x)==expected[2],"sides "+name)
-	check(absf(rect.end.y-men.end.y-40.-105.*expected[0]-keys.end_inset.y)<2. and absf(rect.end.y-crew.end.y-40.-105.*expected[1]-keys.end_inset.y)<2.,"height "+name)
+	check(absf(rect.end.y-men.end.y-40.-105.*expected[0]-keys.end_inset.y)<2. and absf(rect.end.y-crew.end.y-40.-105.*expected[1]-keys.end_inset.y)<2.,"height %s at %s viewport %s menu %s crew %s saved %s"%[name,root.size,rect,men,crew,expected])
 	check(ctrl.layout==name and ctrl.pref[name]==expected,"settings "+name+" "+str(ctrl.pref[name]))
 
 func placement()->void:

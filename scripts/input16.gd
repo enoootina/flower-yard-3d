@@ -19,6 +19,7 @@ var chosen
 var anchor:=Vector3.ZERO
 var finger:=-1
 var layout:=""
+var reflow_frames:=0
 
 func setup(game)->void:
 	g=game
@@ -73,13 +74,26 @@ func arrange()->void:
 		var edge:float=(24.+hud.end_inset.x) if right else (28.+hud.inset.x)
 		var dy:float=hud.end_inset.y+clampi(a[i],0,3)*105.
 		var width:=226. if i==0 else 222.
+		b.grow_vertical=Control.GROW_DIRECTION_BEGIN
 		b.anchor_left=1. if right else 0.
 		b.anchor_right=b.anchor_left
 		b.offset_left=-(edge+width) if right else edge
 		b.offset_right=-edge if right else edge+width
 		b.offset_top=-(126. if i==0 else 124.)-dy
 		b.offset_bottom=-40.-dy
+	reflow_frames=6
+	pin_to_edge()
 	if ui.modal.visible and ui.page=="Расположение кнопок":ui.rebuild()
+func pin_to_edge()->void:
+	# Godot 4.3 may resize the canvas and reflow a parent's minimum
+	# height in separate frames on rotation. Anchor the actual final
+	# button rectangles to the usable bottom edge of the viewport.
+	var bottom:float=hud.get_viewport_rect().end.y-hud.end_inset.y-40.
+	var saved:Array=pref[layout]
+	for i in 2:
+		var b:Control=ui.nav if i==0 else hud.toggle
+		var delta:float=bottom-clampi(saved[i],0,3)*105.-b.get_global_rect().end.y
+		if absf(delta)>.05:b.position.y+=delta
 func apply()->void:
 	m.save_game()
 	arrange()
@@ -219,6 +233,9 @@ func harvest_input()->void:
 	elif not nav.target.is_finite() and chosen.position.distance_to(g.player.position)>1.45:cancel()
 
 func tick(dt:float)->void:
+	if reflow_frames>0:
+		reflow_frames-=1
+		pin_to_edge()
 	var w=g.expansion.world
 	if not pref.line or hud.modal_open() or g.has_meta("filming") or (w.path.is_empty() if w.active else not nav.target.is_finite()):
 		if not marks.is_empty():
