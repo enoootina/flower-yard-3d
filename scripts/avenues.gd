@@ -98,25 +98,6 @@ static func relocate_items(state:Dictionary,profile:Dictionary)->void:
 		else:keep.append(item)
 	state.decorations=keep
 
-func stripe(a:Vector2,b:Vector2,width:float,tone:Color,h:float)->void:
-	var long:=absf(a.x-b.x)>absf(a.y-b.y)
-	var mid:=a.lerp(b,.5)
-	var size:=a.distance_to(b)
-	slab(Vector3(mid.x,h,mid.y),size if long else width,width if long else size,.034,minf(.115,minf(width,size)*.21),tone,tone.darkened(.16))
-
-func chevron(at:Vector3,angle:float,tint:=CANVAS)->void:
-	for side in [-1,1]:
-		var arm:=Vector3(0,0,.104*side).rotated(Vector3.UP,angle)
-		shape("box",at+arm,Vector3(.32,.021,.075),tint,Vector3(0,angle+side*.84,0))
-
-func promenade(a:float,b:float,z:float,tone:Color,direction:int)->void:
-	if b-a<1.:return
-	stripe(Vector2(a,z),Vector2(b,z),1.35,tone,.020)
-	for side in [-1.,1.]:stripe(Vector2(a,z+.62*side),Vector2(b,z+.62*side),.068,CANVAS,.035)
-	for i in floori((b-a)/2.6):
-		var x:=a+1.4+i*2.6
-		chevron(Vector3(x,.049,z),PI if direction<0 else 0.)
-
 func shrub(x:float,z:float,region:int)->void:
 	var crown:Color=[Color("#4c935e"),Color("#43a881"),Color("#73a8af")][region]
 	var fruit:Color=[Color("#f68c74"),Color("#ffce54"),Color("#c54260")][region]
@@ -129,73 +110,131 @@ func shrub(x:float,z:float,region:int)->void:
 		if region==2:shape("petal",bud+Vector3.UP*.33,Vector3(.97,.64,.97),Color("#eff7fc"))
 		for j in 3:shape("petal",bud+Vector3(.35*cos(a+j),.18+.1*sin(j),.35*sin(a+j)),Vector3.ONE*.15,fruit)
 
-func plaza()->void:
-	var p:=TOWN_SQUARE
-	var c:=p.get_center()
-	slab(Vector3(c.x,.007,c.y),p.size.x,p.size.y,.04,.62,Color("#bc9a75"),MOSS)
-	slab(Vector3(c.x,.015,c.y),p.size.x-.30,p.size.y-.30,.024,.52,Color("#fae2b9"),WALNUT)
-	for i in 9:
-		for j in 13:
-			var pale:=Color("#e5c7a2").lightened(.028*((i*7+j)%4))
-			var edge:=i==0 or i==8 or j==0 or j==12
-			slab(Vector3(c.x+(i-4)*.85,.024,c.y+(j-6)*.865),.837,.852,.008,.053,Color("#e0ad77") if edge else pale,WARM)
-	stripe(Vector2(31.3,.83),Vector2(31.3,1.71),1.68,STONE,.031)
+const Gate=preload("res://scripts/orchard_gate.gd")
+const Mason=preload("res://scripts/path_mason.gd")
+const STONE_SHADER=preload("res://shaders/garden_stone.gdshader")
+const GATE_Z:=Gate.GATE_Z
+const GATE_OFFSET:=.88
+const SILL:=.58
 
-func grounds(sector:int,region:int)->ArrayMesh:
-	# Two strips are always distinct, including the western branch which
-	# deliberately passes north of the railway station.
-	var east:float=EAST[sector]-.31
-	var rear:=minf(east,24.6)
-	var sand:Color=[Color("#ddbd91"),Color("#f6d29f"),Color("#c7dbdc")][region]
-	stripe(Vector2(-11.86,HIGHWAY_Z),Vector2(rear,HIGHWAY_Z),2.18,sand,.018)
-	stripe(Vector2(-11.59,HIGHWAY_Z),Vector2(-11.59,-4.75),1.63,sand,.019)
-	for i in floori((rear+10.)/1.49):
-		var x:float=-10.+i*1.49
-		for side in [-1.,1.]:
-			shape("box",Vector3(x,.028,HIGHWAY_Z+.50*side),Vector3(1.48,.012,.16),sand.darkened(.108))
-		if i%3==0:chevron(Vector3(x,.045,HIGHWAY_Z),0.,WALNUT)
-	# Queue departures turn right; after the side aisle each booth has its
-	# own waiting bay. Cross aisles remain clear even at 3 x 6 customers.
+static func gate_at(sector:int)->Vector3:
+	return Vector3(EAST[sector]-GATE_OFFSET,0,GATE_Z)
+
+# Low flower mosaic, inlaid in the two entrance courts. No traffic paint.
+func rosette(at:Vector2,r:float,region:int)->void:
+	var brass:=Color("#dfac54")
+	var leaf:Color=[Color("#529788"),Color("#519aa6"),Color("#6186a6")][region]
+	var cream:=Color("#f8e4ba")
+	for i in 32:
+		var a:=TAU*i/32.
+		var b:=TAU*(i+1)/32.
+		var u:=Vector2.from_angle(a)*r
+		var v:=Vector2.from_angle(b)*r
+		var centre:=Vector3(at.x,.041,at.y)
+		var d:=Vector3(u.x,0,u.y)
+		var e:=Vector3(v.x,0,v.y)
+		triangle(centre,centre+d*.85,centre+e*.85,leaf)
+		for edge in [[.85,.89,cream],[.89,1.,brass if i%2 else WARM]]:
+			triangle(centre+d*edge[0],centre+d*edge[1],centre+e*edge[1],edge[2])
+			triangle(centre+d*edge[0],centre+e*edge[1],centre+e*edge[0],edge[2])
+	for i in 8:
+		var angle:=i*PI*.25
+		var centre:=Vector3(at.x,.052,at.y)
+		var axis:=Vector3(cos(angle),0,sin(angle))*r
+		var wing:=Vector3(-axis.z,0,axis.x)*.132
+		var p:=centre+axis*.45
+		triangle(centre+axis*.15,p-wing,centre+axis*.75,cream)
+		triangle(centre+axis*.15,centre+axis*.75,p+wing,cream.darkened(.07))
+	shape("post",Vector3(at.x,.048,at.y),Vector3(r*.36,.022,r*.36),brass)
+
+# Flower drifts between paths, aligned with the actual available grass.
+func posy(x:float,z:float,region:int,size:float)->void:
+	var tone:Color=[Color("#689649"),Color("#39925c"),Color("#548a8e")][region]
+	var blossom:Color=[Color("#f58a74"),Color("#ffb63a"),Color("#df5065")][region]
+	for j in 3:
+		var p:=Vector3(x+.08*sin(4.*j+z)*size,.14*size,z+.27*(j-1)*size)
+		shape("petal",p,Vector3(.51,.42,.55)*size,tone.lightened(.09*j))
+		if region==2:shape("petal",p+Vector3.UP*.141*size,Vector3(.44,.22,.48)*size,CANVAS)
+		if j==1:continue
+		var bud:=p+Vector3(.075,.21,.041)*size
+		for i in 5:
+			var a:=i*TAU/5.
+			shape("petal",bud+Vector3(.075*cos(a),0,.075*sin(a))*size,Vector3(.108,.077,.11)*size,blossom if j==0 else CANVAS)
+		shape("petal",bud+Vector3.UP*.021*size,Vector3.ONE*.083*size,Color("#ffc354"))
+
+func grounds(sector:int,region:int,widths:Array,base:MeshInstance3D)->ArrayMesh:
+	var plan:=Mason.new()
+	var east:float=EAST[sector]-.09
+	# Service road. The inside and outside of the bend share the actual
+	# turning centre of the van, (-10.09, -12.15).
+	plan.add(-12.53,-14.59,minf(east,25.47),-12.71)
+	plan.add(-12.53,-14.59,-10.65,-4.96)
+	posy(-10.28,-12.16,region,.94)
+	posy(-9.74,-12.18,region,.76)
+	posy(-11.98,-14.32,region,.67)
+	# The northern terrace and southern forecourt now end at the live plot.
+	plan.add(-12.49,1.48,east,8.65)
+	plan.add(-12.05,15.46,1.56,22.26)
+	plan.add(-.77,17.04,east,21.14)
+	for g in GATES:
+		if g+1.54>=east:continue
+		plan.add(g-1.56,17.33,g+1.56,23.91)
+		rosette(Vector2(g,18.42),1.24,region)
+	# A smooth T junction at each open shop replaces the overlapping
+	# queue deck and exit lane. Merge the surfaces at maximum width.
 	for k in 8:
-		if stand(k).x+2.7>=east:continue
-		var z:=stand(k).z
-		var sx:=exit_x(k)
-		stripe(Vector2(sx,z+1.2),Vector2(sx,departure(k)),.76,sand,.012)
-		for j in 3:chevron(Vector3(sx,.049,z+4.+2.75*j),-PI*.5,WALNUT)
+		var x:float=STALLS[k]
+		if x+2.7>=east or widths[k]==0:continue
+		var half:float=.77+.575*(widths[k]-1)
+		var out:=exit_x(k)
+		var apron:=out+.59 if widths[k]==3 else x+half
+		plan.add(x-half,7.99,apron,17.92)
+		if widths[k]<3:
+			plan.add(out-.59,7.99,out+.59,17.92)
+			if widths[k]==1:
+				posy(x+1.31,9.87,region,.91)
+				posy(x+1.30,14.18,region,.79)
 	for x in PASSAGES:
 		if x+1.>east:continue
-		stripe(Vector2(x,5.25),Vector2(x,16.71),1.02,Color("#efe5c2"),.061)
-		for j in 5:chevron(Vector3(x,.082,6.69+2.20*j),PI*.5,MOSS)
-	promenade(-11.,.12,arrival(0),COOL,-1)
-	promenade(-7.3,.72,departure(0),WARM,1)
-	for g in GATES:
-		if g+.72>=east:continue
-		stripe(Vector2(g-.72,arrival(2)),Vector2(g-.72,23.89),1.23,COOL,.013)
-		stripe(Vector2(g+.72,departure(2)),Vector2(g+.72,23.89),1.23,WARM,.013)
-		chevron(Vector3(g-.72,.05,21.98),PI*.5)
-		chevron(Vector3(g+.72,.05,21.98),-PI*.5)
-	# The western exit has its own continuation to the common gate.
-	stripe(Vector2(.72,departure(0)),Vector2(.72,departure(2)),1.28,WARM,.009)
-	promenade(-.72,minf(22.375,east),arrival(2),COOL,1)
-	promenade(.72,minf(22.375,east),departure(2),WARM,-1)
-	if sector>=3:
-		promenade(22.375,east,arrival(2),COOL,1)
-		promenade(22.375,east,departure(2),WARM,-1)
-	# Arriving/exiting pedestrians keep to different strips behind the queue.
-	for x in [GATES[0],GATES[1]]:
-		if x+.72>=east:continue
-		for j in 5:
-			shape("box",Vector3(x+.72,.045,arrival(2)-.51+.25*j),Vector3(.92,.018,.099),CANVAS)
+		# The service aisle and the adjacent exit are one walk here.
+		var k:=2 if x<10. else 5
+		plan.add(exit_x(k)-.59 if widths[k]!=0 else x-.73,7.99,x+.73,17.92)
+	if sector<4:
+		var wall:float=EAST[sector]
+		var leg:float=exit_x([1,3,4,6][sector])
+		var half:=.59
+		plan.add(leg-half,7.99,leg+half,GATE_Z+1.08)
+		plan.add(leg-half,GATE_Z-1.08,wall+SILL,GATE_Z+1.08)
+		posy(wall-.69,GATE_Z-1.76,region,.99)
+		posy(wall-.75,GATE_Z+1.76,region,.86)
+		if sector==0:
+			posy(.49,10.26,region,1.05)
+			posy(.87,10.56,region,.74)
+			posy(.75,14.78,region,.91)
 	for i in 9:
 		var x:=2.46+i*4.12
 		if x<east-.98 and absf(x-GATES[1])>2.3:shrub(x,21.88,region)
 	if sector==4:
-		plaza()
+		plan.add(27.,-11.4,35.6,1.98)
+		rosette(Vector2(31.3,-4.97),1.48,region)
 		for i in 5:shrub(26.98+1.97*i,-13.75+.32*sin(i),region)
-	# Short railway siding beside the souvenir platform.
-	slab(Vector3(-7.,.015,20.31),9.95,4.0,.045,.36,sand,WALNUT)
+	# The railway sleepers are set into the forecourt.
 	for i in 25:
-		shape("box",Vector3(-11.84+.4*i,.032,RAIL_Z),Vector3(.17,.067,1.13),WALNUT)
+		shape("box",Vector3(-11.84+.4*i,.045,RAIL_Z),Vector3(.17,.067,1.13),WALNUT)
 	for side in [-1,1]:
 		shape("box",Vector3(-7.,.085,RAIL_Z+side*.357),Vector3(10.,.082,.074),Color("#586062"))
+	base.mesh=plan.build(region)
+	var material:=base.material_override as ShaderMaterial
+	if not material:
+		material=ShaderMaterial.new()
+		material.shader=STONE_SHADER
+		base.material_override=material
+	material.set_shader_parameter("stone",[Color("#e2c29b"),Color("#eccb9b"),Color("#bed0d5")][region])
+	material.set_shader_parameter("ochre",[Color("#d08e5b"),Color("#c88153"),Color("#749ba7")][region])
+	# Keep edging and furniture together in one draw, independent of rain.
+	var shift:=verts.size()
+	verts.append_array(plan.border.verts)
+	normals.append_array(plan.border.normals)
+	colors.append_array(plan.border.colors)
+	for index in plan.border.indices:indices.append(index+shift)
 	return finish()

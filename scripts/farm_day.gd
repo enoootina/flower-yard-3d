@@ -79,12 +79,9 @@ func setup(owner_market)->void:
 	shelves=Node3D.new()
 	add_child(shelves)
 	shelves.position=m.DOCK+Vector3(-1.6,0,.40)
-	var worn:=Art.new()
-	for i in 12:
-		var at:Vector3=m.DOCK+Vector3((i%2-.5)*.8,.019,.7+floori(i/2.)*.38)
-		worn.shape("round",at,Vector3(.11,.014,.56),Color("#978868"))
-	for i in 5:worn.shape("round",m.WELL+Vector3(.15+i*.13,.022,.78+.12*sin(i)),Vector3(.45,.018,.33),Color("#718e80"))
-	Art.instance(self,worn.finish())
+	var stones:=Art.new()
+	for i in 5:stones.shape("round",m.WELL+Vector3(.15+i*.13,.022,.78+.12*sin(i)),Vector3(.45,.018,.33),Color("#718e80"))
+	Art.instance(self,stones.finish())
 	m.hud.add_child(context)
 	context.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	context.offset_left=-325

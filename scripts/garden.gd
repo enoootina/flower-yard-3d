@@ -98,7 +98,10 @@ func _ready() -> void:
 	call_deferred("apply_quality")
 	make_light()
 	add_child(land)
-	paving=Models.instance(self,Models.new().terrain())
+	paving=MeshInstance3D.new()
+	paving.name="GardenFlagstones"
+	paving.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(paving)
 	for limits in [[Countryside.FARM.position.y,Countryside.TRUCK_Z-Countryside.GATE_HALF],[Countryside.TRUCK_Z+Countryside.GATE_HALF,Countryside.FARM.end.y]]:
 		boundary(Vector3(Countryside.FARM.position.x,.75,(limits[0]+limits[1])*.5),Vector3(.32,1.5,limits[1]-limits[0]))
 	var farm:=Countryside.FARM
@@ -219,7 +222,10 @@ func refresh_guide()->void:
 	guide.visible=market.daylife.departure_time<=0. and not has_meta("filming") and destination.is_finite() and best>(.17 if market.campaign.focus.is_finite() else 2.1) and not overview and not controls.modal_open()
 	if guide.visible:
 		var high:=destination+Vector3.UP*1.28
-		if camera.is_position_in_frustum(high):
+		if market.pads.has("gate") and destination.is_equal_approx(market.pads.gate.position) and camera.is_position_in_frustum(destination):
+			# The enamel threshold already marks this exact stop.
+			guide.hide()
+		elif camera.is_position_in_frustum(high):
 			guide.position=high
 			guide.rotation=Vector3(0,player.camera_yaw,0)
 		else:

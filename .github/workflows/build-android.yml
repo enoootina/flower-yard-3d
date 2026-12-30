@@ -48,10 +48,10 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
-          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16; do
+          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16; do
             opts=()
             if [ "$suite" = startup ]; then opts+=(--verbose); fi
-            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]]; then opts+=(--fixed-fps 60); fi
+            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]]; then opts+=(--fixed-fps 60); fi
             timeout 120 godot --headless "${opts[@]}" --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
             # Godot 4.3's headless dummy renderer reports an empty mesh on disposal.
@@ -72,6 +72,42 @@ jobs:
         with:
           name: flower-yard-3d-debug
           path: build/flower-yard-3d-debug.apk
+          if-no-files-found: error
+
+  garden-views:
+    if: contains(github.event.head_commit.message, '[garden-views]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Godot 4.3 for the gameplay recording
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          editor=Godot_v4.3-stable_linux.x86_64
+          for asset in "$editor.zip" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 "$base/$asset" -o "$asset"
+          done
+          grep -F "$editor.zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor.zip"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Verify garden entrance, footpaths and plots
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 210 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method gl_compatibility --resolution 658x1536 --audio-driver Dummy --fixed-fps 30 --script res://tests/paths_camera21.gd 2>&1 | tee "$RUNNER_TEMP/paths.log"
+          grep -q '^PASS: 8 farm views' "$RUNNER_TEMP/paths.log"
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/paths.log"; then exit 1; fi
+          test "$(find build -name 'paths21-*.png' | wc -l)" -eq 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paths21
+          path: build/paths21-*.png
           if-no-files-found: error
 
   walkthrough:
@@ -165,7 +201,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52785438088'
+      previous: '52794080079'
 
   # Recheck two retained APKs without exporting a different binary.
   recheck-inputs:

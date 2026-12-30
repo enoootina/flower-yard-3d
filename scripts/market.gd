@@ -53,9 +53,6 @@ var pavement_sector:=-1
 var pavement_region:=-1
 const SAVE:="user://courtyard-trade.cfg"
 var game
-var plaza_surface:MeshInstance3D
-var rain_stones:StandardMaterial3D
-var stones_wet:=false
 var offline_credit:=0
 var offline_seconds:=0
 var suspended_at:=0
@@ -169,10 +166,6 @@ func start(owner_game,enable_save:bool) -> void:
 	freight_board.setup(self,FREIGHT+Vector3(.34,1.64,.35),3.10,.85,"",.22)
 	truck_sign=freight_board.lettering
 	truck_sign.set_meta("board",freight_board)
-	plaza_surface=Models.instance(self,Props.new().plaza_walk())
-	rain_stones=plaza_surface.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
-	rain_stones.albedo_color=Color("#b7c3bb")
-	rain_stones.roughness=.54
 	fixtures["aisles"]=Models.instance(self,Props.new().service_walks())
 	room_art.setup(self,"barn",campaign.region,DOCK+Vector3.FORWARD*1.61)
 	var nav:=routes
@@ -239,7 +232,7 @@ func start(owner_game,enable_save:bool) -> void:
 				# Keep previous payments in full when converting a high-prestige farm.
 				var old:=roundi(pads[id].price*pow(2.,campaign.prestige)/(1+campaign.prestige))
 				due=pads[id].price-maxi(0,old-due)
-			pads[id].remaining=clampi(due,1,pads[id].price)
+			pads[id].remaining=0 if pads[id].price==0 else clampi(due,1,pads[id].price)
 			pads[id].refresh()
 	apply_sector()
 	region_menu=preload("res://scripts/campaign_menu.gd").new()
@@ -379,7 +372,9 @@ func refresh_pads()->void:
 			continue
 		if not s.seller:add_pad("seller%d"%k,stall(k)+Vector3(0,0,-1.38),"Продавец",85+k*25)
 		if s.width<mini(3,campaign.level+1):add_pad("lane%d"%k,stall(k)+Vector3(0,0,-2.94),"Очередь +",[95,235][s.width-1])
-	if campaign.gate_ready():add_pad("gate",Vector3(campaign.EAST[campaign.sector]-.88,0,12.77),"Расширить территорию",0)
+	if campaign.gate_ready():
+		add_pad("gate",Roads.gate_at(campaign.sector),"Расширить территорию",0)
+		if orchard and pavement_sector==campaign.sector:orchard.ready_light(true)
 	for id in ["hive","kettle","perfume","fountain"]:
 		if campaign.structures.has(id) or campaign.sector<(4 if id in ["perfume","fountain"] else 3):continue
 		if id=="fountain" and (campaign.level<6 or campaign.fountain>=3):continue
@@ -511,11 +506,6 @@ func mark_queue(k:int)->void:
 	var painter:=Models.new()
 	# A small sandstone forecourt grows with the open lanes.
 	var apron_width:float=1.48+1.15*(shops[k].width-1)
-	var depth:=1.52+LINE_GAP*(LANE_CAPACITY-1)
-	var middle:=1.65+LINE_GAP*(LANE_CAPACITY-1)*.5
-	for tile in LANE_CAPACITY*2:
-		var tile_z:=middle-depth*.5+(tile+.5)*depth/(LANE_CAPACITY*2)
-		painter.slab(Vector3(0,.052,tile_z),apron_width,depth/(LANE_CAPACITY*2)-.009,.025,.034,Color("#ddbd98").lightened(.014*(tile%2)),Color("#ac987d"))
 	# One planted edge frames the queue. The other side is the exit aisle.
 	for i in LANE_CAPACITY:
 		var z:=1.65+LINE_GAP*i
@@ -546,6 +536,7 @@ func mark_queue(k:int)->void:
 	if campaign.shelves.has(k):
 		painter.slab(Vector3(2.42,.06,Roads.exit_z(pitch(k))-stall(k).z),1.10,.82,.05,.15,Color("#d9caae"),Color("#a39476"))
 	marks.mesh=painter.finish()
+	if pavement:lay_paths()
 
 func update_stock(k:int,customer:Node3D=null)->void:
 	stocks[k].sync(shops[k].stock,true,customer)
@@ -1459,23 +1450,37 @@ func manual_pick(k:int)->void:
 		campaign.record_stat(0)
 		campaign.record_collection(k)
 
+var orchard:Roads.Gate
+var paved_lanes:Array=[]
+func lay_paths()->void:
+	var widths:=[0,0,0,0,0,0,0,0]
+	for k in shops.size():
+		if shops[k].open:widths[pitch(k)]=shops[k].width
+	if widths==paved_lanes and pavement_sector==campaign.sector and pavement_region==campaign.region:return
+	paved_lanes=widths
+	pavement_sector=campaign.sector
+	pavement_region=campaign.region
+	var mesh:=Roads.new().grounds(pavement_sector,pavement_region,widths,game.paving)
+	if not pavement:
+		pavement=Models.instance(self,mesh)
+		pavement.name="MarketAvenues"
+	else:pavement.mesh=mesh
+
 func apply_sector(reveal:=false)->void:
 	game.set_meta("yard_region",campaign.region)
-	for child in hedge.get_children():child.free()
-	if pavement_sector!=campaign.sector or pavement_region!=campaign.region:
-		pavement_sector=campaign.sector
-		pavement_region=campaign.region
-		var floor_mesh:=Roads.new().grounds(pavement_sector,pavement_region)
-		if not pavement:
-			pavement=Models.instance(self,floor_mesh)
-			pavement.name="MarketAvenues"
-		else:pavement.mesh=floor_mesh
-	if campaign.sector<4:
-		var b:=Models.new()
-		for i in 47:
-			var at:=Vector3(campaign.EAST[campaign.sector],.35,-15.28+i*.814)
-			b.shape("round",at,Vector3(.58,.78,1.05),Color("#438055").lightened(.025*(i%3)))
-		Models.instance(hedge,b.finish())
+	if not pavement or pavement_sector!=campaign.sector or pavement_region!=campaign.region:
+		if orchard:
+			if reveal and not campaign.profile.get("calm",false):
+				orchard.reparent(self)
+				orchard.open()
+			else:orchard.free()
+			orchard=null
+		if campaign.sector<4:
+			orchard=Roads.Gate.new()
+			hedge.add_child(orchard)
+			orchard.build(campaign.EAST[campaign.sector],campaign.region,campaign.sector)
+	if orchard:orchard.ready_light(pads.has("gate"))
+	lay_paths()
 	game.mark_nectar_strip()
 	fixtures["aisles"].visible=campaign.sector>=3
 	if campaign.region==2:
@@ -1758,13 +1763,7 @@ func world_tick(dt:float)->void:
 	var ripple:Node3D=fixtures.well_ripple
 	ripple.visible=wet and not campaign.profile.calm
 	if ripple.visible:ripple.scale=Vector3.ONE*(.09+.9*fmod(campaign.day,1.))
-	var damp:=daylife.dampness>.015
-	rain_stones.albedo_color=Color.WHITE.lerp(Color("#a9b5b3"),daylife.dampness)
-	rain_stones.roughness=lerpf(.82,.43,daylife.dampness)
-	if damp!=stones_wet:
-		stones_wet=damp
-		game.paving.material_override=rain_stones if damp else null
-		plaza_surface.material_override=rain_stones if damp else null
+	game.paving.material_override.set_shader_parameter("wet",daylife.dampness)
 	game.land.ground_mat.set_shader_parameter("wet",1. if campaign.weather=="Дождь" else 0.)
 	if campaign.gate_ready() and not pads.has("gate"):refresh_pads()
 	equity_clock+=dt

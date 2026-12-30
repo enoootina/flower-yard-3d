@@ -124,17 +124,6 @@ static func instance(parent: Node3D, model: Mesh, pos := Vector3.ZERO) -> MeshIn
 	parent.add_child(item)
 	return item
 
-func terrain() -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4197
-	for row in 5:
-		for col in 71:
-			var x:=-12.25+col*.68+(row%2)*.22
-			var z:=1.72+row*.47
-			var color:=Color("#d4b69c").lightened(rng.randf_range(0.,.065))
-			slab(Vector3(x,.041,z),.673,.464,.060,.061,color,color.darkened(.13))
-	return finish()
-
 ## Two low whorls leave space at the centre for the stems. The outside
 ## leaves stay dark so that even a small violet stands clear of its bed.
 func foliage(_kind:int)->ArrayMesh:

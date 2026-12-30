@@ -135,17 +135,6 @@ func market_kiosk(tint:Color)->ArrayMesh:
 		shape("round",Vector3(x,.37,.655),Vector3(.105,.105,.05),BRASS)
 	return finish()
 
-func plaza_walk()->ArrayMesh:
-	# Continuous market floor, with a timber apron and open gaps at every desk.
-	for col in 71:
-		var x:=-12.25+col*.68
-		var rows:=10+(2 if x>2. else 0)+(1 if x>28.5 else 0)
-		for row in rows:
-			var p:=Vector3(x+(row%2)*.22,.041,4.07+row*.47)
-			var tone:=(Color("#e2ac73") if row in [2,3] else Color("#e2c29f")).lightened(.008*((row*7+col*3)%5))
-			slab(p,.673,.464,.060,.061,tone,tone.darkened(.16))
-	return finish()
-
 static func fountain_spray()->MultiMeshInstance3D:
 	var drop:=SphereMesh.new()
 	drop.radius=.041

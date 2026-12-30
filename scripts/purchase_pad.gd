@@ -21,6 +21,9 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	title=label
 	price=cost
 	remaining=cost
+	if id=="gate":
+		threshold()
+		return
 	if id.begins_with("open"):
 		var stake:=Art.new()
 		for i in 7:
@@ -45,12 +48,11 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	elif id=="hive":key="cargo8"
 	elif id=="kettle":key="cargo5"
 	elif id=="perfume":key="cargo7"
-	elif id=="gate":key="gate"
 	elif id=="fountain":key="fountain"
 	emblem=Art.instance(self,Art.model(key),Vector3(0,.88,-.12))
 	emblem.scale=Vector3.ONE*(.64 if key=="crate" else (2.1 if key.begins_with("cargo") and key!="cargo4" else 1.15))
 	var nameplate:=Badge.new()
-	var short_title:String={"store":"Склад","mill":"Флорист","jam":"Варенье","coffee":"Кофе","kettle":"Медоварня","perfume":"Парфюмерия","hive":"Пасека","gate":"Расширение","fountain":"Фонтан"}.get(id,label)
+	var short_title:String={"store":"Склад","mill":"Флорист","jam":"Варенье","coffee":"Кофе","kettle":"Медоварня","perfume":"Парфюмерия","hive":"Пасека","fountain":"Фонтан"}.get(id,label)
 	if id.begins_with("seller"):short_title="Продавец"
 	if id.begins_with("lane"):short_title="Очередь"
 	var ink:=minf(.225,2.50/maxi(1,short_title.length()))
@@ -74,12 +76,53 @@ func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	meter.hide()
 	refresh()
 
+func threshold()->void:
+	# A single inlaid compass on the paving, visible through the night.
+	# Its arrow points physically east, including in the rotating photo view.
+	var b:=Art.new()
+	var pine:=Color("#146653")
+	var rim:=Color("#e79c38")
+	for i in 40:
+		var u:=Vector3(cos(i*TAU/40.),0,sin(i*TAU/40.))
+		var v:=Vector3(cos((i+1)*TAU/40.),0,sin((i+1)*TAU/40.))
+		var centre:=Vector3.UP*.068
+		b.triangle(centre,centre+u*.591,centre+v*.591,pine)
+		for edge in [[.591,.628,Art.CREAM],[.628,.704,rim if i%2 else Art.HONEY],[.704,.735,Art.WALNUT]]:
+			b.triangle(centre+u*edge[0],centre+u*edge[1],centre+v*edge[1],edge[2])
+			b.triangle(centre+u*edge[0],centre+v*edge[1],centre+v*edge[0],edge[2])
+		var bottom:=Vector3.DOWN*.056
+		b.triangle(centre+u*.735,centre+u*.735+bottom,centre+v*.735+bottom,Art.WALNUT)
+		b.triangle(centre+u*.735,centre+v*.735+bottom,centre+v*.735,Art.WALNUT)
+	var disc:=Art.instance(self,b.finish())
+	disc.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var arrow:=Art.new()
+	arrow.slab(Vector3(-.117,0,0),.55,.195,.015,.045,Art.CREAM,Art.HONEY)
+	arrow.triangle(Vector3(.028,0,-.331),Vector3(.442,0,0),Vector3(.028,0,.331),Art.CREAM)
+	emblem=Art.instance(self,arrow.finish(),Vector3.UP*.092)
+	emblem.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for node in [disc,emblem]:
+		var enamel:=Art.surface_material.duplicate() as StandardMaterial3D
+		enamel.emission_enabled=true
+		enamel.emission=Color("#ffdd86") if node==emblem else Color("#388465")
+		enamel.emission_energy_multiplier=.86 if node==emblem else .24
+		node.material_override=enamel
+	var plate:=Badge.new()
+	plate.setup(self,Vector3(1.34,2.38,0),2.68,.46,"Новый участок",.246)
+	signs=[plate,plate.lettering]
+	caption=plate.lettering
+	object_label=caption
+	var strip:=Art.new()
+	strip.slab(Vector3(.63,0,0),1.26,.105,.032,.048,Art.HONEY,Art.CREAM)
+	meter=Art.instance(self,strip.finish(),Vector3(-.63,.118,.63))
+	meter.hide()
+
 func refresh() -> void:
+	if code=="gate":return
 	if code.begins_with("seller") or code.begins_with("lane"):
 		caption.text=("Продавец" if code.begins_with("seller") else "Очередь")+" · "+str(remaining)
 		caption.pixel_size=minf(.242,3.54/caption.text.length())/64.
 	else:
-		caption.text="→" if code=="gate" else str(remaining)
+		caption.text=str(remaining)
 		caption.pixel_size=minf(.37,1.71/caption.text.length())/64.
 func tick(dt:float,player,market) -> void:
 	var offset:Vector3=player.position-position
@@ -95,8 +138,11 @@ func tick(dt:float,player,market) -> void:
 	for sign_view in signs:sign_view.visible=detailed or code=="gate"
 
 	phase=fmod(phase+dt*2.,TAU)
-	emblem.position.y=(.27 if code.begins_with("open") else .88)+.044*sin(phase)
-	emblem.rotation.y=.27*sin(phase*.5)
+	if code=="gate":
+		emblem.position.x=0. if market.campaign.profile.get("calm",false) else .055*sin(phase*1.6)
+	else:
+		emblem.position.y=(.27 if code.begins_with("open") else .88)+.044*sin(phase)
+		emblem.rotation.y=.27*sin(phase*.5)
 	if absf(offset.x)>.60 or absf(offset.z)>.40:
 		hold=0
 		pulse=0

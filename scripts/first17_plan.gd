@@ -212,7 +212,7 @@ func buy(id:String)->bool:
 	pad=id
 	if id=="gate":
 		context="Новый участок · бесплатно"
-		step("gate","Расширьте ферму","Остановитесь на стрелке у ворот.",tile.position,"up")
+		step("gate","Расширьте ферму","Встаньте на круг со стрелкой у ворот.",tile.position,"up")
 	else:
 		context="В кошельке · %d монет"%m.money
 		var effect:="Стойте на площадке до полной оплаты."

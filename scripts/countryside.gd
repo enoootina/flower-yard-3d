@@ -26,7 +26,6 @@ func _ready() -> void:
 	elevation.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	ground()
 	woodland()
-	meadow()
 	fence_line()
 
 func height_at(x: float,z: float) -> float:
@@ -134,7 +133,25 @@ func meadow_mesh(flowers: bool) -> Mesh:
 	mesh.surface_set_material(0,blade_mat)
 	return mesh
 
-func meadow() -> void:
+# Keep the approach clear even on a fully staffed, three-lane farm. The
+# margin accounts for the extent of flowers and the animated blade tips.
+func on_paving(x:float,z:float,steps:Array[Rect2])->bool:
+	var p:=Vector2(x,z)
+	if STATION.grow(.08).has_point(p):return true
+	if z>=FARM.end.y:
+		for gate_x in Roads.GATES:
+			if absf(x-gate_x)<2.:return true
+	if not FARM.has_point(p):return false
+	if z< -10.58 or z>1.0 or x< -10.10:return true
+	if Roads.TOWN_SQUARE.grow(.5).has_point(p):return true
+	# Cross aisle to the workshops in sectors 3 and 4.
+	if absf(x-12.)<1.45 and z> -8.:return true
+	if z> -7.:
+		for rect in steps:
+			if rect.has_point(p):return true
+	return false
+
+func meadow(steps:Array[Rect2]) -> void:
 	var grass:=meadow_mesh(false)
 	var daisies:=meadow_mesh(true)
 	for xcell in range(-2,6):
@@ -145,18 +162,13 @@ func meadow() -> void:
 				var x: float=xcell*7+rng.randf()*7
 				var z: float=zcell*7+rng.randf()*7
 				if z< -16.12 and z> -20. and x> -17.5 and x<41.5:continue
-				if FARM.has_point(Vector2(x,z)):
-					if z< -10.58 or z>15.5 or x< -10.53:continue
-					if z>1.45 and z<10.13:continue
-					if Roads.TOWN_SQUARE.grow(.35).has_point(Vector2(x,z)):continue
-					if z>10. and (absf(x-5.025)<.73 or absf(x-22.375)<.74):continue
+				if on_paving(x,z,steps):continue
 				if x>-11. and x<9. and z> -3.8 and z<.5:
 					if z< -1.02 and z> -2.96:continue
 					if x< -8.97 or i%2==0:continue
 				if absf(z-2.95-.23*sin(x*.62))<2.1: continue
 				if Vector2(x,z).distance_to(Vector2(1.15,-.20))<1.1: continue
 				var pose:=Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.58,1.32)),Vector3(x,height_at(x,z),z))
-				if STATION.grow(.08).has_point(Vector2(x,z)):continue
 				if i%8==1: stems.append(pose)
 				else: blades.append(pose)
 			batch(grass,blades,false)
@@ -188,6 +200,7 @@ func fence_line() -> void:
 # market promenade. These low surfaces never participate in navigation.
 func garden_walks(depot:Vector3,well:Vector3)->void:
 	var path:=Builder.new()
+	var steps:Array[Rect2]=[]
 	for end in [depot,well+Vector3.BACK*1.05]:
 		var start:=Vector3(end.x+(-1.75 if end.x<0 else .30),0,1.2)
 		for i in 12:
@@ -195,10 +208,12 @@ func garden_walks(depot:Vector3,well:Vector3)->void:
 			var at:=start.lerp(end,t)
 			at.x-=.35*sin(t*PI)
 			at.y=.018
+			steps.append(Rect2(at.x-1.10,at.z-.77,2.2,1.54))
 			var tint:=Color("#cdb48a").lerp(Color("#e8d5ad"),.5+.4*cos(i*2.))
 			for side in [-1,1]:
 				path.slab(at+Vector3(side*.31,0,side*.045),.55,.43,.045,.10,tint,tint.darkened(.16))
 	Builder.instance(self,path.finish())
+	meadow(steps)
 
 func snowy_woods()->void:
 	canopy_mat.set_shader_parameter("snow",true)
