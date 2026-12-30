@@ -8,6 +8,7 @@ var nav:=HBoxContainer.new()
 var modal:=PanelContainer.new()
 var scroll:=preload("res://scripts/touch_list.gd").new()
 var body:=VBoxContainer.new()
+var retired:=Control.new()
 var page:=""
 var tabs:=GridContainer.new()
 var next_level_button:Button
@@ -129,6 +130,8 @@ func setup(m)->void:
 	rows.add_child(scroll)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
+	add_child(retired)
+	retired.hide()
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",12)
 	next_level_button=button(rows,"Следующий уровень",advance)
@@ -279,7 +282,9 @@ func title_bar()->void:
 func rebuild()->void:
 	task_readouts.clear()
 	for child in body.get_children():
-		body.remove_child(child)
+		# Godot 4.3 dispatches the native touch-up after the synthetic
+		# mouse release. Keep its old target in the tree until frame end.
+		child.reparent(retired,false)
 		child.queue_free()
 	return_button.visible=page!="Новый сезон"
 	return_button.text="Продолжить поездку" if market.game.valley.outlands.riding else "Продолжить прогулку" if market.game.valley.zone>=0 else "Вернуться в дом" if market.game.estate.rooms.active else "Продолжить путь" if market.game.voyage.active else "Вернуться в сад" if market.game.estate.inside else "Вернуться на ферму"

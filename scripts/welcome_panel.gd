@@ -49,7 +49,9 @@ static func make_button(text:String,callback:Callable,gold:=false,points:=38)->B
 		b.add_theme_color_override(k,Color("#482d20") if gold else CREAM)
 	b.add_theme_font_size_override("font_size",points)
 	b.custom_minimum_size.y=112
-	b.pressed.connect(callback)
+	# A native touch release may follow the emulated mouse release in
+	# 4.3. Rebuild or remove the current page only after both events.
+	b.pressed.connect(callback,CONNECT_DEFERRED)
 	return b
 static func caption(t:String,points:int,col:Color,center:=true)->Label:
 	var l:=Label.new()

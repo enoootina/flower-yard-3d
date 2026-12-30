@@ -17,6 +17,7 @@ func check(b:bool,label:String):
 func settle(n:=6)->void:
 	for i in n:await process_frame
 func tap(b:Control)->void:
+	if not b.text in ["Как играть","Понятно"]:print("Startup tap ",b.text)
 	var at:Vector2=root.get_final_transform()*b.get_global_rect().get_center()
 	for down in [true,false]:
 		var e:=InputEventScreenTouch.new()
