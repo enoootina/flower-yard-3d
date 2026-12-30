@@ -27,7 +27,7 @@ func run()->void:
 			check(not rect.intersects(element.get_global_rect()),"Clear of "+str(element.name))
 		for element in [guide.title,guide.detail,guide.cta]:
 			check(rect.encloses(element.get_global_rect()),"Guide text stays inside")
-		check(not guide.title.get_rect().intersects(guide.detail.get_rect()),"Guide text separated")
+		check(not guide.title.get_rect().intersects(guide.detail.get_rect()),"Guide text separated "+str([guide.title.get_rect(),guide.detail.get_rect()]))
 	await tap(guide.banner)
 	check(g.expansion.nav.target.is_finite() or g.player.bundles.size()>0,"Touch starts route")
 	check(g.controls.finger==-1,"No joystick capture")

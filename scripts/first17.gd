@@ -135,7 +135,7 @@ func build()->void:
 	banner.focus_mode=Control.FOCUS_NONE
 	banner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	banner.size=Vector2(674,112)
+	banner.size=Vector2(674,122)
 	banner.offset_left=-337
 	banner.offset_right=337
 	for style in ["normal","hover","pressed"]:
@@ -146,14 +146,14 @@ func build()->void:
 	badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	banner.add_child(badge)
-	badge.position=Vector2(13,25)
+	badge.position=Vector2(13,30)
 	badge.size=Vector2(59,59)
-	title=caption(Vector2(82,2),Vector2(435,39),28)
+	title=caption(Vector2(82,2),Vector2(435,46),28)
 	Paper.weight(title,28,true)
-	detail=caption(Vector2(82,41),Vector2(434,65),22)
+	detail=caption(Vector2(82,50),Vector2(434,65),22)
 	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	detail.max_lines_visible=2
-	cta=caption(Vector2(526,20),Vector2(133,70),24)
+	cta=caption(Vector2(526,25),Vector2(133,70),24)
 	Paper.weight(cta,23,true)
 	cta.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	cta.add_theme_stylebox_override("normal",box(Color("#ffcf61"),Color("#e79f43")))
@@ -170,7 +170,7 @@ func tick(dt:float)->void:
 	timer=.18
 	plan.update()
 	banner.offset_top=214+hud.inset.y
-	banner.offset_bottom=326+hud.inset.y
+	banner.offset_bottom=336+hud.inset.y
 	banner.show()
 	shown_pad=plan.pad
 	shown_target=plan.here
