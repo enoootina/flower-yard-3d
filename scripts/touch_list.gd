@@ -7,6 +7,8 @@ var held_button_id:=0
 var held_caption:=""
 var held_intent:=[]
 var finger := -1
+var back_control:Button
+var back_finger:=-1
 var start := Vector2.ZERO
 var initial_scroll := 0
 var dragging := false
@@ -19,6 +21,7 @@ func _ready() -> void:
 # A list can be reused by many pages. A gesture belongs to the buttons
 # that were present on touch-down, even if the new list fits without scrolling.
 func cancel_gesture()->void:
+	back_finger=-1
 	finger=-1
 	dragging=false
 	held_button_id=0
@@ -47,6 +50,9 @@ func unchanged(at:Vector2)->bool:
 	if not b:return held_button_id==0
 	return b.get_instance_id()==held_button_id and not b.disabled and b.text==held_caption and button_intent(b)==held_intent
 
+func over_back(point:Vector2)->bool:
+	return is_instance_valid(back_control) and back_control.is_visible_in_tree() and not back_control.disabled and back_control.get_global_rect().has_point(point)
+
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
@@ -55,7 +61,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.device == -1 and event.button_index == MOUSE_BUTTON_LEFT:
 		var mouse: Vector2 = make_input_local(event).position
 		var bar := get_v_scroll_bar()
-		if finger >= 0 or (bar.visible and Rect2(Vector2.ZERO, size).has_point(mouse) and not bar.get_rect().has_point(mouse)):
+		if finger >= 0 or back_finger>=0 or (bar.visible and Rect2(Vector2.ZERO, size).has_point(mouse) and not bar.get_rect().has_point(mouse)):
 			get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
@@ -63,12 +69,27 @@ func _input(event: InputEvent) -> void:
 	var owner_viewport:=get_viewport()
 	var local := make_input_local(event)
 	var point: Vector2 = local.position
+	# On Android only the first finger is reliably emulated as mouse.
+	# Capture a second fingertip on Back explicitly. Leaving the button,
+	# changing the page or a cancelled event must discard the action.
+	if back_finger>=0:
+		owner_viewport.set_input_as_handled()
+		if event.index!=back_finger:return
+		if not over_back(event.position):
+			back_finger=-1
+		elif event is InputEventScreenTouch and not event.pressed:
+			back_finger=-1
+			if not event.canceled:back_control.pressed.emit()
+		return
 	if event is InputEventScreenTouch and event.pressed:
 		if finger>=0:
 			# A second finger can press Back in a different control.
 			# Neither touch may be delivered later as a purchase.
 			cancel_gesture()
-			if Rect2(Vector2.ZERO,size).has_point(point):owner_viewport.set_input_as_handled()
+			if over_back(event.position):
+				back_finger=event.index
+				owner_viewport.set_input_as_handled()
+			elif Rect2(Vector2.ZERO,size).has_point(point):owner_viewport.set_input_as_handled()
 			return
 		if not Rect2(Vector2.ZERO,size).has_point(point):return
 		var bar := get_v_scroll_bar()

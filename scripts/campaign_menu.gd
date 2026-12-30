@@ -109,6 +109,7 @@ func setup(m)->void:
 	rows.add_child(bar)
 	bar.custom_minimum_size.y=95
 	back_button=button(bar,"‹  Назад",back)
+	scroll.back_control=back_button
 	back_button.custom_minimum_size.x=168
 	var label_box:=VBoxContainer.new()
 	label_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL

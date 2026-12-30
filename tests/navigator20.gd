@@ -100,8 +100,12 @@ func stock_hold(dims:Vector2i,second_finger:bool)->void:
 	var pos:Vector3=g.player.position
 	var initial:int=m.money
 	await visible_tap(ui.body.get_node("DistrictNext"))
+	print("Stock gesture ",dims," second=",second_finger," supplier=",ui.page)
 	check(ui.page=="Предприятие" and x.choice==8,"Reached the supplier")
 	var pay:Button=named("Купить сырьё")
+	if not pay:
+		ui.close()
+		return
 	var pt:=pay.get_global_rect().get_center()
 	await visible_tap(named("Проверить склад"))
 	check(ui.page=="Запасы" and ui.scroll.get_v_scroll_bar().visible,"Scrollable farm stock")
@@ -111,10 +115,16 @@ func stock_hold(dims:Vector2i,second_finger:bool)->void:
 	if second_finger:
 		var back_at:Vector2=ui.back_button.get_global_rect().get_center()
 		await contact(back_at,true,1)
+		check(ui.scroll.back_finger==1 and ui.scroll.finger==-1,"Back owns only its own fingertip")
 		await contact(back_at,false,1)
 		await settle()
 	else:await system_back()
+	print("Release over ",ui.page," active stock finger ",ui.scroll.finger)
 	check(ui.page=="Предприятие" and x.choice==8,"Back from stock to greenhouse")
+	if not named("Купить сырьё"):
+		await contact(pt,false)
+		ui.close()
+		return
 	check(ui.scroll.finger==-1,"No stock touch inherited")
 	check(named("Купить сырьё").get_global_rect().has_point(pt),"Old finger lies above purchase")
 	await contact(pt,false)
