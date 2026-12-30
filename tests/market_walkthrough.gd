@@ -28,6 +28,7 @@ func start()->void:
 		garden.controls.get_parent().hide()
 		garden.controls.modal_layer.hide()
 		garden.set_meta("filming",true)
+		garden.player.body.change_outfit(1)
 	start_money=m.money
 	garden.player.position=garden.bushes[0].position+Vector3.LEFT*1.6
 	garden.focus=garden.player.position+Vector3.UP*.6
@@ -57,7 +58,12 @@ func _physics_process(dt:float)->bool:
 		return false
 	if district_shot>=0:
 		shot_time+=dt
-		if shot_time>(5.35 if district_shot==14 else (3.1 if district_shot in [0,2,4] else 2.45)):
+		if clean_reel and district_shot==9:
+			steer(Vector3.FORWARD if shot_time<2.8 else Vector3.ZERO)
+		if clean_reel and district_shot==10:
+			steer(Vector3.LEFT if shot_time<1.38 else Vector3.ZERO)
+		if shot_time>[2.95,4.6,2.4,3.2,3.3,2.5,2.9,2.65,2.45,3.65,2.69,4.7,3.8,2.9,4.5][district_shot]:
+			steer(Vector3.ZERO)
 			if clean_reel and district_shot==0 and m.campaign.profile.stats[8]!=1:
 				push_error("Missing crystal flower reward")
 				quit(1)
@@ -110,7 +116,7 @@ func next_district()->void:
 	if district_shot==15:
 		if FileAccess.file_exists(fixture):DirAccess.remove_absolute(fixture)
 		garden.market.audio.set_enabled(false)
-		print("PASS: loaded campaign levels 3–7 and both expeditions for render")
+		print("PASS: loaded campaign levels 3–7, both expeditions and the Japanese garden for render")
 		quit()
 		return
 	var level:=mini(6,district_shot+2)
@@ -130,6 +136,11 @@ func next_district()->void:
 	config.set_value("atlas","region",region)
 	if district_shot==14:
 		config.set_value("atlas","profile",{"train":[6,6,6],"train_rewarded":true,"mastered":[true,true,true]})
+	if clean_reel:
+		config.set_value("farm","money",3000)
+		var decorations:={"open3":5,"open5":4,"perfume":5,"hive":4,"open1":3,"kettle":4}
+		config.set_value("farm","yard_day",{"buildings":decorations})
+		if district_shot!=14:config.set_value("atlas","profile",{"outfit":(district_shot+2)%4})
 	config.set_value("farm","layout_version",2)
 	config.set_value("farm","campaign",state)
 	config.set_value("farm","florist",true)
@@ -168,6 +179,8 @@ func next_district()->void:
 					return
 				at=m.rare_nodes[1].get_meta("origin")
 				g.player.position=at+Vector3(.96,0,.26)
+			1:
+				m.growth.buy("kettle")
 			3:
 				g.player.position=m.desk(3)
 				for i in 22:m.client_spawn(true)
@@ -183,10 +196,26 @@ func next_district()->void:
 				at=m.stall(0)
 				g.player.position=m.desk(0)
 				for i in 20:m.client_spawn(true)
-			9:m.inputs=[2,2]
-			10:m.jam_input=3
-			11,12,13:
-				var stall:int=[5,7,1][district_shot-11]
+			9,10,11,12:
+				var e=g.estate
+				e.data.home=4 if district_shot==11 else 5
+				e.data.placed=[{"id":1,"at":Vector3(2.8,0,.24),"turn":2},{"id":4,"at":Vector3(-1.9,0,-1.34),"turn":1},{"id":5,"at":Vector3(-1.9,0,5.75),"turn":0},{"id":0,"at":Vector3(2.99,0,4.59),"turn":2}]
+				for i in 3:e.data.beds[i]={"id":[3,6,5][i],"left":0.,"duration":19.}
+				e.enter()
+				var pos:Vector3=[Vector3(0,0,7.63),Vector3(-.72,0,-1.9),Vector3(1.7,0,-2.62),Vector3(2.28,0,-.55)][district_shot-9]
+				g.player.position=e.ORIGIN+pos
+				if district_shot==11:e.home_upgrade()
+				if district_shot==12:g.controls.get_parent().show()
+				g.camera.size=[10.9,9.3,13.2,18.3][district_shot-9]
+				g.focus=g.player.position+Vector3(0,.82,-1.16)
+				if district_shot==11:g.focus=e.ORIGIN+e.HOME+Vector3.UP*1.1
+				if district_shot==12:g.focus=e.ORIGIN+Vector3(0,.65,.3)
+				g.set_meta("shot_size",g.camera.size)
+				if district_shot>=11:g.set_meta("shot_focus",g.focus)
+				g.position_camera()
+				return
+			13:
+				var stall:int=1
 				g.player.position=m.desk(stall)
 				for i in 23:m.client_spawn(true)
 				if district_shot==13:m.campaign.weather="Дождь"

@@ -108,6 +108,7 @@ var hud
 var audio:=preload("res://scripts/farm_audio.gd").new()
 var routes:=Routes.new()
 var crew:=Crew.new()
+var growth:=preload("res://scripts/growth.gd").new()
 var room_art:=AtelierView.new()
 var readouts:={}
 var bottle_badge:MeshInstance3D
@@ -230,6 +231,7 @@ func start(owner_game,enable_save:bool) -> void:
 	life.setup(self)
 	add_child(daylife)
 	daylife.setup(self)
+	growth.setup(self)
 	initialized=true
 	if saving and saved.has_section("farm"):
 		offline_credit=int(saved.get_value("farm","offline_credit",0))
@@ -368,6 +370,7 @@ func bought(pad)->void:
 	refresh_facilities()
 	refresh_pads()
 	if pads.has(id):pads[id].wait_exit=true
+	growth.build(id)
 	dirty=true
 	refresh_status()
 	save_game()
@@ -379,8 +382,9 @@ func open_booth(k:int)->void:
 		game.player.position=desk(k)
 	var model:=Models.instance(self,Kiosks.piece("base",campaign.region,k,shops[k].width),at)
 	model.scale=Vector3(.768+.055*(shops[k].width-1),.85,.78)
-	var canopy:=Models.instance(model,Kiosks.piece("roof",campaign.region,k))
-	var badge:=Models.instance(model,Kiosks.piece("token",campaign.region,k),Vector3(-.382,2.39,-.32))
+	var canopy:=Models.instance(model,growth.Art.new().part("open%d"%k,campaign.region,1))
+	var badge:=Models.instance(model,Kiosks.piece("token",campaign.region,k),Vector3(-.382,1.988,-.483))
+	badge.scale=Vector3.ONE*.71
 	badge.rotation.x=-.28
 	badge.rotation.y=.27
 	canopy.add_to_group("yard_roof")
@@ -506,8 +510,8 @@ func staff_workshop(id:String,station:Node3D)->void:
 	workpiece.position=Vector3(.27,.87,.27)
 	workpiece.scale=Vector3.ONE*.64
 
-func artisan_rate(id:String)->float:
-	return (1.75 if life.helping==id else 1.0)*(ARTISAN_RATE if campaign.hired_artisans.has(id) else 1.0)*(1.5 if campaign.exhibition(2) else 1.)
+func artisan_rate(id:String,source:="")->float:
+	return growth.bonus(id if source.is_empty() else source)*(1.75 if life.helping==id else 1.0)*(ARTISAN_RATE if campaign.hired_artisans.has(id) else 1.0)*(1.5 if campaign.exhibition(2) else 1.)
 
 func work_gesture(id:String)->void:
 	if artisans.has(id):
@@ -1017,7 +1021,9 @@ func clients(dt:float)->void:
 				update_stock(k,c)
 				var multiplier:=4 if c.has_meta("special_guest") else (3 if c.vip else 1)
 				campaign.retail(k,c.order)
-				drop_cash(stall(k),daylife.premium(k,c.order,"sell")+c.order*PRICES[k]*multiplier*(3 if k in [5,6] and campaign.exhibition(0) else 1))
+				var retail:int=daylife.premium(k,c.order,"sell")+c.order*PRICES[k]*multiplier*(3 if k in [5,6] and campaign.exhibition(0) else 1)
+				if campaign.level==5 and campaign.rush_won and not campaign.free:retail*=2
+				drop_cash(stall(k),growth.receipt(k,retail))
 				campaign.record_stat(1)
 				if c.has_meta("special_guest"):
 					campaign.visitor_sales+=1
@@ -1114,6 +1120,7 @@ func tick(dt:float)->void:
 	first_sale_left=maxf(0.,first_sale_left-dt)
 	bottle_time=maxf(0.,bottle_time-dt)
 	daylife.tick(dt)
+	growth.tick(dt)
 	life.tick(dt)
 	world_tick(dt)
 	room_art.approach(porter_at_dock or game.player.position.distance_squared_to(DOCK)<8.,campaign.profile.calm,dt)
@@ -1211,7 +1218,7 @@ func save_game()->void:
 	data["campaign"]=campaign.snapshot()
 	data["guests"]=guest_snapshot()
 	data["layout_version"]=2
-	data["player"]=game.player.position
+	data["player"]=game.estate.remember() if game.estate.g else game.player.position
 	data["spawn"]=spawn_clock
 	for key in data:cfg.set_value("farm",key,data[key])
 	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:dirty=false
@@ -1584,7 +1591,7 @@ func world_tick(dt:float)->void:
 		blooms_now=blooms
 		if fixtures.has("bees_meter"):fixtures.bees_meter.text="✿".repeat(mini(5,blooms))+"○".repeat(maxi(0,5-blooms))
 		if blooms>=5 and campaign.comb<12:
-			campaign.industry_clocks[0]+=dt*artisan_rate("kettle")
+			campaign.industry_clocks[0]+=dt*artisan_rate("kettle","hive")
 			if campaign.industry_clocks[0]>=6.:
 				campaign.comb+=1
 				campaign.record_collection(8)
@@ -1820,6 +1827,7 @@ func widen_display(k:int)->void:
 	campaign.shelves[k]=true
 	mark_queue(k)
 	add_sidecase(k)
+	growth.construction("open%d"%k,stall(k))
 	save_game()
 
 func freight_plan(premium:bool)->Array:

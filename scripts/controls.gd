@@ -42,6 +42,9 @@ func _ready() -> void:
 	update_insets()
 
 func update_insets() -> void:
+	release()
+	inset=Vector2.ZERO
+	end_inset=Vector2.ZERO
 	var pixels := DisplayServer.window_get_size()
 	if pixels.x>0 and pixels.y>0 and OS.get_name()=="Android":
 		var safe := DisplayServer.get_display_safe_area()
@@ -82,7 +85,7 @@ func update_insets() -> void:
 	queue_redraw()
 
 func stick_value() -> Vector2:
-	if modal_open():return Vector2.ZERO
+	if modal_open() or (market and market.game.estate.chosen>=0):return Vector2.ZERO
 	if finger!=-1:
 		return offset/RADIUS
 	return Input.get_vector("ui_left","ui_right","ui_up","ui_down")
@@ -90,6 +93,7 @@ func stick_value() -> Vector2:
 func _input(e: InputEvent) -> void:
 	if market!=null:
 		if modal_open():return
+		if market.game.estate.g and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and market.game.estate.blocked(e.position):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and market.daylife.context.visible and market.daylife.context.get_global_rect().has_point(e.position):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and ((market.life.help_button.visible and market.life.help_button.get_global_rect().has_point(e.position)) or (market.life.day_button.visible and market.life.day_button.get_global_rect().has_point(e.position))):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (zoom_button.get_global_rect().has_point(e.position) or audio_button.get_global_rect().has_point(e.position)):return
@@ -163,14 +167,14 @@ func _draw() -> void:
 	draw_rect(Rect2(center-Vector2(21,8),Vector2(42,31)),Color("#c79b61"))
 	label_at(center+Vector2(33,15),"%d / 15"%carried,43,Color("#fff1cc"))
 	var boost_height:=0.
-	if market and market.campaign.boost>0:
+	if market and not market.game.estate.inside and market.campaign.boost>0:
 		boost_height=60.
 		var pill:=Rect2(Vector2(w*.5-218,panel.end.y+87),Vector2(436,52))
 		style.bg_color=Color("#885827")
 		draw_style_box(style,pill)
 		var boost_text:String=market.campaign.BOOST_NAMES[market.campaign.boost_kind]+" · %d с"%ceili(market.campaign.boost)
 		draw_string(ThemeDB.fallback_font,pill.position+Vector2(0,37),boost_text,HORIZONTAL_ALIGNMENT_CENTER,pill.size.x,30,Color("#fff5c3"))
-	if market and market.campaign.rare_hold>0. and not modal_open():
+	if market and not market.game.estate.inside and market.campaign.rare_hold>0. and not modal_open():
 		var meter:=Rect2(Vector2(w*.5-260,panel.end.y+92+boost_height),Vector2(520,64))
 		style.bg_color=Color("#193e36f2")
 		style.set_corner_radius_all(18)

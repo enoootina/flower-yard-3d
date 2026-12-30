@@ -6,12 +6,17 @@ const WIND = preload("res://shaders/meadow_wind.gdshader")
 const FARM:=Rect2(-12.69,-11.69,39.09,29.4)
 const TRUCK_Z:=1.40
 const GATE_HALF:=2.10
+var canopy_mat:=ShaderMaterial.new()
+var blade_mat:=ShaderMaterial.new()
 var ground_mat:ShaderMaterial
 var woods:Array[MultiMeshInstance3D]=[]
 var rng:=RandomNumberGenerator.new()
 var elevation:=FastNoiseLite.new()
 
 func _ready() -> void:
+	blade_mat.shader=WIND
+	canopy_mat.shader=WIND
+	canopy_mat.set_shader_parameter("grove",true)
 	rng.seed=34897
 	elevation.seed=286
 	elevation.frequency=.039
@@ -62,7 +67,9 @@ func batch(mesh: Mesh, transforms: Array[Transform3D], shadow: bool, forest:=fal
 	for i in transforms.size(): group.set_instance_transform(i,transforms[i])
 	var display:=MultiMeshInstance3D.new()
 	display.multimesh=group
-	if forest:woods.append(display)
+	if forest:
+		woods.append(display)
+		display.material_override=canopy_mat
 	if not shadow: display.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(display)
 
@@ -110,9 +117,7 @@ func meadow_mesh(flowers: bool) -> Mesh:
 				b.triangle(top,top+tip+width+Vector3.UP*.016,top+tip-width+Vector3.UP*.016,color)
 			b.triangle(top+Vector3(-.018,.006,-.014),top+Vector3(.022,.009,0),top+Vector3(-.014,.009,.021),Color("#f2af44"))
 	var mesh:=b.finish()
-	var m:=ShaderMaterial.new()
-	m.shader=WIND
-	mesh.surface_set_material(0,m)
+	mesh.surface_set_material(0,blade_mat)
 	return mesh
 
 func meadow() -> void:
@@ -172,6 +177,4 @@ func garden_walks(depot:Vector3,well:Vector3)->void:
 	Builder.instance(self,path.finish())
 
 func snowy_woods()->void:
-	var snow:=ShaderMaterial.new()
-	snow.shader=preload("res://shaders/canopy_snow.gdshader")
-	for grove in woods:grove.material_overlay=snow
+	canopy_mat.set_shader_parameter("snow",true)

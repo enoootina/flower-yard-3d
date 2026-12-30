@@ -1,6 +1,7 @@
 extends Node3D
 const District=preload("res://scripts/district_art.gd")
 const Visual=preload("res://scripts/character_visual.gd")
+const Family=preload("res://scripts/companions.gd")
 const CAPACITY:=8
 var tray:MeshInstance3D
 var carrying_arms:Array[SkeletonIK3D]=[]
@@ -127,12 +128,14 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 			carrying_arms.append(arm)
 
 var idle_time:=0.
+var queue_worry:=0.
 func wait_in_line(index:int,dt:float)->void:
 	idle_time+=dt
 	var beat:=fmod(idle_time+outfit*.9,6.8)
 	var glance:=.42*sin(PI*clampf((beat-1.2)/2.2,0.,1.))
 	rotation.y=lerp_angle(rotation.y,PI+glance*(1. if index%2 else -.65),1.-exp(-4.*dt))
-	var impatient:=patience>0. and patience<5.
+	var impatient:=(patience>0. and patience<5.) or (patience<=0. and idle_time>9. and beat<2.6)
+	queue_worry=.38 if impatient else 0.
 	var nod:=maxf(0.,sin(beat*2.9))*.05 if index==0 else 0.
 	var front_lean:=(.15+nod if index==0 else .015)+(.091 if impatient else 0.)
 	skin.expression("sad" if impatient else "smile")
@@ -327,7 +330,111 @@ func pose_parcel()->void:
 	parcel.global_basis=global_basis*Basis.from_euler(Vector3(.11+swing*.067,.14,.322 if flowers else .064))
 	parcel.global_position=skin.shopping_hand.global_position+global_basis*Vector3(-.07,.008,.077)
 
+var emotion:MeshInstance3D
+var coffee_cup:MeshInstance3D
+var sip_target:Marker3D
+var sip_arm:SkeletonIK3D
+var social_time:=0.
+var chatting:=false
+var talk_target:=Vector3.ZERO
+var my_turn:=false
+var drinking:=false
+
+func emote(id:String,at:Vector3,size:float)->void:
+	var art:=Family.shape_for(id)
+	if not emotion:
+		emotion=Visual.Models.instance(self,art)
+		emotion.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if emotion.mesh!=art:emotion.mesh=art
+	var cam:=get_viewport().get_camera_3d()
+	if cam:
+		emotion.global_transform=Transform3D(cam.global_basis.scaled(Vector3.ONE*size),global_position+cam.global_basis*at)
+		emotion.visible=true
+
+func end_break()->void:
+	if drinking:
+		coffee_cup.hide()
+		sip_arm.stop()
+		if not cart:
+			if role=="porter" and tray:tray.show()
+			for solver in carrying_arms:solver.start()
+		drinking=false
+	if chatting:
+		skin.rotation.y=0.
+		chatting=false
+	skin.expression("smile")
+
+func coffee_pose(progress:float)->void:
+	if not coffee_cup:
+		coffee_cup=Visual.Models.instance(self,Family.shape_for("tea"))
+		sip_target=Marker3D.new()
+		coffee_cup.add_child(sip_target)
+		sip_target.position=Vector3(.158,.082,0)
+		sip_arm=Family.hand_solver(self,sip_target,"l")
+	# Place the cup in the left hand and lift it to the mouth.
+	if not drinking:
+		if role=="porter" and tray:tray.hide()
+		for solver in carrying_arms:solver.stop()
+		sip_arm.start()
+		coffee_cup.show()
+		drinking=true
+	var lift:=smoothstep(.0,.32,progress)*(1.-smoothstep(.65,.97,progress))
+	coffee_cup.position=Vector3(.294-.222*lift,.802+.21*lift,.37)
+	coffee_cup.rotation.x=-lift*.56
+	skin.expression("joy" if lift>.53 else "smile")
+
+func watch_break(dt:float)->void:
+	var m=get_parent()
+	if not m or not m.get("campaign"):return
+	var coffee:bool=rest=="coffee" and cooldown>.001 and position.distance_squared_to(m.CAFE)<.31
+	var quiet:bool=not skin.animator.active or m.campaign.profile.calm
+	var idle:bool=rest=="" and job.is_empty() and not skin.moving and not skin.acting and role!="seller"
+	if quiet or (not coffee and not idle):
+		if drinking or chatting:end_break()
+		return
+	if drinking and not coffee:end_break()
+	if coffee:coffee_pose(clampf(cooldown/.82,0.,1.))
+	social_time-=dt
+	if social_time<=0.:
+		social_time=.32
+		var distance:=3.24
+		var partner=null
+		for worker in m.workers:
+			if worker==self or worker.rest=="sleep" or worker.skin.moving or not worker.job.is_empty():continue
+			var d:=position.distance_squared_to(worker.position)
+			if d<distance and d>.015:
+				distance=d
+				partner=worker
+		if partner:
+			talk_target=partner.position
+			my_turn=get_index()<partner.get_index()
+			chatting=true
+		elif chatting:
+			chatting=false
+			skin.rotation.y=0.
+			if not coffee:skin.expression("smile")
+	if not chatting:return
+	var cycle:=fposmod(m.campaign.day*.69+(0. if my_turn else 1.),2.)
+	var other:=talk_target-position
+	if not coffee:
+		skin.rotation.y=lerp_angle(skin.rotation.y,atan2(other.x,other.z)-rotation.y,1.-exp(-dt*7.))
+		skin.expression("joy" if cycle<.9 else "smile")
+	# Offset away from the work status badge.
+	if cycle<.94:
+		emote("talk",Vector3(.455 if my_turn else -.455,1.16 if coffee else 1.3,1.58),.71+.30*sin(cycle*PI))
+
 func _process(dt:float)->void:
+	if emotion and emotion.visible:emotion.hide()
+	if role!="customer":
+		if role!="":watch_break(dt)
+		return
+	if queue_worry>0:queue_worry=maxf(0.,queue_worry-dt)
+	if skin.animator.active and (reaction>0. or queue_worry>0.) and get_parent() and get_parent().get("campaign") and not get_parent().campaign.profile.calm:
+		if reaction>.31:
+			var p:=clampf(1.-(reaction-.31)/1.84,0.,1.)
+			emote("happy",Vector3(.442-.276*p,1.32+.528*p,1.59),1.+.418*sin(PI*p))
+		elif queue_worry>0. and not leaving:
+			emote("waiting",Vector3(.462+.037*sin(idle_time*8.),1.221,1.59),1.)
 	if is_instance_valid(parcel):
 		if reaction>0:
 			reaction=maxf(0.,reaction-dt)

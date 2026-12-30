@@ -7,6 +7,7 @@ const Controls = preload("res://scripts/controls.gd")
 const Library = preload("res://scripts/model_library.gd")
 const Market = preload("res://scripts/market.gd")
 var market:=Market.new()
+var estate:=preload("res://scripts/retreat.gd").new()
 var paving:MeshInstance3D
 var land:=Countryside.new()
 var truck:Node3D
@@ -43,6 +44,7 @@ var route_start:=Vector3.INF
 var route_end:=Vector3.INF
 var guide_clock:=0.
 var showers:=Node3D.new()
+var wildlife:=preload("res://scripts/wildlife.gd").new()
 var guide_time:=0.
 
 
@@ -137,6 +139,8 @@ func _ready() -> void:
 	add_child(market)
 	market.save_path=trade_save_path
 	market.start(self,persist_trade)
+	estate.setup(self)
+	wildlife.setup(self)
 	var marker:=Models.new()
 	for side in [-1,1]:
 		marker.shape("box",Vector3(.125*side,.17,0),Vector3(.17,.48,.16),Color("#43d6dc"),Vector3(0,0,-.63*side))
@@ -288,6 +292,10 @@ func _physics_process(dt: float) -> void:
 		player.motion_input=Vector2.ZERO
 		return
 	player.motion_input=controls.stick_value()
+	estate.tick(dt)
+	if estate.inside or estate.chosen>=0:
+		market.growth.tick(dt)
+		return
 	if market.daylife.departure_time>0. and player.motion_input.length_squared()>.04:
 		market.daylife.clear_departure()
 	for patch in bushes:
@@ -346,13 +354,9 @@ func set_wide_view(wide:bool,instant:=false)->void:
 	if instant:camera.size=target_camera_size
 
 func _process(dt: float) -> void:
-	showers.visible=market.campaign.weather=="Дождь" and market.campaign.region!=2 and not market.campaign.profile.calm
-	if showers.visible:
-		for i in showers.get_child_count():
-			var ripple:=showers.get_child(i).get_child(0) as Node3D
-			var a:=fposmod(1.67*market.campaign.day+i*.428,1.)
-			ripple.scale=Vector3(.02+a,.19,.02+a)
-			ripple.visible=a<.91
+	if estate.inside:
+		estate.animate(dt)
+		return
 	if spray and fountain_view.visible:
 		spray.visible=market.campaign.fountain==3
 		var burst:=float(market.campaign.celebration)
@@ -371,6 +375,8 @@ func _process(dt: float) -> void:
 	var screen:=get_viewport().get_visible_rect().size
 	target_focus+=player.velocity.limit_length(4.)*(.46 if screen.x/screen.y<.56 else .20)
 	if is_instance_valid(market.daylife.watch):target_focus=market.daylife.watch.position+Vector3.UP*.8
+	if is_instance_valid(market.growth.preview) and not market.campaign.profile.calm:
+		target_focus=market.growth.preview.position+Vector3.UP*.96
 	if overview:
 		var east:float=market.campaign.EAST[market.campaign.sector]
 		var span:=Vector3(east+14.,4.,30.)

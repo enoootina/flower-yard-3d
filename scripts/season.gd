@@ -315,7 +315,7 @@ func ship_festival()->void:
 		value+=n*int(m.PRICES[k])
 	festival_orders+=1
 	festival_priority=false
-	m.drop_cash(m.facility_at("fountain"),value*3)
+	m.drop_cash(m.facility_at("fountain"),value*6)
 	m.save_game()
 
 func submit_royal()->void:

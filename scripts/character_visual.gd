@@ -20,6 +20,10 @@ static var garments:Dictionary={}
 static var shadow_mesh:PlaneMesh
 static var binds:Skin
 static var motions:AnimationLibrary
+const WARDROBE:=["Садовник","Сакура","Пасечник","Морской бриз"]
+const FABRIC:=["#207b78","#b93967","#ed8b26","#20568f"]
+const SCARF:=["#e64339","#ffd96f","#332939","#ed4352"]
+var outfit_index:=0
 var has_package:=false
 var head_socket:BoneAttachment3D
 var shopping_hand:BoneAttachment3D
@@ -163,6 +167,20 @@ func dress(job:String,outfit:=-1)->void:
 	animator.play(&"Idle")
 	animator.seek(fmod(phase,1.),true)
 
+# Keep the trained pose, basket, harvest IK and all animation clocks intact.
+func change_outfit(index:int)->void:
+	if role!="farmer" or not is_instance_valid(suit):return
+	var next:=index if index>=0 and index<WARDROBE.size() else 0
+	if next==outfit_index:return
+	outfit_index=next
+	shade=Color(FABRIC[next])
+	var suit_key:="suit_farmer_0" if next==0 else "farmer_body%d"%next
+	var hat_key:="hat_farmer_0" if next==0 else "farmer_hat%d"%next
+	if not garments.has(suit_key):garments[suit_key]=build_suit(head_socket.get_parent() as Skeleton3D)
+	if not garments.has(hat_key):garments[hat_key]=headwear()
+	suit.mesh=garments[suit_key]
+	cap.mesh=garments[hat_key]
+
 func tilt_headpiece(node:Node3D,angle:float)->void:
 	var pivot:=Vector3.UP*.43
 	node.rotation.x=-angle
@@ -206,6 +224,8 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	var tone:=Color(SKINS[variant%SKINS.size()])
 	var skirt:=role in ["seller","gatherer","jam","perfume","mill"] or role=="customer" and variant in [2,3,7,11]
 	var shirt:=shade if role=="customer" else (Color("#ef9136") if role=="gatherer" else IVORY)
+	if role=="farmer":
+		shirt=Color(["#fff0cf","#ffdae0","#ffe7a4","#b5f2f4"][outfit_index])
 	var pants:=shade if role in ["farmer","porter"] or skirt else DENIM
 	for side in [-1,1]:
 		var suffix:=".l" if side==1 else ".r"
@@ -239,16 +259,26 @@ func build_suit(sk:Skeleton3D)->Mesh:
 			a.puff(Vector3(0,.611,.281),Vector3(.676,.46,.188),bib)
 		a.form(Vector3.ZERO,[[.524,.275,.208],[.62,.363,.287],[.75,.36,.289],[.803,.35,.276]],shade)
 		a.slab(Vector3(0,.995,.246),.497,.109,.274,.035,shade,shade)
-		a.puff(Vector3(0,.81,.288),Vector3(.28,.174,.071),shade.lightened(.14))
+		if role!="farmer" or outfit_index<2:
+			a.puff(Vector3(0,.81,.288),Vector3(.28,.174,.071),shade.lightened(.14))
 		for s in [-1,1]:
 			a.shape("box",Vector3(s*.207,1.071,.184),Vector3(.11,.321,.083),shade,Vector3(-.4,0,-.112*s))
 			a.puff(Vector3(s*.203,.986,.282),Vector3(.093,.093,.052),GOLD)
 			a.shape("box",Vector3(.2*s,1.04,-.184),Vector3(.093,.34,.08),BOOTS if role=="farmer" else shade,Vector3(.39,0,0))
 		if role=="farmer":
-			a.puff(Vector3(0,1.204,0),Vector3(.625,.218,.526),TOMATO)
-			a.puff(Vector3(-.069,1.081,.25),Vector3(.12,.251,.078),TOMATO,-.44)
-			a.puff(Vector3(.08,1.073,.254),Vector3(.125,.243,.077),TOMATO,.49)
-			a.puff(Vector3(0,1.165,.262),Vector3(.169,.146,.094),TOMATO.lightened(.13))
+			var scarf:=Color(SCARF[outfit_index])
+			a.puff(Vector3(0,1.204,0),Vector3(.625,.218,.526),scarf)
+			a.puff(Vector3(-.069,1.081,.25),Vector3(.12,.251,.078),scarf,-.44)
+			a.puff(Vector3(.08,1.073,.254),Vector3(.125,.243,.077),scarf,.49)
+			a.puff(Vector3(0,1.165,.262),Vector3(.169,.146,.094),scarf.lightened(.13))
+			if outfit_index==1:
+				a.form(Vector3.ZERO,[[.558,.368,.289],[.697,.384,.302],[.729,.374,.296]],GOLD)
+				a.bow(Vector3(-.246,.79,.252),.54,Color("#ff8499"))
+			elif outfit_index in [2,3]:
+				a.slab(Vector3(0,.987,.271),.49,.105,.264,.021,shade,shade)
+				for i in 3:
+					var y:=.767+i*.084
+					a.shape("box",Vector3(0,y,.328),Vector3(.46,.042,.016),INK if outfit_index==2 else IVORY)
 		if role=="seller":
 			for s in [-1,0,1]:a.shape("box",Vector3(.176*s,.857,.305),Vector3(.081,.24,.016),IVORY)
 	else:
@@ -311,7 +341,37 @@ func headwear()->Mesh:
 	var style:=role
 	if role=="customer":
 		style=["bill","bun","cloche","braids","beret","curls","bill","bow","bob","beret","curls","braids"][variant]
+	if role=="farmer":style=["farmer","blossom","beekeeper","sailor"][outfit_index]
 	match style:
+		"blossom":
+			a.form(Vector3.ZERO,[[.741,0.,0.],[.689,.811,.751],[.728,.838,.762],[.812,.589,.532],[1.047,.434,.41],[1.251,.116,.10],[1.268,0.,0.]],Color("#ffb9cf"),28)
+			a.form(Vector3.ZERO,[[.779,.653,.573],[.87,.588,.536],[.893,.564,.517]],shade,28)
+			for j in 3:
+				var p:=Vector3(.239-j*.235,.972+.142*j,.434-.045*j)
+				var size:=1.-j*.203
+				for i in 5:
+					var angle:=TAU*i/5.
+					a.puff(p+Vector3(cos(angle)*.148,.109*sin(angle),-.09*sin(angle))*size,Vector3(.21,.179,.176)*size,Color("#f4598b") if j%2==0 else IVORY)
+				a.puff(p+Vector3(0,.045,.066)*size,Vector3.ONE*.157*size,GOLD)
+			a.bow(Vector3(-.32,.765,-.568),.923,shade)
+		"beekeeper":
+			a.form(Vector3.ZERO,[[.714,0.,0.],[.659,.729,.653],[.754,.723,.637],[.842,.568,.541],[1.075,.474,.451],[1.234,.252,.237],[1.261,0.,0.]],GOLD,24)
+			for band in 2:
+				var r:=.575-.069*band
+				var y:=.854+.147*band
+				a.form(Vector3.ZERO,[[y,r,r-.029],[y+.044,r-.003,r-.022],[y+.073,r-.014,r-.03]],INK,24)
+			for side in [-1,1]:
+				a.puff(Vector3(side*.325,1.141,-.263),Vector3(.377,.49,.204),IVORY,-.59*side)
+				a.puff(Vector3(.203*side,1.207,.229),Vector3(.042,.318,.04),INK,-.39*side)
+				a.puff(Vector3(.266*side,1.358,.229),Vector3.ONE*.131,INK)
+		"sailor":
+			a.form(Vector3.ZERO,[[.69,.506,.469],[.724,.591,.521],[.906,.586,.519],[1.028,.621,.538],[1.128,.472,.413],[1.168,0.,0.]],IVORY,24)
+			a.puff(Vector3(0,.702,.445),Vector3(1.,.112,.611),shade)
+			a.form(Vector3.ZERO,[[.75,.594,.54],[.863,.607,.531]],shade,24)
+			a.puff(Vector3(0,1.179,0),Vector3(.238,.206,.238),TOMATO)
+			a.puff(Vector3(0,.851,.537),Vector3(.182,.182,.056),GOLD)
+			for side in [-1,1]:
+				a.puff(Vector3(.094*side,.628,-.503),Vector3(.138,.495,.123),shade,.32*side)
 		"farmer":
 			a.form(Vector3.ZERO,[[.711,0.,0.],[.665,.782,.706],[.692,.8,.733],[.76,.75,.66],[.801,.565,.519],[.99,.512,.472],[1.10,.435,.387],[1.183,.273,.243],[1.213,0.,0.]],Color("#ffcc60"),28)
 			a.form(Vector3.ZERO,[[.791,.575,.523],[.806,.579,.531],[.934,.55,.507],[.957,.52,.49]],TOMATO,28)

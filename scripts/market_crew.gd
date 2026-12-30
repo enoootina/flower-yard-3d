@@ -152,7 +152,7 @@ func rest_tick(w,dt:float)->bool:
 		w.rest="coffee"
 		w.tag("Кофе",Color("#ffe3a2"))
 		if w.walk(market.CAFE,dt,2.1*(1+.15*market.stride)):
-			w.cooldown+=dt
+			w.cooldown+=dt*market.growth.bonus("coffee")
 			if w.cooldown>.85:wake(w)
 	else:
 		w.skin.locomotion(0)

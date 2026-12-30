@@ -48,7 +48,7 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
-          for suite in stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier; do
+          for suite in stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat; do
             timeout 120 godot --headless --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
             # Godot 4.3's headless dummy renderer reports an empty mesh on disposal.
@@ -105,13 +105,20 @@ jobs:
           name: market-walkthrough
           path: build/market-walkthrough.mp4
 
+      - name: Measure a crowded square with software rendering
+        run: |
+          set -euo pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 90 xvfb-run -a godot --rendering-method gl_compatibility --resolution 432x768 --audio-driver Dummy --script res://tests/bench_check.gd 2>&1 | tee "$RUNNER_TEMP/benchmark.log"
+          grep -q '^PASS: benchmark' "$RUNNER_TEMP/benchmark.log"
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:' "$RUNNER_TEMP/benchmark.log"; then exit 1; fi
+
   upgrade-check:
     needs: export
     if: contains(github.event.head_commit.message, '[upgrade-check]')
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52621661992'
+      previous: '52633848978'
 
   # Recheck two retained APKs without exporting a different binary.
   recheck-inputs:

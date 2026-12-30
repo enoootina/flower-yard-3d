@@ -32,7 +32,7 @@ func setup(m)->void:
 	heading.offset_top=135+m.hud.inset.y
 	heading.offset_bottom=195+m.hud.inset.y
 	heading.add_theme_font_size_override("font_size",27)
-	heading.pressed.connect(func():show_page("Кампания"))
+	heading.pressed.connect(func():show_page("Усадьба" if market.game.estate.inside else "Кампания"))
 	var header_skin:=StyleBoxFlat.new()
 	header_skin.bg_color=Color("#244d42ed")
 	header_skin.set_corner_radius_all(20)
@@ -209,14 +209,16 @@ func rebuild()->void:
 		body.remove_child(child)
 		child.queue_free()
 	return_button.visible=page!="Новый сезон"
-	tabs.visible=page not in ["Кампания","Новый сезон"]
+	return_button.text="Вернуться в сад" if market.game.estate.inside else "Вернуться на ферму"
+	tabs.visible=not market.game.estate.inside and page not in ["Кампания","Новый сезон"]
 	for tab in tabs.get_children():
 		var selected:bool=tab.get_meta("page")==page
 		tab.set_pressed_no_signal(selected)
 	next_level_button.visible=page=="Кампания" and not c.free and c.percent()==100
 	next_level_button.text="Открыть фестиваль (+5 💎)" if c.level==6 else "Следующий уровень (+5 💎)"
 	status.text="%s     ·     %d 💎"%[page,c.profile.gems]
-	if page=="С возвращением":
+	if page in market.game.estate.pages.TITLES:market.game.estate.pages.build(self)
+	elif page=="С возвращением":
 		info("Пока вас не было: %d мин. Бригада заработала %d монет."%[floori(market.offline_seconds/60.),market.offline_credit])
 		button(body,"Забрать монеты",func():market.claim_offline();close())
 	elif page=="Новый сезон":
@@ -285,6 +287,7 @@ func rebuild()->void:
 				if c.expired_slot==i and c.active<0:btn.text="Время вышло · новый заказ\n"+btn.text)
 		button(body,"Резерв для заказа · "+("вкл" if c.reserve_order else "выкл"),toggle_policy.bind("reserve_order"))
 	elif page in ["Двор","Люди и доставка","Сад и торговля","Площадь и вокзал"]:
+		if page=="Двор":button(body,"Усадьба и японский сад",show_page.bind("Усадьба"))
 		market.daylife.page(self)
 	elif page=="Запасы":
 		for k in market.TYPES.size():
@@ -304,6 +307,7 @@ func rebuild()->void:
 	elif page in ["Управление","Производство","Поставки","Лавки"]:
 		operations()
 	elif page=="Экспедиции":
+		button(body,"Усадьба и японский сад",show_page.bind("Усадьба"))
 		for i in 3:
 			var slot:Dictionary=c.slots.get(i,{})
 			var saved:Dictionary=slot.get("campaign",{})
@@ -349,7 +353,7 @@ func rebuild()->void:
 			var n:Array=c.festival_need()
 			var stock:=info("")
 			task_readouts.append(func():
-				var lines:=PackedStringArray(["Праздничная партия · тройная цена"])
+				var lines:=PackedStringArray(["Праздничная партия · цена ×6"])
 				for i in 3:
 					var k:int=c.ROYAL_SKUS[i]
 					lines.append("%s · собрано %d из %d"%[market.TYPES[k],mini(c.festival_stock(k),n[i]),n[i]])
@@ -368,6 +372,18 @@ func rebuild()->void:
 		task_readouts.append(func():summary.text+="\nВ казне %d · в кошельке %d"%[market.treasury.amount,market.money])
 		body.add_child(summary)
 		info(["Первая продажа","Мастерская · "+str(market.TYPES[3]),"Полная поставка","От пасеки до витрины","Производство · "+str(market.TYPES[7]),"Испытание рынка","Королевская доставка"][c.level],30)
+		if c.level==2 and c.shipments==0:
+			var missing:=info("")
+			task_readouts.append(func():
+				var cargo:=PackedStringArray()
+				var left:=0
+				for k in 8:
+					var need:int=maxi(0,market.freight_goal[k]-market.loaded[k])
+					if need>0:cargo.append("%s × %d"%[market.TYPES[k],need])
+					left+=need
+				missing.text=("До отправки · "+", ".join(cargo)+("\nДоставляйте частями, в корзине 15 мест" if left>15 else "")) if left>0 else "Фура загружена")
+		if c.level==5:info("После победы в марафоне все продажи в лавках до конца уровня идут по двойной цене.")
+		if c.level==6:info("После королевского заказа отправляйте партии у фонтана по цене ×6.")
 		if c.level in [4,6]:
 			if c.level==6:
 				info("Фонтан   %d / 3"%c.fountain)
@@ -672,6 +688,15 @@ func deal(i:int)->void:
 func refresh()->void:
 	if modal.visible:
 		for callback in task_readouts:callback.call()
+	var e=market.game.estate
+	if e.inside or e.chosen>=0:
+		progress.hide()
+		rush_hud.hide()
+		heading.text="Коснитесь земли и выберите место" if e.chosen>=0 else (e.notice if e.note_left>0 else "Японский сад · дом %d/5 · %d из 7 сортов"%[e.data.home,e.data.known.count(true)])
+		heading.add_theme_font_size_override("font_size",24)
+		if modal.visible:status.text="%s     ·     %d 💎"%[page,c.profile.gems]
+		return
+	progress.show()
 	progress.value=c.percent()
 	if page=="Кампания" and modal.visible and next_level_button.visible!=(progress.value==100 and not c.free):rebuild()
 	if progress.value==100 and not c.free and not c.victory_dismissed and not market.hud.modal_open():
@@ -704,7 +729,7 @@ func _process(dt:float)->void:
 		set_meta("precip",c.weather=="Дождь" or c.region==2 or c.evening())
 		queue_redraw()
 func _draw()->void:
-	if not c or c.profile.calm:return
+	if not c or c.profile.calm or market.game.estate.inside:return
 	var t:=Time.get_ticks_msec()*.001
 	var snow:bool=c.region==2
 	var rain:bool=c.weather=="Дождь" and not snow
