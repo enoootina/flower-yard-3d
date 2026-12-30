@@ -78,12 +78,24 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -avd yard -port 5554 -skin 432x768 -cores 4 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 >result/emulator.log 2>&1 &
           emupid=$!
           export emupid
-          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+          trap 'adb logcat -d -s godot:V AndroidRuntime:E >result/engine.log || true; adb emu kill >/dev/null 2>&1 || true' EXIT
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do adb devices -l; kill -0 "$emupid" || { cat result/emulator.log; exit 1; }; sleep 2; done'
+          # sys.boot_completed can precede a first-boot framework restart.
+          sleep 18
+          wait_for_package_manager() {
+            for i in {1..45}; do
+              if adb shell getprop sys.boot_completed | grep -q '^1' && adb shell cmd package path android | grep -q '^package:'; then return; fi
+              sleep 3
+            done
+            adb logcat -d -t 200 >result/framework.log
+            return 1
+          }
+          wait_for_package_manager
           adb shell wm size 432x768
           adb shell wm density 180
           adb shell input keyevent 82
           adb shell settings put secure immersive_mode_confirmations confirmed
+          wait_for_package_manager
           adb install before/flower-yard-3d-debug.apk
           adb shell dumpsys package "$PKG" | grep versionName >result/version-before.txt
           adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
@@ -277,7 +289,7 @@ jobs:
             sleep 10
             adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/conveyor.cfg
             adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
-            if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR|QueuePresentKHR failed' result/game.log; then cat result/game.log; exit 1; fi
+            if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR|QueuePresentKHR failed|Program linking failed' result/game.log; then cat result/game.log; exit 1; fi
             grep -Fx money=293 result/conveyor.cfg
             tr -d ' ' <result/conveyor.cfg | grep -Fx 'goods=[0,0,0,1,1,0,0,0]'
             exit 0
@@ -310,7 +322,7 @@ jobs:
             sleep 12
             adb exec-out screencap -p >result/new-plot.png
             adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
-            if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR|QueuePresentKHR failed' result/game.log; then cat result/game.log; exit 1; fi
+            if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR|QueuePresentKHR failed|Program linking failed' result/game.log; then cat result/game.log; exit 1; fi
             exit 0
           fi
           # Android can letterbox the surface; find the painted Menu button in
@@ -571,7 +583,7 @@ jobs:
           fi
           adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
           if [[ "${frames_ok:-true}" != true ]]; then exit 1; fi
-          if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR|QueuePresentKHR failed' result/game.log; then cat result/game.log; exit 1; fi
+          if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR|QueuePresentKHR failed|Program linking failed' result/game.log; then cat result/game.log; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
