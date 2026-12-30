@@ -109,6 +109,17 @@ static func early(ui)->void:
 			lead.text="К условиям марафона   ›"
 			if c.rush_left>0:lead.text=ui.rush_text())
 
+static func district_intent(ui)->Array:
+	var guild=ui.c.guild
+	var n:int=guild.number()
+	var story=ui.market.game.edition.story
+	if ui.c.ready_to_advance():return []
+	if story.needs_run(n):return ["site",n]
+	if n%5==0 and not story.complete(story.chapter()):return ["order",story.chapter()]
+	var idx:=preferred(guild)
+	if idx>=0:return ["goal",guild.entry(idx)]
+	return ["market",n]
+
 static func district(ui)->void:
 	var m=ui.market
 	var c=ui.c
@@ -121,17 +132,23 @@ static func district(ui)->void:
 	var market:=measure(labels,"Рынок, %",GOLD)
 	var instruction:=text(card,"",25,LIGHT)
 	var action:Button=ui.primary17("",func():
-		if story.needs_run(n):m.game.expansion.open_site(n)
-		elif n%5==0 and not story.complete(story.chapter()):story.open(story.chapter())
+		if ui.page!="Кампания" or not ui.modal.visible:return
+		var intent:Array=card.get_meta("pressed_intent",card.get_meta("intent",[]))
+		if card.has_meta("pressed_intent"):card.remove_meta("pressed_intent")
+		if intent.is_empty() or intent!=district_intent(ui):
+			ui.refresh()
+			return
+		if intent[0]=="site":m.game.expansion.open_site(intent[1])
+		elif intent[0]=="order":story.open(intent[1])
+		elif intent[0]=="goal":guild.go(intent[1])
+		elif m.game.valley.zone>=0:m.game.valley.leave()
 		else:
-			var idx:int=preferred(guild)
-			if idx>=0:guild.go(guild.entry(idx))
-			elif m.game.valley.zone>=0:m.game.valley.leave()
-			else:
-				if m.game.expansion.world.active:m.game.expansion.exit_world()
-				ui.close())
+			if m.game.expansion.world.active:m.game.expansion.exit_world()
+			ui.close())
 	action.name="DistrictAction"
+	m.game.first17.guard_press(action,card)
 	ui.task_readouts.append(func():
+		card.set_meta("intent",district_intent(ui))
 		pairs.call(int(guild.seal(0)>=1.)+int(guild.seal(1)>=1.),2)
 		market.call(floori(100.*guild.seal(2)),100)
 		action.visible=not c.ready_to_advance()

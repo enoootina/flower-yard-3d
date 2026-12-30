@@ -1,4 +1,5 @@
 extends Node3D
+const SaveSlots=preload("res://scripts/start17_slots.gd")
 const Kiosks=preload("res://scripts/heirloom.gd")
 const AtelierView=preload("res://scripts/atelier_view.gd")
 const Atelier=preload("res://scripts/atelier.gd")
@@ -138,7 +139,18 @@ func start(owner_game,enable_save:bool) -> void:
 		shop_views.append(null)
 		stocks.append(null)
 	var saved:=ConfigFile.new()
-	if saving and saved.load(save_path)==OK:
+	var loaded:=saving and saved.load(save_path)==OK
+	if saving and FileAccess.file_exists(save_path):
+		# Reloading from a different scene can bypass the title screen.
+		# Never autosave over a known incomplete modern farm.
+		var modern:=saved.has_section_key("atlas","format22") or not SaveSlots.owner(saved).is_empty()
+		if not loaded or (modern and SaveSlots.summary(saved).is_empty()):
+			loaded=SaveSlots.repair(save_path) and saved.load(save_path)==OK
+			if not loaded:
+				saving=false
+				saved.clear()
+				if get_tree().current_scene==game:get_tree().change_scene_to_file.call_deferred("res://scenes/title.tscn")
+	if loaded:
 		campaign.region=saved.get_value("atlas","region",0)
 		campaign.slots=saved.get_value("atlas","slots",{})
 		campaign.profile.merge(saved.get_value("atlas","profile",{}),true)
@@ -208,6 +220,7 @@ func start(owner_game,enable_save:bool) -> void:
 					if shops[k].open and absf(local.x)<1.36 and absf(local.z)<1.04:actor.position=desk(k)
 			actor.actions=w.actions
 			actor.rest=w.rest
+			if actor.rest=="coffee":actor.cooldown=clampf(float(w.get("coffee_time",0.)),0.,.85)
 			actor.cart=w.get("cart",false)
 			actor.bag=w.bag
 			actor.delivering=w.get("delivering",false)
@@ -983,6 +996,13 @@ func order_icon(k:int)->String:return ORDER_ICONS[campaign.region][k] if k<8 els
 func queue_spot(c,index:int)->Vector3:
 	var x:float=(float(c.lane)-.5*(shops[c.shop_id].width-1))*1.15
 	return stall(c.shop_id)+Vector3(x,0,1.65+LINE_GAP*index)
+func retail_price(k:int,value:int,onsite:bool)->int:
+	value=game.expansion.retail(k,game.expansion.economy.price(k,value))
+	if game.edition.ready:
+		var chapter:float=game.edition.story.bonus(k) if onsite else 1.
+		value=roundi(value*chapter*game.edition.company.rate())
+	return growth.receipt(k,value)
+
 func clients(dt:float)->void:
 	for display in stocks:
 		if display:display.restock_pause=maxf(0.,display.restock_pause-dt)
@@ -1094,10 +1114,9 @@ func clients(dt:float)->void:
 					retail=game.climate.retail(k,retail)
 					if campaign.free or campaign.prestige>0:retail+=roundi(retail*.03*campaign.guild.reputation())
 				if campaign.level==5 and campaign.rush_won and not campaign.free:retail*=2
-				retail=game.expansion.retail(k,game.expansion.economy.price(k,retail))
-				if game.edition.ready:retail=roundi(retail*game.edition.story.bonus(k)*game.edition.company.rate())
+				retail=retail_price(k,retail,true)
 				if game.edition.ready:game.edition.story.sale(k,c.order,c.has_meta("special_guest"))
-				drop_cash(stall(k),growth.receipt(k,retail),k)
+				drop_cash(stall(k),retail,k)
 				campaign.record_stat(1)
 				if c.has_meta("special_guest"):
 					campaign.visitor_sales+=1
@@ -1272,8 +1291,8 @@ func update_compass()->void:
 			closest=distance
 	hud.sleep_point=target
 	hud.queue_redraw()
-func save_game()->void:
-	if not saving:return
+func save_game()->bool:
+	if not saving:return false
 	var cfg:=ConfigFile.new()
 	cfg.set_value("atlas","region",campaign.region)
 	cfg.set_value("atlas","slots",campaign.slots)
@@ -1288,6 +1307,8 @@ func save_game()->void:
 	var staff:Array=[]
 	for w in workers:
 		staff.append({"assignment":w.get_meta("assignment",0),"grade":w.get_meta("grade",0),"xp":w.get_meta("xp",0),"personality":w.get_meta("personality",0),"worker_name":w.get_meta("worker_name"),"skill":w.get_meta("skill"),"cart":w.cart,"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate(),"delivering":w.delivering})
+		if w.rest=="coffee":staff.back()["coffee_time"]=w.cooldown
+		if w.get_meta("to_mill",false) and not w.bag.is_empty():staff.back()["to_mill"]=true
 		if daylife.dispatch.has(w):staff.back()["courier"]=daylife.dispatch[w].duplicate()
 		elif w.job.get("verb","")=="truck":staff.back()["truck_sku"]=w.job.k
 	var slots:Array=[]
@@ -1316,7 +1337,8 @@ func save_game()->void:
 	data["player"]=game.expansion.world.return_at if game.expansion.ready and game.expansion.world.active else (game.estate.remember() if game.estate.g else game.player.position)
 	data["spawn"]=spawn_clock
 	for key in data:cfg.set_value("farm",key,data[key])
-	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:dirty=false
+	dirty=not SaveSlots.write_game(cfg,save_path)
+	return not dirty
 func restore(d:ConfigFile)->void:
 	var expansion_save=d.get_value("farm","expansion15",{})
 	if expansion_save is Dictionary:game.expansion.data=expansion_save
@@ -1472,7 +1494,37 @@ func lay_paths()->void:
 		pavement.name="MarketAvenues"
 	else:pavement.mesh=mesh
 
+var solid_sites:Dictionary={}
+
+func update_site_bounds()->void:
+	# Leave each activation point in front of its model. Only register
+	# permanent structures after purchase, once per loaded farm.
+	var changed:=false
+	for id in ["hive","kettle","perfume","fountain"]:
+		if solid_sites.has(id):continue
+		if id=="fountain":
+			if campaign.fountain<=0:continue
+		elif not campaign.structures.has(id):continue
+		var at:=facility_at(id)+Vector3.FORWARD*1.05
+		var size:=Vector3(1.55,1.14,1.)
+		if id=="hive":
+			at=game.hive.position+Vector3.FORWARD*.21
+			size=Vector3(.88,.9,.42)
+		elif id=="fountain":
+			at=game.fountain_view.position
+			size=Vector3(1.4,.95,1.32)
+		game.boundary(at+Vector3.UP*size.y*.5,size)
+		var bounds:Rect2=game.footprints.back()
+		daylife.barriers.append(bounds)
+		solid_sites[id]=true
+		changed=true
+	if changed:
+		var obs:Array[Rect2]=daylife.barriers.duplicate()
+		if daylife.gatewall:obs.append(Rect2(daylife.GATE.x-1.,daylife.GATE.z-.125,2.,.25))
+		routes.configure(obs)
+
 func apply_sector(reveal:=false)->void:
+	update_site_bounds()
 	game.set_meta("yard_region",campaign.region)
 	if not pavement or pavement_sector!=campaign.sector or pavement_region!=campaign.region:
 		if orchard:
@@ -1678,9 +1730,9 @@ func process_late(dt:float,away:=false)->void:
 	if campaign.structures.has("kettle"):
 		var k:=5+campaign.recipe
 		var flower:=0 if k==5 else 2
-		if campaign.alternate and campaign.industry_clocks[1]==0. and (campaign.available(flower,true)==0 or goods[k]>=LIMIT[storage_tier]):
+		if campaign.alternate and campaign.industry_clocks[1]==0. and (daylife.amount(flower)==0 or goods[k]>=LIMIT[storage_tier]):
 			var other:=1-campaign.recipe
-			if campaign.available(2 if other==1 else 0,true)>0 and goods[5+other]<LIMIT[storage_tier]:
+			if daylife.amount(2 if other==1 else 0)>0 and goods[5+other]<LIMIT[storage_tier]:
 				campaign.recipe=other
 				k=5+other
 				flower=2 if other==1 else 0
@@ -1886,13 +1938,13 @@ func travel(index:int)->void:
 	slots[campaign.region]=current
 	cfg.erase_section("farm")
 	if slots.get(index,{}).is_empty():
-		preload("res://scripts/start17_slots.gd").new_region(cfg)
+		SaveSlots.new_region(cfg)
 	else:
 		for key in slots[index]:cfg.set_value("farm",key,slots[index][key])
 	cfg.set_value("atlas","profile",profile)
 	cfg.set_value("atlas","slots",slots)
 	cfg.set_value("atlas","region",index)
-	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:
+	if SaveSlots.write_game(cfg,save_path):
 		saving=false
 		get_tree().reload_current_scene.call_deferred()
 
@@ -1911,6 +1963,12 @@ func buy_run_upgrade()->void:
 
 func start_new_season(choice:int=0)->void:
 	if not saving or not campaign.guild.finished():return
+	# Keep the entire pre-season farm, independent of manual and daily copies.
+	var kit=game.valley.kit
+	if not save_game() or not kit.copy(save_path,kit.path(9)):
+		kit.msg="Не удалось сохранить копию. Сезон не изменён."
+		region_menu.show_page("Копии")
+		return
 	# Reset only the active farm. The shared passport and other regional slots survive.
 	var cfg:=ConfigFile.new()
 	var slots:=campaign.slots.duplicate(true)
@@ -1924,12 +1982,16 @@ func start_new_season(choice:int=0)->void:
 	cfg.set_value("atlas","region",campaign.region)
 	cfg.set_value("atlas","profile",next_profile)
 	cfg.set_value("atlas","slots",slots)
+	SaveSlots.new_region(cfg)
 	cfg.set_value("farm","storage",1 if choice==0 else 0)
 	cfg.set_value("farm","money",30+50*campaign.profile.talents[1])
 	cfg.set_value("farm","campaign",{"prestige":campaign.prestige+1,"starting_difficulty":campaign.starting_difficulty,"legacy_choice":clampi(choice,0,2)})
-	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:
+	if SaveSlots.write_game(cfg,save_path):
 		saving=false
 		get_tree().reload_current_scene.call_deferred()
+	else:
+		kit.msg="Не удалось начать сезон. Предыдущий прогресс сохранён."
+		region_menu.show_page("Копии")
 
 
 func decorate_butterfly(butterfly:MeshInstance3D)->void:
@@ -2045,7 +2107,7 @@ func workshop_hint(id:String)->String:
 		"kettle":
 			if goods[5+campaign.recipe]>=LIMIT[storage_tier]:return "Ячейка заполнена · %s"%TYPES[5+campaign.recipe]
 			if campaign.comb==0:return "Ждём соты · цветёт %d/5"%mini(blooms_now,5)
-			if campaign.available(k,true)==0:return "Нужен цветок · "+str(TYPES[k])
+			if daylife.amount(k)==0:return "Нужен цветок · "+str(TYPES[k])
 			return "%s через %.1f с"%[TYPES[5+campaign.recipe],(2.5-campaign.industry_clocks[1])/(artisan_rate(id)*(1.+.2*campaign.profile.talents[3]))]
 		"perfume":
 			if goods[7]>=LIMIT[storage_tier]:return "Ячейка заполнена · %s"%TYPES[7]
@@ -2211,7 +2273,7 @@ func station_readout(id:String)->void:
 		match id:
 			"mill":count=inputs[i]
 			"jam":count=jam_input
-			"kettle":count=campaign.comb if sku==8 else campaign.available(sku,true)
+			"kettle":count=campaign.comb if sku==8 else daylife.amount(sku)
 			"perfume":count=daylife.amount(sku)
 		var ghost:=tray.get_node_or_null("Hint%d"%i) as MeshInstance3D
 		if not hint or count>0:

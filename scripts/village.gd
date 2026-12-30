@@ -392,6 +392,7 @@ func friendship()->void:
 			var label:="Передать   ·   +1 дружбы"
 			if not close:label="Подойдите к жителю"
 			elif town.chats[id]<1:label="Сначала познакомьтесь"
+			elif town.hearts[id]>=5:label="Выполнить просьбу   ·   Дружба 5/5"
 			v.option(label,gift.bind(id,stage),close and qty>0 and town.chats[id]>0)
 		else:v.ui.info("Все три просьбы выполнены",24)
 	v.ui.info("Жители Речной слободы",26)

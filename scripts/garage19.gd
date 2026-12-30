@@ -129,7 +129,12 @@ static func details(f,i:int)->void:
 					inspect.text="К готовой партии   ·   %s × %d"%[f.w.label(t.n),order.amount])
 		elif f.x.data.orders.size()>=f.w.capacity():
 			ui.primary17("Освободить бригаду",ui.show_page.bind("Производства"))
-		ui.button(ui.body,"Остановить и вернуть груз" if f.can_return(t) else "Освободите место для возврата",f.return_load.bind(i)).disabled=not f.can_return(t)
+		var unload:Button=ui.button(ui.body,"",f.return_load.bind(i))
+		var refresh_unload:=func():
+			unload.disabled=not f.can_return(t)
+			unload.text="Освободите место для возврата" if unload.disabled else "Остановить и вернуть груз"
+		refresh_unload.call()
+		ui.task_readouts.append(refresh_unload)
 	else:ui.primary17("Посмотреть производство",f.x.open_site.bind(t.n))
 	if t.phase!=f.DEPOT and t.loop:
 		ui.button(ui.body,"Остановить после рейса" if t.on else "Продолжать после рейса",f.toggle.bind(i))

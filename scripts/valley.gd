@@ -279,7 +279,8 @@ func option(title:String,cb:Callable,active:=true)->Button:
 func fishing_spot()->void:
 	if zone!=0:start(0)
 	if zone==0:
-		aim(Vector3(-3.9,0,5.6))
+		# The whole arrival circle must fit inside the cast zone.
+		aim(Vector3(Art.BANK,0,Art.CROSS[1]))
 		e.say("У реки нажмите «Забросить», при клёве — «Подсечь»",4.4)
 
 func travel_menu()->void:

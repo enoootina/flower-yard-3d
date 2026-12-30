@@ -104,9 +104,9 @@ func _input(e: InputEvent) -> void:
 		if market.game.estate.g and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and market.game.estate.blocked(e.position):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and market.daylife.context.visible and market.daylife.context.get_global_rect().has_point(e.position):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and ((market.life.help_button.visible and market.life.help_button.get_global_rect().has_point(e.position)) or (market.life.day_button.visible and market.life.day_button.get_global_rect().has_point(e.position))):return
-		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (zoom_button.get_global_rect().has_point(e.position) or audio_button.get_global_rect().has_point(e.position)):return
-		if market.region_menu and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (market.region_menu.heading.get_global_rect().has_point(e.position) or market.region_menu.nav.get_global_rect().has_point(e.position)):return
-		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and toggle.get_global_rect().has_point(e.position):return
+		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and ((zoom_button.is_visible_in_tree() and zoom_button.get_global_rect().has_point(e.position)) or (audio_button.is_visible_in_tree() and audio_button.get_global_rect().has_point(e.position))):return
+		if market.region_menu and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and ((market.region_menu.heading.is_visible_in_tree() and market.region_menu.heading.get_global_rect().has_point(e.position)) or (market.region_menu.nav.is_visible_in_tree() and market.region_menu.nav.get_global_rect().has_point(e.position))):return
+		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and (toggle.is_visible_in_tree() and toggle.get_global_rect().has_point(e.position)):return
 	if e is InputEventScreenTouch:
 		if e.pressed and finger==-1:
 			finger=e.index

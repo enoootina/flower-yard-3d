@@ -78,6 +78,8 @@ func setup(game)->void:
 	for key in d.orders.keys():
 		var job=d.orders[key]
 		if not key is int or key<8 or key>30 or not job is Dictionary or not job.has_all(["left","amount","variant"]):d.orders.erase(key)
+		elif not job.has("duration"):
+			job.duration=maxf(float(job.left),float(ROWS[key-8][5])*(.8 if d.branch==1 else 1.))
 func branch_text()->String:return "Выбрать" if d.branch<0 else SPEC[d.branch]
 func note(n:int)->String:return NOTES[n-8]
 func label(n:int)->String:return m.TYPES[n] if n<8 else ROWS[n-8][0]
@@ -130,7 +132,8 @@ func start(n:int,buy:bool,silent:=false,delivered:=false)->void:
 	elif not delivered:
 		if stock(row[2])<row[3]:return
 		spend(row[2],row[3])
-	d.orders[n]={"left":float(row[5])*(.8 if d.branch==1 else 1.),"amount":row[4],"variant":d.variety}
+	var seconds:=float(row[5])*(.8 if d.branch==1 else 1.)
+	d.orders[n]={"left":seconds,"duration":seconds,"amount":row[4],"variant":d.variety}
 	if silent:m.dirty=true
 	else:
 		m.audio.cue("wrap")
@@ -164,7 +167,9 @@ func revenue(value:int)->void:
 func sell(n:int,qty:int)->void:
 	if n<8 or n>30 or qty<1 or qty>stock(n):return
 	spend(n,qty)
-	revenue(rate(n)*qty)
+	var value:=rate(n)*qty
+	revenue(value)
+	c.record_stat(6,value)
 	save()
 func go_valley(n:int)->void:
 	g.expansion.exit_world()

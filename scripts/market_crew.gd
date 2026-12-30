@@ -18,6 +18,7 @@ func introduce(w,index:int,data:Dictionary={})->void:
 	var choice:int=data.get("skill",options[index%options.size()])
 	w.set_meta("skill",choice if choice in options else options[0])
 	w.set_meta("cargo_id","worker%d"%index)
+	w.set_meta("to_mill",data.get("to_mill",false)==true and w.role=="porter")
 
 func worker_info(w)->String:
 	var skill:int=w.get_meta("skill",0)
@@ -141,8 +142,17 @@ func porter(w)->Dictionary:
 		tasks.erase(first)
 		tasks.push_front(first)
 	if market.mode==2 and w.bag.is_empty() and market.campaign.structures.has("perfume") and market.campaign.contract_stock(3)<2 and ready(3)>pending(w,"output",3) and room(3)>0:return job("output",3,market.MILL)
-	if w.bag.is_empty():w.delivering=false
+	if w.bag.is_empty():
+		w.delivering=false
+		w.set_meta("to_mill",false)
 	if not w.bag.is_empty():
+		# A production pickup can include reserved flowers. Never reassign
+		# them to retail just because a customer arrived during the walk.
+		if w.get_meta("to_mill",false):
+			var ingredient:int=w.bag[0]
+			if mill(ingredient):return job("mill",ingredient,machine_at(ingredient))
+			if room(ingredient)>0:return job("store",ingredient,market.DOCK)
+			return {}
 		if w.delivering:
 			for k in w.bag:
 				if freight(k):return job("truck",k,market.loading_point())
@@ -295,6 +305,7 @@ func tick(w,dt:float)->void:
 				if moved:
 					if k==7:market.daylife.move_jars(1,w.get_meta("cargo_id"),task.verb)
 					if task.verb!="store" or w.role!="gatherer":w.bag.erase(k)
+					if w.bag.is_empty():w.set_meta("to_mill",false)
 					w.turn+=1
 		"load_cart":
 			# Round-robin across missing goods, so one manifest travels in one cart.
@@ -322,7 +333,8 @@ func tick(w,dt:float)->void:
 				market.goods[k]-=units
 				if k==7:market.daylife.move_jars(units,"store",w.get_meta("cargo_id"))
 				w.delivering=task.dest=="truck"
-				market.record_use(k,"поставка" if task.dest=="truck" else "витрина")
+				w.set_meta("to_mill",task.dest=="mill")
+				market.record_use(k,"поставка" if task.dest=="truck" else ("мастерская" if task.dest=="mill" else "витрина"))
 				for i in units:w.bag.append(k)
 				moved=true
 		"output":

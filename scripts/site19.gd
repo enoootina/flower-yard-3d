@@ -138,7 +138,8 @@ static func pending(x,n:int,seconds:int)->void:
 	var box:=Card.panel(ui.body,Color("#e1efd9"),Color("#bbd7b4"))
 	var time:=Card.text(box,"",31,Paper.INK,true)
 	var progress:=ProgressBar.new()
-	progress.max_value=seconds
+	var duration:=maxf(float(job.left),float(job.get("duration",seconds)))
+	progress.max_value=duration
 	progress.show_percentage=false
 	progress.custom_minimum_size.y=17
 	progress.add_theme_stylebox_override("background",Paper.box(Color("#b8d7b6"),Paper.LEAF,9,0,0))
@@ -149,7 +150,7 @@ static func pending(x,n:int,seconds:int)->void:
 	Card.text(box,note,26,Paper.INK)
 	ui.task_readouts.append(func():
 		time.text="До готовности   ·   %d с"%ceili(job.left)
-		progress.value=seconds-job.left)
+		progress.value=duration-job.left)
 	ui.button(ui.body,"Все производства   ›",ui.show_page.bind("Производства"))
 
 static func prepare(x,n:int,r:Array,seconds:int,again:bool)->void:

@@ -453,7 +453,17 @@ func dispatch(id:String,k:int,back:=false)->void:
 	# crates already on the trunk. Space return trips at their merge.
 	var slots:=PackedFloat32Array()
 	for box in packages:
-		if box.back!=back:continue
+		if box.back!=back:
+			var returning:Dictionary=lane if back else box.lane
+			var outbound:Dictionary=box.lane if back else lane
+			if not returning.has("cross_x") or returning.cross_x>=outbound.end_x:continue
+			var through:float=outbound.start_at+returning.cross_x-outbound.start_x
+			var diff:float=(through-returning.cross_at)/BELT_SPEED
+			# Reserve a window in either direction, without delaying production.
+			var cross_time:float=-box.elapsed+(diff if back else -diff)
+			slots.append(cross_time-.07)
+			slots.append(cross_time+.07)
+			continue
 		var time:float=-box.elapsed
 		if back:time+=(box.lane.stops[-1]-metres)/BELT_SPEED
 		slots.append(time)

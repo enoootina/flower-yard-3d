@@ -851,6 +851,15 @@ func tick(dt:float)->void:
 	elif near(board.position,2.2):choice="Витрина дня"
 	context.visible=not choice.is_empty() and not m.hud.modal_open()
 	context.text=choice
+	if context.visible:
+		# Stay above the actual user-positioned control on the right edge.
+		var top:float=m.hud.get_viewport_rect().size.y*.5+357.
+		for button in [m.region_menu.nav,m.hud.toggle]:
+			if not button.is_visible_in_tree():continue
+			var rect:Rect2=button.get_global_rect()
+			if rect.end.x>context.global_position.x:
+				top=minf(top,rect.position.y-context.size.y-18.)
+		if absf(context.global_position.y-top)>.5:context.global_position.y=top
 	for r in roof_parts:
 		if not is_instance_valid(r):continue
 		var point:Vector3=m.game.player.global_position+Vector3.UP

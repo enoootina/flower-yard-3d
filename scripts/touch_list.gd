@@ -18,6 +18,9 @@ func _ready() -> void:
 	visibility_changed.connect(cancel_gesture)
 	get_viewport().size_changed.connect(cancel_gesture)
 
+func _notification(what:int)->void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:cancel_gesture()
+
 # A list can be reused by many pages. A gesture belongs to the buttons
 # that were present on touch-down, even if the new list fits without scrolling.
 func cancel_gesture()->void:
@@ -61,7 +64,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.device == -1 and event.button_index == MOUSE_BUTTON_LEFT:
 		var mouse: Vector2 = make_input_local(event).position
 		var bar := get_v_scroll_bar()
-		if finger >= 0 or back_finger>=0 or (bar.visible and Rect2(Vector2.ZERO, size).has_point(mouse) and not bar.get_rect().has_point(mouse)):
+		if finger >= 0 or back_finger>=0 or (Rect2(Vector2.ZERO, size).has_point(mouse) and not (bar.visible and bar.get_rect().has_point(mouse))):
 			get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
@@ -93,7 +96,7 @@ func _input(event: InputEvent) -> void:
 			return
 		if not Rect2(Vector2.ZERO,size).has_point(point):return
 		var bar := get_v_scroll_bar()
-		if not bar.visible or bar.get_rect().has_point(point):
+		if bar.visible and bar.get_rect().has_point(point):
 			return
 		# A drag starting on the button layout preview belongs to the preview,
 		# not to the underlying list even when the last row needs scrolling.
@@ -127,7 +130,7 @@ func _input(event: InputEvent) -> void:
 	else:
 		finger = -1
 		if is_instance_valid(held_stock):
-			if event.canceled:held_stock.set_meta("repeated",true)
+			if event.canceled or start.distance_to(point)>SLOP or not held_stock.get_global_rect().has_point(event.position):held_stock.set_meta("repeated",true)
 			held_stock.button_up.emit()
 			held_stock=null
 		elif not event.canceled and not dragging and start.distance_to(point) <= SLOP and unchanged(event.position):

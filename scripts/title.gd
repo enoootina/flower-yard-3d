@@ -23,6 +23,7 @@ var busy:=false
 var has_save:=false
 var broken:=false
 var archives:=[]
+var copies:=[]
 var ready_farm:PackedScene
 var wide:=false
 var split:=0.
@@ -74,7 +75,10 @@ func _ready()->void:
 	games.custom_minimum_size.y=95.
 	games.add_theme_constant_override("h_separation",15)
 	control_column.add_child(games)
-	games.visible=not archives.is_empty()
+	games.visible=not archives.is_empty() or not copies.is_empty()
+	if broken and not copies.is_empty():
+		play.text="Восстановить"
+		caption.text="Есть копии вашей фермы"
 	tagline=PanelUI.caption("v0.22.0",23,Color("#fff5d9"))
 	add_child(tagline)
 	resized.connect(reflow)
@@ -107,11 +111,12 @@ func shortcut(label:String,symbol:String,action:Callable)->Button:
 	return b
 func read_profile()->String:
 	var state:=Slots.read(file)
-	if state.is_empty() and FileAccess.file_exists(file) and Slots.repair(file):
+	if state.is_empty() and Slots.repair(file):
 		state=Slots.read(file)
 	has_save=not state.is_empty()
 	broken=not has_save and FileAccess.file_exists(file)
 	archives=Slots.list_saves(file)
+	copies=Slots.backups(file)
 	if has_save:return state.summary
 	if broken:return "Не удалось открыть сохранение"
 	return "Первая ферма   ·   30 монет на старте"
@@ -194,7 +199,7 @@ func prepare_play()->bool:
 func enter()->void:
 	if busy or is_instance_valid(popup):return
 	if broken:
-		dialog("broken")
+		dialog("broken" if copies.is_empty() else "list")
 		return
 	busy=true
 	for b in bottom+[play,games]:b.disabled=true

@@ -91,7 +91,7 @@ func tune()->void:
 
 func new_truck()->Dictionary:
 	return {"level":1,"hired":false,"n":0,"sale":false,"reserve":0,"loop":true,
-		"on":false,"phase":DEPOT,"left":0.,"duration":0.,"load":0,"sent":0,"trips":0,"earned":0,"units":0}
+		"wait":0.,"on":false,"phase":DEPOT,"left":0.,"duration":0.,"load":0,"sent":0,"trips":0,"earned":0,"units":0}
 
 func buy()->void:
 	var i:int=d.fleet.size()
@@ -124,6 +124,7 @@ func assign(i:int,n:int,wholesale:bool,keep:int,repeat_trip:bool)->void:
 	if i<0 or i>=d.fleet.size() or not visited(n) or keep<0:return
 	var t:Dictionary=d.fleet[i]
 	if not t.hired or t.phase!=DEPOT:return
+	t.wait=0.
 	t.n=n
 	t.sale=wholesale
 	t.reserve=keep
@@ -138,6 +139,7 @@ func assign(i:int,n:int,wholesale:bool,keep:int,repeat_trip:bool)->void:
 func toggle(i:int)->void:
 	var t:Dictionary=d.fleet[i]
 	if not visited(t.n) or not t.hired:return
+	t.wait=0.
 	t.on=not t.on
 	commit()
 
@@ -150,8 +152,13 @@ func load_size(t:Dictionary)->int:
 func road_clear(t:Dictionary)->bool:
 	var first:int=x.world.region(source(t.n,t.sale))
 	var last:int=x.world.region(t.n)
-	for truck in d.fleet:
-		if truck.phase!=ROAD:continue
+	# A ready truck must eventually acquire both lanes. A younger job
+	# cannot reclaim either half while the older truck is still waiting.
+	for i in d.fleet.size():
+		var truck:Dictionary=d.fleet[i]
+		if truck.phase!=ROAD:
+			if truck.phase!=DEPOT or truck.get("wait",0.)<=t.get("wait",0.):continue
+			if not truck.on or not truck.hired or editing(i) or not visited(truck.n) or load_size(truck)<=0:continue
 		var a:int=x.world.region(source(truck.n,truck.sale))
 		var b:int=x.world.region(truck.n)
 		if first==a or first==b or last==a or last==b:return false
@@ -226,7 +233,13 @@ func advance(i:int,t:Dictionary,dt:float)->bool:
 		if editing(i):return false
 		if not t.on or not t.hired or not visited(t.n):return false
 		var amount:=load_size(t)
-		if amount<=0 or not road_clear(t):return false
+		if amount<=0:
+			t.wait=0.
+			return false
+		if not road_clear(t):
+			t.wait=float(t.get("wait",0.))+dt
+			return false
+		t.wait=0.
 		w.spend(source(t.n,t.sale),amount)
 		t.load=amount
 		t.sent=amount

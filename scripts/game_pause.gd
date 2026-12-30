@@ -35,11 +35,12 @@ func fit()->void:
 	pause_key.offset_right=-439
 	pause_key.offset_top=38+h.inset.y
 	pause_key.offset_bottom=118+h.inset.y
-	if h.inset.x>12 and get_viewport().get_visible_rect().size.x<1160:
-		pause_key.offset_left=-430
+	var half:float=get_viewport().get_visible_rect().size.x*.5
+	if half-h.inset.x<537. or (h.inset.x>12 and half<580.):
+		pause_key.offset_left=-442
 		pause_key.offset_right=-342
 		pause_key.offset_top=130+h.inset.y
-		pause_key.offset_bottom=210+h.inset.y
+		pause_key.offset_bottom=218+h.inset.y
 func paused()->bool:return is_instance_valid(menu) and menu.visible
 func pause()->void:
 	if paused() or g.controls.modal_open() or g.valley.kit.photo or g.valley.portable.waiting:return

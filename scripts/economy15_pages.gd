@@ -170,7 +170,9 @@ func trade()->void:
 		var quote:int=e.quote(k,kind)
 		var label:="%s    ·    %d партий по %d шт.\nЗаключить договор    ·    всего %d ● и %d 💎"%[e.OFFERS[kind],e.TERMS[kind],e.amount(k,kind),quote*(e.TERMS[kind]+1),kind]
 		var sign:Button=ui.button(ui.body,label,e.start_contract.bind(k,kind))
-		watch(sign,func(b):b.disabled=d.cooldown>0.)
+		watch(sign,func(b):
+			b.disabled=d.cooldown>0.
+			b.text=label+("\nСледующая партия через %d с"%ceili(d.buyer_wait[kind]) if d.buyer_wait[kind]>0. else ""))
 	note("За последнюю партию договора платят вдвое. Отгрузка вручную, только со склада. Резерв фермы не расходуется. Поставка идёт в выручку уровня.")
 	link("Запасы и резервы","Запасы")
 func ship_control(k:int,kind:int)->void:

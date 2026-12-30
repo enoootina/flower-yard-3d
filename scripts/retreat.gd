@@ -100,6 +100,13 @@ func setup(game)->void:
 	rebuild_props()
 	get_viewport().size_changed.connect(refresh_bar)
 
+var calendar_second:=-1
+func sync_calendar()->void:
+	var now:=int(Time.get_unix_time_from_system())
+	if calendar_second==now:return
+	calendar_second=now
+	roll_date()
+
 func roll_date(date:Dictionary=Time.get_datetime_dict_from_system())->void:
 	var today:int=date.year*10000+date.month*100+date.day
 	var season:int=int(date.month)%12/3
@@ -396,6 +403,8 @@ func enter()->void:
 	g.controls.release()
 	return_at=g.player.position
 	inside=true
+	mini.refresh_points()
+	mini.queue_redraw()
 	if not garden:create_garden()
 	garden.show()
 	g.player.position=ORIGIN+Vector3(.24,0,.24)
@@ -431,6 +440,8 @@ func leave()->void:
 	cancel_edit()
 	ui.close()
 	inside=false
+	mini.refresh_points()
+	mini.queue_redraw()
 	garden.hide()
 	walk_goal=Vector3.INF
 	note_left=0.
@@ -571,7 +582,6 @@ func tick(dt:float)->void:
 	if tick_clock<=0:
 		tick_clock=.25
 		if inside and not rooms.active:refresh_beds()
-		roll_date()
 		if not inside:hub.text="Дом и сад  •" if reward_ready() else "Дом и сад"
 	if rooms.active:rooms.tick(dt)
 	elif inside:

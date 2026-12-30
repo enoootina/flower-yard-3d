@@ -66,6 +66,8 @@ func setup(game)->void:
 	data.record.merge(fresh(day))
 	if not data.reports is Array:data.reports=[]
 	if not data.contract is Dictionary or not data.contract.get("sku",-1) in range(8) or not data.contract.get("type",-1) in [1,2]:data.contract={}
+	if not data.get("buyer_wait") is Dictionary:data["buyer_wait"]={}
+	for kind in [1,2]:data.buyer_wait[kind]=clampf(float(data.buyer_wait.get(kind,0.)),0.,INTERVAL)
 	if not data.contract.is_empty():
 		data.contract.merge({"done":0,"left":0.})
 		if not data.contract.done is int or data.contract.done<0 or data.contract.done>=TERMS[data.contract.type]:data.contract={}
@@ -250,9 +252,13 @@ func tick(dt:float)->void:
 	if phase!=quarter:
 		quarter=phase
 		m.dirty=true
-	if bank.fund>0 and not g.estate.inside and not g.voyage.active and not g.expansion.world.active:
+	if bank.fund>0 and not g.estate.inside and g.estate.chosen<0 and not g.voyage.active and not g.expansion.world.active and g.valley.zone<0 and not g.valley.kit.photo:
 		bank.accrued=minf(MAX_BANK*.02,bank.accrued+mini(bank.fund,MAX_BANK)*dt/12000.)
 	if data.cooldown>0.:data.cooldown=maxf(0.,data.cooldown-dt)
+	for kind in [1,2]:
+		if data.buyer_wait[kind]>0.:
+			data.buyer_wait[kind]=maxf(0.,data.buyer_wait[kind]-dt)
+			m.dirty=true
 	if not data.contract.is_empty() and data.contract.left>0.:
 		data.contract.left=maxf(0.,data.contract.left-dt)
 		if data.contract.left==0.:notice("Оптовик ждёт следующую партию")
@@ -272,10 +278,13 @@ func quote(k:int,kind:int)->int:
 func start_contract(k:int,kind:int)->void:
 	if not available() or k<0 or k>=8 or not m.shops[k].open:return
 	if not data.contract.is_empty() or data.cooldown>0 or kind not in [1,2]:return
-	data.contract={"sku":k,"type":kind,"left":0.,"done":0}
+	data.contract={"sku":k,"type":kind,"left":data.buyer_wait[kind],"done":0}
+	data.buyer_wait[kind]=0.
 	commit("Договор подписан  ·  "+OFFERS[kind])
 func cancel()->void:
 	if data.contract.is_empty():return
+	# Cancelling a shipment does not make the buyer ready any sooner.
+	data.buyer_wait[data.contract.type]=data.contract.left
 	data.contract={}
 	commit("Будущие поставки отменены")
 func send(k:int,kind:int)->void:

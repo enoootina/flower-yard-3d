@@ -214,14 +214,20 @@ func steer(dt:float)->void:
 	if prev.distance_squared_to(p.position)<.00001:stuck+=dt
 	else:stuck=0.
 	prev=p.position
-	while ptr<route.size() and p.position.distance_to(route[ptr])<.28:ptr+=1
+	# Do not round a corner through the counter. Only skip a nearby
+	# waypoint if the entire capsule can clear the following segment.
+	while ptr<route.size() and p.position.distance_to(route[ptr])<.28:
+		if ptr+1<route.size() and p.position.distance_to(route[ptr])>.015 and p.test_move(p.global_transform,route[ptr+1]-p.position):break
+		ptr+=1
 	if stuck>1.3 or ptr>=route.size():
 		var final_target:=target
 		stop()
 		if p.position.distance_to(final_target)>1.65:c.focus=final_target
 		return
 	var vec:Vector3=p.position.direction_to(route[ptr])
-	p.motion_input=Vector2(vec.x,vec.z).rotated(p.camera_yaw)
+	var stride:float=p.recalculate_player_speed()*dt
+	var strength:=minf(1.,p.position.distance_to(route[ptr])/maxf(stride,.001))
+	p.motion_input=Vector2(vec.x,vec.z).rotated(p.camera_yaw)*strength
 func tick(dt:float)->void:
 	if held>=0.:
 		if g.book.gesture or hud.modal_open() or pointer!=hud.finger or g.estate.inside:held=-1.

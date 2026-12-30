@@ -97,14 +97,52 @@ func make_room()->void:
 	for item in p.bundles:
 		var k:int=item.get_meta("kind")
 		if m.goods[k]<m.LIMIT[m.storage_tier]:
-			step("unload","Корзина полна","Остановитесь у склада. Товар перейдёт в запас.",m.DOCK,"box")
+			if m.daylife.depot_lock and m.daylife.near(m.DOCK):
+				step("return","Вернуть на склад","Нажмите, чтобы снова разгрузить корзину.",m.DOCK,"box")
+				label="Вернуть"
+			else:step("unload","Корзина полна","Остановитесь у склада. Товар перейдёт в запас.",m.DOCK,"box")
 			return
 	for item in p.bundles:
 		var k:int=item.get_meta("kind")
 		if m.shops[k].open:
 			sell(k)
 			return
+	# A player can pick flowers for a locked stall before the first sale.
+	# Help them use the harvest, even when today's daily reward is gone.
+	for k in [1,2]:
+		var id:="open"+str(k)
+		if carried(k)==0 or not m.pads.has(id):continue
+		var cost:int=m.pads[id].remaining
+		if m.money>=cost:
+			buy(id)
+			return
+		if m.treasury.amount>0 and m.money+m.treasury.amount>=cost:
+			cash()
+			return
+		var e=g.estate
+		if m.money+30>=cost and not e.data.claimed[0] and e.progress(0)>=e.TARGETS[0]:
+			context="Корзина полна"
+			step("daily","Заберите 30 монет","Награда «Собрать растения» поможет открыть лавку.",Vector3.INF,"star","Календарь")
+			return
+	if exchange_kind()>=0:
+		context="Корзина полна"
+		step("exchange","Обмен для первой продажи","Обменяйте 2 цветка на товар для первой лавки.",Vector3.INF,"box","Запасы")
+		return
 	step("supply","Проверьте запасы","Корзина и склад заполнены. Освободите место.",Vector3.INF,"box","Запасы")
+
+func exchange_kind()->int:
+	if c.level!=0 or c.sold[0]>0 or not full() or ready_for_sale(0):return -1
+	for k in [1,2]:
+		if not m.shops[k].open and carried(k)>=2 and m.goods[k]>=m.LIMIT[m.storage_tier]:return k
+	return -1
+
+func exchange(k:int)->void:
+	var ui=m.region_menu
+	if ui.page!="Запасы" or not ui.modal.visible or k<1 or k!=exchange_kind():return
+	for i in 2:
+		if p.unload(k,p.position):p.collect(0,p.position)
+	m.save_game()
+	ui.close()
 
 func cash()->void:
 	step("cash","Казна · +%d"%m.treasury.amount,"Подойдите к казне, чтобы забрать выручку.",m.TREASURY,"cup")

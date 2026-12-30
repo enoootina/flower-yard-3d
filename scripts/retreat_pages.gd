@@ -173,6 +173,7 @@ func outfit(index:int)->void:
 	if index<0 or index>=body.WARDROBE.size():return
 	estate.c.profile["outfit"]=index
 	estate.g.valley.data.style=false
+	estate.g.valley.data.clothes.fill(-1)
 	body.change_outfit(index)
 	estate.g.valley.kit.wear()
 	estate.save()

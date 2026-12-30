@@ -339,11 +339,14 @@ func _physics_process(dt: float) -> void:
 	if valley.kit.photo:
 		player.motion_input=Vector2.ZERO
 		return
+	# Start the local day before the first transaction, including away shifts.
+	estate.sync_calendar()
 	if market.campaign.guild.active():market.campaign.guild.state.elapsed+=dt
 	expansion.tick(dt)
 	edition.tick(dt)
 	first17.tick(dt)
 	valley.passive(dt)
+	if expansion.world.active or valley.zone>=0:estate.timers(dt)
 	if expansion.world.active:
 		expansion.world.tick(dt)
 		return
@@ -470,7 +473,7 @@ func _process(dt: float) -> void:
 		var viewport_size:=get_viewport().get_visible_rect().size
 		var width:=camera.basis.x.abs().dot(span)
 		var height:=camera.basis.y.abs().dot(span)
-		target_camera_size=minf(160.,maxf(height*1.14,width*viewport_size.y/maxf(viewport_size.x,1.)*1.04))
+		target_camera_size=maxf(height*1.14,width*viewport_size.y/maxf(viewport_size.x,1.)*1.04)
 		target_focus=Vector3((east-12.69)*.5,2.,3.51)
 	if market.campaign.celebration>0:
 		var t:=7.-float(market.campaign.celebration)
@@ -552,7 +555,7 @@ func fit_window()->void:
 	var target:=Vector2i(1770,1380) if dims.x>dims.y else Vector2i(1080,1920)
 	var size_preference:=clampi(int(market.campaign.profile.get("ui15",1)),0,2)
 	if size_preference==0:target=Vector2i(Vector2(target)*1.17)
-	elif size_preference==2:target=Vector2i(1640,1250) if dims.x>dims.y else Vector2i(1080,1710)
+	elif size_preference==2:target=Vector2i(1640,1250) if dims.x>dims.y else Vector2i(1024,1710)
 	if window.content_scale_size!=target:window.content_scale_size=target
 	if OS.get_name()=="Android":
 		var detail:=graphics_level()

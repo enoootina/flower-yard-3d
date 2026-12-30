@@ -156,8 +156,15 @@ func begin_rush()->void:
 	rush_shops.clear()
 	m.save_game()
 
+func fair_scoring()->bool:
+	if fair_left<=0. or not free:return false
+	# Destination earnings still count towards the farm, but the
+	# exhibition is suspended whenever the farm clock is suspended.
+	var g=m.game
+	return not g.estate.inside and g.estate.chosen<0 and not g.expansion.world.active and not g.voyage.active and g.valley.zone<0 and not g.valley.kit.photo
+
 func retail(k:int,n:int)->void:
-	if fair_left>0:fair_goods[k]=int(fair_goods.get(k,0))+n
+	if fair_scoring():fair_goods[k]=int(fair_goods.get(k,0))+n
 	sold[k]+=n
 	trail_event("buyer")
 	if rush_left>0:
@@ -176,7 +183,7 @@ func on_revenue(n:int)->void:
 	trail_event("earn",n)
 	m.earned+=n
 	income+=n
-	if fair_left>0:
+	if fair_scoring():
 		fair_income+=n
 		if fair_income>=challenge(550):
 			fair_left=0.
@@ -267,18 +274,43 @@ func delivery_reserve(k:int)->int:
 		return festival_need()[ROYAL_SKUS.find(k)]
 	return royal_reserve(k)
 
-func contract_stock(k:int)->int:return maxi(0,int(m.goods[k])-delivery_reserve(k))
+func order_reserve(k:int)->int:
+	if active<0 or not (reserve_order or policies.get(k,0)==2):return 0
+	return int(deals[active].need.get(k,0))
+
+func contract_stock(k:int)->int:
+	# A timed order with an explicit reservation is packed first.
+	# Royal and festival board stock retain their pre-endgame priority.
+	if free and order_reserve(k)>0:return int(m.goods[k])
+	return maxi(0,int(m.goods[k])-delivery_reserve(k))
+
+func workshop_reserve(k:int)->int:
+	return 2 if (reserve and k in [3,m.perfume_honey()]) or policies.get(k,0)==1 else 0
 
 func free_for_fair(k:int)->int:
-	var held:=0
-	if (reserve and k in [3,m.perfume_honey()]) or policies.get(k,0)==1:held=2
-	if (reserve_order or policies.get(k,0)==2) and active>=0:held+=int(deals[active].need.get(k,0))
-	return maxi(0,int(m.goods[k])-held)
+	return maxi(0,int(m.goods[k])-workshop_reserve(k)-order_reserve(k))
+
 func available(k:int,for_production:=false)->int:
-	var held:=0
-	if not for_production and ((reserve and k in [3,m.perfume_honey()]) or policies.get(k,0)==1):held=2
-	if (reserve_order or policies.get(k,0)==2) and active>=0:held+=int(deals[active].need.get(k,0))
-	return maxi(0,contract_stock(k)-held)
+	var held:=delivery_reserve(k)
+	# Count only stock the square can actually take, so a workshop
+	# can still collect its own two reserved ingredients.
+	if free and for_production:held=mini(held,free_for_fair(k))
+	if not for_production:held+=workshop_reserve(k)
+	return maxi(0,int(m.goods[k])-held-order_reserve(k))
+
+func stock_note(k:int)->String:
+	var uses:=PackedStringArray()
+	var delivery:=delivery_reserve(k)
+	var order:=order_reserve(k)
+	var assigned:=mini(order,contract_stock(k))
+	var production:=available(k,true)-available(k)
+	if not free and delivery>0:
+		var recipient:="Королевский заказ" if royal_reserve(k)>0 else "Фестиваль"
+		uses.append("%s %d"%[recipient,mini(delivery,m.goods[k])])
+	if order>0:uses.append("Заказ %d"%assigned)
+	if production>0:uses.append("Цех %d"%production)
+	if free and delivery>0:uses.append("Праздник %d"%mini(delivery,free_for_fair(k)))
+	return " · ".join(uses)
 
 func expire_offer()->void:
 	var d:Dictionary=deals[active]

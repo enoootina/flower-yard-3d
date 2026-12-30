@@ -64,7 +64,7 @@ func active(id:String)->bool:
 	match id:
 		"mill":return market.crafting>=0 or market.inputs==[2,2]
 		"jam":return market.jam_time>=0 or market.jam_input>=3
-		"kettle":return market.campaign.comb>0 and market.campaign.available(0 if market.campaign.recipe==0 else 2,true)>0 and market.goods[5+market.campaign.recipe]<market.LIMIT[market.storage_tier]
+		"kettle":return market.campaign.comb>0 and market.daylife.amount(0 if market.campaign.recipe==0 else 2)>0 and market.goods[5+market.campaign.recipe]<market.LIMIT[market.storage_tier]
 		"perfume":return market.campaign.perfume_reserved or (market.daylife.amount(3)>0 and market.daylife.amount(6 if market.daylife.state.spicy else 5)>0 and market.goods[7]<market.LIMIT[market.storage_tier])
 	return false
 
@@ -203,7 +203,7 @@ func update_bins(id:String)->void:
 		"jam":
 			kinds=[2];stock=[market.jam_input];out_kind=4;out_count=market.jam_output
 		"kettle":
-			kinds=[0 if c.recipe==0 else 2,8];stock=[mini(1,c.available(kinds[0],true)),mini(1,c.comb)];out_kind=5+c.recipe;out_count=mini(6,c.available(out_kind))
+			kinds=[0 if c.recipe==0 else 2,8];stock=[mini(1,market.daylife.amount(kinds[0])),mini(1,c.comb)];out_kind=5+c.recipe;out_count=mini(6,c.available(out_kind))
 		_:
 			kinds=[3,6 if market.daylife.state.spicy else 5];stock=[mini(1,market.daylife.amount(3)),mini(1,market.daylife.amount(kinds[1]))];out_kind=7;out_count=mini(6,c.available(7))
 	if not lines.has(id):

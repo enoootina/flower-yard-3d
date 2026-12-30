@@ -115,9 +115,20 @@ func build()->void:
 				Style.paper(item)
 				item.custom_minimum_size.y=131
 				body.add_child(item)
-			if host.archives.is_empty():say(body,"Пока нет других игр. Сюда попадёт ваша текущая ферма, когда вы начнёте новую игру.")
+			if not host.copies.is_empty():
+				say(body,"Резервные копии",34)
+				for data in host.copies:
+					var row:String="%s   ·   %s\n%s\n%d мон.   ·   %d 💎"%[data.kind,data.label,data.summary,data.money,data.gems]
+					var item:Button=Style.make_button(row,preview.bind(data),false,28)
+					Style.paper(item)
+					item.custom_minimum_size.y=145
+					body.add_child(item)
+			elif host.archives.is_empty():say(body,"Пока нет других игр. Сюда попадёт ваша текущая ферма, когда вы начнёте новую игру.")
 		"restore":
-			say(body,"№ %d    %s"%[selected.number,selected.summary],34)
+			if selected.get("backup",false):
+				say(body,selected.summary,34)
+				say(body,"Копия «"+selected.kind+"» останется в «Моих играх».",29)
+			else:say(body,"№ %d    %s"%[selected.number,selected.summary],34)
 			say(body,"%s   ·   %d мон.   ·   %d 💎"%[selected.label,selected.money,selected.gems],29)
 			if host.broken:say(body,"Нечитаемый файл сохраним отдельно. Выбранная игра заменит его.",29)
 			if host.has_save:say(body,"Текущая игра появится в списке «Мои игры». Вы сможете вернуться к ней в любой момент.",31)
@@ -165,7 +176,8 @@ func confirm()->void:
 	elif mode in ["new","restore"]:
 		if host.prepare_play():
 			var selected_path:String=selected.file if mode=="restore" else ""
-			if Prefs.write_options(host.file,options) and Slots.switch(host.file,selected_path):
+			var backup:=mode=="restore" and bool(selected.get("backup",false))
+			if Prefs.write_options(host.file,options) and (Slots.from_backup(host.file,selected_path) if backup else Slots.switch(host.file,selected_path)):
 				host.broken=false
 				close()
 				host.enter()

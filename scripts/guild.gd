@@ -126,6 +126,26 @@ func resolve()->bool:
 	c.announce(("Легенда края" if finished() else "Открыт уровень "+str(number()))+"   ·   +%d ●   +%d 💎"%[coins,prize])
 	m.save_game()
 	return true
+
+func aim_nearest_ready(valley,prefix:String,timers:Array)->void:
+	var selected:=""
+	var wait_time:=INF
+	var travel:=INF
+	for i in timers.size():
+		var id:=prefix+str(i)
+		if not valley.outlands.points.has(id):continue
+		var remaining:=maxf(0.,float(timers[i]))
+		var distance:float=valley.local().distance_squared_to(valley.outlands.points[id])
+		if remaining<wait_time or (remaining==wait_time and distance<travel):
+			wait_time=remaining
+			travel=distance
+			selected=id
+	if selected=="":return
+	valley.aim(valley.outlands.points[selected])
+	if wait_time>0.:
+		var message:="Фрукты созреют через %d с" if prefix=="tree" else "Домик освободится через %d с"
+		valley.e.say(message%ceili(wait_time),2.7)
+
 func go(key:String)->void:
 	var ui=m.region_menu
 	var valley=m.game.valley
@@ -135,10 +155,12 @@ func go(key:String)->void:
 		if zone_id>=valley.ZONES.size():return
 		if valley.zone!=zone_id:valley.start(zone_id)
 		else:ui.close()
-		if key=="fish":valley.aim(Vector3(-3.9,0,5.6))
+		if key=="fish":valley.fishing_spot()
 		if zone_id>=3 and "outlands" in valley:
-			var dest:String={"fruit":"tree0","juice":"press","greenhouse":"glass","lakefish":"fish","boat":"pier","cabin":"cabin0","treasure":"pier","drive":"garage"}.get(key,key)
-			if valley.outlands.points.has(dest):valley.aim(valley.outlands.points[dest])
+			var dest:String={"juice":"press","greenhouse":"glass","lakefish":"fish","boat":"pier","treasure":"pier","drive":"garage"}.get(key,key)
+			if key=="fruit":aim_nearest_ready(valley,"tree",valley.outlands.d.trees)
+			elif key=="cabin":aim_nearest_ready(valley,"cabin",valley.outlands.d.rent)
+			elif valley.outlands.points.has(dest):valley.aim(valley.outlands.points[dest])
 		return
 	if valley.zone>=0:valley.leave()
 	if key in Book.SPECIAL:ui.show_page("Праздники")

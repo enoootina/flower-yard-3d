@@ -249,15 +249,17 @@ func close()->void:
 const REMOTE_PAGES:=["Кампания","Путь фермы","Знаки отличия","Настройки","Как играть","Меню","Запасы","Первые шаги","Доставка","Управление","Сводка дня","Карта мира","Ферма","Награды","Задания"]
 
 func show_page(title:String,going_back:=false)->void:
-	var expansion=market.game.expansion
-	if expansion.ready and expansion.world.active and not expansion.handles(title) and not market.game.edition.handles(title) and title not in REMOTE_PAGES:
-		expansion.exit_world()
-	if expansion.ready and not market.game.valley.outlands.riding and (market.game.edition.handles(title) or expansion.handles(title)) and not market.game.valley.editor.active:
-		expansion.leave_farm_views()
-	if market.game.valley.outlands.riding:title="Долина"
-	if market.game.valley.editor.active:return
-	if market.game.valley.zone>=0 and title not in market.game.valley.PAGES and title not in ["Кампания","Путь фермы","Знаки отличия"]:title="Долина"
-	if market.game.voyage.active and title not in ["С возвращением","Путешествия","Фотокамера"]:title="Путешествия"
+	# A welcome overlay pauses the current view without triggering travel.
+	if title!="С возвращением":
+		var expansion=market.game.expansion
+		if expansion.ready and expansion.world.active and not expansion.handles(title) and not market.game.edition.handles(title) and title not in REMOTE_PAGES:
+			expansion.exit_world()
+		if expansion.ready and not market.game.valley.outlands.riding and (market.game.edition.handles(title) or expansion.handles(title)) and not market.game.valley.editor.active:
+			expansion.leave_farm_views()
+		if market.game.valley.outlands.riding:title="Долина"
+		if market.game.valley.editor.active:return
+		if market.game.valley.zone>=0 and title not in market.game.valley.PAGES and title not in ["Кампания","Путь фермы","Знаки отличия"]:title="Долина"
+		if market.game.voyage.active and title not in ["Путешествия","Фотокамера"]:title="Путешествия"
 	if market.game.estate.chosen>=0:market.game.estate.cancel_edit()
 	if title!=page:
 		dismiss_victory()
@@ -329,6 +331,8 @@ func rebuild()->void:
 	if c.free:next_level_button.text="Завершить уровень %d   ·   +%d 💎"%[c.guild.number(),c.guild.award()]
 	title_bar()
 	if market.game.expansion.world.active:return_button.text="Продолжить поездку" if market.game.expansion.world.riding else "Вернуться в район"
+	if page in ["Меню","Долина"] and market.offline_credit>0:
+		button(body,"Забрать монеты за отсутствие   ·   +%d"%market.offline_credit,show_page.bind("С возвращением"))
 	if page=="Первые шаги":market.game.first17.panel(self)
 	elif market.game.edition.handles(page):market.game.edition.panel(self,page)
 	elif market.game.expansion.handles(page):market.game.expansion.menu(self,page)
@@ -445,11 +449,18 @@ func rebuild()->void:
 		market.daylife.page(self)
 	elif page=="Запасы":
 		tip17("Склад   ·   %d мест на каждый вид"%market.LIMIT[market.storage_tier],"У склада корзина разгружается сама. Ниже выберите, сколько оставить для мастерских и заказов.","box")
+		var plan=market.game.first17.plan
+		var swap:int=plan.exchange_kind()
+		if swap>=0:
+			primary17("Обменять   ·   %s × 2 → %s × 2"%[market.TYPES[swap],market.TYPES[0]],plan.exchange.bind(swap))
 		button(body,"Как расширить склад",show_page.bind("Управление"))
 		for k in market.TYPES.size():
 			if market.daylife.near(market.DOCK):market.daylife.stock_buttons(self,k)
 			var cell:=button(body,"",cycle_stock.bind(k))
-			task_readouts.append(func():cell.text="%s · всего %d · резерв %d · свободно %d\n%s"%[market.TYPES[k],market.goods[k],market.goods[k]-c.available(k),c.available(k),["Продажа","Производство · запас 2","Заказ со склада"][c.policies.get(k,0)]])
+			task_readouts.append(func():
+				var note:String=c.stock_note(k)
+				cell.text="%s · свободно %d из %d\n%s"%[market.TYPES[k],c.available(k),market.goods[k],["Продажа","Производство · запас 2","Заказ со склада"][c.policies.get(k,0)]]
+				if note!="":cell.text+="\n"+note)
 		button(body,"Сводка дня",report)
 	elif page=="Сводка дня":
 		var summary:=info("",27)
@@ -822,7 +833,7 @@ func operations()->void:
 			task_readouts.append(func():
 				manifest_label.text=market.manifest()+("\n"+market.boat_preview() if c.region==1 else "")
 				if not c.freight_receipt.is_empty():manifest_label.text+="\nПрошлый рейс · "+str(c.freight_receipt))
-			info("На погрузку 60 с. Неполный груз уедет без оплаты.",24)
+			info("На погрузку %d с. Неполный груз уедет без оплаты."%(60+market.game.machines.extra_time()),24)
 			for premium in [false,true]:
 				var route:=button(body,"",freight.bind(premium))
 				task_readouts.append(func():
@@ -851,8 +862,13 @@ func operations()->void:
 		task_readouts.append(func():fair.text=c.change_fair_score()+"\n"+c.fair_report)
 
 func benchmark()->void:
-	market.save_game()
-	if market.dirty:return
+	if not market.save_game():
+		var kit=market.game.valley.kit
+		kit.msg="Не удалось сохранить игру. Освободите место и повторите попытку."
+		show_page("Копии")
+		return
+	get_tree().set_meta("benchmark_profile",preload("res://scripts/start17_prefs.gd").clean(c.profile))
+	get_tree().set_meta("benchmark_adaptive",market.game.expansion.data.get("adaptive",true))
 	get_tree().change_scene_to_file("res://scenes/benchmark.tscn")
 
 func freight(premium:bool)->void:

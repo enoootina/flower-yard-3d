@@ -50,7 +50,21 @@ static func lane_path(store:Vector3,shop:Vector3,back:bool)->Dictionary:
 	var stops:=PackedFloat32Array([0.])
 	for i in range(1,points.size()):
 		stops.append(stops[-1]+points[i-1].distance_to(points[i]))
-	return {"path":points,"yaw":headings,"stops":stops}
+	var lane:={"path":points,"yaw":headings,"stops":stops}
+	# A returning tote crosses the outgoing straight at its own junction.
+	# Compute its crossing on the same sampled curve used for rendering.
+	if back:
+		for i in range(1,STEPS+2):
+			if points[i].z>TRUNK+LANE:continue
+			var u:=inverse_lerp(points[i-1].z,points[i].z,TRUNK+LANE)
+			lane.cross_x=lerpf(points[i-1].x,points[i].x,u)
+			lane.cross_at=lerpf(stops[i-1],stops[i],u)
+			break
+	else:
+		lane.start_x=points[STEPS+1].x
+		lane.end_x=points[STEPS+2].x
+		lane.start_at=stops[STEPS+1]
+	return lane
 
 # Sweep a section between two neighbouring radial lines. The same profile
 # makes straight slats and tapered ones, with no overlapping box ends.

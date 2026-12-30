@@ -22,10 +22,22 @@ var quick_frames:=0
 var start:int
 var previous:int
 var write_ms:=0.
+var active_usec:=0
+var sampling_from:=-1
+var returning:=false
+var suspended:=false
 var frame_ms:Array[float]=[]
 func _ready()->void:
 	farm=load("res://scenes/garden.tscn").instantiate()
 	farm.persist_trade=false
+	# Apply display/audio preferences before the disposable scene initialises.
+	var tree:=get_tree()
+	if tree.has_meta("benchmark_profile"):
+		farm.market.campaign.profile.merge(tree.get_meta("benchmark_profile"),true)
+		tree.remove_meta("benchmark_profile")
+	if tree.has_meta("benchmark_adaptive"):
+		farm.expansion.data["adaptive"]=tree.get_meta("benchmark_adaptive")
+		tree.remove_meta("benchmark_adaptive")
 	save_file="user://benchmark-%d-%d.cfg"%[OS.get_process_id(),Time.get_ticks_usec()]
 	farm.trade_save_path=save_file
 	add_child(farm)
@@ -106,13 +118,27 @@ func observe_size(size:Vector2i)->void:
 	if size==last_size or size.x<=0 or size.y<=0:return
 	last_size=size
 	resize_count+=1
-	# Keep both completed reports and the current sampling window intact.
+	# Retain completed reports but never mix render sizes in one sample.
+	reset_window()
 	refresh_report()
+
+func reset_window()->void:
+	frame_ms.clear()
+	sampling_from=-1
+	previous=Time.get_ticks_usec()
+
+func preset()->String:
+	var quality:int=farm.living15.quality
+	var mode:String=["Низкая","Средняя","Высокая","Ультра"][clampi(quality,0,3)]
+	if farm.market.campaign.profile.get("battery",false):mode="Экономия"
+	elif farm.living15.auto:mode+=" · авто"
+	return "%s · цель %d FPS"%[mode,farm.frame_limit()]
 
 func refresh_report()->void:
 	var lines:=PackedStringArray(["%s · %d × %d · изменений размера %d"%[OS.get_model_name(),last_size.x,last_size.y,resize_count]])
 	if quick_result.is_empty():
 		lines.append("Тест · %d покупателя · %d работников"%[farm.market.visitors.size(),farm.market.workers.size()])
+		lines.append(preset())
 		lines.append("Первый замер через 10 секунд")
 	else:
 		lines.append(quick_result)
@@ -208,7 +234,25 @@ func stop()->void:
 	farm.market.saving=false
 	clear_test_save()
 
+func _notification(what:int)->void:
+	if not is_inside_tree() or not is_instance_valid(farm):return
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST and get_tree().current_scene==self:
+		return_to_farm.call_deferred()
+	elif what==NOTIFICATION_APPLICATION_PAUSED:
+		suspended=true
+		reset_window()
+	elif what==NOTIFICATION_APPLICATION_RESUMED:
+		suspended=false
+		reset_window()
+
+func _unhandled_input(event:InputEvent)->void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		return_to_farm.call_deferred()
+
 func return_to_farm()->void:
+	if returning or not is_inside_tree():return
+	returning=true
 	stop()
 	get_tree().change_scene_to_file("res://scenes/garden.tscn")
 
@@ -223,7 +267,7 @@ func finish_window()->void:
 	var p95:float=frame_ms[ceili(.95*count)-1]
 	var quick:=quick_result.is_empty()
 	var title:="Старт" if quick else "Через 15 мин"
-	var result:="%s · %d × %d · медиана %.1f FPS · p95 %.1f мс\n%s"%[title,last_size.x,last_size.y,fps,p95,battery_text(read_battery(),battery_start)]
+	var result:="%s · %d × %d · %s\nМедиана %.1f FPS · p95 %.1f мс\n%s"%[title,last_size.x,last_size.y,preset(),fps,p95,battery_text(read_battery(),battery_start)]
 	if quick:
 		quick_fps=fps
 		quick_p95=p95
@@ -232,23 +276,31 @@ func finish_window()->void:
 	else:
 		warm_result=result
 		stop()
-	frame_ms.clear()
+	reset_window()
 	refresh_report()
 	print(label.text)
 
 func _process(_dt:float)->void:
-	if done:return
+	if done or suspended:return
 	observe_size(window_size())
 	fill_queues()
 	var now:=Time.get_ticks_usec()
-	var elapsed:=(now-start)/1000000.
-	var quick:=quick_result.is_empty()
-	# Only include complete intervals inside the sample window. The first
-	# rendered frame can include a long shader compilation on a cold GPU.
-	var prior_seconds:=(previous-start)/1000000.
-	if now>previous and prior_seconds>=(2. if quick else WARM_SECONDS-10.):
-		frame_ms.append((now-previous)/1000.)
+	var gap:=now-previous
 	previous=now
-	if elapsed>=5. and write_ms==0.:measure_save()
-	if frame_ms.size()<MIN_FRAMES:return
-	if elapsed>=(QUICK_SECONDS if quick else WARM_SECONDS):finish_window()
+	if gap<=0:return
+	# Some platforms do not deliver pause notifications. A long gap cannot
+	# stand in for continuous rendering or count as a period of warm-up.
+	if gap>2_000_000:
+		reset_window()
+		return
+	var before:=active_usec
+	active_usec+=gap
+	if active_usec>=5_000_000 and write_ms==0.:measure_save()
+	var quick:=quick_result.is_empty()
+	var window_start:=2. if quick else WARM_SECONDS-10.
+	if before<window_start*1_000_000.:return
+	if sampling_from<0:sampling_from=before
+	frame_ms.append(gap/1000.)
+	var span:=QUICK_SECONDS-2. if quick else 10.
+	if frame_ms.size()>=MIN_FRAMES and active_usec-sampling_from>=span*1_000_000.:
+		finish_window()

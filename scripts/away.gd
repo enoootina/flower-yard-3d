@@ -123,7 +123,7 @@ func sales()->void:
 		var value:int=m.PRICES[k]+m.daylife.premium(k,1,"sell" if stock_first else "store")
 		value=g.climate.retail(k,value)
 		if c.free or c.prestige>0:value+=roundi(value*.03*c.guild.reputation())
-		value=m.growth.receipt(k,g.expansion.retail(k,g.expansion.economy.price(k,value)))
+		value=m.retail_price(k,value,false)
 		var receipt:int=c.sale(value)
 		g.expansion.economy.sale(k,receipt)
 		# Avoid retail() and on_revenue(), which also score timed challenges.

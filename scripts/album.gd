@@ -3,7 +3,7 @@ extends RefCounted
 ## writes a recoverable copy of the active farm before replacing it.
 const Slots=preload("res://scripts/start17_slots.gd")
 var archive_key:=""
-const LABELS:=["Вручную","Начало дня","До восстановления","Перед обновлением","Из файла","Старая ручная копия","Старая копия дня","Старая точка возврата","До обновления игры"]
+const LABELS:=["Вручную","Начало дня","До восстановления","Перед обновлением","Из файла","Старая ручная копия","Старая копия дня","Старая точка возврата","До обновления игры","Перед новым сезоном"]
 const PIECES:=["Шляпа","Рубашка","Комбинезон","Сапоги","Платок"]
 const FABRICS:=[["Розы","Кепка","Берет","Косы"],["Лён","Небо","Корица","Мята"],["Слива","Океан","Брусника","Олива"],["Коньяк","Лаванда","Коралл","Уголь"],["Золото","Лилия","Вишня","Голубика"]]
 var v
@@ -32,6 +32,8 @@ func dress(k:int,color:int)->void:
 		if v.zone!=0 or v.village.near(v.local())!=3 or m.money<19:return
 		m.change_money(-19)
 		v.data.owned.append(tag)
+	# An older profile may still remember a hidden combination.
+	if not v.data.style:v.data.clothes.fill(-1)
 	v.data.clothes[k]=color
 	v.data.style=true
 	wear()
@@ -63,15 +65,13 @@ func standard()->void:
 func path(n:int)->String:
 	# Files created before 0.20 had no owner. Keep them available as
 	# read-only legacy entries instead of assigning them to the wrong game.
-	var local:=n<4
-	var index:=n-5 if n>=5 else n
+	var local:=n<4 or n==9
+	var index:=5 if n==9 else (n-5 if n>=5 else n)
 	var base:String=m.save_path+("."+archive_key if local else "")+".valley-"+str(index)+".cfg"
 	return base+".v13" if index==3 and FileAccess.file_exists(base+".v13") else base
 func valid(file:String)->bool:
 	if not FileAccess.file_exists(file):return false
-	var cfg:=ConfigFile.new()
-	if cfg.load(file)!=OK:return false
-	return cfg.has_section_key("farm","money") and cfg.get_value("farm","money") is int and cfg.get_value("atlas","profile",{}) is Dictionary and cfg.get_value("atlas","region",0) in [0,1,2]
+	return not Slots.read(file).is_empty()
 func copy(source:String,dest:String)->bool:
 	if not valid(source):return false
 	var tmp:=dest+".write"
@@ -119,12 +119,28 @@ func restore()->bool:
 	var profile:Dictionary=replacement.get_value("atlas","profile",{})
 	profile[Slots.ID]=archive_key
 	replacement.set_value("atlas","profile",profile)
+	if not replacement.has_section_key("farm","campaign"):replacement.set_value("farm","campaign",{})
 	if replacement.save(staged)!=OK or not valid(staged):return false
-	m.dirty=true
-	m.save_game()
-	if m.dirty or not copy(m.save_path,path(2)):return false
+	if not m.save_game():return false
 	if pick==4:return v.portable.commit(staged)
-	return DirAccess.rename_absolute(staged,m.save_path)==OK
+	return publish(staged)
+
+# Save the undo point only after every archive is ready. A failed
+# replacement rolls back the undo slot as well as the imported archives.
+func publish(staged:String)->bool:
+	var undo:=path(2)
+	var next:=undo+".next"
+	var old:=undo+".prior"
+	if not copy(m.save_path,next):return false
+	var had_prior:=FileAccess.file_exists(undo)
+	if had_prior and DirAccess.rename_absolute(undo,old)!=OK:return false
+	if DirAccess.rename_absolute(next,undo)==OK:
+		if DirAccess.rename_absolute(staged,m.save_path)==OK:
+			if had_prior:DirAccess.remove_absolute(old)
+			return true
+		if not had_prior:DirAccess.remove_absolute(undo)
+	if had_prior:DirAccess.rename_absolute(old,undo)
+	return false
 func reload()->void:
 	if restore():
 		m.saving=false
@@ -132,7 +148,8 @@ func reload()->void:
 	else:
 		msg="Не удалось проверить сохранение"
 		ui.show_page("Копии")
-func file(id:int)->String:return m.save_path+".album%d.png"%id
+func file(id:int,legacy:=false)->String:
+	return m.save_path+("" if legacy else "."+archive_key)+".album%d.png"%id
 func snap()->void:
 	if photo or m.daylife.photo_time>0:return
 	ui.close()
@@ -167,8 +184,8 @@ func snap()->void:
 	g.guide.visible=sign
 	photo=false
 	ui.show_page("Фотокамера")
-func show_image(id:int)->void:
-	var picture_file:=Image.load_from_file(file(id))
+func show_image(id:int,legacy:=false)->void:
+	var picture_file:=Image.load_from_file(file(id,legacy))
 	if picture_file and not picture_file.is_empty():picture=ImageTexture.create_from_image(picture_file)
 	selected=id
 	ui.rebuild()
@@ -187,6 +204,9 @@ func camera()->void:
 		view.custom_minimum_size.y=640
 	for i in 6:
 		if FileAccess.file_exists(file(i)):v.option("Посмотреть снимок   ·   "+str(i+1),show_image.bind(i))
+	# Existing unowned photos cannot reliably be assigned to a single farm.
+	for i in 6:
+		if FileAccess.file_exists(file(i,true)):v.option("Из старого альбома   ·   "+str(i+1),show_image.bind(i,true))
 func zone_shift(w)->void:
 	if not m.workers.has(w):return
 	w.set_meta("assignment",(int(w.get_meta("assignment",0))+1)%4)
@@ -221,10 +241,11 @@ func menu(page:String)->void:
 			v.option("Экспорт всех игр  ·  .yard",v.portable.choose.bind(true),m.saving)
 			v.option("Импорт из файла  ·  .yard",v.portable.choose.bind(false),m.saving)
 			for i in 4:v.option(label(i),ask.bind(i),m.saving and valid(path(i)))
-			if not Slots.list_saves(m.save_path).is_empty():
+			if valid(path(9)):v.option(label(9),ask.bind(9),m.saving)
+			if DirAccess.dir_exists_absolute(Slots.folder(m.save_path)):
 				v.option("Экспорт только этой игры",v.portable.choose.bind(true,false),m.saving)
 			var legacy:=false
-			for i in range(5,LABELS.size()):
+			for i in range(5,9):
 				if not valid(path(i)):continue
 				if not legacy:ui.info("Копии из старых версий могут относиться к другой игре.",24)
 				legacy=true
@@ -234,7 +255,7 @@ func menu(page:String)->void:
 			var note:="Прогресс этой игры останется в копии «До восстановления»."
 			if pick==4 and not v.portable.incoming.is_empty():
 				note+=" Архивов в файле — %d. Добавим их в «Мои игры», сохранив ваши архивы."%v.portable.incoming.size()
-			if pick>=5:note+=" Старая копия может относиться к другой игре."
+			if pick in range(5,9):note+=" Старая копия может относиться к другой игре."
 			ui.info(note)
 			v.option("Отмена",ui.show_page.bind("Копии"))
 			v.option("Восстановить и перезапустить",reload)

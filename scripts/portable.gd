@@ -32,7 +32,12 @@ func pack(file:String,all_games:=true)->String:
 	# Older readers can still load the active game. Never export local paths.
 	if all_games:
 		var archives:=[]
-		for info in Slots.list_saves(file):
+		var rejected:=[]
+		var candidates:=Slots.list_saves(file,rejected)
+		if not rejected.is_empty():
+			pack_error="Повреждено архивов — %d. Доступно — %d. Общий файл не создан. Можно экспортировать только текущую игру."%[rejected.size(),candidates.size()]
+			return ""
+		for info in candidates:
 			var other:=plain_game(info.file)
 			if not valid_game(other):
 				pack_error="Не удалось проверить игру № %d. Можно экспортировать только текущую игру."%info.number
@@ -124,7 +129,7 @@ func commit(staged:String)->bool:
 			ok=false
 			break
 		created.append(dest)
-	if not ok or DirAccess.rename_absolute(staged,file)!=OK:
+	if not ok or not v.kit.publish(staged):
 		for dest in created:DirAccess.remove_absolute(dest)
 		return false
 	incoming.clear()

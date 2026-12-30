@@ -77,6 +77,7 @@ func go()->void:
 	elif plan.page!="":ui.show_page(plan.page)
 	elif plan.here.is_finite():
 		g.expansion.leave_farm_views()
+		if plan.kind=="return":m.daylife.depot_lock=false
 		nav.go(plan.here)
 		tile=plan.pad
 		approach=nav.target if tile!="" else Vector3.INF

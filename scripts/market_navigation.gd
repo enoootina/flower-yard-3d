@@ -52,6 +52,7 @@ func configure(obstacles: Array[Rect2]) -> void:
 	navigation_mesh=nav
 
 const PERSONAL_SPACE:=.75
+const PASSING_GAP:=.61
 var groups:Dictionary={}
 var floor_cells:Dictionary={}
 
@@ -68,6 +69,8 @@ func separated_step(actor:Node3D,next:Vector3,dt:float)->Vector3:
 	var p:=actor.position
 	var key:=Vector2i(floori(p.x/PERSONAL_SPACE),floori(p.z/PERSONAL_SPACE))
 	var push:=Vector3.ZERO
+	var step:=next-p
+	var slide:=Vector3.ZERO
 	for x in range(-1,2):
 		for z in range(-1,2):
 			for other in groups.get(key+Vector2i(x,z),[]):
@@ -77,7 +80,22 @@ func separated_step(actor:Node3D,next:Vector3,dt:float)->Vector3:
 				var dist:=away.length()
 				if dist>=PERSONAL_SPACE:continue
 				if dist<.001:away=Vector3.RIGHT if actor.get_instance_id()<other.get_instance_id() else Vector3.LEFT
-				push+=away.normalized()*(1.-dist/PERSONAL_SPACE)
-	var result:=next+push.limit_length(1.)*minf(dt,.06)*1.25
+				var normal:=away.normalized()
+				push+=normal*(1.-dist/PERSONAL_SPACE)
+				# At aisle junctions slide around the next customer instead
+				# of letting a forward stride overpower simple repulsion.
+				if actor.role!="customer" or other.role!="customer":continue
+				var gap:=PASSING_GAP if actor.leaving!=other.leaving else .54
+				var blocked:=gap-dist-step.dot(normal)
+				if blocked<=0.:continue
+				var side:=Vector3(-normal.z,0.,normal.x)
+				var amount:=minf(blocked,step.length())
+				var shift:=amount*(1.15 if not actor.leaving and other.leaving else .9)
+				if side.dot(step)<-.001:shift=-shift
+				slide+=normal*amount*.85+side*shift
+	var offset:=slide+push.limit_length(1.)*minf(dt,.06)*1.25
+	# Keep forward progress even in a dense group sharing one waypoint.
+	if actor.role=="customer":offset=offset.limit_length(step.length()*.8)
+	var result:=next+offset
 	var cell:=Vector2i(floori((result.x-ORIGIN.x)/CELL),floori((result.z-ORIGIN.y)/CELL))
 	return result if floor_cells.has(cell) else next
