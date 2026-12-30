@@ -167,29 +167,3 @@ func signal_lamp()->void:
 func boxed_goods()->void:
 	soft(Vector3(0,.054,0),.49,.108,.40,.034,WOOD)
 	for side in [-1,1]:soft(Vector3(0,.125,side*.174),.49,.077,.049,.015,BED)
-
-# A narrow pair of counter-running tracks. All crossbars share one surface.
-func rail(a:Vector3,b:Vector3)->void:
-	var delta:=b-a
-	var span:=delta.length()
-	if span<.01:return
-	var axis:=delta/span
-	var offset:=Vector3(-axis.z,0,axis.x)
-	var yaw:=atan2(axis.x,axis.z)
-	var mid:=(a+b)*.5
-	var angle:=Vector3(0,yaw,0)
-	soft(mid-Vector3.UP*.068,1.09,.176,span,.056,IRON,angle)
-	for side in [-1,1]:
-		shape("box",mid+offset*side*.521+Vector3.UP*.039,Vector3(.074,.141,span),ENAMEL,angle)
-		for i in ceili(span/1.76):
-			var base:Vector3=a+axis*(i+.48)*span/ceili(span/1.76)+offset*.43*side
-			shape("box",base-Vector3.UP*.229,Vector3(.091,.462,.153),PISTON,angle)
-			shape("box",base-Vector3.UP*.388,Vector3(.172,.127,.212),ENAMEL,angle)
-	shape("box",mid+Vector3.UP*.043,Vector3(.038,.061,span),RIM,angle)
-	var n:=ceili(span/.238)
-	for i in n:
-		var p:=a+axis*(i+.5)*span/n
-		for side in [-1,1]:
-			shape("box",p+offset*side*.265+Vector3.UP*.027,Vector3(.421,.054,.167),PISTON,angle)
-			if i%4==1:
-				shape("box",p+offset*side*.556+Vector3.UP*.043,Vector3(.056,.097,.118),RIM,angle)

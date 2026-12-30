@@ -4,7 +4,9 @@ extends Node3D
 const Art=preload("res://scripts/machine_art.gd")
 const District=preload("res://scripts/district_art.gd")
 const CAPACITY:=32
-const TRUNK:=-11.4
+const Conveyor=preload("res://scripts/conveyor.gd")
+const TRUNK:=Conveyor.TRUNK
+const INLET_OFFSET:={"mill":.14,"jam":-.14,"kettle":-.49,"perfume":0.}
 const MACHINES:=["mower","tractor","sprinklers","mill","jam","kettle","perfume","freight"]
 const LINES:=["mill","jam","kettle","perfume"]
 const NAMES:={"mower":"Газонокосилка","tractor":"Трактор с прицепом","sprinklers":"Разбрызгиватели","mill":"Флорист","jam":"Кухня","kettle":"Медоварня","perfume":"Парфюмерная","freight":"Фура"}
@@ -26,6 +28,7 @@ var blades:Array=[]
 var crates:Array=[]
 var rail:MeshInstance3D
 var packages:Array=[]
+var lane_routes:Dictionary={}
 var parcels:Node3D
 var sprayers:Array=[]
 var seen_beds:={}
@@ -386,26 +389,28 @@ func transfer()->void:
 func branch(id:String)->Vector3:
 	if id=="store":return Vector3(m.DOCK.x,.477,m.DOCK.z-2.21)
 	var at:Vector3=m.workshop_location(id)
-	return Vector3(at.x,.477,at.z-1.42)
-func trunk(at:Vector3)->Vector3:return Vector3(at.x,at.y,TRUNK)
+	# Shift each feed within its workshop so both lanes clear neighbouring beds.
+	return Vector3(at.x+INLET_OFFSET[id],.477,at.z-1.42)
 func refresh_tracks()->void:
-	if rail:
-		rail.hide()
-		rail.queue_free()
-		rail=null
-	var art:=Art.new()
-	var a:=branch("store")
-	var last:=a.x
+	var store:=branch("store")
+	var stops:Array[Vector3]=[store]
+	lane_routes.clear()
 	for id in LINES:
 		if not owned(id) or not m.workshop_built(id):continue
-		var b:=branch(id)
-		art.rail(trunk(b),b)
-		last=maxf(last,b.x)
-	if last==a.x:return
-	art.rail(a,trunk(a))
-	art.rail(trunk(a),Vector3(last,a.y,TRUNK))
-	rail=Art.instance(self,art.finish())
-	rail.name="Conveyor"
+		var outlet:=branch(id)
+		stops.append(outlet)
+		lane_routes[id]=[Conveyor.lane_path(store,outlet,false),Conveyor.lane_path(store,outlet,true)]
+	if stops.size()==1:
+		if rail:
+			rail.hide()
+			rail.queue_free()
+			rail=null
+		return
+	var bed:=Conveyor.new().assemble(stops)
+	if rail:rail.mesh=bed
+	else:
+		rail=Art.instance(self,bed)
+		rail.name="Conveyor"
 func occupies(v:Vector3)->bool:
 	if not rail:return false
 	var a:=branch("store")
@@ -418,49 +423,41 @@ func occupies(v:Vector3)->bool:
 		if absf(v.x-p2.x)<1.02 and v.z>=TRUNK-.88 and v.z<=p2.z+.61:return true
 	return v.x>=a.x-.85 and v.x<=last+.85 and absf(v.z-TRUNK)<1.04
 func dispatch(id:String,k:int,back:=false)->void:
-	if not enabled(id) or c.profile.calm or packages.size()>=24:return
-	var a:=branch("store")
-	var b:=branch(id)
-	var offset:=-.256 if back else .256
-	a.x+=offset
-	b.x-=offset
-	var tr:=TRUNK+offset
-	var high:=Vector3.UP*.122
-	var route:=PackedVector3Array([a+high,Vector3(a.x,a.y,tr)+high,Vector3(b.x,b.y,tr)+high,b+high])
-	if back:route.reverse()
+	if not enabled(id) or c.profile.calm or packages.size()>=24 or not lane_routes.has(id):return
+	var lane:Dictionary=lane_routes[id][int(back)]
+	var route:PackedVector3Array=lane.path
 	var crate:=Art.instance(parcels,Art.model("tote"),route[0])
 	crate.scale=Vector3.ONE*.79
+	crate.rotation.y=lane.yaw[0]
 	var product:=Art.instance(crate,District.goods(game,k),Vector3.UP*.11)
 	product.scale=Vector3.ONE*.85
-	var travel_time:float=1.20+.12*minf(4.,(route[1].distance_to(route[2])*.23))
-	var metres:=0.
-	for i in 3:metres+=route[i].distance_to(route[i+1])
+	var metres:float=lane.stops[-1]
 	var stagger:=0.
 	for box in packages:
 		if box.back==back and (not back or box.id==id):stagger=maxf(stagger,.12-box.elapsed)
 	crate.visible=stagger<=0.
-	packages.append({"id":id,"kind":k,"back":back,"node":crate,"route":route,"elapsed":-stagger,"speed":metres/travel_time})
+	# Hold the original route through a live upgrade. These times only
+	# animate the totes, the production and save ledger live in Market.
+	packages.append({"id":id,"kind":k,"back":back,"node":crate,"route":route,"lane":lane,"elapsed":-stagger,"speed":maxf(7.5,metres/3.5)})
 func animate_belts(dt:float)->void:
 	for i in range(packages.size()-1,-1,-1):
 		var parcel:Dictionary=packages[i]
 		var node:Node3D=parcel.node
 		parcel.elapsed+=dt
-		if parcel.elapsed<0.:continue
 		var dist:float=parcel.elapsed*parcel.speed
-		var path:PackedVector3Array=parcel.route
-		var arrived:=true
-		for j in 3:
-			var segment:=path[j].distance_to(path[j+1])
-			if dist<=segment and segment>0.:
-				arrived=false
-				node.position=path[j].lerp(path[j+1],dist/segment)
-				node.rotation.y=atan2(path[j+1].x-path[j].x,path[j+1].z-path[j].z)
-				node.visible=true
-				break
-			dist-=segment
-		if c.profile.calm or arrived:
+		var stops:PackedFloat32Array=parcel.lane.stops
+		if c.profile.calm or dist>=stops[-1]:
 			node.queue_free()
 			packages.remove_at(i)
+			continue
+		if dist<0.:continue
+		var path:PackedVector3Array=parcel.route
+		var yaw:PackedFloat32Array=parcel.lane.yaw
+		var j:=clampi(stops.bsearch(dist),1,stops.size()-1)
+		var t:=(dist-stops[j-1])/(stops[j]-stops[j-1])
+		node.position=path[j-1].lerp(path[j],t)
+		node.rotation.y=lerpf(yaw[j-1],yaw[j],t)
+		node.visible=true
 
 func irrigate()->void:
 	for bed in game.bushes:

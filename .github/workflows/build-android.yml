@@ -48,7 +48,7 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
-          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16; do
+          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16; do
             opts=()
             if [ "$suite" = startup ]; then opts+=(--verbose); fi
             if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]]; then opts+=(--fixed-fps 60); fi
@@ -75,7 +75,7 @@ jobs:
           if-no-files-found: error
 
   garden-views:
-    if: contains(github.event.head_commit.message, '[garden-views]')
+    if: contains(github.event.head_commit.message, '[garden-views]') || contains(github.event.head_commit.message, '[belt-views]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -96,6 +96,7 @@ jobs:
           install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Verify garden entrance, footpaths and plots
+        if: contains(github.event.head_commit.message, '[garden-views]')
         run: |
           set -euo pipefail
           godot --headless --editor --import
@@ -104,7 +105,7 @@ jobs:
           if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/paths.log"; then exit 1; fi
           test "$(find build -name 'paths21-*.png' | wc -l)" -eq 8
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && contains(github.event.head_commit.message, '[garden-views]')
         with:
           name: paths21
           path: build/paths21-*.png
@@ -122,6 +123,36 @@ jobs:
         if: contains(github.event.head_commit.message, '[garden-film]')
         with:
           name: paths-film
+          path: ${{ runner.temp }}/film/
+          if-no-files-found: error
+
+      - name: Inspect winter conveyor, warehouse and workshop junctions
+        if: contains(github.event.head_commit.message, '[belt-views]')
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 210 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method gl_compatibility --resolution 658x1536 --audio-driver Dummy --fixed-fps 24 --script res://tests/belt_camera21.gd 2>&1 | tee "$RUNNER_TEMP/belt.log"
+          grep -q '^PASS: 8 conveyor views' "$RUNNER_TEMP/belt.log"
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/belt.log"; then exit 1; fi
+          test "$(find build -name 'belt-*.png' | wc -l)" -eq 8
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[belt-views]')
+        with:
+          name: belt-views
+          path: build/belt-*.png
+          if-no-files-found: error
+      - name: Record conveyor routes
+        if: contains(github.event.head_commit.message, '[belt-film]')
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/film"
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 820 xvfb-run -a godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 24 --write-movie "$RUNNER_TEMP/film/belt.avi" --audio-driver Dummy --script res://tests/belt_camera21.gd -- film 2>&1 | tee "$RUNNER_TEMP/film/story.log"
+          grep -q '^PASS: conveyor film' "$RUNNER_TEMP/film/story.log"
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/film/story.log"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: contains(github.event.head_commit.message, '[belt-film]')
+        with:
+          name: belt-film
           path: ${{ runner.temp }}/film/
           if-no-files-found: error
 
