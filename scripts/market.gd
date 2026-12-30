@@ -217,6 +217,17 @@ func start(owner_game,enable_save:bool) -> void:
 			actor.cart=w.get("cart",false)
 			actor.bag=w.bag
 			actor.delivering=w.get("delivering",false)
+			if actor.role=="porter" and actor.rest=="":
+				# Resume an explicit one-time instruction, including its pickup
+				# phase. Never take the same goods out of the store a second time.
+				var parcel=w.get("courier",{})
+				if (parcel is Dictionary and parcel.get("id","") in ["truck","mill","jam","kettle","perfume"]
+						and parcel.get("k",-1) in range(8) and parcel.get("qty") is int
+						and parcel.qty>0 and parcel.get("taken") is bool):
+					if (parcel.taken and actor.bag.count(parcel.k)>0) or (not parcel.taken and actor.bag.is_empty()):
+						daylife.dispatch[actor]=parcel.duplicate()
+				elif w.get("truck_sku",-1) in actor.bag and truck_pause<=0:
+					actor.job=crew.job("truck",w.truck_sku,loading_point())
 			crew.show_pack(actor)
 		treasury.set_amount(saved_treasury(saved))
 		for k in saved.get_value("farm","bag",[]):game.player.collect(k,game.player.position)
@@ -260,6 +271,35 @@ func stall(k:int)->Vector3:
 	return Roads.stand(pitch(k))
 func desk(k:int)->Vector3:return stall(k)+Vector3(1.34,0,-.83)
 func freight_open()->bool:return campaign.sector>=2 and shops[2].open
+
+# Give the active cart or trailer priority over automatic transfers. A parked
+# vehicle still carries the goods, but must not block a porter indefinitely.
+func freight_room(k:int,include_parked:=false)->int:
+	var n:int=freight_goal[k]-loaded[k]
+	if n<=0:return 0
+	if include_parked or daylife.towing:n-=daylife.state.cart.count(k)
+	var tech=game.machines
+	if (include_parked or tech.active=="tractor") and tech.state.get("shipping",false):
+		n-=tech.state.load.count(k)
+	return maxi(0,n)
+
+# Calculate a new withdrawal from the warehouse. Never count the calling
+# worker's own reservation twice, or stock already en route to a workshop.
+func freight_remaining(k:int,except_carrier=null)->int:
+	var n:=freight_room(k,except_carrier==null)
+	if n<=0:return 0
+	for w in workers:
+		if w==except_carrier or w.role!="porter" or w.rest!="":continue
+		if daylife.dispatch.has(w):
+			var order:Dictionary=daylife.dispatch[w]
+			if order.id=="truck" and order.k==k:
+				n-=w.bag.count(k) if order.taken else order.qty
+		elif w.job.get("verb","")=="take" and w.job.get("dest","")=="truck" and w.job.k==k:
+			n-=w.job.units
+		elif w.job.get("verb","")=="truck" or (w.job.is_empty() and w.delivering):
+			n-=w.bag.count(k)
+		if n<=0:return 0
+	return n
 func sign_at(at:Vector3,value:String,pixel:float)->Label3D:
 	var tag:=Label3D.new()
 	add_child(tag)
@@ -865,7 +905,7 @@ func transfer()->void:
 				break
 	if freight_open() and truck_pause<=0 and minf(player.position.distance_to(FREIGHT),player.position.distance_to(loading_point()))<1.1:
 		for k in TYPES.size():
-			if loaded[k]<freight_goal[k] and player.unload(k,loading_point()):
+			if loaded[k]<freight_goal[k] and player.count_kind(k)>0 and freight_remaining(k,player)>0 and player.unload(k,loading_point()):
 				if k==7:daylife.move_jars(1,"basket","truck")
 				loaded[k]+=1
 				dirty=true
@@ -1159,6 +1199,7 @@ func industry(dt:float,away:=false)->void:
 		loaded=[0,0,0,0,0,0,0,0]
 		truck_pause=(maxf(5.,80.-fmod(campaign.day,80.)) if campaign.region==1 else 5.)
 		boat_wait_span=truck_pause
+		if belt.state.get("shipping",false) and not belt.on_manifest():belt.state.shipping=false
 		dirty=true
 func tick(dt:float)->void:
 	first_sale_left=maxf(0.,first_sale_left-dt)
@@ -1241,7 +1282,10 @@ func save_game()->void:
 		list.append([b.age,b.watered,b.infested])
 	cfg.set_value("farm","annex_crops",annex_crops)
 	var staff:Array=[]
-	for w in workers:staff.append({"assignment":w.get_meta("assignment",0),"grade":w.get_meta("grade",0),"xp":w.get_meta("xp",0),"personality":w.get_meta("personality",0),"worker_name":w.get_meta("worker_name"),"skill":w.get_meta("skill"),"cart":w.cart,"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate(),"delivering":w.delivering})
+	for w in workers:
+		staff.append({"assignment":w.get_meta("assignment",0),"grade":w.get_meta("grade",0),"xp":w.get_meta("xp",0),"personality":w.get_meta("personality",0),"worker_name":w.get_meta("worker_name"),"skill":w.get_meta("skill"),"cart":w.cart,"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate(),"delivering":w.delivering})
+		if daylife.dispatch.has(w):staff.back()["courier"]=daylife.dispatch[w].duplicate()
+		elif w.job.get("verb","")=="truck":staff.back()["truck_sku"]=w.job.k
 	var slots:Array=[]
 	for s in shops:slots.append([s.open,s.width,s.seller,s.stock])
 	var deposits:={}
@@ -1270,6 +1314,8 @@ func save_game()->void:
 	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:dirty=false
 func restore(d:ConfigFile)->void:
 	daylife.state.merge(d.get_value("farm","yard_day",{}),true)
+	var saved_cart=daylife.state.get("cart",[])
+	daylife.state.cart=saved_cart.filter(func(k):return k is int and k>=0 and k<8).slice(0,12) if saved_cart is Array else []
 	game.plant_rows(clampi(d.get_value("farm","planted_rows",0),0,PLANT_COST.size()))
 	var state:Dictionary=d.get_value("farm","campaign",{})
 	if d.has_section("farm"):campaign.starting_difficulty=int(state.get("starting_difficulty",0))
@@ -1303,10 +1349,20 @@ func restore(d:ConfigFile)->void:
 	inputs=d.get_value("farm","inputs",inputs)
 	output=d.get_value("farm","output",0)
 	crafting=d.get_value("farm","craft",-1.)
-	freight_goal=d.get_value("farm","freight_goal",[12,10,0,0,0,0,0,0] if d.has_section_key("farm","loaded") else freight_goal)
-	loaded=d.get_value("farm","loaded",loaded)
-	while loaded.size()<8:loaded.append(0)
-	if tutorial_boat() and loaded.all(func(n):return n==0) and daylife.state.cart.is_empty():
+	var plan=d.get_value("farm","freight_goal",[12,10,0,0,0,0,0,0] if d.has_section_key("farm","loaded") else freight_goal)
+	var cargo=d.get_value("farm","loaded",loaded)
+	# Old manifests predate the eight-product catalogue. Both sides of the
+	# comparison must have the same number of slots before a trip can finish.
+	freight_goal=plan if plan is Array and not plan.is_empty() else [6,4,0,0,0,0,0,0]
+	loaded=cargo if cargo is Array else []
+	freight_goal.resize(8)
+	loaded.resize(8)
+	for k in 8:
+		freight_goal[k]=maxi(0,freight_goal[k]) if freight_goal[k] is int else 0
+	if freight_goal.all(func(x):return x==0):freight_goal=[6,4,0,0,0,0,0,0]
+	for k in 8:loaded[k]=clampi(loaded[k],0,freight_goal[k]) if loaded[k] is int else 0
+	var parked=daylife.state.get("motor",{})
+	if tutorial_boat() and loaded.all(func(n):return n==0) and daylife.state.cart.is_empty() and not (parked is Dictionary and parked.get("shipping",false)):
 		freight_goal=[6,4,0,0,0,0,0,0]
 	freight_clock=d.get_value("farm","clock",60.)
 	truck_pause=d.get_value("farm","pause",0.)
@@ -1989,7 +2045,7 @@ func demand_target()->Vector3:
 	if treasury.amount>0 and (campaign.level==0 or treasury.amount>=100):return TREASURY
 	if campaign.level==0 and campaign.sold[0]>0 and not shops[1].open and pads.has("open1") and money>=pads.open1.remaining:return pads.open1.position
 	for k in freight_goal.size():
-		if freight_open() and truck_pause<=0 and loaded[k]<freight_goal[k] and game.player.count_kind(k)>0:return loading_point()
+		if freight_open() and truck_pause<=0 and loaded[k]<freight_goal[k] and game.player.count_kind(k)>0 and freight_remaining(k,game.player)>0:return loading_point()
 	# Prefer a complete order. Within the same priority, walk to the nearest
 	# counter. With a full mixed basket a partial delivery can unblock a lane.
 	var best_score:=INF

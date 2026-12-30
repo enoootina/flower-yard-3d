@@ -84,7 +84,7 @@ jobs:
           adb shell am force-stop "$PKG"
           # Seed an identifiable balance in old-version app data for a deterministic
           # migration fixture, even on a runner too slow to reach the first autosave.
-          printf '[farm]\nmoney=437\nlayout_version=2\nreceipt_version=1\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
+          printf '[farm]\nmoney=437\nlayout_version=2\nreceipt_version=1\nshops=[[true,1,false,0],[true,1,false,0],[true,1,false,0]]\ncampaign={"sector":2,"level":2}\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/farm-before.cfg
           grep -Fx money=437 result/farm-before.cfg
           adb install -r after/flower-yard-3d-debug.apk
@@ -101,6 +101,12 @@ jobs:
           if grep -Fq 'Got it' result/window.xml; then
             adb shell input tap 337 355
             sleep 2
+          fi
+          if grep -Fq 'versionName=0.14.0' result/version.txt; then
+            adb exec-out screencap -p >result/start.png
+            adb shell input tap 216 633
+            sleep 35
+            adb shell pidof "$PKG"
           fi
           adb exec-out screencap -p >result/farm.png
           # Android can letterbox the surface; find the painted Menu button in
@@ -149,14 +155,27 @@ jobs:
             echo "Menu panel not visible after two attempts"
             exit 1
           fi
-          adb shell input swipe 210 422 210 258 410
-          sleep 2
-          adb shell pidof "$PKG"
-          # The station button first appeared in 0.10.0. Preserve the upgrade
-          # workflow for older APK pairs too. Screenshots are diagnostic evidence.
-          if grep -Fq 'versionName=0.13.0' result/version.txt; then
-            adb shell input tap 208 541
-            sleep 7
+          if grep -Fq 'versionName=0.14.0' result/version.txt; then
+            adb shell input tap 298 280
+            sleep 6
+            adb exec-out screencap -p >result/delivery.png
+            adb shell input tap 134 216
+            sleep 6
+            adb exec-out screencap -p >result/handcart.png
+            adb shell input keyevent 4
+            sleep 5
+            adb exec-out screencap -p >result/delivery-back.png
+            adb shell input keyevent 4
+            sleep 5
+            adb exec-out screencap -p >result/menu-back.png
+            adb shell input keyevent 4
+            sleep 5
+            adb shell input keyevent 4
+            sleep 6
+            adb exec-out screencap -p >result/pause.png
+            adb shell input keyevent 4
+            sleep 5
+            adb shell pidof "$PKG"
             adb shell input tap 216 "${point#* }"
             sleep 9
             adb exec-out screencap -p >result/estate.png
@@ -250,10 +269,10 @@ jobs:
             adb shell input tap 399 188
             sleep 9
             adb exec-out screencap -p >result/drawer.png
-            adb shell input tap 289 473
+            adb shell input tap 289 487
             sleep 7
             adb exec-out screencap -p >result/districts.png
-            adb shell input tap 216 324
+            adb shell input tap 216 314
             sleep 12
             adb exec-out screencap -p >result/pasture.png
             adb shell pidof "$PKG"

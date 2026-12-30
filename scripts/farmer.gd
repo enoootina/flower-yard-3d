@@ -10,6 +10,9 @@ const BASE_MOVE_SPEED := 4.8
 signal harvested(kind:int)
 var speed_tier:=0
 var driving:=""
+var pushing:=false
+var grips:Array[Marker3D]=[]
+const Cart=preload("res://scripts/handcart.gd")
 var has_speed_boost:=false
 signal inventory_changed(count: int)
 
@@ -111,24 +114,64 @@ func _ready() -> void:
 	support_arm.target_node=support_arm.get_path_to(rim)
 	basket=Models.instance(look,Visual.basket_model(),BASKET_ORIGIN)
 
+func grip_cart(value:bool)->void:
+	if pushing==value:return
+	pushing=value
+	velocity=Vector3.ZERO
+	settle_time=0.
+	reach_time=0.
+	working=-1
+	gather_bend=Vector2.ZERO
+	support_arm.stop()
+	body.rotation=Vector3.ZERO
+	if grips.is_empty():
+		for side in [1,-1]:
+			var tip:=Marker3D.new()
+			look.add_child(tip)
+			tip.position=Cart.GRIP*Vector3(side,1,1)
+			grips.append(tip)
+	for i in 2:
+		var arm:=harvest_arms[i]
+		arm.stop()
+		arm.target_node=arm.get_path_to(grips[i] if value else harvest_tip)
+		arm.interpolation=1.
+		if value:arm.start()
+
 func recalculate_player_speed()->float:
 	return BASE_MOVE_SPEED * (1.0 + 0.25 * speed_tier) * (1.8 if has_speed_boost else 1.0)
 
 func _physics_process(dt: float) -> void:
 	var direction := Vector3(motion_input.x,0,motion_input.y).rotated(Vector3.UP,camera_yaw)
 	var desired:=direction*recalculate_player_speed()*(1.4 if driving=="tractor" else 1.)
-	if get_parent().market.daylife.towing:
-		velocity=velocity.move_toward(desired*.78,dt*8.)
-	else:velocity=desired
+	var pace:=direction.length()
+	var cart_turn:=0.
+	if pushing:
+		# Steer first. A 180° reversal pivots in place, never strafes or
+		# coasts backwards. The joystick and camera supply only the heading.
+		if pace>.01:
+			var error:=angle_difference(look.rotation.y,atan2(direction.x,direction.z))
+			cart_turn=clampf(error,-12.*dt,12.*dt)
+			look.rotation.y+=cart_turn
+		var forward:=look.global_basis.z
+		var speed:=maxf(0.,desired.dot(forward))*.78
+		speed=minf(speed,velocity.length()+dt*21.)
+		# Check the path up to the front axle using the player capsule.
+		# Turning is always possible, even when parked against a fence.
+		if speed>.01 and test_move(global_transform,forward*(1.31+speed*dt)):speed=0.
+		velocity=forward*speed
+		pace=clampf(speed/BASE_MOVE_SPEED,0.,1.)
+	else:
+		velocity=desired
+		if pace>.01:
+			look.rotation.y=lerp_angle(look.rotation.y,atan2(direction.x,direction.z),1.-exp(-14*dt))
 	move_and_slide()
-	var pace := direction.length()
-	if pace>0.01:
-		look.rotation.y = lerp_angle(look.rotation.y,atan2(direction.x,direction.z),1-exp(-14*dt))
+	if pushing:
+		get_parent().market.daylife.align_cart(get_position_delta().dot(look.global_basis.z),cart_turn)
 	body.locomotion(0. if driving=="tractor" else pace)
 	if driving!="":get_parent().machines.move_vehicle(dt)
 	settle_time=maxf(0.,settle_time-dt)
 	gather_bend=gather_bend.lerp(Vector2.ZERO,1.-exp(-8.*dt))
-	body.rotation.x=gather_bend.y
+	body.rotation.x=.098 if pushing else gather_bend.y
 	body.rotation.z=-gather_bend.x
 	if support_arm.is_running():
 		support_arm.interpolation=smoothstep(0.,.10,settle_time)*.86
@@ -180,7 +223,7 @@ func _physics_process(dt: float) -> void:
 			body.rotation.x=(.146 if cooking else .323)*amount
 	else:body.rotation.y=lerp_angle(body.rotation.y,0.,minf(1.,dt*10.))
 	for arm in harvest_arms:
-		if arm.is_running():
+		if not pushing and arm.is_running():
 			arm.interpolation=.75*sin(PI*reach_time/.48)
 			if reach_time<=0.:arm.stop()
 	foot_phase=fmod(foot_phase+minf(6.,get_real_velocity().length())*dt*3.65,TAU)
@@ -213,6 +256,7 @@ func _physics_process(dt: float) -> void:
 
 # A brief, non-blocking IK stroke. Travel and all recipe timers continue.
 func work_pose(aim:Vector3,i:int,t:float)->void:
+	if pushing:return
 	pose_facing=atan2(aim.x,aim.z)
 	working=i
 	picking_up=t==0.
@@ -227,7 +271,7 @@ func collect(kind: int, from: Vector3) -> bool:
 	if bundles.size()>=CAPACITY:
 		return false
 	var reach:=look.to_local(from)
-	if kind<3 and driving=="":
+	if kind<3 and driving=="" and not pushing:
 		working=-1
 		harvest_tip.position=Vector3(clampf(reach.x,-.77,.77),.79,clampf(reach.z,-.22,.65))
 		var hand:=0 if reach.x>0 else 1
@@ -235,7 +279,7 @@ func collect(kind: int, from: Vector3) -> bool:
 		harvest_arms[hand].start()
 		cut_origin=harvest_tip.position
 		reach_time=.48
-	if driving=="":gather_bend=Vector2(reach.x,reach.z).limit_length(1.)*.32
+	if driving=="" and not pushing:gather_bend=Vector2(reach.x,reach.z).limit_length(1.)*.32
 	var item:=Models.instance(get_parent(),District.goods(self,kind,true))
 	if kind==7:
 		var frame:=Art.new()
@@ -252,7 +296,7 @@ func collect(kind: int, from: Vector3) -> bool:
 	bundles.insert(index,item)
 	if OS.get_name()=="Android" and get_parent().market.campaign.profile.vibrate:
 		Input.vibrate_handheld(15)
-	if driving=="":body.action(&"Cheer" if bundles.size()==CAPACITY else &"Interact")
+	if driving=="" and not pushing:body.action(&"Cheer" if bundles.size()==CAPACITY else &"Interact")
 	inventory_changed.emit(bundles.size())
 	return true
 
@@ -267,7 +311,7 @@ func unload(k:int,destination:Vector3,display:Node3D=null) -> bool:
 		var item:=bundles[i]
 		if int(item.get_meta("kind"))!=k:continue
 		bundles.remove_at(i)
-		if driving=="":
+		if driving=="" and not pushing:
 			settle_time=.30
 			support_arm.start()
 			body.action(&"Interact")

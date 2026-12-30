@@ -54,6 +54,7 @@ var climate:=preload("res://scripts/farm_climate.gd").new()
 var town_life:=preload("res://scripts/town_life.gd").new()
 var guide_time:=0.
 var effects:=preload("res://scripts/field_effects.gd").new()
+var pause_menu:=preload("res://scripts/game_pause.gd").new()
 var panorama:=preload("res://scripts/panorama.gd").new()
 
 
@@ -177,6 +178,7 @@ func _ready() -> void:
 	book.setup(self)
 	valley.setup(self)
 	panorama.setup(self)
+	pause_menu.setup(self)
 	get_viewport().size_changed.connect(valley.editor.frame)
 	get_viewport().size_changed.connect(fit_window,CONNECT_DEFERRED)
 

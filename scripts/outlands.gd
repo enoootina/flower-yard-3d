@@ -34,6 +34,7 @@ var afloat:=false
 var riding:=false
 var to:=-1
 var swerve:=0.
+var wheel_yaw:=0.
 var progress:=0.
 var bonus:=0
 var vehicle_yaw:=0.
@@ -240,7 +241,7 @@ func animate(dt:float)->void:
 	t+=dt
 	var calm:bool=c.profile.calm
 	if riding:
-		moving.vehicle.rotation.y=lerp_angle(moving.vehicle.rotation.y,PI-swerve*.029,1.-exp(-5.*dt))
+		moving.vehicle.rotation.y=lerp_angle(moving.vehicle.rotation.y,PI-wheel_yaw,1.-exp(-5.*dt))
 		moving.vehicle.position=v.local()+Vector3(0,.064 if calm else .064+.032*sin(t*11.),0)
 		return
 	if v.zone==3:
@@ -578,6 +579,7 @@ func go(dest:int)->void:
 	riding=true
 	progress=0.
 	swerve=0.
+	wheel_yaw=0.
 	bonus=0
 	last_bag=-1
 	var road:=Art.new()
@@ -598,21 +600,32 @@ func go(dest:int)->void:
 	v.g.position_camera()
 	v.update_ui()
 func motor(dt:float)->void:
+	if not riding or dt<=0.:return
 	var left:float=p.motion_input.x
 	p.motion_input=Vector2.ZERO
 	if v.g.controls.modal_open():return
+	var old_x:=swerve
+	var old_z:float=v.local().z
 	swerve=clampf(swerve+left*dt*6.67,-3.22,3.22)
+	wheel_yaw=clampf((swerve-old_x)/dt*.039,-.26,.26)
 	var speed:=6.72 if d.vehicle==0 else 5.37
 	progress=minf(1.,progress+dt*speed*(.79+.21*d.tune[d.vehicle])/51.)
 	p.position=v.ORIGIN+Vector3(swerve,0,-51.*progress)
-	if last_bag<4:
+	# Sweep the complete road segment, including a frame with several pickups.
+	# Show collected cargo on the rear rack until the trip is settled.
+	while last_bag<4:
 		var item:MeshInstance3D=moving["pickup%d"%(last_bag+1)]
-		if v.local().z<item.position.z+.77:
-			if absf(item.position.x-swerve)<1.32:
-				item.hide()
-				bonus+=1
-				m.audio.cue("coin")
-			last_bag+=1
+		var crossing:float=item.position.z+.77
+		var distance:float=old_z-v.local().z
+		if crossing<v.local().z or distance<=0.:break
+		var x:=lerpf(old_x,swerve,clampf((old_z-crossing)/distance,0.,1.))
+		if absf(item.position.x-x)<1.32:
+			item.reparent(moving.vehicle,false)
+			item.scale=Vector3.ONE*.398
+			item.position=Vector3((bonus%3-(1. if bonus<3 else .5))*.443,.946+.267*(bonus/3),-1.23)
+			bonus+=1
+			m.audio.cue("coin")
+		last_bag+=1
 	v.ui_clock-=dt
 	if v.ui_clock<=0.:
 		v.ui_clock=.16

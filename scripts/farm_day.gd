@@ -11,8 +11,22 @@ var watch_delivery:=false
 
 var auto_load:=0.
 var shelf_gesture:=false
-var cart:Node3D
-var towing:=false
+const Cart=preload("res://scripts/handcart.gd")
+var cart:Cart
+var towing:=false:
+	set(value):
+		if value==towing:return
+		if value:
+			ensure_cart()
+			if not can_take_cart():return
+			var player=m.game.player
+			var toward:Vector3=cart.position-player.position
+			if toward.length_squared()>.04:player.look.rotation.y=atan2(toward.x,toward.z)
+		towing=value
+		auto_load=0.
+		clock=0.
+		m.game.player.grip_cart(value)
+		if value:align_cart()
 var depot_lock:=false
 var board:Label3D
 var context:=Button.new()
@@ -137,16 +151,79 @@ func short_buyer():
 			if not c.vip and not c.leaving and c.entry_step>=2 and c.position.distance_to(m.queue_spot(c,0))<.38 and m.shops[k].stock>0 and m.shops[k].stock<c.order:return c
 	return null
 
+func ensure_cart()->void:
+	if cart or not m.freight_open():return
+	cart=Cart.new()
+	add_child(cart)
+	cart.build()
+	cart.position=m.DOCK+Vector3(.74,0,1.22)
+	for i in 3:
+		var box:=Art.instance(cart,Cart.A.model("tote"),Vector3(0,.468+i*.231,0))
+		box.scale=Vector3(1.40,1.38,1.59)
+		var sample:=Art.instance(box,District.goods(m.game,0),Vector3.UP*.068)
+		sample.scale=Vector3.ONE*.65
+		cart_boxes.append(box)
+	refresh_cart()
+
+func align_cart(distance:=0.,turn:=0.)->void:
+	if not towing or not cart:return
+	var p=m.game.player
+	cart.global_transform=p.look.global_transform.translated_local(Vector3.BACK*Cart.OFFSET)
+	if not m.campaign.profile.calm:cart.roll(distance,turn)
+	# Keep the action on the button in step with the front axle. At high
+	# walking speeds a 150 ms world refresh misses a whole crate length.
+	if not m.hud.modal_open() and visible:
+		var action:=cart_action()
+		if context.text!=action:context.text=action
+
+func cart_action()->String:
+	return ("Выгрузить · %d/12" if can_unload_cart() else "Оставить · %d/12")%state.cart.size()
+
+func refresh_cart()->void:
+	for i in cart_boxes.size():
+		var box:=cart_boxes[i]
+		var j:=4*i
+		box.visible=state.cart.size()>j
+		if box.visible:
+			var sample:MeshInstance3D=box.get_child(0)
+			sample.mesh=District.goods(m.game,state.cart[j])
+	clock=0.
+
+func can_take_cart()->bool:
+	return cart!=null and not towing and m.game.machines.active=="" and near(cart.position,1.85) and m.freight_open()
+
+func at_dock()->bool:
+	if not m.freight_open():return false
+	if towing:return near(m.DOCK) or cart.position.distance_to(m.DOCK)<1.50
+	return near(m.DOCK) and (not cart or cart.position.distance_to(m.DOCK)<2.95)
+
+func at_truck()->bool:
+	for site in [m.loading_point(),m.FREIGHT]:
+		if near(site) or (towing and cart.position.distance_to(site)<1.48):return true
+	return false
+
+func can_unload_cart()->bool:
+	return towing and at_truck() and m.truck_pause<=0. and state.cart.any(func(k):return m.loaded[k]<m.freight_goal[k])
+
+func can_load_cart()->bool:
+	if not at_dock() or state.cart.size()>=12:return false
+	for k in 8:
+		if m.campaign.available(k)>0 and m.freight_remaining(k)>0:return true
+	return false
+
 func interact()->void:
 	if m.hud.modal_open():return
+	if towing:
+		if can_unload_cart():unload_cart()
+		else:towing=false
+		return
+	if can_take_cart():
+		towing=true
+		return
 	var c=short_buyer()
 	if c:
 		c.order=m.shops[c.shop_id].stock
 		m.save_game()
-	elif towing and near(m.loading_point()):unload_cart()
-	elif cart and near(cart.position,2.) and not towing and m.game.machines.active=="":
-		towing=true
-	elif towing:towing=false
 	elif not target_station().is_empty():send_porter(target_station())
 	else:m.region_menu.show_page("Двор")
 
@@ -169,12 +246,13 @@ func send_porter(id:String)->void:
 		_:kinds=range(8)
 	for k in kinds:
 		var needed:=1
-		if id=="truck":needed=int(m.freight_goal[k])-int(m.loaded[k])
+		if id=="truck":needed=m.freight_remaining(k,best)
 		if id=="mill":needed=2-int(m.inputs[k])
 		if id=="jam":needed=3-m.jam_input
 		if needed<=0 or m.campaign.available(k,id!="truck")<=0:continue
 		best.job={}
 		dispatch[best]={"id":id,"k":k,"qty":mini(needed,best.CAPACITY),"taken":false}
+		m.dirty=true
 		return
 
 func courier(w,dt:float)->bool:
@@ -188,6 +266,7 @@ func courier(w,dt:float)->bool:
 	if w.walk(dest if d.taken else m.DOCK,dt,m.crew.walk_rate(w)):
 		if not d.taken:
 			var qty:=mini(d.qty,m.campaign.available(k,d.id!="truck"))
+			if d.id=="truck":qty=mini(qty,m.freight_remaining(k,w))
 			if qty<=0:dispatch.erase(w);return false
 			m.goods[k]-=qty
 			if k==7:move_jars(qty,"store",w.get_meta("cargo_id"))
@@ -197,7 +276,7 @@ func courier(w,dt:float)->bool:
 			var n:int=w.bag.count(k)
 			match d.id:
 				"truck":
-					n=mini(n,maxi(0,m.freight_goal[k]-m.loaded[k])) if m.truck_pause<=0 else 0
+					n=mini(n,m.freight_room(k)) if m.truck_pause<=0 else 0
 					m.loaded[k]+=n
 					if k==7:move_jars(n,w.get_meta("cargo_id"),"truck")
 				"mill":
@@ -239,27 +318,30 @@ func unload_cart()->void:
 			m.loaded[k]+=1
 			if k==7:move_jars(1,"cart","truck")
 			state.cart.erase(k)
+	refresh_cart()
 	m.save_game()
 
 func return_cart()->void:
-	if not near(m.DOCK) or state.cart.is_empty():return
+	if not at_dock() or state.cart.is_empty():return
 	towing=false
 	for k in state.cart.duplicate():
 		if m.goods[k]>=m.LIMIT[m.storage_tier]:continue
 		m.goods[k]+=1
 		if k==7:move_jars(1,"cart","store")
 		state.cart.erase(k)
+	refresh_cart()
 	m.dirty=true
 	m.save_game()
 
 func load_cart()->void:
-	if not m.freight_open() or not near(m.DOCK) or state.cart.size()>=12:return
+	if not at_dock() or state.cart.size()>=12:return
 	for k in 8:
-		var n:=mini(4,mini(12-state.cart.size(),mini(m.campaign.available(k),m.freight_goal[k]-m.loaded[k]-state.cart.count(k))))
+		var n:=mini(4,mini(12-state.cart.size(),mini(m.campaign.available(k),m.freight_remaining(k))))
 		if n>0:
 			m.goods[k]-=n
 			if k==7:move_jars(n,"store","cart")
 			for i in n:state.cart.append(k)
+			refresh_cart()
 			m.save_game()
 			return
 
@@ -274,13 +356,14 @@ func page(ui)->void:
 		for item in ["Люди и доставка","Сад и торговля","Площадь и вокзал"]:title(ui,item,ui.show_page.bind(item))
 	elif ui.page=="Люди и доставка":
 		if m.freight_open():
-			title(ui,"Загрузить ящик · %d/12"%state.cart.size(),func():load_cart();ui.rebuild(),near(m.DOCK) and state.cart.size()<12)
+			title(ui,"Моя тележка   ·   Найти и загрузить",ui.show_page.bind("Моя тележка"))
+			title(ui,"Загрузить ящик · %d/12"%state.cart.size(),func():load_cart();ui.rebuild(),can_load_cart())
 			if not state.cart.is_empty():
 				var fits:bool=state.cart.any(func(k):return m.goods[k]<m.LIMIT[m.storage_tier])
-				title(ui,"Вернуть груз на склад" if near(m.DOCK) else "Показать склад",func():
-					if not near(m.DOCK):ui.mark(m.DOCK);return
+				title(ui,"Вернуть груз на склад" if at_dock() else "Как вернуть груз",func():
+					if not at_dock():ui.show_page("Моя тележка");return
 					return_cart()
-					ui.rebuild(),fits or not near(m.DOCK))
+					ui.rebuild(),fits or not at_dock())
 				if not fits:ui.info("Освободите место на складе, чтобы вернуть груз.")
 		if not m.workers.is_empty():ui.info("Нажмите на имя, чтобы сменить навык.")
 		for w in m.workers:
@@ -330,7 +413,7 @@ func page(ui)->void:
 				if ledger[c.region]==6:ui.info("Ваш вагон готов. Остальные загрузите в экспедициях.")
 				else:title(ui,"Погрузить · %s × %d"%[m.TYPES[k],n] if n>0 else "На складе нет свободного товара",deliver_train.bind(ui),n>0)
 		if not c.free and not c.structures.has("perfume") and not c.profile.mastered[2]:ui.info("Калитка открывается с парфюмерией, площадь — после фестиваля.")
-	title(ui,"К управлению",ui.show_page.bind("Управление"))
+	title(ui,"Все разделы",ui.show_page.bind("Меню"))
 
 func show_photo(ui)->void:
 	var view:=TextureRect.new()
@@ -688,15 +771,11 @@ func tick(dt:float)->void:
 	if is_instance_valid(watch):
 		if watch.delivering:watch_delivery=true
 		if m.game.player.motion_input.length()>.05 or (watch_delivery and watch.bag.is_empty()):watch=null
-	if towing and cart:
+	if towing and cart and not m.hud.modal_open():
 		auto_load-=dt
-		if near(m.DOCK) and auto_load<=0.:
+		if at_dock() and auto_load<=0.:
 			load_cart()
 			auto_load=.55
-		var goal:Vector3=m.game.player.look.to_global(Vector3(0,0,-1.27))
-		goal.y=0
-		cart.position=cart.position.lerp(goal,1.-exp(-9.*dt))
-		cart.rotation.y=lerp_angle(cart.rotation.y,m.game.player.look.rotation.y,1.-exp(-7.*dt))
 	clock-=dt
 	if clock>0:return
 	clock=.15
@@ -718,20 +797,12 @@ func tick(dt:float)->void:
 	if custom_patch:state["bed_age"]=custom_patch.age
 	if state.decor>=0 and not plaza:refresh_plaza()
 	if c.profile.mastered[2] and not c.profile.get("train_rewarded",false) and not train and c.profile.get("train",[]).count(6)<3:build_train()
-	if m.freight_open() and not cart:
-		cart=Library.place(self,"barrow",m.DOCK+Vector3(.74,0,1.22))
-		for i in 3:
-			var box:=Art.instance(cart,District.mesh_for("crate"),Vector3(0,.51+i*.23,0))
-			box.scale=Vector3.ONE*.74
-			cart_boxes.append(box)
-	if cart:
-		for i in 3:cart_boxes[i].visible=i*4<state.cart.size()
+	ensure_cart()
 	board.text="Сегодня   "+m.order_icon(state.feature) if state.feature>=0 else "Витрина дня"
 	var choice:=""
-	if short_buyer():choice="Предложить остаток"
-	elif towing and near(m.loading_point()):choice="Выгрузить тележку"
-	elif towing:choice="Оставить тележку"
-	elif cart and near(cart.position,1.65) and m.game.machines.active=="":choice="Взять тележку"
+	if towing:choice=cart_action()
+	elif can_take_cart():choice="Взять тележку"
+	elif short_buyer():choice="Предложить остаток"
 	elif not target_station().is_empty() and m.workers.any(func(w):return w.role=="porter" and w.rest=="" and not dispatch.has(w)):choice="Позвать грузчика"
 	elif near(board.position,2.2):choice="Витрина дня"
 	context.visible=not choice.is_empty() and not m.hud.modal_open()

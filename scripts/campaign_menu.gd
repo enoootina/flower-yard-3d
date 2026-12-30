@@ -19,6 +19,12 @@ var refresh_timer:=0.
 var status:=Label.new()
 var all_goals:=false
 var return_button:Button
+const Guide=preload("res://scripts/menu_guide.gd")
+var back_button:Button
+var root_button:Button
+var current_detail:=Label.new()
+var trail:Array[Dictionary]=[]
+
 
 func setup(m)->void:
 	market=m
@@ -59,7 +65,7 @@ func setup(m)->void:
 	nav.offset_right=-24
 	nav.offset_top=-126-m.hud.end_inset.y
 	nav.offset_bottom=-40-m.hud.end_inset.y
-	var menu_button:=button(nav,"Меню",func():show_page("Достижения 🏆" if c.has_unclaimed() else "Таланты 💎"))
+	var menu_button:=button(nav,"Меню",func():show_page("Меню"))
 	menu_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	menu_button.add_child(award_dot)
 	award_dot.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -95,23 +101,31 @@ func setup(m)->void:
 	var rows:=VBoxContainer.new()
 	rows.add_theme_constant_override("separation",14)
 	modal.add_child(rows)
-	rows.add_child(status)
-	rows.add_child(tabs)
-	tabs.columns=5
-	tabs.add_theme_constant_override("h_separation",8)
-	for title in ["Таланты 💎","Достижения 🏆","Заказы 📜","Экспедиции","Управление"]:
-		var tab:=button(tabs,str({"Таланты 💎":"Таланты","Достижения 🏆":"Награды","Заказы 📜":"Заказы","Экспедиции":"Карта","Управление":"Двор"}[title]),show_page.bind(title))
-		tab.set_meta("page",title)
-		tab.toggle_mode=true
-		tab.add_theme_font_size_override("font_size",24)
-		var active:StyleBoxFlat=tab.get_theme_stylebox("normal").duplicate()
-		active.bg_color=Color("#ffdb91")
-		for state in ["pressed","hover_pressed"]:tab.add_theme_stylebox_override(state,active)
-		for state in ["font_pressed_color","font_hover_pressed_color"]:tab.add_theme_color_override(state,Color("#1c4239"))
-		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var bar:=HBoxContainer.new()
+	bar.add_theme_constant_override("separation",10)
+	rows.add_child(bar)
+	bar.custom_minimum_size.y=95
+	back_button=button(bar,"‹  Назад",back)
+	back_button.custom_minimum_size.x=168
+	var label_box:=VBoxContainer.new()
+	label_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label_box.alignment=BoxContainer.ALIGNMENT_CENTER
+	label_box.add_theme_constant_override("separation",2)
+	bar.add_child(label_box)
+	label_box.add_child(status)
+	label_box.add_child(current_detail)
+	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	status.add_theme_color_override("font_color",Color("#fff2cf"))
 	status.add_theme_font_size_override("font_size",32)
+	current_detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	current_detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	current_detail.add_theme_font_size_override("font_size",23)
+	current_detail.add_theme_color_override("font_color",Color("#b9e6d9"))
+	root_button=button(bar,"Меню",func():show_page("Как играть" if page=="Меню" else "Меню"))
+	root_button.custom_minimum_size.x=150
+	rows.add_child(tabs)
+	tabs.hide()
 	rows.add_child(scroll)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
@@ -182,22 +196,55 @@ func button(parent:Control,title:String,action:Callable)->Button:
 func update_badge()->void:
 	award_dot.visible=c.has_unclaimed()
 
-func close()->void:
+func home()->void:
+	show_page("Меню")
+
+func back()->void:
+	if not modal.visible:return
+	if trail.is_empty():
+		close()
+		return
+	var prior:Dictionary=trail.pop_back()
+	show_page(prior.name,true)
+	restore_scroll.call_deferred(prior.name,prior.offset)
+
+func restore_scroll(title:String,offset:int)->void:
+	if modal.visible and page==title:
+		scroll.scroll_vertical=offset
+
+func dismiss_victory()->void:
 	if page=="Кампания" and c.ready_to_advance():
 		c.victory_dismissed=true
 		market.save_game()
+
+func close()->void:
+	dismiss_victory()
+	trail.clear()
 	modal.hide()
 	market.hud.sync_modal()
 	page=""
 	market.hud.release()
 
-func show_page(title:String)->void:
+func show_page(title:String,going_back:=false)->void:
 	if market.game.valley.outlands.riding:title="Долина"
 	if market.game.valley.editor.active:return
 	if market.game.valley.zone>=0 and title not in market.game.valley.PAGES and title not in ["Кампания","Путь фермы","Знаки отличия"]:title="Долина"
 	if market.game.voyage.active and title not in ["С возвращением","Путешествия","Фотокамера"]:title="Путешествия"
 	if market.game.estate.chosen>=0:market.game.estate.cancel_edit()
-	if title!=page:scroll.scroll_vertical=0
+	if title!=page:
+		dismiss_victory()
+		if title=="Меню" or not modal.visible or title=="С возвращением":
+			trail.clear()
+		elif not going_back:
+			var idx:=-1
+			for i in trail.size():
+				if trail[i].name==title:idx=i
+			if idx>=0:
+				restore_scroll.call_deferred(title,trail[idx].offset)
+				trail.resize(idx)
+			elif page not in ["С возвращением","Восстановление","Новый сезон",""]:
+				trail.append({"name":page,"offset":scroll.scroll_vertical})
+		scroll.scroll_vertical=0
 	page=title
 	market.hud.panel.hide()
 	market.hud.release()
@@ -218,6 +265,17 @@ func arrange_modal()->void:
 	modal.offset_top=-half+shift
 	modal.offset_bottom=half+shift
 
+func title_bar()->void:
+	status.text=Guide.LABELS.get(page,page)
+	var details:=PackedStringArray()
+	details.append("%d 💎"%c.profile.gems)
+	if page in ["Настройки","Экспедиции","Новый сезон","С возвращением"]:
+		details.append("Пауза")
+	elif not market.game.estate.inside:
+		if c.active>=0:details.append("Заказ %d с"%ceili(c.remaining))
+		if market.freight_open() and market.truck_pause<=0:details.append("Рейс %d с"%ceili(market.freight_clock))
+	current_detail.text="   ·   ".join(details)
+
 func rebuild()->void:
 	task_readouts.clear()
 	for child in body.get_children():
@@ -225,15 +283,23 @@ func rebuild()->void:
 		child.queue_free()
 	return_button.visible=page!="Новый сезон"
 	return_button.text="Продолжить поездку" if market.game.valley.outlands.riding else "Продолжить прогулку" if market.game.valley.zone>=0 else "Вернуться в дом" if market.game.estate.rooms.active else "Продолжить путь" if market.game.voyage.active else "Вернуться в сад" if market.game.estate.inside else "Вернуться на ферму"
-	tabs.visible=not market.game.estate.inside and page not in ["Кампания","Новый сезон"]
-	for tab in tabs.get_children():
-		var selected:bool=tab.get_meta("page")==page
-		tab.set_pressed_no_signal(selected)
+	back_button.visible=not trail.is_empty() and page!="С возвращением"
+	root_button.visible=page not in ["С возвращением","Новый сезон","Восстановление"] and not market.game.estate.inside
+	root_button.custom_minimum_size.x=204 if page=="Меню" else 150
+	root_button.text="Как играть" if page=="Меню" else "Меню"
 	next_level_button.visible=page=="Кампания" and c.ready_to_advance()
 	next_level_button.text="Открыть фестиваль (+5 💎)" if c.level==6 else "Следующий уровень (+5 💎)"
 	if c.free:next_level_button.text="Завершить уровень %d   ·   +%d 💎"%[c.guild.number(),c.guild.award()]
-	status.text="%s     ·     %d 💎"%[page,c.profile.gems]
-	if page in market.game.valley.PAGES:market.game.valley.menu(page)
+	title_bar()
+	if page=="Меню" or page in Guide.GROUPS:Guide.build(self)
+	elif page=="Как играть":
+		for item in preload("res://scripts/welcome_panel.gd").LESSONS:
+			info(item[1],31).add_theme_color_override("font_color",Color("#ffdd90"))
+			info(item[2],26)
+		button(body,"К цели уровня",show_page.bind("Кампания"))
+		button(body,"Моя тележка",show_page.bind("Моя тележка"))
+	elif page=="Моя тележка":handcart()
+	elif page in market.game.valley.PAGES:market.game.valley.menu(page)
 	elif page in market.game.estate.pages.TITLES:
 		market.game.estate.pages.build(self)
 		if page in ["Усадьба","Мой дом"]:button(body,"Фотокамера",show_page.bind("Фотокамера"))
@@ -285,7 +351,8 @@ func rebuild()->void:
 			var effects:=["Сбор из казны: %.2f → %.2f м"%[1.12+.32*tier,1.12+.32*next],"При переходе на уровень: %d → %d монет"%[50*tier,50*next],"Двойной сбор +%d%% → +%d%%"%[10*tier,10*next],"Скорость +%d%% → +%d%%"%[20*tier,20*next]]
 			button(body,"%s   %d/5   ·   %s\n%s"%[c.TALENTS[i],tier,"MAX" if tier==5 else str(cost)+" 💎",effects[i]],buy.bind(i)).disabled=tier==5 or c.profile.gems<cost
 	elif page.begins_with("Достижения"):
-		button(body,"Знаки отличия долины  ·  %d/8"%c.profile.guild_badges.size(),show_page.bind("Знаки отличия"))
+		var earned_badges:String="Забрать приз" if c.guild.claimable() else "%d/8"%c.profile.guild_badges.size()
+		button(body,"Знаки отличия долины  ·  "+earned_badges,show_page.bind("Знаки отличия"))
 		var ranks:=range(10)
 		ranks.sort_custom(func(a,b):return rank_ready(a) and not rank_ready(b))
 		for i in ranks:
@@ -334,11 +401,12 @@ func rebuild()->void:
 			var cell:=button(body,"",cycle_stock.bind(k))
 			task_readouts.append(func():cell.text="%s · всего %d · резерв %d · свободно %d\n%s"%[market.TYPES[k],market.goods[k],market.goods[k]-c.available(k),c.available(k),["Продажа","Производство · запас 2","Заказ со склада"][c.policies.get(k,0)]])
 		button(body,"Сводка дня",report)
-		button(body,"Назад к управлению",show_page.bind("Управление"))
 	elif page=="Сводка дня":
 		var summary:=info("",27)
 		task_readouts.append(func():summary.text="Сегодня\n"+c.day_report()+("\n\nВчера\n"+c.yesterday if not c.yesterday.is_empty() else ""))
-		button(body,"Назад к управлению",show_page.bind("Управление"))
+		for l in c.stage_history:
+			var times:Array=c.stage_history[l]
+			info("Ур. %d · %d мин · ожидание выручки %d мин"%[int(l)+1,roundi(times[0]/60.),roundi(times[1]/60.)],24)
 		var station:String=""
 		for id in c.idle:
 			if station=="" or c.idle[id]>c.idle[station]:station=id
@@ -627,12 +695,58 @@ func buy_cart()->void:
 	market.buy_cart()
 	rebuild()
 
+func handcart()->void:
+	if not market.freight_open():
+		info("Тележка появится у склада, когда вы откроете третью лавку и расширите ферму до третьего сектора.")
+		button(body,"Текущая цель уровня",show_page.bind("Кампания"))
+		return
+	var d=market.daylife
+	d.ensure_cart()
+	var cargo:=info("",30)
+	var hint:=info("",25)
+	var get_cart:=button(body,"",func():
+		if d.towing:
+			d.towing=false
+			close()
+		elif d.can_take_cart():
+			d.towing=true
+			close()
+		else:mark(d.cart.position))
+	var load_btn:=button(body,"",func():
+		if d.at_dock() and d.can_load_cart():d.load_cart()
+		elif not d.at_dock():mark(market.DOCK))
+	var send_btn:=button(body,"",func():
+		if d.can_unload_cart():d.unload_cart()
+		elif not d.at_truck():mark(market.loading_point()))
+	var give_back:=button(body,"Вернуть товары на склад",func():
+		if d.at_dock():d.return_cart()
+		else:mark(market.DOCK))
+	task_readouts.append(func():
+		var parts:=PackedStringArray()
+		for k in market.TYPES.size():
+			var n:int=d.state.cart.count(k)
+			if n>0:parts.append("%s × %d"%[market.TYPES[k],n])
+		cargo.text="Занято %d из 12   ·   "%d.state.cart.size()+("Пусто" if parts.is_empty() else ", ".join(parts))
+		hint.text="Возьмите тележку у склада. Товары для текущего рейса загружаются автоматически."
+		if d.towing:
+			hint.text="Подойдите к складу за грузом." if parts.is_empty() else "Довезите груз до места погрузки. Лишнее можно вернуть на склад."
+		if market.game.machines.active!="":hint.text="Сначала выйдите из техники."
+		elif not d.towing and not parts.is_empty():hint.text="Заберите тележку, чтобы продолжить доставку."
+		elif d.at_truck() and market.truck_pause>0:hint.text="Следующий рейс через %d с."%ceili(market.truck_pause)
+		elif d.at_dock() and d.towing and parts.is_empty() and not d.can_load_cart():hint.text="На складе нет свободных товаров для этого рейса."
+		get_cart.text="Оставить тележку" if d.towing else ("Взять тележку" if d.can_take_cart() else "Показать тележку")
+		load_btn.text="Загрузить ящик" if d.at_dock() else "Показать склад"
+		load_btn.disabled=d.at_dock() and not d.can_load_cart()
+		send_btn.text="Выгрузить товары" if d.at_truck() else "Показать место погрузки"
+		send_btn.disabled=d.at_truck() and not d.can_unload_cart()
+		give_back.visible=not parts.is_empty() and d.at_dock()
+		if not parts.is_empty() and not d.at_dock():load_btn.text="Показать склад для возврата"
+		give_back.disabled=d.at_dock() and not d.state.cart.any(func(k):return market.goods[k]<market.LIMIT[market.storage_tier]))
+	button(body,"Состав груза и рейсы",show_page.bind("Поставки"))
+
 func operations()->void:
 	if page=="Управление":
-		for group in ["Двор","Производство","Поставки","Лавки"]:button(body,group,show_page.bind(group))
-	else:button(body,"Назад к управлению",show_page.bind("Управление"))
-	if page=="Управление":
-		button(body,"Сводка дня",report)
+		button(body,"Постройки   ·   Улучшить здания",show_page.bind("Постройки"))
 		if c.level>=3:
 			for id in ["poppies","ramp"]:
 				if not c.lots.has(id):
@@ -643,9 +757,10 @@ func operations()->void:
 				button(body,"Тележка грузчика · 16 мест · %d ●"%cost,buy_cart).disabled=market.money<cost
 		var run_cost:int=market.run_upgrade_cost()
 		button(body,"Бег +25%% · Ур. %d/5 · %s"%[c.speed_tier,str(run_cost)+" монет" if run_cost>=0 else "Лимит"],buy_run).disabled=run_cost<0 or market.money<run_cost
-		button(body,"Назначение товаров на складе",show_page.bind("Запасы"))
-		button(body,"Настройки",show_page.bind("Настройки"))
+		button(body,"Дела во дворе",show_page.bind("Двор"))
 	if page=="Производство":
+		if not market.florist and not c.structures.has("hive") and c.region!=2:info("Откройте мастерскую на втором уровне, чтобы управлять производством.")
+		button(body,"На склад   ·   Товары и резервы",show_page.bind("Запасы"))
 		if c.structures.has("perfume"):
 			var state:=info("")
 			task_readouts.append(func():state.text=market.workshop_hint("perfume"))
@@ -658,6 +773,7 @@ func operations()->void:
 			button(body,"Рецепт · "+label,recipe).disabled=c.level<4
 	if page=="Поставки":
 		if market.freight_open():
+			button(body,"Моя тележка   ·   Найти и загрузить",show_page.bind("Моя тележка"))
 			var manifest_label:=info("")
 			task_readouts.append(func():
 				manifest_label.text=market.manifest()+("\n"+market.boat_preview() if c.region==1 else "")
@@ -672,20 +788,17 @@ func operations()->void:
 			if c.shipments==0:info("Для выбора маршрута завершите первую полную поставку.",24)
 			elif not market.daylife.state.cart.is_empty():
 				info("Для смены рейса сначала разгрузите тележку или верните товар на склад.",24)
-				button(body,"К тележке и складу",show_page.bind("Люди и доставка"))
 		else:info("Откройте третью лавку и расширьте территорию до третьего сектора.")
 	if page=="Производство":
 		if c.region==2:
 			button(body,"Теплица · %d с"%ceili(c.heat) if c.heat>0 else "Обогреть теплицу · 2 цветка · 120 с",warm).disabled=c.heat>0
 	if page=="Лавки":
+		info("Увеличьте вместимость витрин. Улучшить можно каждую открытую лавку один раз.",25)
 		for k in market.shops.size():
+			if market.shops[k].open and c.shelves.has(k):info("%s   ·   15 мест   ✓"%market.TYPES[k])
 			if market.shops[k].open and not c.shelves.has(k):
 				var cost:int=c.challenge(95)
 				button(body,"%s · витрина 10 → 15 · %d ●"%[market.TYPES[k],cost],shelf.bind(k)).disabled=market.money<cost
-	if not c.stage_history.is_empty() and page=="Управление":
-		for l in c.stage_history:
-			var times:Array=c.stage_history[l]
-			info("Ур. %d · %d мин · ожидание выручки %d мин"%[int(l)+1,roundi(times[0]/60.),roundi(times[1]/60.)],24)
 	if c.free:
 		var fair:=Label.new()
 		body.add_child(fair)
@@ -773,7 +886,7 @@ func refresh()->void:
 		if market.game.voyage.active:heading.text=market.game.voyage.heading()
 		if e.rooms.active and e.chosen<0:heading.text=e.rooms.title()
 		heading.add_theme_font_size_override("font_size",clampi(int(1020./maxi(1,heading.text.length())),18,24))
-		if modal.visible:status.text="%s     ·     %d 💎"%[page,c.profile.gems]
+		if modal.visible:title_bar()
 		return
 	progress.show()
 	progress.value=c.percent()
@@ -794,13 +907,8 @@ func refresh()->void:
 		if not event.is_empty():
 			heading.text=event
 	heading.add_theme_font_size_override("font_size",clampi(int(1030./maxi(1,heading.text.length())),19,28))
-	if modal.visible and page!="С возвращением":
-		status.text=page+" · %d 💎"%c.profile.gems
-		if page in ["Настройки","Экспедиции","Новый сезон"]:status.text+=" · пауза"
-		else:
-			if c.active>=0:status.text+=" · 📜 %d с"%ceili(c.remaining)
-			if market.freight_open() and market.truck_pause<=0:status.text+=" · 🚚 %d с"%ceili(market.freight_clock)
-	nav.get_child(0).text="Меню · 📜" if not c.family_need.is_empty() else "Меню"
+	if modal.visible:title_bar()
+	nav.get_child(0).text="Меню"
 func _process(dt:float)->void:
 	if not c:return
 	refresh_timer-=dt

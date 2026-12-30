@@ -12,7 +12,8 @@ var cart:=false:
 		for arm in carrying_arms:
 			if cart:arm.stop()
 			else:arm.start()
-var cart_view:Node3D
+const Cart=preload("res://scripts/handcart.gd")
+var cart_view:Cart
 var delivering:=false
 var outfit:=-1
 var role: String
@@ -127,6 +128,23 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 			arm.start()
 			carrying_arms.append(arm)
 
+func fit_cart()->void:
+	if cart_view:return
+	cart_view=Cart.new()
+	add_child(cart_view)
+	cart_view.build(true)
+	cart_view.position=Vector3.BACK*Cart.OFFSET
+	pack.reparent(cart_view,false)
+	pack.position=Vector3(0,.485,0)
+	# Reuse the two box-carrying solvers, docking each wrist to its handle.
+	for i in carrying_arms.size():
+		var arm:=carrying_arms[i]
+		var grip:=Marker3D.new()
+		cart_view.add_child(grip)
+		grip.position=Cart.GRIP*Vector3(-1 if i==0 else 1,1,1)-Vector3.BACK*Cart.OFFSET
+		arm.target_node=arm.get_path_to(grip)
+		if not drinking:arm.start()
+
 var idle_time:=0.
 var queue_worry:=0.
 func wait_in_line(index:int,dt:float)->void:
@@ -154,13 +172,26 @@ func walk(goal:Vector3,dt:float,speed:float) -> bool:
 	if not target.is_finite() or target.distance_squared_to(goal)>.015:
 		target=goal
 		nav.target_position=goal
-	skin.rotation.x=lerpf(skin.rotation.x,0.,minf(1.,dt*7.))
+	skin.rotation.x=lerpf(skin.rotation.x,.084 if cart else 0.,minf(1.,dt*7.))
 	skin.rotation.z=lerpf(skin.rotation.z,0.,minf(1.,dt*7.))
 	var next:=nav.get_next_path_position()
 	var step:=next-position
 	if step.length()>.012:
-		position=get_parent().routes.separated_step(self,position.move_toward(next,dt*speed),dt)
-		rotation.y=lerp_angle(rotation.y,atan2(step.x,step.z),1-exp(-11*dt))
+		var old:=position
+		var goal_yaw:=atan2(step.x,step.z)
+		if cart_view:
+			var turn_delta:=clampf(angle_difference(rotation.y,goal_yaw),-17.*dt,17.*dt)
+			rotation.y+=turn_delta
+			if absf(angle_difference(rotation.y,goal_yaw))>.21:
+				cart_view.roll(0.,turn_delta)
+				skin.locomotion(0.)
+				return false
+			# Reach the navigation waypoint before taking the next bend.
+			position=get_parent().routes.separated_step(self,position.move_toward(next,dt*speed),dt)
+			cart_view.roll((position-old).dot(basis.z),turn_delta)
+		else:
+			position=get_parent().routes.separated_step(self,position.move_toward(next,dt*speed),dt)
+			rotation.y=lerp_angle(rotation.y,goal_yaw,1-exp(-11*dt))
 		skin.locomotion(speed/3.)
 	else: skin.locomotion(0)
 	return position.distance_to(goal)<.23
@@ -355,9 +386,8 @@ func end_break()->void:
 	if drinking:
 		coffee_cup.hide()
 		sip_arm.stop()
-		if not cart:
-			if role=="porter" and tray:tray.show()
-			for solver in carrying_arms:solver.start()
+		if role=="porter" and tray and not cart:tray.show()
+		for solver in carrying_arms:solver.start()
 		drinking=false
 	if chatting:
 		skin.rotation.y=0.
@@ -388,7 +418,7 @@ func watch_break(dt:float)->void:
 	if not m or not m.get("campaign"):return
 	var coffee:bool=rest=="coffee" and cooldown>.001 and position.distance_squared_to(m.CAFE)<.31
 	var quiet:bool=not skin.animator.active or m.campaign.profile.calm
-	var idle:bool=rest=="" and job.is_empty() and not skin.moving and not skin.acting and role!="seller"
+	var idle:bool=not cart and rest=="" and job.is_empty() and not skin.moving and not skin.acting and role!="seller"
 	if quiet or (not coffee and not idle):
 		if drinking or chatting:end_break()
 		return

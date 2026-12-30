@@ -109,7 +109,7 @@ func gather(w)->Dictionary:
 		if shelf(k)>0:return job("sell",k,market.desk(k))
 	return {}
 func freight(k:int)->bool:
-	return market.freight_open() and market.truck_pause<=0 and market.loaded[k]<market.freight_goal[k]
+	return market.freight_open() and market.truck_pause<=0 and market.freight_room(k)>0
 func mill(k:int)->bool:
 	return (market.jam and market.jam_input<3) if k==2 else (k<2 and market.florist and market.inputs[k]<2)
 func machine_at(k:int)->Vector3:return market.KITCHEN if k in [2,4] else market.MILL
@@ -143,7 +143,7 @@ func porter(w)->Dictionary:
 	if market.mode==2 and w.bag.is_empty() and market.campaign.structures.has("perfume") and market.campaign.contract_stock(3)<2 and ready(3)>pending(w,"output",3) and room(3)>0:return job("output",3,market.MILL)
 	if w.bag.is_empty():w.delivering=false
 	if not w.bag.is_empty():
-		if w.cart and w.delivering:
+		if w.delivering:
 			for k in w.bag:
 				if freight(k):return job("truck",k,market.loading_point())
 			w.delivering=false
@@ -167,10 +167,10 @@ func porter(w)->Dictionary:
 			var available:=outbound_stock(w,k,task)
 			if available<=0:continue
 			var needed:int=0
-			if task=="truck" and freight(k):needed=market.freight_goal[k]-market.loaded[k]
+			if task=="truck" and freight(k):needed=market.freight_remaining(k,w)
 			if task=="mill" and mill(k):needed=(3-market.jam_input) if k==2 else (2-market.inputs[k])
 			if task=="sell":needed=shelf(k)
-			needed-=committed(w,task,k)
+			if task!="truck":needed-=committed(w,task,k)
 			if needed>0:
 				if task=="truck" and w.cart:return job("load_cart",k,market.DOCK)
 				var take:=job("take",k,market.DOCK)
@@ -211,7 +211,7 @@ func record(w)->void:
 	var xp:int=w.get_meta("xp",0)+1
 	if w.get_meta("personality",0)==2 and xp%6==5:xp+=1
 	w.set_meta("xp",xp)
-	w.skin.action(&"Interact")
+	if not w.cart:w.skin.action(&"Interact")
 	if w.actions>=55+(5 if w.get_meta("grade",0)>0 and w.get_meta("personality",0)==1 else 0)+market.stride*15+(15 if w.get_meta("skill",0)==2 else 0):
 		w.rest="coffee" if market.coffee else "sleep"
 		w.cooldown=0
@@ -302,7 +302,7 @@ func tick(w,dt:float)->void:
 				for kind in market.TYPES.size():
 					if w.bag.size()>=16:break
 					if not freight(kind) or outbound_stock(w,kind,"truck")<=0:continue
-					var left:int=market.freight_goal[kind]-market.loaded[kind]-committed(w,"truck",kind)-w.bag.count(kind)
+					var left:int=market.freight_remaining(kind,w)-w.bag.count(kind)
 					if left<=0:continue
 					market.goods[kind]-=1
 					if kind==7:market.daylife.move_jars(1,"store",w.get_meta("cargo_id"))
@@ -314,11 +314,13 @@ func tick(w,dt:float)->void:
 		"take":
 			if market.goods[k]>0:
 				var units:=mini(task.units,mini(outbound_stock(w,k,task.dest),8-w.bag.size()))
+				if task.dest=="truck":units=mini(units,market.freight_remaining(k,w))
 				if units<=0:
 					w.job={}
 					return
 				market.goods[k]-=units
 				if k==7:market.daylife.move_jars(units,"store",w.get_meta("cargo_id"))
+				w.delivering=task.dest=="truck"
 				market.record_use(k,"поставка" if task.dest=="truck" else "витрина")
 				for i in units:w.bag.append(k)
 				moved=true
@@ -336,19 +338,8 @@ func tick(w,dt:float)->void:
 		show_pack(w)
 		market.refresh_status()
 func show_pack(w)->void:
-	w.skin.rotation.x=.15 if w.cart else 0.
 	if w.cart and not w.cart_view:
-		var art:=preload("res://scripts/market_art.gd").new()
-		art.slab(Vector3.UP*.42,.95,1.12,.13,.06,art.HONEY,art.WALNUT)
-		for side in [-1,1]:
-			art.shape("box",Vector3(side*.46,.57,0),Vector3(.06,.27,1.12),art.HONEY)
-			art.shape("box",Vector3(side*.34,.57,.72),Vector3(.05,.07,.63),art.WALNUT)
-			for z in [-.36,.36]:
-				art.shape("post",Vector3(side*.48,.24,z),Vector3(.40,.095,.40),art.WALNUT,Vector3(0,0,PI/2))
-		w.cart_view=art.instance(w,art.finish(),Vector3(0,0,1.03))
-		w.cart_view.rotation.y=PI
-		w.pack.reparent(w.cart_view,false)
-		w.pack.position=Vector3(0,.50,0)
+		w.fit_cart()
 	while w.pack.get_child_count()>w.bag.size():
 		w.pack.get_child(-1).free()
 	for i in w.bag.size():

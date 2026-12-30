@@ -1,7 +1,7 @@
 extends Control
 ## Quick access drawer and two-finger camera. No separate input layer over the joystick.
-const PAGES:=["Путешествия","Техника","Праздники","Дом и одежда","Украшения","Люди и доставка","Дневник","Настройки","Долина","Фотокамера"]
-const SHORT:=["Маршруты","Техника","Праздники","Мой дом","Декор","Команда","Дневник","Настройки","Долина","Фото"]
+const PAGES:=["Путешествия","Техника","Праздники","Дом и одежда","Украшения","Доставка","Дневник","Настройки","Долина","Фотокамера"]
+const SHORT:=["Поездки","Техника","Праздники","Мой дом","Декор","Доставка","Дневник","Настройки","Долина","Фото"]
 const ICONS:=["route","tractor","party","home","flower","crew","book","gear","valley","photo"]
 const PAGE_ICONS:={"Усадьба":"home","Дом и одежда":"home","Постройки":"home","Календарь":"book","Скрещивание":"flower","Карта сада":"route","Карта двора":"route","Экспедиции":"route","Заказы 📜":"book","Люди и доставка":"crew","Двор":"tractor","Производство":"gear","Управление":"gear","Таланты 💎":"star","Достижения 🏆":"star","Лавки":"flower"}
 static var textures:={}
@@ -101,7 +101,13 @@ func setup(game)->void:
 		face.set_border_width_all(3)
 		face.border_color=Color("#f8ce89")
 		for mode in ["normal","hover","pressed"]:btn.add_theme_stylebox_override(mode,face)
-	skin(launch,"launch",69)
+	skin(launch,"launch",52)
+	launch.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+	launch.text="Быстро"
+	launch.add_theme_font_size_override("font_size",22)
+	launch.add_theme_color_override("font_color",Color("#fff6d8"))
+	launch.add_theme_constant_override("v_separation",0)
+	launch.custom_minimum_size=Vector2(116,100)
 	skin(reset,"camera",65)
 	launch.tooltip_text="Быстрые действия"
 	reset.tooltip_text="Вернуть камеру к герою"
@@ -123,11 +129,12 @@ func setup(game)->void:
 	tray.add_child(grid)
 	for n in PAGES.size():
 		var b:Button=ui.button(grid,SHORT[n],go.bind(PAGES[n]))
-		b.custom_minimum_size=Vector2(198,124)
+		b.custom_minimum_size=Vector2(214,124)
 		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_font_size_override("font_size",24)
+		b.add_theme_font_size_override("font_size",27)
 		skin(b,ICONS[n],64)
+		if PAGES[n]=="Доставка":b.icon=preload("res://scripts/menu_guide.gd").pictogram(ui,"cart")
 	tray.hide()
 	skin(hud.toggle,"crew",49)
 	skin(e.hub,"home",48)
@@ -152,7 +159,7 @@ func arrange()->void:
 	tray.reset_size()
 	var right:float=view.x-hud.end_inset.x
 	var y:=panel_y(view.y)
-	launch.position=Vector2(right-130,maxf(205.,y-115.))
+	launch.position=Vector2(right-139,maxf(205.,y-115.))
 	reset.position=launch.position+Vector2(0,125)
 	tray.position=Vector2(right+8,y)
 func panel_y(height:float)->float:
@@ -186,6 +193,7 @@ func reset_view()->void:
 func _process(dt:float)->void:
 	if not g:return
 	var blocked:bool=e.inside or e.chosen>=0 or hud.modal_open()
+	g.pause_menu.pause_key.visible=e.chosen<0 and not g.valley.editor.active
 	launch.visible=not blocked
 	if blocked and (open or tray.visible):clear_panel()
 	if hud.modal_open() and not fingers.is_empty():cancel_pointers()
@@ -198,7 +206,7 @@ func _process(dt:float)->void:
 	tray.position=Vector2(maxf(8.,target_x),panel_y(view.y))
 func indoors()->bool:return "rooms" in e and e.rooms.active
 func button_at(p:Vector2)->bool:
-	for b in [launch,reset,tray,hud.zoom_button,hud.audio_button,hud.toggle,ui.heading,ui.nav,m.daylife.context,m.life.help_button,m.life.day_button]:
+	for b in [launch,reset,tray,g.pause_menu.pause_key,hud.zoom_button,hud.audio_button,hud.toggle,ui.heading,ui.nav,m.daylife.context,m.life.help_button,m.life.day_button]:
 		if b.is_visible_in_tree() and b.get_global_rect().has_point(p):return true
 	return e.blocked(p)
 func on_road()->bool:

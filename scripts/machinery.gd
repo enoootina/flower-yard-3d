@@ -250,10 +250,16 @@ func room_for_order()->int:
 	for k in 8:count+=possible(k)
 	return maxi(0,mini(CAPACITY-state.load.size(),count))
 func possible(k:int)->int:
-	var n:int=m.freight_goal[k]-m.loaded[k]-state.load.count(k)-m.daylife.state.cart.count(k)
+	var n:int=m.freight_remaining(k)
+	if not state.shipping:n-=state.load.count(k)
 	return maxi(0,mini(n,c.available(k)))
+func can_mark_load()->bool:
+	if active!="tractor" or state.shipping or not m.freight_open() or not m.daylife.near(m.DOCK):return false
+	for k in state.load:
+		if m.freight_remaining(k)>0:return true
+	return false
 func pack_order()->bool:
-	if not at_farm() or room_for_order()<=0:return false
+	if not at_farm() or (room_for_order()<=0 and not can_mark_load()):return false
 	for k in 8:
 		var n:=mini(possible(k),CAPACITY-state.load.size())
 		if n<=0:continue
@@ -264,6 +270,14 @@ func pack_order()->bool:
 	refresh_load()
 	save()
 	return true
+func cancel_order()->void:
+	if active!="tractor" or not state.shipping:return
+	state.shipping=false
+	save()
+func store_room()->int:
+	var n:=0
+	for k in 8:n+=mini(state.load.count(k),maxi(0,m.LIMIT[m.storage_tier]-m.goods[k]))
+	return n
 func empty_trailer()->bool:
 	if not at_farm() or active!="tractor" or not m.daylife.near(m.DOCK):return false
 	var before:int=state.load.size()
@@ -273,10 +287,11 @@ func empty_trailer()->bool:
 		m.goods[k]+=n
 		for i in n:state.load.erase(k)
 		if k==7:m.daylife.move_jars(n,"tractor","store")
-	state.shipping=false
+	if state.load.size()==before:return false
+	if not on_manifest():state.shipping=false
 	refresh_load()
 	save()
-	return state.load.size()<before
+	return true
 func on_manifest()->bool:
 	for k in state.load:
 		if m.loaded[k]<m.freight_goal[k]:return true
@@ -531,15 +546,21 @@ func menu(ui)->void:
 				if state.load.has(k):items.append("%s × %d"%[m.TYPES[k],state.load.count(k)])
 			cargo.text="Прицеп  ·  %d/%d"%[state.load.size(),CAPACITY]+("  ·  на рейс" if state.shipping else "")+("\n"+", ".join(items) if not items.is_empty() else ""))
 		if active=="tractor":
-			ui.info("У склада можно взять партию на рейс. Резервы заказов сохраняются. Чтобы отменить рейс, разгрузите прицеп у склада.",22)
+			ui.info("Загрузите заказ у склада. В режиме доставки прицеп отдаёт товары только на рейс. При отмене товары остаются в прицепе.",22)
 			var pack:Button=ui.button(ui.body,"",func():
 				if pack_order():ui.close())
 			var empty:Button=ui.button(ui.body,"Вернуть груз на склад",func():empty_trailer();ui.rebuild())
 			ui.task_readouts.append(func():
 				var n:=room_for_order()
-				pack.disabled=n<=0
-				pack.text=("Загрузить на рейс · "+str(n)+" шт." if n>0 else ("Нет свободного груза" if m.daylife.near(m.DOCK) else "Загрузка у склада"))
-				empty.disabled=not m.daylife.near(m.DOCK) or state.load.is_empty())
+				var already:=n<=0 and can_mark_load()
+				pack.disabled=n<=0 and not already
+				pack.text="Отправить груз из прицепа" if already else ("Загрузить на рейс · "+str(n)+" шт." if n>0 else ("Нет свободного груза" if m.daylife.near(m.DOCK) else "Загрузка у склада"))
+				var room:=store_room()
+				empty.disabled=not m.daylife.near(m.DOCK) or room<=0
+				empty.text="Вернуть груз на склад" if state.load.is_empty() else ("Склад заполнен" if room==0 else "Вернуть на склад · %d из %d"%[room,state.load.size()]))
+			if state.shipping:
+				ui.button(ui.body,"Маршрут на погрузку",ui.mark.bind(m.loading_point()))
+				ui.button(ui.body,"Отменить доставку",func():cancel_order();ui.rebuild())
 			ui.button(ui.body,"Маршрут к складу",ui.mark.bind(m.DOCK))
 	offer(ui,"sprinklers")
 	ui.info("Каждые 3 с орошают все открытые грядки. Политые растения растут в 1,5 раза быстрее.",23)
