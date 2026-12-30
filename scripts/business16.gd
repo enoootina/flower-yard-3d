@@ -78,11 +78,16 @@ func decorate(house:Node3D,n:int)->void:
 		var badge:=Label3D.new()
 		badge.text=ICONS[d.logo]+"  "+d.brand
 		badge.font_size=74
-		badge.pixel_size=.007 if badge.text.length()<13 else .005
-		badge.outline_size=16
+		badge.pixel_size=minf(.0074,3.10/(74.*.77*badge.text.length()))
+		badge.outline_size=4
 		badge.modulate=Color(INKS[d.color]).lightened(.28)
 		badge.outline_modulate=Color("#283956")
-		badge.position=Vector3(0,3.11 if n==31 else 2.71,2.64)
+		badge.position=Vector3(0,2.96,3.14) if n==31 else Vector3(0,2.71,2.78)
+		badge.rotation.x=-.26
+		var plaque:=Art.new()
+		plaque.soft(Vector3(0,0,-.146),3.29,.70,.19,.076,Color("#dca548"))
+		plaque.soft(Vector3(0,0,-.074),3.18,.59,.109,.045,Color("#1c443f"))
+		Art.instance(badge,plaque.finish(),Vector3.ZERO)
 		group.add_child(badge)
 	if n!=31 or d.garden==0:return
 	for i in 6:

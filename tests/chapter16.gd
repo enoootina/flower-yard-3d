@@ -154,13 +154,25 @@ func stage(n:int)->void:
 		check(c.guild.cleared()==n-1,"no early finale "+str(n))
 		story.open(i)
 		page("Заказ главы",story.CLIENTS[i])
+	var missing:int=story.NEED[i][n]-story.sent(i,n)
+	if works.stock(n)<missing:
+		var part:int=works.stock(n)
+		var prev:int=story.sent(i,n)
+		story.deliver(i,n)
+		check(story.sent(i,n)==prev+part and not story.complete(i),"multiple deliveries "+str(n))
+		reopen(false)
+		for batch in 4:
+			if works.stock(n)>=story.NEED[i][n]-story.sent(i,n):break
+			make_batch(n)
 	var before:int=m.money
+	var trade:int=c.guild.current("earn")
 	var pay:int=story.payout(i) if n%5==0 else 0
 	var old:int=works.stock(n)
 	var required:int=story.NEED[i][n]-story.sent(i,n)
 	story.deliver(i,n)
 	story.deliver(i,n)
 	check(works.stock(n)==old-required and story.sent(i,n)==story.NEED[i][n],"deposit once "+str(n))
+	check(c.guild.current("earn")==trade,"chapter prize is separate from market turnover")
 	check(m.money==before+pay and story.complete(i)==(n%5==0),"payout once "+str(n))
 	if n%5==0:
 		reopen(false)

@@ -243,6 +243,10 @@ func next()->void:
 			g.edition.company.d.brand="Василёк"
 			g.edition.company.d.logo=1
 			visit(31)
+			g.edition.company.update_scene()
+			if w.tile.get_node("Site31/Company").get_child_count()!=21:
+				error=true
+				push_error("Missing rose garden or branded entrance")
 	aim()
 	step(.0)
 

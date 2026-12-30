@@ -282,9 +282,9 @@ func tag(value:String,tint:Color,show_order:=false)->void:
 	badge.text=value
 	bubble.visible=not value.is_empty()
 	paper.albedo_color=Color("#b099fc") if value=="Zzz!" else (Color("#89f5dc") if has_meta("special_guest") else (Color("#ffdb84") if vip else Color.WHITE))
-	badge.modulate=Color("#423228") if role=="customer" else Color.WHITE
-	badge.outline_size=0 if role=="customer" else 7
-	badge.outline_modulate=Color("#fff7dd") if role=="customer" else Color("#675198")
+	badge.modulate=Color("#423228") if role=="customer" else Color("#382952")
+	badge.outline_size=0 if role=="customer" else 2
+	badge.outline_modulate=Color("#fff7dd")
 	badge.visible=not value.is_empty()
 
 # A restored paid order already left the display. Rebuild exactly the same
