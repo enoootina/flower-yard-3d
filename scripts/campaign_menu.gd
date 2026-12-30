@@ -21,6 +21,7 @@ var status:=Label.new()
 var all_goals:=false
 var return_button:Button
 const Paper=preload("res://scripts/paper17.gd")
+const Lesson=preload("res://scripts/lesson18.gd")
 const Guide=preload("res://scripts/menu_guide.gd")
 var back_button:Button
 var root_button:Button
@@ -471,6 +472,7 @@ func rebuild()->void:
 			card.disabled=i==c.region or not allowed or price>c.profile.gems
 
 	elif page=="Кампания" and c.free:
+		if c.guild.active():Lesson.district(self)
 		c.guild.panel(self)
 		if market.game.valley.zone>=0:
 			button(body,"Вернуться на ферму",market.game.valley.leave)
@@ -514,25 +516,7 @@ func rebuild()->void:
 			button(body,"Управлять резервами",show_page.bind("Производство"))
 		else:info("Завершите фонтан, чтобы отправлять праздничные партии.")
 	else:
-		var summary:=Label.new()
-		summary.add_theme_font_size_override("font_size",27)
-		task_readouts.append(func():
-			var current:Array=c.requirements()
-			summary.text="Уровень %d/30 · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.district_name(),market.earned,c.challenge(c.GOALS[c.level]),current.count(true),current.size()])
-		task_readouts.append(func():summary.text+="\nВ казне %d · в кошельке %d"%[market.treasury.amount,market.money])
-		summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		Paper.weight(summary,28,true)
-		body.add_child(summary)
-		if market.game.edition.ready:
-			var lead:=primary17("Показать следующий шаг",market.game.first17.go)
-			lead.visible=not c.ready_to_advance()
-			task_readouts.append(func():
-				lead.text="К цели   ›   "+market.game.first17.heading()
-				lead.visible=not c.ready_to_advance())
-		market.game.edition.story.campaign(self)
-		if c.guild.number()>=5:button(body,"Праздники уровня   ·   Кубки",show_page.bind("Праздник уровня"))
-		button(body,"Путь фермы   ·   30 уровней",show_page.bind("Путь фермы"))
-		info(["Первая продажа","Мастерская · "+str(market.TYPES[3]),"Полная поставка","От пасеки до витрины","Производство · "+str(market.TYPES[7]),"Испытание рынка","Королевская доставка"][c.level],30)
+		Lesson.early(self)
 		if c.level==2 and c.shipments==0:
 			var missing:=info("")
 			task_readouts.append(func():
@@ -589,7 +573,12 @@ func rebuild()->void:
 			var readiness:=info("",25)
 			task_readouts.append(func():readiness.text=ready_shops())
 			var rush:=button(body,"Начать марафон · 90 с",start_rush)
+			rush.name="RaceRules"
 			task_readouts.append(func():rush.disabled=c.rush_left>0;rush.text=rush_text() if c.rush_left>0 else "Начать марафон · 90 с")
+
+		market.game.edition.story.campaign(self)
+		if c.guild.number()>=5:button(body,"Праздники уровня   ·   Кубки",show_page.bind("Праздник уровня"))
+		button(body,"Путь фермы   ·   30 уровней",show_page.bind("Путь фермы"))
 
 	for callback in task_readouts:callback.call()
 	Paper.legibility(body)
@@ -963,6 +952,8 @@ func refresh()->void:
 			var unlock:String=market.game.expansion.title(c.guild.number()+1) if c.guild.number()>=7 else c.district_name(c.guild.number())
 			heading.text="Ур. %d/30 · %d%%  ›  %s"%[c.guild.number(),c.percent(),unlock]
 	heading.add_theme_font_size_override("font_size",clampi(int(1030./maxi(1,heading.text.length())),19,28))
+	if market.hud.boost_in_heading() and not c.ready_to_advance():
+		heading.text="Ур. %d  ·  %s  ·  %d с"%[c.guild.number(),c.BOOST_NAMES[c.boost_kind],ceili(c.boost)]
 	if modal.visible:title_bar()
 	nav.get_child(0).text="Меню"
 func _process(dt:float)->void:

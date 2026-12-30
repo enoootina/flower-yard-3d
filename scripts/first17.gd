@@ -10,6 +10,7 @@ var ui
 var hud
 var nav
 var banner:Button
+var purpose:Label
 var title:Label
 var detail:Label
 var cta:Label
@@ -18,8 +19,7 @@ var timer:=0.
 var approach:=Vector3.INF
 var tile:=""
 var extra_walk:=0.
-var shown_pad:=""
-var shown_kind:=""
+var shown_intent:=[]
 var shown_icon:=""
 var shown_target:=Vector3.INF
 
@@ -36,7 +36,7 @@ func setup(game)->void:
 	tick(0.)
 
 func enabled()->bool:
-	return not c.free and c.profile.get("steps17",c.level==0)
+	return not c.guild.finished() and c.profile.get("steps17",true)
 
 func heading()->String:
 	if not g:return ""
@@ -82,11 +82,22 @@ func go()->void:
 		approach=nav.target if tile!="" else Vector3.INF
 		extra_walk=.7
 
-func pressed()->void:
-	# A sale can finish while the finger is down. Never route a stale tap to a purchase.
+func short_label()->String:
+	if plan.here.is_finite() and (not c.profile.get("auto15",true) or m.daylife.towing or g.machines.active!=""):return "Метка"
+	return plan.label
+
+func intent()->Array:
+	return [plan.kind,plan.pad,plan.crop,plan.page,plan.here if plan.kind!="gather" else Vector3.INF]
+
+func from_card(displayed:Array)->void:
+	# A sale can finish while a finger is down. Never send an old tap to
+	# a newly available payment pad, or to a different workshop.
 	plan.update()
-	if shown_kind==plan.kind and shown_pad==plan.pad:go()
+	if displayed==intent():go()
 	else:timer=0.
+
+func pressed()->void:
+	from_card(shown_intent)
 
 func finish_walk(dt:float)->void:
 	# The regular navigator stops at 0.67 units. The payment strip is narrower.
@@ -100,7 +111,7 @@ func finish_walk(dt:float)->void:
 	extra_walk-=dt
 	var diff:Vector3=approach-g.player.position
 	var direction:=Vector2(diff.x,diff.z)
-	if extra_walk<=0. or direction.length()>.95 or direction.length()<.25:
+	if extra_walk<=0. or direction.length()>(1.65 if tile.begins_with("open") else .95) or direction.length()<.25:
 		approach=Vector3.INF
 		return
 	g.player.motion_input=direction.normalized().rotated(g.player.camera_yaw)*.6
@@ -135,7 +146,7 @@ func build()->void:
 	banner.focus_mode=Control.FOCUS_NONE
 	banner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	banner.size=Vector2(674,122)
+	banner.size=Vector2(674,154)
 	banner.offset_left=-337
 	banner.offset_right=337
 	for style in ["normal","hover","pressed"]:
@@ -146,14 +157,17 @@ func build()->void:
 	badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	banner.add_child(badge)
-	badge.position=Vector2(13,30)
+	badge.position=Vector2(13,46)
 	badge.size=Vector2(59,59)
-	title=caption(Vector2(82,2),Vector2(435,46),28)
+	purpose=caption(Vector2(82,1),Vector2(435,35),22)
+	purpose.add_theme_color_override("font_color",Color("#894815"))
+	Paper.weight(purpose,22,true)
+	title=caption(Vector2(82,36),Vector2(435,44),28)
 	Paper.weight(title,28,true)
-	detail=caption(Vector2(82,50),Vector2(434,65),22)
+	detail=caption(Vector2(82,81),Vector2(434,65),22)
 	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	detail.max_lines_visible=2
-	cta=caption(Vector2(526,25),Vector2(133,70),24)
+	cta=caption(Vector2(526,39),Vector2(133,72),24)
 	Paper.weight(cta,23,true)
 	cta.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	cta.add_theme_stylebox_override("normal",box(Color("#ffcf61"),Color("#e79f43")))
@@ -161,28 +175,38 @@ func build()->void:
 
 func tick(dt:float)->void:
 	finish_walk(dt)
-	if not enabled() or hud.modal_open() or g.valley.kit.photo or not on_farm() or g.book.open or g.overview or g.has_meta("filming") or c.rare_hold>0. or c.boost>0. or hud.depot_near or hud.pad_title!="" or c.rush_left>0.:
+	if not enabled() or hud.modal_open() or g.valley.kit.photo or not on_farm() or g.book.open or g.overview or g.has_meta("filming") or c.rare_hold>0. or c.rush_left>0.:
 		banner.hide()
 		timer=0.
 		return
+	# The stock, payment and boost strips occupy the same vertical band.
+	# Reserve their real space before updating the slower recommendation.
+	var near:bool=hud.depot_near or not hud.pad_title.is_empty()
+	var compact:bool=near or c.boost>0.
+	var top:int=289 if compact else 214
+	banner.offset_top=top+hud.inset.y
+	banner.offset_bottom=(373 if compact else 368)+hud.inset.y
+	title.position.y=0 if compact else 36
+	purpose.position.y=46 if compact else 0
+	detail.visible=not compact
+	badge.position.y=11 if compact else 46
+	cta.position.y=5 if compact else 39
 	timer-=dt
 	if timer>0.:return
 	timer=.18
 	plan.update()
-	banner.offset_top=214+hud.inset.y
-	banner.offset_bottom=336+hud.inset.y
 	banner.show()
-	shown_pad=plan.pad
+	shown_intent=intent()
 	shown_target=plan.here
-	shown_kind=plan.kind
 	title.text=plan.heading
-	var face:=title.get_theme_font("font")
-	var width:float=face.get_string_size(title.text,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x
-	title.add_theme_font_size_override("font_size",clampi(floori(28.*432/maxf(width,1.)),20,28))
+	purpose.text=plan.context if plan.context!="" else "Уровень %d   ·   %d%%"%[c.guild.number(),c.percent()]
+	for line in [title,purpose]:
+		var points:=28 if line==title else 22
+		var face:Font=line.get_theme_font("font")
+		var width:float=face.get_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+		line.add_theme_font_size_override("font_size",clampi(floori(points*430./maxf(width,1.)),18,points))
 	detail.text=plan.body
-	cta.text=plan.label+" ›"
-	if not c.profile.get("auto15",true) and shown_target.is_finite():
-		cta.text="Метка ›"
+	cta.text=short_label()+" ›"
 
 	if shown_icon!=plan.icon:
 		shown_icon=plan.icon
@@ -196,18 +220,30 @@ func toggle()->void:
 
 func panel(menu)->void:
 	plan.update()
-	menu.tip17(plan.heading,plan.body+("\n"+plan.foot if plan.foot!="" else ""),plan.icon)
-	var label:String="Идти к цели" if c.profile.get("auto15",true) and not m.daylife.towing and g.machines.active=="" else "Отметить на карте"
-	menu.primary17(label if plan.here.is_finite() else "Открыть · "+str(Guide.LABELS.get(plan.page,plan.page)),go)
-	if not c.free:menu.button(menu.body,"Скрыть подсказку на ферме" if enabled() else "Показывать подсказку на ферме",toggle)
+	var tip:=Paper.note(menu,plan.heading,plan.body,plan.icon)
+	var line=tip.get_child(0)
+	var message=line.get_child(1)
+	var next:Button=menu.primary17("",func():from_card(tip.get_meta("intent",[])))
+	menu.task_readouts.append(func():
+		plan.update()
+		tip.set_meta("intent",intent())
+		line.get_child(0).texture=Guide.pictogram(menu,plan.icon)
+		message.get_child(0).text=plan.heading
+		message.get_child(1).text=plan.body+("\n"+plan.foot if plan.foot!="" else "")
+		var label:="Отметить на карте" if short_label()=="Метка" else "Идти к цели"
+		next.text=label if plan.here.is_finite() else "Открыть · "+str(Guide.LABELS.get(plan.page,plan.page)))
+	if not c.guild.finished():menu.button(menu.body,"Скрыть подсказку на ферме" if enabled() else "Показывать подсказку на ферме",toggle)
 	menu.button(menu.body,"Все цели уровня",menu.show_page.bind("Кампания"))
-	if c.level>0 and not c.free:menu.tip17("Уровень %d · %s"%[c.level+1,c.district_name()],milestone(),"star")
-	menu.tip17("1   Соберите урожай","Ведите пальцем по полю или нажимайте стрелки на клавиатуре. Около созревших кустов герой сам наполнит корзину.","flower")
-	menu.tip17("2   Продайте в лавке","Встаньте за прилавком с таким же товаром. Дождитесь оплаты и подойдите к казне за выручкой.","shop")
-	menu.tip17("3   Откройте вторую лавку","Стойте на площадке с ценой, пока не спишутся монеты. Вторая лавка позволит продавать товар «%s». Затем встаньте на стрелку у ворот."%m.TYPES[1],"up")
+	if c.free:
+		menu.tip17("Как пройти этап","Получите первую партию на предприятии. Выполните по одной задаче из каждой пары и обслужите покупателей или заработайте нужную сумму. На каждом пятом уровне сдайте также заказ главы.","check")
+		return
+	if c.level>0:menu.tip17("Уровень %d · %s"%[c.level+1,c.district_name()],milestone(),"star")
+	if c.level==0:preload("res://scripts/lesson18.gd").checklist(menu)
+	else:menu.tip17("1   Соберите урожай","Ведите пальцем по полю или нажимайте стрелки на клавиатуре. Около созревших кустов герой сам наполнит корзину.","flower")
+	if c.level>0:menu.tip17("2   Продайте в лавке","Встаньте за прилавком с таким же товаром. Дождитесь оплаты и подойдите к казне за выручкой.","shop")
 	var price:int=m.run_upgrade_cost()
 	if price>0:
-		menu.tip17("4   Необязательно · быстрее бегать","Откройте «Улучшения» и нажмите «Купить» рядом с «Бег героя». За %d монет скорость вырастет с %d%% до %d%% от начальной. Выручка за уровень сохранится."%[price,100+c.speed_tier*25,125+c.speed_tier*25],"route")
+		menu.tip17("Быстрее бегать","Откройте «Улучшения» и нажмите «Купить» рядом с «Бег героя». За %d монет скорость вырастет с %d%% до %d%% от начальной. Выручка за уровень сохранится."%[price,100+c.speed_tier*25,125+c.speed_tier*25],"route")
 		menu.button(menu.body,"Открыть улучшения",menu.show_page.bind("Управление"))
 	menu.tip17("Как пройти уровень","Нажмите на номер уровня над полем. Выполните все цели и заберите награду. Следующие уровни откроют новые мастерские и заказы.","check")
 

@@ -152,6 +152,9 @@ func short_number(value:int)->String:
 func label_at(pos: Vector2, value: String, height: int, color: Color) -> void:
 	draw_string(ThemeDB.fallback_font,pos,value,HORIZONTAL_ALIGNMENT_LEFT,-1,height,color)
 
+func boost_in_heading()->bool:
+	return market and market.campaign.boost>0. and (depot_near or pad_title!="") and is_instance_valid(market.game.first17.banner) and market.game.first17.banner.visible
+
 func _draw() -> void:
 	var w := get_viewport_rect().size.x
 	var panel := Rect2(Vector2(w*.5-330,28+inset.y),Vector2(660,102))
@@ -177,7 +180,7 @@ func _draw() -> void:
 	draw_rect(Rect2(center-Vector2(21,8),Vector2(42,31)),Color("#c79b61"))
 	label_at(center+Vector2(33,15),"%d / 15"%carried,43,Color("#fff1cc"))
 	var boost_height:=0.
-	if market and not market.game.estate.inside and market.campaign.boost>0:
+	if market and not market.game.estate.inside and market.campaign.boost>0 and not boost_in_heading():
 		boost_height=60.
 		var pill:=Rect2(Vector2(w*.5-218,panel.end.y+87),Vector2(436,52))
 		style.bg_color=Color("#885827")

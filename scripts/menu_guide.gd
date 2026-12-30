@@ -130,15 +130,25 @@ static func tile(ui,parent:Control,row:Array,height:int,hero:=false)->Button:
 	var title:=Art.label(words,row[1],35 if hero else (33 if main else 30),Color("#58351d") if hero else Art.INK,true)
 	var note:=Art.label(words,row[2],28 if hero else 25,Art.BROWN if hero else Art.SOFT)
 	if hero:
-		var arrow:=Art.label(parts,"›",57,Art.BROWN,true)
-		arrow.autowrap_mode=TextServer.AUTOWRAP_OFF
-		arrow.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		var guide=ui.market.game.first17
+		var quick:Button=ui.button(parts,"",func():guide.from_card(b.get_meta("intent",[])))
+		quick.name="DirectAction"
+		quick.focus_mode=Control.FOCUS_NONE
+		quick.custom_minimum_size=Vector2(171,93)
+		quick.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		Art.skin(quick,Art.PINE,Color("#0c372d"),Art.PALE,21,5,8)
+		Art.weight(quick,26,true)
 		words.move_child(note,0)
+		title.add_theme_font_size_override("font_size",31)
 		ui.task_readouts.append(func():
-			note.text="Цель уровня %d   ·   %d%%"%[ui.c.guild.number(),ui.c.percent()]
+			note.text="Цель уровня %d   ·   %d%%   ›"%[ui.c.guild.number(),ui.c.percent()]
+			quick.visible=not ui.c.ready_to_advance() and not ui.c.guild.finished()
 			if ui.c.guild.finished():title.text="Все уровни пройдены"
 			elif ui.c.ready_to_advance():title.text="Забрать награду"
-			else:title.text=ui.market.game.first17.heading())
+			else:
+				title.text=guide.heading()
+				b.set_meta("intent",guide.intent())
+				quick.text=guide.short_label()+" ›")
 	if address in ["Награды","Достижения 🏆","Знаки отличия"]:
 		ui.task_readouts.append(func():
 			var reward:bool=ui.c.guild.claimable() if address=="Знаки отличия" else ui.c.has_unclaimed()

@@ -75,7 +75,7 @@ func run()->void:
 	for i in range(1,7):
 		c.level=i
 		m.refresh_pads()
-		check(not guide.enabled(),"Quiet on later levels by default")
+		check(guide.enabled(),"Guidance stays available after the first level")
 		check(guide.heading()!="" and guide.action()!="" and guide.milestone()!="","Level guidance")
 		ui.show_page("Первые шаги")
 		if i==1:

@@ -2,7 +2,7 @@ extends "res://tests/startup.gd"
 # Inherits the per-process disposable save path. All photos come from the
 # normal title and farm scenes, at the resolution chosen by the caller.
 const Slots=preload("res://scripts/start17_slots.gd")
-const PAGES:=["Меню","Первые шаги","Управление","Карта мира","Долина","Усадьба","Как играть","Настройки"]
+const PAGES:=["Меню","Первые шаги","Управление","Карта мира","Долина","Усадьба","Как играть","Настройки","Кампания"]
 var prefix:="wide" if OS.get_cmdline_user_args().has("--wide") else "phone"
 var dry_run:=DisplayServer.get_name()=="headless"
 

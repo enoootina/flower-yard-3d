@@ -48,10 +48,10 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
-          for suite in startup start17 places17 first17 menu17 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16; do
+          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16; do
             opts=()
             if [ "$suite" = startup ]; then opts+=(--verbose); fi
-            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]]; then opts+=(--fixed-fps 60); fi
+            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]]; then opts+=(--fixed-fps 60); fi
             timeout 120 godot --headless "${opts[@]}" --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
             # Godot 4.3's headless dummy renderer reports an empty mesh on disposal.
@@ -105,7 +105,7 @@ jobs:
             LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a godot --rendering-method gl_compatibility --resolution "$size" --fixed-fps 30 --audio-driver Dummy --script res://tests/menu_walk.gd -- "--$layout" 2>&1 | tee "$RUNNER_TEMP/photos-$layout.log"
             grep -q '^PASS: menu photos' "$RUNNER_TEMP/photos-$layout.log"
             if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/photos-$layout.log"; then exit 1; fi
-            test "$(find build -name "${layout}*.png" | wc -l)" -eq 12
+            test "$(find build -name "${layout}*.png" | wc -l)" -eq 13
           done
       - uses: actions/upload-artifact@v4
         with:
@@ -130,7 +130,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52761747233'
+      previous: '52770946052'
 
   # Recheck two retained APKs without exporting a different binary.
   recheck-inputs:
