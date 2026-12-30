@@ -22,7 +22,7 @@ permissions:
 jobs:
   upgrade:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     env:
       PKG: com.enoootina.floweryard3d
     steps:
@@ -115,6 +115,72 @@ jobs:
             echo "Missing tap coordinates for this Android release"
             exit 1
           fi
+          # Wait for the destination screen instead of blindly sending the
+          # next tap. Keep the 0.16 timings for checks of its older dark UI.
+          cat >"$RUNNER_TEMP/yard-frame.py" <<'PY'
+          from PIL import Image
+          import sys
+          # Test the displayed panel itself. On a busy software renderer multiple
+          # input events can finish before the first matching frame is presented.
+          frame=Image.open(sys.argv[1]).convert("RGB")
+          if frame.size!=(432,768):raise SystemExit(1)
+          im=frame.resize((108,192))
+          def portion(rgb,box):
+              rect=im.crop(box)
+              return sum(count for count,px in rect.getcolors(rect.width*rect.height)
+                         if max(abs(x-y) for x,y in zip(px,rgb))<13)/(rect.width*rect.height)
+          pine=(23,77,64)
+          gold=(255,207,97)
+          header=portion(pine,(12,24,96,44))>.15
+          top=portion(gold,(12,30,96,59))>.10
+          blue=portion((222,239,246),(10,60,98,146))>.035
+          body=(10,40,98,154)
+          paper=portion((255,245,219),body)
+          cream=portion((255,251,238),body)
+          paused=portion(gold,(6,75,102,115))>.07
+          drawer=portion(pine,(56,52,107,141))>.12
+          bar=portion(pine,(78,164,107,191))>.045
+          hud=portion((47,86,71),(15,19,88,24))>.08
+          world=not header and not paused and hud and paper<.08
+          checks={
+              "title":portion(pine,(10,155,97,181))>.2,
+              "home":header and blue and top,
+              "delivery":header and not top and cream>.40,
+              "cart":header and not top and paper>.30 and cream<.40,
+              "farm":world and bar and not drawer,
+              "pause":paused and not header,
+              "places":header and top and not blue,
+              "garden":world and not bar,
+              "drawer":world and drawer,
+              "areas":header and not blue and not top and cream>.40,
+              "route":header and paper>.66,
+              "site":world and portion(gold,(20,164,87,191))>.11,
+              "workshop":header and cream>.20 and paper<.53,
+              "batch":header and paper>.47 and cream>.10,
+          }
+          raise SystemExit(0 if checks[sys.argv[2]] else 1)
+          PY
+          wait_panel() {
+            local name="$1" kind="$2" legacy="$3" delay
+            if [[ "$paper" != true ]]; then
+              sleep "$legacy"
+              adb exec-out screencap -p >"result/$name.png"
+              return
+            fi
+            if [[ "$kind" == title ]]; then sleep 10; fi
+            for delay in 2 2 3 4 5 7 9 10 12 14; do
+              sleep "$delay"
+              adb shell pidof "$PKG" >/dev/null
+              adb exec-out screencap -p >"result/$name.png"
+              if python "$RUNNER_TEMP/yard-frame.py" "result/$name.png" "$kind"; then
+                echo "$SECONDS  $name  $kind" | tee -a result/confirmed-panels.txt
+                return 0
+              fi
+            done
+            echo "Timed out waiting for $name ($kind)"
+            adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
+            return 1
+          }
           panel_shift=0
           top_shift=0
           bottom_shift=0
@@ -146,12 +212,10 @@ jobs:
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/farm-title.cfg
           cmp result/farm-before.cfg result/farm-title.cfg
           tap_control start
-          sleep 35
-          adb shell pidof "$PKG"
-          adb exec-out screencap -p >result/farm.png
+          python -m pip -q install Pillow
+          wait_panel farm farm 35
           # Android can letterbox the surface; find the painted Menu button in
           # actual screenshot coordinates instead of assuming it is at y=735.
-          python -m pip -q install Pillow
           menu_point() {
             python - "$1" <<'PY'
           import sys
@@ -236,32 +300,23 @@ jobs:
           # Check both generations, including Back, pause, estate and resize.
           exercise_navigation() {
             tap_control delivery
-            sleep 6
-            adb exec-out screencap -p >result/delivery.png
+            wait_panel delivery delivery 6
             tap_control cart
-            sleep 6
-            adb exec-out screencap -p >result/handcart.png
+            wait_panel handcart cart 6
             adb shell input keyevent 4
-            sleep 5
-            adb exec-out screencap -p >result/delivery-back.png
+            wait_panel delivery-back delivery 5
             adb shell input keyevent 4
-            sleep 5
-            adb exec-out screencap -p >result/menu-back.png
+            wait_panel menu-back home 5
             adb shell input keyevent 4
-            sleep 5
+            wait_panel closed-menu farm 5
             adb shell input keyevent 4
-            sleep 6
-            adb exec-out screencap -p >result/pause.png
+            wait_panel pause pause 6
             adb shell input keyevent 4
-            sleep 5
-            adb shell pidof "$PKG"
+            wait_panel resumed farm 5
             adb shell input tap 216 "${point#* }"
-            sleep 9
-            adb exec-out screencap -p >result/estate.png
+            wait_panel estate places 9
             tap_control garden
-            sleep 15
-            adb shell pidof "$PKG"
-            adb exec-out screencap -p >result/garden.png
+            wait_panel garden garden 15
             # The emulator can keep the process alive with a black swapchain.
             # Require visible game content at the requested size on every resize.
             : >result/frame-times.txt
@@ -344,16 +399,14 @@ jobs:
             adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/reopen.cfg
             grep -Fx money=437 result/reopen.cfg
             adb shell input tap 269 "${point#* }"
-            sleep 7
+            wait_panel back-from-garden farm 7
             tap_control quick
-            sleep 9
-            adb exec-out screencap -p >result/drawer.png
+            wait_panel drawer drawer 9
             tap_control valley
-            sleep 7
-            adb exec-out screencap -p >result/districts.png
+            wait_panel districts places 7
             tap_control pasture
-            sleep 12
-            adb exec-out screencap -p >result/pasture.png
+            wait_panel pasture farm 12
+            sleep 4
             adb shell pidof "$PKG"
             if [[ "$paper" == true ]]; then
               # A screenshot alone could still be the drawer. Starting
@@ -368,28 +421,22 @@ jobs:
           adb shell am force-stop "$PKG"
           printf '[farm]\nmoney=37000\nlayout_version=2\nreceipt_version=1\nshops=[[true,1,false,0],[true,1,false,0],[true,1,false,0]]\ncampaign={"sector":4,"level":6,"free":true,"guild_save":{"done":0}}\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
           adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
-          sleep 23
-          adb exec-out screencap -p >result/level8.png
+          wait_panel level8 title 23
           tap_control start
-          sleep 31
+          wait_panel level8-farm farm 31
           adb shell input tap $point
-          sleep 6
-          adb exec-out screencap -p >result/level8-menu.png
+          wait_panel level8-menu home 6
           tap_control districts
-          sleep 6
-          adb exec-out screencap -p >result/seven-areas.png
+          wait_panel seven-areas areas 6
           tap_control level8
-          sleep 5
-          adb exec-out screencap -p >result/greenhouse-route.png
+          wait_panel greenhouse-route route 5
           tap_control travel
-          sleep 12
-          adb exec-out screencap -p >result/sunny-gardens.png
+          wait_panel sunny-gardens site 12
           tap_control enter
-          sleep 5
-          adb exec-out screencap -p >result/greenhouse.png
+          wait_panel greenhouse workshop 5
           tap_control batch
-          sleep 6
-          adb exec-out screencap -p >result/greenhouse-batch.png
+          wait_panel greenhouse-batch batch 6
+          sleep 2
           adb shell pidof "$PKG"
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/test-order.cfg
           grep -Eq '"seen": *\[8\]' result/test-order.cfg
@@ -400,12 +447,9 @@ jobs:
             adb shell am force-stop "$PKG"
             adb shell run-as "$PKG" mv files/courtyard-trade.cfg files/smoke-order.cfg
             adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
-            sleep 23
-            adb exec-out screencap -p >result/new-game.png
+            wait_panel new-game title 23
             tap_control start
-            sleep 31
-            adb shell pidof "$PKG"
-            adb exec-out screencap -p >result/new-farm.png
+            wait_panel new-farm farm 31
             menu_point result/new-farm.png
             adb shell input keyevent 3
             sleep 8
