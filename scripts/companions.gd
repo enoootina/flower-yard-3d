@@ -21,6 +21,7 @@ var wheels:Array[MeshInstance3D]=[]
 var pose_time:=0.
 var previous:=Vector3.ZERO
 var step_phase:=0.
+var clasp:SkeletonIK3D
 var push:SkeletonIK3D
 var grip:Marker3D
 var side:=1.
@@ -50,7 +51,22 @@ func join_party(actor,kind:int)->void:
 			add_child(child)
 			child.dress("customer",[2,6,7,9][posmod(actor.outfit,4)])
 			child.scale=Vector3(.533,.589,.533)
-			child.expression("joy")
+			child.expression("smile")
+			# Parent and child reach the same point until the shopping hand
+			# is needed. Their ticket and queue spacing stay unchanged.
+			grip=Marker3D.new()
+			add_child(grip)
+			grip.position=Vector3(-.236*side,.529,.042)
+			push=hand_solver(customer,grip,"l" if side>0. else "r")
+			var rig:Skeleton3D=child.head_socket.get_parent()
+			clasp=SkeletonIK3D.new()
+			var suffix:=".r" if side>0. else ".l"
+			clasp.root_bone="upperarm"+suffix
+			clasp.tip_bone="hand"+suffix
+			clasp.override_tip_basis=false
+			rig.add_child(clasp)
+			clasp.target_node=clasp.get_path_to(grip)
+			clasp.start()
 		1:
 			seat=Art.instance(self,shape_for("carriage"))
 			for j in 2:
@@ -80,10 +96,15 @@ func _process(dt:float)->void:
 	visible=not (width==3 and customer.lane==1)
 	if push:
 		var interaction:bool=customer.skin.acting or (customer.purchased and side<0.)
-		var enabled:bool=visible and running and not interaction
+		var enabled:bool=visible and running and not interaction and not (child and (customer.purchased or child.acting))
 		if enabled and not push.is_running():push.start()
 		elif not enabled and push.is_running():push.stop()
-	if child:child.animator.active=visible and running
+	if child:
+		if push.is_running() and not clasp.is_running():clasp.start()
+		elif not push.is_running() and clasp.is_running():clasp.stop()
+		child.animator.active=visible and running
+		if child.distant!=customer.skin.distant:child.distance_detail(customer.skin.distant)
+		child.blink(running and fmod(pose_time,3.717)>.12 and fmod(pose_time,3.717)<.231)
 	if not visible:return
 	var d:=minf(.17,global_position.distance_to(previous))
 	previous=global_position
@@ -98,6 +119,7 @@ func _process(dt:float)->void:
 		child.rotation.x=-.088-.09*cos(pose_time*2.4)
 		if customer.purchased and not child.has_meta("happy"):
 			child.set_meta("happy",true)
+			child.expression("joy")
 			child.action(&"Cheer")
 	elif seat:
 		for axle in wheels:axle.rotation.x+=d/.106
@@ -170,6 +192,14 @@ static func shape_for(key:String)->Mesh:
 		"waiting":
 			a.orb(Vector3(0,.046,0),.064,.215,.071,Color("#e54836"))
 			a.orb(Vector3(0,-.094,0),.073,.078,.073,INK)
+		"snack":
+			# Cut bun with a ruffled lettuce leaf and tomato.
+			a.orb(Vector3(0,.041,0),.319,.086,.213,TAN)
+			for s in [-1,0,1]:
+				a.orb(Vector3(.092*s,.084,.013),.149,.043,.223,Color("#76bc43"))
+			a.orb(Vector3(0,.109,0),.277,.044,.219,Color("#f15c3e"))
+			a.orb(Vector3(0,.157,0),.303,.094,.211,Color("#ffb554"))
+			for j in 4:a.orb(Vector3(.044*(j-1.5),.202,.021*sin(j)),.016,.009,.031,WHITE)
 		"tea":
 			a.shape("post",Vector3(0,.094,0),Vector3(.204,.191,.204),WHITE)
 			a.shape("post",Vector3(0,.193,0),Vector3(.174,.011,.174),INK)

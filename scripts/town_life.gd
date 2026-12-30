@@ -318,6 +318,7 @@ func refresh(dt:float)->void:
 	var c=m.campaign
 	var calm:bool=c.profile.calm
 	var tier:=clampi(c.profile.get("detail",1),0,2)
+	if game.living15.reduction>0 or c.profile.get("battery",false):tier=mini(tier,game.living15.quality)
 	var rain:bool=c.weather=="Дождь" and c.region!=2
 	if not calm:elapsed+=dt
 	var changed:=rainy!=rain

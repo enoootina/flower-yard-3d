@@ -315,6 +315,7 @@ func sign_at(at:Vector3,value:String,pixel:float)->Label3D:
 	return tag
 func change_money(n:int)->void:
 	money+=n
+	if game and game.expansion.ready:game.expansion.economy.change(n)
 	hud.balance=money
 	hud.queue_redraw()
 	dirty=true
@@ -757,8 +758,9 @@ func record_use(k:int,destination:String)->void:
 
 func perfume_honey()->int:return 6 if daylife.state.spicy else 5
 
-func drop_cash(at:Vector3,value:int)->void:
+func drop_cash(at:Vector3,value:int,sku:=-1)->void:
 	var receipt:=campaign.sale(value)
+	if sku>=0 and game.expansion.ready:game.expansion.economy.sale(sku,receipt)
 	campaign.on_revenue(receipt)
 	treasury.deposit(at,receipt,0. if at==FREIGHT else .88)
 	dirty=true
@@ -939,6 +941,7 @@ func client_spawn(at_opening:=false)->bool:
 			for lane in preferred:shortest=mini(shortest,shops[pick].lanes[lane.y].size())
 			choices=preferred.filter(func(l):return shops[pick].lanes[l.y].size()==shortest)
 	var chosen:Vector2i=choices.pick_random()
+	if not at_opening and pick<0 and choices.size()>1 and game.expansion.ready:chosen=game.expansion.economy.choose(choices,chosen)
 	var door:=Roads.entry(pitch(chosen.x))
 	if not at_opening and visitors.any(func(v):return v.position.distance_to(door)<1.25):return false
 	var c:=Actor.new()
@@ -1003,6 +1006,7 @@ func clients(dt:float)->void:
 			c.patience-=dt
 			if c.patience<=0.:
 				campaign.missed+=1
+				if game.expansion.ready:game.expansion.economy.miss(k)
 				queue.erase(c)
 				c.leaving=true
 				c.skin.expression("sad")
@@ -1068,6 +1072,7 @@ func clients(dt:float)->void:
 				c.patience-=dt
 				if c.patience<=0:
 					campaign.missed+=1
+					if game.expansion.ready:game.expansion.economy.miss(k)
 					c.leaving=true
 					c.skin.expression("sad")
 					c.tag("",Color.WHITE)
@@ -1080,7 +1085,7 @@ func clients(dt:float)->void:
 					c.skin.action(&"Interact")
 				var choosing:=float(c.get_meta("choosing"))+dt
 				c.set_meta("choosing",choosing)
-				if choosing<crew.delay(available_seller(k),.36):continue
+				if choosing<crew.delay(available_seller(k),.36)*game.expansion.economy.wait_scale(k):continue
 				if campaign.level==0 and campaign.sold[0]==0 and k==0:
 					first_sale_guest=c
 					first_sale_left=.85
@@ -1096,7 +1101,8 @@ func clients(dt:float)->void:
 					retail=game.climate.retail(k,retail)
 					if campaign.free or campaign.prestige>0:retail+=roundi(retail*.03*campaign.guild.reputation())
 				if campaign.level==5 and campaign.rush_won and not campaign.free:retail*=2
-				drop_cash(stall(k),growth.receipt(k,retail))
+				retail=game.expansion.retail(k,game.expansion.economy.price(k,retail))
+				drop_cash(stall(k),growth.receipt(k,retail),k)
 				campaign.record_stat(1)
 				if c.has_meta("special_guest"):
 					campaign.visitor_sales+=1
@@ -1294,6 +1300,7 @@ func save_game()->void:
 	for item in game.player.bundles:inventory.append(item.get_meta("kind"))
 	var data:={"money":money,"earned":earned,"storage":storage_tier,"stride":stride,"goods":goods,"mode":mode,"florist":florist,"coffee":coffee,"inputs":inputs,"output":output,"craft":crafting,"loaded":loaded,"clock":freight_clock,"pause":truck_pause,"crew":staff,"treasury":treasury.amount,"dog_owned":dog_owned,"shops":slots,"deposits":deposits,"bag":inventory,"jam":jam,"jam_input":jam_input,"jam_output":jam_output,"jam_time":jam_time,"crops":crops,"water":water,"pests_in":pest_timer}
 	data["yard_day"]=daylife.state
+	data["expansion15"]=game.expansion.data
 	data["last_seen"]=int(Time.get_unix_time_from_system())
 	data["offline_credit"]=offline_credit
 	data["offline_seconds"]=offline_seconds
@@ -1308,11 +1315,13 @@ func save_game()->void:
 	data["guests"]=guest_snapshot()
 	data["layout_version"]=2
 	data["avenues_version"]=1
-	data["player"]=game.estate.remember() if game.estate.g else game.player.position
+	data["player"]=game.expansion.world.return_at if game.expansion.ready and game.expansion.world.active else (game.estate.remember() if game.estate.g else game.player.position)
 	data["spawn"]=spawn_clock
 	for key in data:cfg.set_value("farm",key,data[key])
 	if cfg.save(save_path+".tmp")==OK and DirAccess.rename_absolute(save_path+".tmp",save_path)==OK:dirty=false
 func restore(d:ConfigFile)->void:
+	var expansion_save=d.get_value("farm","expansion15",{})
+	if expansion_save is Dictionary:game.expansion.data=expansion_save
 	daylife.state.merge(d.get_value("farm","yard_day",{}),true)
 	var saved_cart=daylife.state.get("cart",[])
 	daylife.state.cart=saved_cart.filter(func(k):return k is int and k>=0 and k<8).slice(0,12) if saved_cart is Array else []
@@ -1880,7 +1889,7 @@ func buy_run_upgrade()->void:
 	save_game()
 
 func start_new_season(choice:int=0)->void:
-	if not saving or not campaign.free:return
+	if not saving or not campaign.guild.finished():return
 	# Reset only the active farm. The shared passport and other regional slots survive.
 	var cfg:=ConfigFile.new()
 	var slots:=campaign.slots.duplicate(true)

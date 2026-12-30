@@ -27,6 +27,7 @@ var wet_material:=false
 var tick_clock:=0.
 var slow_clock:=0.
 var elapsed:=0.
+var glow:MultiMeshInstance3D
 
 func setup(g)->void:
 	game=g
@@ -73,9 +74,9 @@ func setup(g)->void:
 	update_world(.01)
 
 func _process(dt:float)->void:
-	if not is_instance_valid(game) or not is_instance_valid(m):return
+	if not is_instance_valid(game) or not is_instance_valid(m) or game.estate.inside:return
 	tick_clock+=dt
-	var cadence:=.06 if int(m.campaign.profile.get("detail",1))==0 else .03
+	var cadence:=.06 if game.living15.quality==0 else .03
 	if tick_clock<cadence:return
 	update_world(tick_clock)
 	tick_clock=0.
@@ -84,6 +85,7 @@ func update_world(dt:float)->void:
 	var c=m.campaign
 	var calm:bool=c.profile.calm
 	var tier:=clampi(int(c.profile.get("detail",1)),0,2)
+	if game.living15.reduction>0 or c.profile.get("battery",false):tier=mini(tier,game.living15.quality)
 	var rain:bool=c.weather=="Дождь" and c.region!=2
 	var breeze:=0. if calm else (1.41 if rain else (.58 if c.weather=="Зной" else 1.))
 	if breeze!=wind:
@@ -117,6 +119,7 @@ func update_world(dt:float)->void:
 			else:beds[i]=beds[i].move_toward(target,.282)
 	lamps.visible=c.evening() or c.celebration>0.
 	wet_plaza(rain,calm,tier)
+	fireflies(c.evening() and not rain and not calm and c.region!=2 and tier>0)
 	var flying:bool=not rain and not calm and not c.evening() and (c.region!=2 or c.heat>0.)
 	for i in bugs.size():
 		var bug:=bugs[i]
@@ -153,6 +156,50 @@ func update_world(dt:float)->void:
 		bird.rotation.x=-.19*air
 		bird.get_child(0).rotation.x=.94*maxf(0.,sin(t*16.))*(1.-wingbeat)
 		for j2 in 2:bird.get_child(j2+1).rotation.z=(1. if j2==0 else -1.)*(.18+wingbeat*(.77+sin(t*36.)*.853))
+
+func fireflies(enabled:bool)->void:
+	if not enabled:
+		if glow:glow.hide()
+		return
+	if not glow:
+		var texture:=GradientTexture2D.new()
+		texture.width=32
+		texture.height=32
+		texture.fill=GradientTexture2D.FILL_RADIAL
+		texture.fill_from=Vector2(.5,.5)
+		texture.fill_to=Vector2(1.,.5)
+		texture.gradient=Gradient.new()
+		texture.gradient.offsets=PackedFloat32Array([0.,.162,.317,1.])
+		texture.gradient.colors=PackedColorArray([Color("#fffebc"),Color("#ffe962"),Color("#ffb60063"),Color("#ffa02000")])
+		var light:=StandardMaterial3D.new()
+		light.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		light.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		light.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
+		light.billboard_keep_scale=true
+		light.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
+		light.albedo_texture=texture
+		var point:=QuadMesh.new()
+		point.size=Vector2(.429,.429)
+		point.material=light
+		glow=MultiMeshInstance3D.new()
+		glow.name="Fireflies"
+		add_child(glow)
+		glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		glow.multimesh=MultiMesh.new()
+		glow.multimesh.transform_format=MultiMesh.TRANSFORM_3D
+		glow.multimesh.mesh=point
+		glow.multimesh.instance_count=beds.size()*2
+	var n:=0
+	for i in beds.size():
+		if not beds[i].is_finite() or beds[i].distance_squared_to(game.focus)>196.:continue
+		for j in 2:
+			var phase:=elapsed*.83+i*3.956+j*2.3
+			var at:=beds[i]+Vector3(1.09*cos(phase),.95+.424*sin(phase*1.63),.784*sin(phase*1.23))
+			var brightness:=.267+.718*smoothstep(-.17,.77,sin(phase*2.63))
+			glow.multimesh.set_instance_transform(n,Transform3D(Basis.from_scale(Vector3.ONE*brightness),at))
+			n+=1
+	glow.multimesh.visible_instance_count=n
+	glow.visible=n>0
 
 func add_families(tier:int)->void:
 	for i in range(people.size()-1,-1,-1):

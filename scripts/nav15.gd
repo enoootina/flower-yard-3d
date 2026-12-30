@@ -1,0 +1,276 @@
+extends RefCounted
+## Farm navigation uses the same walkable mesh as the customers, and yields
+## to the first nonzero stick input. It never warps the farmer or the goods.
+var g
+var m
+var c
+var ui
+var hud
+var trip:=HBoxContainer.new()
+var use_btn:Button
+var mini:Control
+var bell:Button
+var target:=Vector3.INF
+var route:=PackedVector3Array()
+var ptr:=0
+var refresh:=0.
+var stuck:=0.
+var prev:=Vector3.ZERO
+var press:=Vector2.ZERO
+var held:=-1.
+var pointer:=-1
+var indoor:=""
+var ping:=0.
+var chores:=[]
+const JOY:=[84.,108.,142.,178.]
+const ZOOM:=["Мелкий","Обычный","Крупный"]
+const PLACES:={"mill":"Флорист","kettle":"Медоварня","jam":"Варенье","perfume":"Парфюмерия","hive":"Пасека"}
+func setup(game)->void:
+	g=game
+	m=g.market
+	c=m.campaign
+	hud=g.controls
+	ui=m.region_menu
+	hud.add_child(trip)
+	trip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	trip.offset_left=-470
+	trip.offset_right=470
+	trip.add_theme_constant_override("separation",12)
+	var back:Button=ui.button(trip,"На ферму",g.expansion.back_home)
+	back.custom_minimum_size.x=204
+	use_btn=ui.button(trip,"Войти",interact)
+	use_btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	use_btn.add_theme_font_size_override("font_size",29)
+	for state in ["normal","pressed","hover"]:
+		var ink:StyleBoxFlat=use_btn.get_theme_stylebox(state).duplicate()
+		ink.bg_color=Color("#ffce69")
+		use_btn.add_theme_stylebox_override(state,ink)
+		use_btn.add_theme_color_override("font_"+("color" if state=="normal" else state+"_color"),Color("#47311a"))
+	var list:Button=ui.button(trip,"Районы",ui.show_page.bind("Районы"))
+	list.custom_minimum_size.x=212
+	mini=preload("res://scripts/pocket_map.gd").new()
+	hud.add_child(mini)
+	mini.setup(g.estate,false)
+	bell=ui.button(hud,"",inspect)
+	bell.add_theme_font_size_override("font_size",23)
+	bell.custom_minimum_size.y=64
+	bell.size=Vector2(268,68)
+	bell.hide()
+	mini.hide()
+	trip.hide()
+func inspect()->void:
+	if target.is_finite():stop()
+	else:ui.show_page("Подсказки фермы")
+func configure()->void:
+	hud.RADIUS=JOY[clampi(int(c.profile.get("stick15",1)),0,3)]
+	g.fit_window()
+	hud.update_insets()
+	g.pause_menu.fit()
+	refresh_trip()
+func settings()->void:
+	ui.info("Перетяните палец, чтобы идти. Нажмите точку на большой карте для автопути. Задержите палец на здании полсекунды, чтобы открыть его меню.",25)
+	ui.button(ui.body,"Джойстик   ·   "+["Малый","Обычный","Большой","Очень большой"][int(c.profile.get("stick15",1))],cycle.bind("stick15",4))
+	ui.button(ui.body,"Интерфейс   ·   "+ZOOM[int(c.profile.get("ui15",1))],cycle.bind("ui15",3))
+	for item in [["auto15","Автопуть по карте"],["notify15","Подсказки о нехватке товара"],["hold15","Удержание на здании"]]:
+		ui.button(ui.body,item[1]+"   ·   "+("Вкл" if c.profile.get(item[0],true) else "Выкл"),toggle.bind(item[0]))
+	ui.button(ui.body,"Детализация по нагрузке   ·   "+("Вкл" if g.expansion.data.adaptive else "Выкл"),toggle.bind("adaptive"))
+	ui.info("На широком экране меню сдвигается вправо. При смене размера окна джойстик отпускается.",24)
+func toggle(k:String)->void:
+	if k=="adaptive":g.expansion.data.adaptive=not g.expansion.data.adaptive
+	else:c.profile[k]=not c.profile.get(k,true)
+	stop()
+	m.save_game()
+	ui.rebuild()
+func cycle(k:String,num:int)->void:
+	c.profile[k]=(int(c.profile.get(k,1))+1)%num
+	configure()
+	m.save_game()
+	ui.rebuild()
+func refresh_trip()->void:
+	var w=g.expansion.world
+	trip.visible=w.active
+	mini.visible=w.active and not w.riding
+	if w.active:
+		trip.offset_top=-142-hud.end_inset.y
+		trip.offset_bottom=-39-hud.end_inset.y
+		trip.get_child(2).disabled=w.riding
+		mini.arrange()
+		mini.refresh_points()
+		mini.queue_redraw()
+		use_btn.text=w.hint()
+		g.estate.mini.hide()
+		g.estate.actions.hide()
+		ui.nav.hide()
+		hud.toggle.hide()
+		hud.zoom_button.hide()
+		bell.hide()
+func interact()->void:
+	g.controls.release()
+	g.expansion.world.use()
+	refresh_trip()
+func local_map()->void:
+	var w=g.expansion.world
+	if not w.active:
+		ui.button(ui.body,"Выбрать район",ui.show_page.bind("Районы"))
+		return
+	ui.info(w.ZONES[w.zone]+"   ·   Нажмите на метку для маршрута",25)
+	var map:=preload("res://scripts/pocket_map.gd").new()
+	ui.body.add_child(map)
+	map.setup(g.estate,true)
+	for rec in w.map_points():
+		ui.button(ui.body,str(rec.level)+"   ·   "+rec.title+("   ›" if rec.open else "   ·   Позже"),w.aim.bind(rec.level))
+	ui.button(ui.body,"Другие районы",ui.show_page.bind("Районы"))
+func handle(e:InputEvent)->bool:
+	if not (e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventMouseButton or e is InputEventMouseMotion):return false
+	var pt:Vector2=e.position
+	var down:bool=(e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT)
+	if down:
+		if e is InputEventMouseButton and pointer>=0 and held>=0. and hud.finger==pointer:return false
+		for b in [trip,mini,bell]:
+			if b.is_visible_in_tree() and b.get_global_rect().has_point(pt):
+				held=-1.
+				return true
+		if not g.estate.inside and not g.book.open and not g.book.gesture and c.profile.get("hold15",true) and not g.has_meta("filming") and not g.expansion.world.riding and not g.book.button_at(pt) and hud.finger==-1:
+			held=0.
+			press=pt
+			pointer=e.index if e is InputEventScreenTouch else -2
+		else:held=-1.
+	elif held>=0.:
+		if e is InputEventScreenTouch or e is InputEventMouseButton or press.distance_to(pt)>22.:held=-1.
+	return false
+func hold_action()->void:
+	var cam:Camera3D=g.camera
+	var w=g.expansion.world
+	var near:=maxf(64.,g.get_viewport_rect().size.y/cam.size*1.52)
+	var site:=-1
+	var page:=""
+	if w.active:
+		for rec in w.map_points():
+			var distance:=cam.unproject_position(w.ORIGIN+rec.at+Vector3(0,1.35,-1.6)).distance_to(press)
+			if distance<near:
+				near=distance
+				site=rec.level
+		if site>=0:
+			hud.release()
+			g.book.cancel_pointers()
+			g.expansion.open_site(site)
+		return
+	var sites:=[[m.DOCK+Vector3.FORWARD*1.3,"Запасы"],[m.TREASURY,"Отчёт"]]
+	if m.freight_open():sites.append([m.FREIGHT,"Поставки"])
+	for id in PLACES:
+		if m.workshop_built(id):sites.append([m.workshop_location(id),"Производство"])
+	for i in m.shops.size():
+		if m.shops[i].open:sites.append([m.stall(i),"Цены и спрос"])
+	for rec in sites:
+		var distance:=cam.unproject_position(rec[0]+Vector3.UP*1.18).distance_to(press)
+		if distance<near:
+			near=distance
+			page=rec[1]
+	if not page.is_empty():
+		hud.release()
+		g.book.cancel_pointers()
+		ui.show_page(page)
+func stop()->void:
+	var was:=target.is_finite()
+	if was and c.focus==target:c.focus=Vector3.INF
+	target=Vector3.INF
+	held=-1.
+	route.clear()
+	stuck=0.
+	if was:g.player.motion_input=Vector2.ZERO
+	ping=0.
+func go(at:Vector3)->void:
+	if not at.is_finite():return
+	if g.expansion.world.active:g.expansion.exit_world()
+	stop()
+	c.focus=at
+	ui.close()
+	if not c.profile.get("auto15",true) or g.estate.inside or g.machines.active!="" or m.daylife.towing:return
+	target=at
+	refresh=0.
+	prev=g.player.position
+	g.book.reset_view()
+func steer(dt:float)->void:
+	if not target.is_finite():return
+	var p=g.player
+	if g.estate.inside or hud.modal_open() or g.expansion.world.active or p.motion_input.length()>.05 or m.daylife.towing or g.machines.active!="":
+		stop()
+		return
+	if p.position.distance_to(target)<.67:
+		stop()
+		return
+	refresh-=dt
+	if refresh<=0.:
+		refresh=.44
+		var graph=m.routes.get_navigation_map()
+		if NavigationServer3D.map_get_iteration_id(graph)==0:return
+		route=NavigationServer3D.map_get_path(graph,p.position,target,true)
+		ptr=1
+	if prev.distance_squared_to(p.position)<.00001:stuck+=dt
+	else:stuck=0.
+	prev=p.position
+	while ptr<route.size() and p.position.distance_to(route[ptr])<.28:ptr+=1
+	if stuck>1.3 or ptr>=route.size():
+		var final_target:=target
+		stop()
+		if p.position.distance_to(final_target)>1.65:c.focus=final_target
+		return
+	var vec:Vector3=p.position.direction_to(route[ptr])
+	p.motion_input=Vector2(vec.x,vec.z).rotated(p.camera_yaw)
+func tick(dt:float)->void:
+	if held>=0.:
+		if g.book.gesture or hud.modal_open() or pointer!=hud.finger or g.estate.inside:held=-1.
+		else:
+			held+=dt
+			if held>=.54:
+				held=-1.
+				hold_action()
+	steer(dt)
+	if g.expansion.world.active or g.estate.inside or g.estate.chosen>=0 or hud.modal_open() or g.book.open or g.has_meta("filming") or m.daylife.towing:
+		bell.hide()
+		return
+	ping-=dt
+	if ping>0.:return
+	ping=1.3
+	find_alerts()
+	bell.position=Vector2(26+hud.inset.x,567+hud.inset.y)
+	bell.visible=target.is_finite() or (c.profile.get("notify15",true) and not chores.is_empty())
+	if bell.visible:bell.text="Иду   ·   Стоп" if target.is_finite() else "Нужно сырьё   ·   "+str(chores.size())
+func find_alerts()->void:
+	chores.clear()
+	if c.level<1:return
+	for id in ["mill","jam","kettle","perfume"]:
+		if not m.workshop_built(id):continue
+		var message:String=m.workshop_hint(id)
+		if message.begins_with("Не хватает") or message.begins_with("Нужен") or message.begins_with("Ждём") or message.begins_with("Резерв"):
+			chores.append([id,message.replace("Не хватает: ","Не хватает ")])
+func alerts()->void:
+	find_alerts()
+	if chores.is_empty():ui.info("Сейчас мастерским хватает сырья.")
+	for row in chores:
+		ui.button(ui.body,PLACES[row[0]]+"   ›\n"+row[1],go.bind(m.workshop_location(row[0])))
+	ui.button(ui.body,"Склад и резервы",ui.show_page.bind("Запасы"))
+	ui.button(ui.body,"Назначить работников",ui.show_page.bind("Команда"))
+func staff()->void:
+	ui.info("В команде   ·   %d"%m.workers.size(),31)
+	ui.button(ui.body,"Нанять или усилить работников",hire)
+	ui.button(ui.body,"Участки и приоритеты",ui.show_page.bind("Бригады"))
+	ui.button(ui.body,"Работа в отъезде",ui.show_page.bind("Смена на ферме"))
+	ui.button(ui.body,"Зарплаты и бюджет",ui.show_page.bind("Отчёт"))
+	for w in m.workers:
+		ui.info(m.crew.worker_info(w),28)
+		m.crew.career(w,ui)
+		ui.button(ui.body,"Сменить навык",change_skill.bind(w))
+		if w.rest=="sleep":ui.button(ui.body,"Разбудить",wake.bind(w))
+		ui.button(ui.body,"Показать работника",go.bind(w.position))
+func change_skill(w)->void:
+	m.crew.rotate_skill(w)
+	ui.rebuild()
+func wake(w)->void:
+	m.crew.wake(w)
+	ui.rebuild()
+func hire()->void:
+	ui.close()
+	hud.panel.show()
+	hud.sync_modal()
+	hud.update_menu()

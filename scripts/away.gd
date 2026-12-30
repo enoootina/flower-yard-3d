@@ -123,8 +123,9 @@ func sales()->void:
 		var value:int=m.PRICES[k]+m.daylife.premium(k,1,"sell" if stock_first else "store")
 		value=g.climate.retail(k,value)
 		if c.free or c.prestige>0:value+=roundi(value*.03*c.guild.reputation())
-		value=m.growth.receipt(k,value)
+		value=m.growth.receipt(k,g.expansion.retail(k,g.expansion.economy.price(k,value)))
 		var receipt:int=c.sale(value)
+		g.expansion.economy.sale(k,receipt)
 		# Avoid retail() and on_revenue(), which also score timed challenges.
 		c.sold[k]+=1
 		m.earned+=receipt
@@ -167,7 +168,7 @@ func tick(dt:float)->void:
 		if state.courier>=INTERVAL-.00001:
 			state.courier=fmod(maxf(float(state.courier),INTERVAL),INTERVAL)
 			deliver()
-	if not v.e.inside:return
+	if not v.e.inside and not g.expansion.world.active:return
 	if state.active:
 		# Long OS suspensions have their own bounded offline payout.
 		elapsed+=minf(dt,.50)

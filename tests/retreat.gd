@@ -185,6 +185,9 @@ func run()->void:
 	node_added.connect(func(node):
 		if node.get_script()==preload("res://scripts/garden.gd"):node.trade_save_path=file)
 	m.start_new_season()
+	check(m.saving,"new season blocked before finishing level 30")
+	m.campaign.guild.state.done=23
+	m.start_new_season()
 	var cfg:=ConfigFile.new()
 	check(cfg.load(file)==OK and cfg.get_value("atlas","profile").garden_v1.rewards.count(1)==stored+1,"season returns placed object")
 	check(e.data.rewards.count(1)==stored and cfg.get_value("atlas","profile").garden_v1.placed.size()==1,"no live duplication or lost garden items")

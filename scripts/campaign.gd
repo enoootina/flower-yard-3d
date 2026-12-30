@@ -124,12 +124,13 @@ func advance()->void:
 	change_gems(5)
 	m.audio.cue("win")
 	if level==6:
+		m.change_money(50*profile.talents[1])
 		free=true
 		profile.mastered[region]=true
 	else:
 		level+=1
 		collected.fill(0)
-		m.money+=50*profile.talents[1]
+		m.change_money(50*profile.talents[1])
 	m.refresh_pads()
 	m.save_game()
 func gate_ready()->bool:

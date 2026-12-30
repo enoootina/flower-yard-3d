@@ -42,6 +42,11 @@ var shade:=Color.WHITE
 var mood:=""
 var speed_hint:=0.
 var phase:=0.
+var blinking:=false
+var distant:=false
+var full_suit:Mesh
+const IRIS:=[Color("#34625f"),Color("#794b2e"),Color("#346784"),Color("#744030"),Color("#4c713c")]
+
 var cadence:=1.
 
 # A curved profile, revolved around Y. Values are [height, x radius, z radius].
@@ -158,7 +163,7 @@ func dress(job:String,outfit:=-1)->void:
 	for clip in [&"Idle",&"Running_A",&"Interact",&"Cheer"]:
 		var animation:=animator.get_animation(clip)
 		animation.loop_mode=Animation.LOOP_LINEAR if clip in [&"Idle",&"Running_A"] else Animation.LOOP_NONE
-	if role=="customer":
+	if role in ["customer","farmer"]:
 		if not motions:
 			motions=AnimationLibrary.new()
 			motions.add_animation(&"Walk",walk_clip(false,false))
@@ -250,14 +255,27 @@ func build_suit(sk:Skeleton3D)->Mesh:
 		a.bind_to(sk,"lowerleg"+suffix)
 		a.puff(Vector3(x,.107,.041),Vector3(.319,.237,.436),boot)
 		a.puff(Vector3(x,.051,.041),Vector3(.32,.106,.445),boot.darkened(.29))
+		if role=="farmer":
+			a.puff(Vector3(x,.174,.141),Vector3(.256,.071,.089),boot.lightened(.23))
+			for j in 2:
+				a.shape("box",Vector3(x,.193+j*.023,.174-j*.037),Vector3(.136,.028,.023),IVORY,Vector3(0,side*(j-.5)*.49,0))
 		a.bind_to(sk,"foot"+suffix)
 		a.puff(Vector3(.346*side,1.107,-.003),Vector3(.41,.341,.358),shirt)
 		a.puff(Vector3(.456*side,1.107,-.009),Vector3(.19,.317,.32),shirt.lightened(.15))
 		a.bind_to(sk,"upperarm"+suffix)
 		a.puff(Vector3(.578*side,1.107,0),Vector3(.43,.222,.236),tone)
 		a.bind_to(sk,"lowerarm"+suffix)
-		a.puff(Vector3(.80*side,1.103,.0),Vector3(.28,.224,.244),tone)
-		a.puff(Vector3(.788*side,1.026,.082),Vector3(.14,.125,.135),tone)
+		# Thumb and individual knuckles share the hand joint, so the fingers
+		# remain with the IK grip during a turn, a harvest or a hand-off.
+		a.puff(Vector3(.786*side,1.105,0),Vector3(.231,.184,.205),tone)
+		for j in 4:
+			var size:float=[.118,.133,.122,.103][j]
+			var finger:=Vector3((.854+size*.24)*side,1.093,.079-.053*j)
+			a.puff(finger,Vector3(size,.134,.069),tone.lightened(.025*(j%2)),side*(-.356+.061*j))
+		a.puff(Vector3(.803*side,1.035,.088),Vector3(.151,.114,.098),tone.lightened(.038),side*.311)
+		if role=="farmer":
+			a.puff(Vector3(.724*side,1.116,0),Vector3(.053,.21,.217),BOOTS)
+			a.puff(Vector3(.727*side,1.197,.052),Vector3(.054,.045,.086),GOLD)
 		a.bind_to(sk,"hand"+suffix)
 	a.puff(Vector3(0,.57,0),Vector3(.68,.426,.51),pants)
 	if skirt:
@@ -280,6 +298,14 @@ func build_suit(sk:Skeleton3D)->Mesh:
 			a.shape("box",Vector3(.2*s,1.04,-.184),Vector3(.093,.34,.08),BOOTS if role=="farmer" else shade,Vector3(.39,0,0))
 		if role=="farmer":
 			var scarf:=Color(SCARF[outfit_index]) if custom[4]<0 else Color(["#fcb442","#f6edce","#b82946","#767dde"][custom[4]])
+			# Buttoned braces, crossed at the back above the stitched waistband.
+			for pin in [-1,1]:
+				a.puff(Vector3(.188*pin,.914,-.25),Vector3(.115,.125,.062),BOOTS,.22*pin)
+				a.puff(Vector3(.188*pin,.913,-.279),Vector3(.056,.05,.033),GOLD)
+				a.shape("box",Vector3(.14*pin,.826,-.278),Vector3(.17,.032,.029),shade.lightened(.36))
+				a.puff(Vector3(.24*pin,.813,.235),Vector3(.107,.067,.095),GOLD)
+			a.puff(Vector3(.03,1.152,-.201),Vector3(.437,.184,.163),scarf)
+			a.puff(Vector3(.12,1.07,-.256),Vector3(.139,.246,.093),scarf,.42)
 			a.puff(Vector3(0,1.204,0),Vector3(.625,.218,.526),scarf)
 			a.puff(Vector3(-.069,1.081,.25),Vector3(.12,.251,.078),scarf,-.44)
 			a.puff(Vector3(.08,1.073,.254),Vector3(.125,.243,.077),scarf,.49)
@@ -304,10 +330,55 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	a.bind_to(sk,"chest")
 	return a.posed()
 
+# When the entire character occupies only a few pixels, keep the same
+# silhouette, armature and lane motion but save the detailed skinned mesh.
+func distance_detail(reduced:bool)->void:
+	if role!="customer" or distant==reduced or not suit:return
+	distant=reduced
+	if reduced:
+		full_suit=suit.mesh
+		var key:="far_garment_%d"%variant
+		if not garments.has(key):
+			var sk:Skeleton3D=head_socket.get_parent()
+			var a:=Tailor.new()
+			for side in [-1,1]:
+				var suffix:=".l" if side==1 else ".r"
+				var x:float=.171*side
+				a.shape("petal",Vector3(x,.413,0),Vector3(.36,.489,.38),DENIM)
+				a.bind_to(sk,"upperleg"+suffix)
+				a.shape("petal",Vector3(x,.216,.013),Vector3(.34,.339,.379),DENIM)
+				a.bind_to(sk,"lowerleg"+suffix)
+				a.shape("petal",Vector3(x,.092,.057),Vector3(.361,.235,.465),BOOTS)
+				a.bind_to(sk,"foot"+suffix)
+				a.shape("petal",Vector3(.376*side,1.092,0),Vector3(.49,.383,.364),shade)
+				a.bind_to(sk,"upperarm"+suffix)
+				a.shape("petal",Vector3(.667*side,1.108,.008),Vector3(.559,.245,.238),Color(SKINS[variant%SKINS.size()]))
+				a.bind_to(sk,"lowerarm"+suffix)
+			a.form(Vector3.ZERO,[[.35,.388,.303],[.62,.354,.269],[.979,.368,.289],[1.23,.235,.203]],shade,8)
+			a.bind_to(sk,"chest")
+			garments[key]=a.posed()
+		suit.mesh=garments[key]
+	else:
+		suit.mesh=full_suit
+		full_suit=null
+	suit.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if reduced else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	face.cast_shadow=suit.cast_shadow
+	cap.cast_shadow=suit.cast_shadow
+	blink(false)
+	show_face()
+
+func blink(enabled:bool)->void:
+	if blinking==enabled:return
+	blinking=enabled
+	show_face()
+
 func expression(value:String)->void:
 	if mood==value:return
 	mood=value
-	var key:="face_%d_%s"%[variant,value]
+	show_face()
+
+func show_face()->void:
+	var key:="face_%d_%s"%[variant,"far" if distant else ("blink" if blinking else mood)]
 	if not garments.has(key):garments[key]=build_face()
 	if not face:face=Models.instance(head_socket,garments[key])
 	else:face.mesh=garments[key]
@@ -316,6 +387,12 @@ func build_face()->Mesh:
 	var a:=Tailor.new()
 	var skin:=Color(SKINS[variant%SKINS.size()])
 	var hair:=Color(HAIR[variant])
+	if distant:
+		a.form(Vector3.ZERO,[[-.023,0.,0.],[.212,.492,.432],[.583,.525,.477],[.856,0.,0.]],skin,10)
+		a.shape("petal",Vector3(0,.578,-.151),Vector3(1.134,.931,.918),hair)
+		for side in [-1,1]:
+			a.shape("petal",Vector3(.178*side,.415,.434),Vector3(.124,.158,.069),INK)
+		return a.finish()
 	a.form(Vector3.ZERO,[[-.032,0.,0.],[.014,.226,.229],[.13,.418,.383],[.286,.505,.459],[.47,.509,.461],[.608,.467,.429],[.76,.359,.351],[.87,0.,0.]],skin,20)
 	a.puff(Vector3(0,.557,-.136),Vector3(1.065,.826,.83),hair)
 	a.puff(Vector3(0,.717,-.03),Vector3(1.03,.473,.958),hair)
@@ -323,11 +400,17 @@ func build_face()->Mesh:
 		a.puff(Vector3(s*.496,.322,0),Vector3(.182,.234,.164),skin)
 		a.puff(Vector3(.422*s,.517,.181),Vector3(.178,.318,.24),hair,-.19*s)
 		a.puff(Vector3(.297*s,.31,.372),Vector3(.138,.072,.054),skin.lerp(TOMATO,.46))
-		if mood=="joy":
+		if mood=="joy" or blinking:
 			for j in [-1,1]:a.puff(Vector3(s*.181+.031*j,.455,.442),Vector3(.092,.043,.039),INK,-j*.52)
 		else:
-			a.puff(Vector3(s*.181,.442,.439),Vector3(.096,.147,.059),INK)
-			a.puff(Vector3(s*.181-.016,.482,.466),Vector3(.032,.036,.016),IVORY)
+			a.puff(Vector3(s*.183,.442,.433),Vector3(.148,.173,.077),IVORY)
+			a.puff(Vector3(s*.175,.441,.458),Vector3(.117,.152,.055),IRIS[variant%IRIS.size()])
+			a.puff(Vector3(s*.175,.454,.48),Vector3(.086,.119,.034),INK)
+			a.puff(Vector3(s*.175-.025,.483,.498),Vector3(.044,.045,.018),Color.WHITE)
+			a.puff(Vector3(s*.175+.024,.416,.493),Vector3(.019,.022,.012),IVORY)
+			a.puff(Vector3(s*.18,.518,.449),Vector3(.132,.033,.031),hair,-.054*s)
+			if variant in [0,2,7,9]:
+				a.puff(Vector3(s*.251,.505,.435),Vector3(.053,.026,.032),hair,.49*s)
 		if variant in [1,4,8,11]:
 			for j in 3:a.puff(Vector3(s*(.19+j*.046),.323+.028*(j%2),.432-.019*j),Vector3(.023,.026,.023),hair)
 		if variant in [2,6,9]:
@@ -498,11 +581,15 @@ func locomotion(speed:float)->void:
 	moving=speed>.035
 	if acting:return
 	var clip:=&"Running_A" if moving else &"Idle"
+	if role=="farmer" and moving:
+		if speed<(.60 if animator.current_animation==&"market/Walk" else .48):clip=&"market/Walk"
 	if role=="customer":
 		if has_package:clip=&"market/Carry" if moving else &"market/Hold"
 		elif moving:clip=&"market/Walk"
 	if animator.current_animation!=clip:animator.play(clip,.17)
-	animator.speed_scale=clampf(speed*cadence,.60,1.36) if moving else cadence
+	var rhythm:=speed*cadence
+	if role=="farmer" and clip==&"market/Walk":rhythm=speed*1.72
+	animator.speed_scale=clampf(rhythm,.42 if role=="farmer" else .60,1.36) if moving else cadence
 
 func handoff()->void:
 	# Restart the reach after choosing. The wrist peaks as the sale arrives.

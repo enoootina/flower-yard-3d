@@ -29,7 +29,7 @@ func arrange()->void:
 	if large or not estate:return
 	var pad:Vector2=estate.g.controls.inset
 	position=Vector2(28+pad.x,376+pad.y)
-	size=Vector2(222,175)
+	size=Vector2(260,189) if estate.m.campaign.profile.get("ui15",1)==2 else Vector2(222,175)
 func _process(dt:float)->void:
 	clock-=dt
 	if clock>0. or not is_visible_in_tree() or not estate:return
@@ -40,6 +40,11 @@ func _process(dt:float)->void:
 func refresh_points()->void:
 	var m=estate.m
 	points.clear()
+	var w=estate.g.expansion.world
+	if w.active:
+		logical=w.BOUNDS
+		for row in w.map_points():points.append([row.at,str(row.level),GOLD if row.open else Color("#abb9b0"),false,row.level])
+		return
 	if estate.inside:
 		logical=Rect2(-8.6,-8.6,17.2,17.2)
 		points.append([Vector3(0,0,-3.85),"Дом",GOLD,false])
@@ -67,8 +72,8 @@ func refresh_points()->void:
 			if m.workshop_built(id):points.append([m.workshop_location(id),{"mill":"Стол","jam":"Кухня","hive":"Ульи","kettle":"Мёд","perfume":"Ароматы"}[id],Color("#9ce6ff"),false])
 		for b in m.game.bushes:
 			if b.visible and b.infested:points.append([b.position,"Вредители",ALARM,true])
-		for w in m.workers:
-			if w.rest!="":points.append([w.position,"Отдых",Color("#d4aff9"),true])
+		for staff in m.workers:
+			if staff.rest!="":points.append([staff.position,"Отдых",Color("#d4aff9"),true])
 		if m.pads.has("gate"):points.append([m.pads.gate.position,"Ворота",GOLD,false])
 
 func project(p:Vector3)->Vector2:
@@ -80,7 +85,13 @@ func _draw()->void:
 	map_area=Rect2(edge,edge,size.x-2.*edge,size.y-2.*edge-(38. if large else 23.))
 	var mine:Vector3=estate.g.player.position
 	var dest:Vector3
-	if estate.inside:
+	var w=estate.g.expansion.world
+	if w.active:
+		mine=w.local()
+		dest=w.entrances.get(w.target,Vector3.INF)
+		draw_line(project(Vector3(-25,0,0)),project(Vector3(25,0,0)),Color("#639385"),20 if large else 8)
+		for p in points:draw_line(project(p[0]),project(Vector3(p[0].x,0,0)),Color("#639385"),14 if large else 6)
+	elif estate.inside:
 		mine-=estate.ORIGIN
 		dest=estate.walk_goal
 		draw_line(project(Vector3(-8,0,2.7)),project(Vector3(8,0,2.7)),Color("#63bbca"),36 if large else 9)
@@ -95,11 +106,11 @@ func _draw()->void:
 		var at:=project(p[0])
 		var col:Color=ALARM if p[3] else p[2]
 		if p[3]:alerts+=1
-		var r:=12.5 if large else (7.2 if p[3] else 4.65)
+		var r:=(23. if w.active else 12.5) if large else (7.2 if p[3] else 4.65)
 		draw_circle(at,r+1.6,INK)
 		draw_circle(at,r,col)
 		if large:
-			draw_string(ThemeDB.fallback_font,at+Vector2(-20,7),"!" if p[3] else str(p[1]).left(1),HORIZONTAL_ALIGNMENT_CENTER,40,20,INK)
+			draw_string(ThemeDB.fallback_font,at+Vector2(-20,7),"!" if p[3] else str(p[1]).left(2 if w.active else 1),HORIZONTAL_ALIGNMENT_CENTER,40,20,INK)
 	if dest.is_finite():draw_arc(project(dest),17 if large else 8.5,0,TAU,24,GOLD,4,true)
 	var here:=project(mine)
 	draw_circle(here,15 if large else 8.3,Color.WHITE)
@@ -110,7 +121,7 @@ func _gui_input(e:InputEvent)->void:
 	if not (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.pressed):return
 	accept_event()
 	if not large:
-		estate.ui.show_page("Карта сада" if estate.inside else "Карта двора")
+		estate.ui.show_page("Карта района" if estate.g.expansion.world.active else ("Карта сада" if estate.inside else "Карта двора"))
 		return
 	var close:=48.
 	var dest:=Vector3.INF
@@ -119,4 +130,8 @@ func _gui_input(e:InputEvent)->void:
 		if d<close:
 			close=d
 			dest=p[0]
-	if dest.is_finite():estate.goal(dest)
+	if dest.is_finite():
+		if estate.g.expansion.world.active:
+			for rec in points:
+				if rec[0]==dest:estate.g.expansion.world.aim(rec[4]);return
+		else:estate.goal(dest)

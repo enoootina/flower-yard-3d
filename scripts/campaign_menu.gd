@@ -184,7 +184,9 @@ func button(parent:Control,title:String,action:Callable)->Button:
 		var pressed:StyleBoxFlat=face.duplicate()
 		pressed.bg_color=Color("#397661")
 		b.add_theme_stylebox_override("pressed",pressed)
-	b.add_theme_font_size_override("font_size",28 if parent==body else 26)
+	var large:bool=parent==body and c and c.profile.get("ui15",1)==2
+	if large:b.custom_minimum_size.y=99
+	b.add_theme_font_size_override("font_size",32 if large else (28 if parent==body else 26))
 	parent.add_child(b)
 	if parent==body and market and market.game.book.g:
 		var book=market.game.book
@@ -229,6 +231,9 @@ func close()->void:
 	market.hud.release()
 
 func show_page(title:String,going_back:=false)->void:
+	var expansion=market.game.expansion
+	if expansion.ready and expansion.world.active and not expansion.handles(title) and title not in ["Кампания","Путь фермы","Знаки отличия","Настройки","Как играть","Меню"]:
+		expansion.exit_world()
 	if market.game.valley.outlands.riding:title="Долина"
 	if market.game.valley.editor.active:return
 	if market.game.valley.zone>=0 and title not in market.game.valley.PAGES and title not in ["Кампания","Путь фермы","Знаки отличия"]:title="Долина"
@@ -269,11 +274,12 @@ func arrange_modal()->void:
 	modal.offset_bottom=half+shift
 
 func title_bar()->void:
-	status.text=Guide.LABELS.get(page,page)
+	status.text=market.game.expansion.title(market.game.expansion.choice) if page=="Предприятие" else Guide.LABELS.get(page,page)
 	var details:=PackedStringArray()
 	details.append("%d 💎"%c.profile.gems)
 	if page in ["Настройки","Экспедиции","Новый сезон","С возвращением"]:
 		details.append("Пауза")
+	elif market.game.expansion.world.active:details.append(market.hud.short_number(market.money)+" мон.")
 	elif not market.game.estate.inside:
 		if c.active>=0:details.append("Заказ %d с"%ceili(c.remaining))
 		if market.freight_open() and market.truck_pause<=0:details.append("Рейс %d с"%ceili(market.freight_clock))
@@ -296,7 +302,9 @@ func rebuild()->void:
 	next_level_button.text="Открыть фестиваль (+5 💎)" if c.level==6 else "Следующий уровень (+5 💎)"
 	if c.free:next_level_button.text="Завершить уровень %d   ·   +%d 💎"%[c.guild.number(),c.guild.award()]
 	title_bar()
-	if page=="Меню" or page in Guide.GROUPS:Guide.build(self)
+	if market.game.expansion.world.active:return_button.text="Продолжить поездку" if market.game.expansion.world.riding else "Вернуться в район"
+	if market.game.expansion.handles(page):market.game.expansion.menu(self,page)
+	elif page=="Меню" or page in Guide.GROUPS:Guide.build(self)
 	elif page=="Как играть":
 		for item in preload("res://scripts/welcome_panel.gd").LESSONS:
 			info(item[1],31).add_theme_color_override("font_color",Color("#ffdd90"))
@@ -330,8 +338,10 @@ func rebuild()->void:
 		legacy_picker.select(c.legacy_choice)
 		legacy_picker.custom_minimum_size.y=75
 		button(body,"Остаться на ферме",close)
-		button(body,"Начать новый сезон",confirm_season)
+		if c.guild.finished():button(body,"Начать новый сезон",confirm_season)
+		else:info("Новый сезон станет доступен после 30 уровня.")
 	elif page=="Настройки":
+		button(body,"Управление и масштаб   ·   Джойстик, автопуть",show_page.bind("Управление игрой"))
 		info("Двигайте, сводите или поворачивайте два пальца, чтобы осмотреться. Прицел справа вернёт исходный ракурс.",24)
 		if OS.get_name()=="Android":button(body,"Ориентация · "+("портретная" if c.profile.get("portrait",false) else "автоматическая"),market.game.book.flip_orientation)
 		button(body,"Копии   ·   Сохранить или восстановить",show_page.bind("Копии"))
@@ -451,7 +461,10 @@ func rebuild()->void:
 		task_readouts.append(func():fair.text=c.change_fair_score() if c.fair_left>0 else "До следующей выставки · %d с"%ceili(c.fair_clock))
 		if c.fair_left>0:info("%s · %s · +%d 💎"%[c.fair_name(),c.fair_effect(),c.fair_prize()])
 		button(body,"Экспедиции",show_page.bind("Экспедиции"))
-		button(body,"Новый сезон · Престиж",show_page.bind("Новый сезон"))
+		if c.guild.finished():
+			button(body,"Империя   ·   Открыть поместье и бизнес",show_page.bind("Империя"))
+			button(body,"Новый сезон · Престиж",show_page.bind("Новый сезон"))
+		else:info("Завершите 30 уровень, чтобы начать новый сезон.",23)
 	elif page=="Щит фестиваля":
 		var ledger:=info("")
 		task_readouts.append(func():ledger.text="Фонтан %d/3 · выручка %d/%d\nКоролевский заказ: %s"%[c.fountain,market.earned,c.challenge(c.GOALS[6]),royal_text()])
@@ -488,6 +501,7 @@ func rebuild()->void:
 			summary.text="Уровень %d/30 · %s\nВыручка %d / %d · Цели %d / %d"%[c.level+1,c.district_name(),market.earned,c.challenge(c.GOALS[c.level]),current.count(true),current.size()])
 		task_readouts.append(func():summary.text+="\nВ казне %d · в кошельке %d"%[market.treasury.amount,market.money])
 		body.add_child(summary)
+		if c.guild.number()>=5:button(body,"Праздники уровня   ·   Кубки",show_page.bind("Праздник уровня"))
 		button(body,"Путь фермы   ·   30 уровней",show_page.bind("Путь фермы"))
 		info(["Первая продажа","Мастерская · "+str(market.TYPES[3]),"Полная поставка","От пасеки до витрины","Производство · "+str(market.TYPES[7]),"Испытание рынка","Королевская доставка"][c.level],30)
 		if c.level==2 and c.shipments==0:
@@ -614,7 +628,7 @@ func info(value:String,points:=26)->Label:
 	var label:=Label.new()
 	label.text=value
 	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size",points)
+	label.add_theme_font_size_override("font_size",points+4 if c and c.profile.get("ui15",1)==2 else points)
 	body.add_child(label)
 	return label
 
@@ -655,13 +669,14 @@ func cycle_fps()->void:
 	rebuild()
 
 func confirm_season()->void:
-	if page=="Новый сезон" and c.free:market.start_new_season(legacy_picker.selected)
+	if page=="Новый сезон" and c.guild.finished():market.start_new_season(legacy_picker.selected)
 
 func toggle_goals()->void:
 	all_goals=not all_goals
 	rebuild()
 
 func mark(at:Vector3)->void:
+	if market.game.expansion.world.active:market.game.expansion.exit_world()
 	c.focus=at
 	close()
 
@@ -751,6 +766,8 @@ func handcart()->void:
 
 func operations()->void:
 	if page=="Управление":
+		button(body,"Экономика   ·   Цены, опт и банк",show_page.bind("Экономика"))
+		button(body,"Команда   ·   Сотрудники и навыки",show_page.bind("Команда"))
 		button(body,"Постройки   ·   Улучшить здания",show_page.bind("Постройки"))
 		if c.level>=3:
 			for id in ["poppies","ramp"]:
@@ -793,6 +810,8 @@ func operations()->void:
 			if c.shipments==0:info("Для выбора маршрута завершите первую полную поставку.",24)
 			elif not market.daylife.state.cart.is_empty():
 				info("Для смены рейса сначала разгрузите тележку или верните товар на склад.",24)
+			elif market.game.machines.state.get("shipping",false):info("Прицеп в пути. Выберите новый маршрут после разгрузки.",24)
+			elif market.loaded.any(func(n):return n>0):info("Погрузка уже началась. Дождитесь отправления, чтобы сменить рейс.",24)
 		else:info("Откройте третью лавку и расширьте территорию до третьего сектора.")
 	if page=="Производство":
 		if c.region==2:
@@ -880,6 +899,17 @@ func refresh()->void:
 	if modal.visible:
 		for callback in task_readouts:callback.call()
 	var e=market.game.estate
+	var zone=market.game.expansion.world
+	if zone.active:
+		heading.text=("Заезд   ·   Ведите пальцем влево и вправо" if zone.riding else zone.ZONES[zone.zone]+"   ·   Ур. %d"%c.guild.number())
+		heading.add_theme_font_size_override("font_size",24)
+		progress.value=c.percent()
+		progress.show()
+		rush_hud.hide()
+		if modal.visible:
+			title_bar()
+			if page=="Кампания" and next_level_button.visible!=c.ready_to_advance():rebuild()
+		return
 	if e.inside or e.chosen>=0:
 		progress.hide()
 		rush_hud.hide()
@@ -911,6 +941,9 @@ func refresh()->void:
 		var event:String=c.event_line()
 		if not event.is_empty():
 			heading.text=event
+		elif c.guild.number()<30 and not c.guild.finished() and fmod(c.day,11.)>=6.:
+			var unlock:String=market.game.expansion.title(c.guild.number()+1) if c.guild.number()>=7 else c.district_name(c.guild.number())
+			heading.text="Ур. %d/30 · %d%%  ›  %s"%[c.guild.number(),c.percent(),unlock]
 	heading.add_theme_font_size_override("font_size",clampi(int(1030./maxi(1,heading.text.length())),19,28))
 	if modal.visible:title_bar()
 	nav.get_child(0).text="Меню"

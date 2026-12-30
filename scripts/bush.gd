@@ -94,6 +94,26 @@ var grown_scale:=Vector3.ONE
 var growth:=1.0
 var buds: MeshInstance3D
 var flowers: Node3D
+var flower_stage:=20
+static var unfolding:={}
+func unfold(opening:float)->void:
+	var crown:=flowers as MeshInstance3D
+	if crown==null:
+		flowers.scale=Vector3(.79,.72,.79)*lerpf(.18,1.,opening)
+		return
+	var step:=clampi(roundi(opening*20.),0,20)
+	if flower_stage==step:return
+	flower_stage=step
+	if step==20:
+		crown.material_override=null
+		crown.scale=Vector3(.79,.72,.79)
+		return
+	if not unfolding.has(step):
+		var ink:=crown.get_surface_override_material(0).duplicate() as ShaderMaterial
+		ink.set_shader_parameter("unfolding",step*.05)
+		unfolding[step]=ink
+	crown.material_override=unfolding[step]
+	crown.scale=Vector3(.79,.72,.79)*lerpf(.865,1.,opening)
 
 func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	kind = variety
@@ -203,12 +223,13 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 	var grown:=smoothstep(0.,REGROW,age)
 	# Compressed foliage springs back after the cut. Maturing heads unfurl
 	# independently of the harvest timer; a bud never becomes pickable early.
-	if crop_region==0:
+	if age>=REGROW-.85:
 		var opening:=smoothstep(REGROW-.85,REGROW,age)
-		flowers.scale=Vector3(.79,.72,.79)*lerpf(.18,1.,opening)
+		if crop_region==0:unfold(opening)
+		else:flowers.scale=Vector3.ONE*lerpf(.43,1.,opening)
 	leaves.scale=grown_scale*Vector3(.35+.65*grown,(.15+.85*grown)*(.78 if hot and not watered else 1.),.35+.65*grown)
 	buds.visible = crop_region==0 and age>=3.45 and age<REGROW
-	flowers.visible = age>=REGROW-.85 if crop_region==0 else age>=REGROW
+	flowers.visible = age>=REGROW-.85
 	if buds.visible:
 		buds.scale=Vector3(.79,.72,.79)*lerpf(.72,1.0,(age-3.45)/5.55)
 
@@ -219,6 +240,8 @@ func clear_swarm(manual:bool)->void:
 	if is_instance_valid(bugs):bugs.queue_free()
 	leaves.rotation.z=0.
 	age=REGROW
+	if crop_region==0:unfold(1.)
+	else:flowers.scale=Vector3.ONE
 	flowers.visible=true
 	buds.visible=false
 	if manual:cleared.emit()

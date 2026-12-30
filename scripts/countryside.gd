@@ -31,7 +31,9 @@ func _ready() -> void:
 func height_at(x: float,z: float) -> float:
 	var point:=Vector2(x,z)
 	var distance:=point.distance_to(point.clamp(FARM.position,FARM.end))
-	return -.026+smoothstep(1.,18.,distance)*(2.2+elevation.get_noise_2d(x,z)*5.5)
+	# Grade the lane beyond the north fence and ease into the foothills.
+	var shoulder:=Vector2(x,z).distance_to(Vector2(clampf(x,-17.9,41.9),clampf(z,-20.4,-15.8)))
+	return -.026+smoothstep(0.,3.2,shoulder)*smoothstep(1.,18.,distance)*(2.2+elevation.get_noise_2d(x,z)*5.5)
 
 func ground() -> void:
 	var surface:=SurfaceTool.new()
@@ -139,6 +141,7 @@ func meadow() -> void:
 			for i in 140:
 				var x: float=xcell*7+rng.randf()*7
 				var z: float=zcell*7+rng.randf()*7
+				if z< -16.12 and z> -20. and x> -17.5 and x<41.5:continue
 				if FARM.has_point(Vector2(x,z)):
 					if z< -10.58 or z>15.5 or x< -10.53:continue
 					if z>1.45 and z<10.13:continue

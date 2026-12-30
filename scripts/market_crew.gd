@@ -185,7 +185,7 @@ func rest_tick(w,dt:float)->bool:
 	w.job={}
 	if market.coffee:
 		w.rest="coffee"
-		w.tag("Кофе",Color("#ffe3a2"))
+		w.tag("Обед" if market.campaign.day>=70. and market.campaign.day<125. else "Кофе",Color("#ffe3a2"))
 		if w.walk(market.CAFE,dt,2.1*(1+.15*market.stride)):
 			w.cooldown+=dt*market.growth.bonus("coffee")*(1.22 if w.get_meta("personality",0)==0 and w.get_meta("grade",0)>0 else 1.)
 			if w.cooldown>.85:wake(w)

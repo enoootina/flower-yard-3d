@@ -85,6 +85,9 @@ func plant_rows(tier:int)->void:
 			plant_bush(k,Vector3(start.x+k*1.42,0,start.y),sector)
 		planted_rows+=1
 
+var expansion=preload("res://scripts/expansion15.gd").new()
+var living15=preload("res://scripts/living15.gd").new()
+
 func _ready() -> void:
 	# Initialise the region before constructing roofs, seasonal trees and fences.
 	if persist_trade:
@@ -179,6 +182,8 @@ func _ready() -> void:
 	valley.setup(self)
 	panorama.setup(self)
 	pause_menu.setup(self)
+	expansion.setup(self)
+	living15.setup(self)
 	get_viewport().size_changed.connect(valley.editor.frame)
 	get_viewport().size_changed.connect(fit_window,CONNECT_DEFERRED)
 
@@ -323,7 +328,11 @@ func _physics_process(dt: float) -> void:
 		player.motion_input=Vector2.ZERO
 		return
 	if market.campaign.guild.active():market.campaign.guild.state.elapsed+=dt
+	expansion.tick(dt)
 	valley.passive(dt)
+	if expansion.world.active:
+		expansion.world.tick(dt)
+		return
 	if valley.zone>=0:
 		valley.tick(dt)
 		return
@@ -410,7 +419,11 @@ func set_wide_view(wide:bool,instant:=false)->void:
 	if instant:camera.size=target_camera_size
 
 func _process(dt: float) -> void:
+	living15.tick(dt)
 	book.tick_camera(dt)
+	if expansion.world.active:
+		expansion.world.animate(dt)
+		return
 	panorama.draw_world(dt)
 	if estate.inside:
 		if valley.zone>=0:valley.animate(dt)
@@ -521,6 +534,9 @@ func fit_window()->void:
 	var dims:=window.size
 	if dims.x<=0 or dims.y<=0:return
 	var target:=Vector2i(1770,1380) if dims.x>dims.y else Vector2i(1080,1920)
+	var size_preference:=clampi(int(market.campaign.profile.get("ui15",1)),0,2)
+	if size_preference==0:target=Vector2i(Vector2(target)*1.17)
+	elif size_preference==2:target=Vector2i(1640,1250) if dims.x>dims.y else Vector2i(1080,1710)
 	if window.content_scale_size!=target:window.content_scale_size=target
 	if OS.get_name()=="Android":
 		var detail:=graphics_level()

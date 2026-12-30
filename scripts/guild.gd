@@ -79,7 +79,7 @@ func buyers()->int:
 	# Customers, unlike currency, don't get a x4 winter multiplier.
 	return roundi((45+state.done*6+floori(state.done*.1)*10)*(1.+.10*c.region))
 func income()->int:
-	return roundi((5400.+state.done*940.)*[1.,2.5,4.][c.region]*(1.+.20*c.prestige))
+	return roundi((4500.+state.done*730.)*[1.,2.5,4.][c.region]*(1.+.20*c.prestige))
 func ratio(i:int)->float:return minf(1.,float(current(entry(i)))/required(i))
 func seal(n:int)->float:
 	if n==2:return minf(1.,maxf(float(current("buyer"))/buyers(),float(current("earn"))/income()))
@@ -95,12 +95,16 @@ func next_hint()->String:
 	if finished():return "Легенда края"
 	for pair in 2:
 		if seal(pair)<1.:return goal_text(pair*2+(1 if ratio(pair*2+1)>ratio(pair*2) else 0))
-	if seal(2)<1.:return "Покупатели %d/%d"%[current("buyer"),buyers()]
+	if seal(2)<1.:
+		if float(current("earn"))/income()>=float(current("buyer"))/buyers():return "Выручка %d/%d"%[current("earn"),income()]
+		return "Покупатели %d/%d"%[current("buyer"),buyers()]
 	return "Заберите награду"
+func prize_money()->int:
+	return (number()*35+100)*(1+c.region)+50*int(c.profile.talents[1])
 func resolve()->bool:
 	if not active() or percent()!=100:return false
 	var prize:=award()
-	var coins:int=(number()*35+100)*(1+c.region)
+	var coins:=prize_money()
 	var stamps:=[]
 	for pair in 2:stamps.append(entry(pair*2+(0 if ratio(pair*2)>=1. else 1)))
 	stamps.append("buyer" if current("buyer")>=buyers() else "earn")
@@ -120,6 +124,7 @@ func resolve()->bool:
 func go(key:String)->void:
 	var ui=m.region_menu
 	var valley=m.game.valley
+	if m.game.expansion.world.active:m.game.expansion.exit_world()
 	if key in Book.LINKS:
 		var zone_id:int=Book.LINKS[key]
 		if zone_id>=valley.ZONES.size():return
@@ -166,6 +171,7 @@ func panel(ui)->void:
 	else:
 		ui.info("Ур. %d/30   ·   %s"%[number(),title()],32)
 		ui.info(Book.BRIEFS[arc()],25)
+		m.game.expansion.current_site(ui)
 		var status=ui.info("",25)
 		var cb:=func():
 			status.text="Рынок   ·   "+("✓ " if seal(2)>=1. else "")+"%d/%d покупателей или %d/%d монет"%[mini(buyers(),current("buyer")),buyers(),mini(income(),current("earn")),income()]
@@ -176,7 +182,7 @@ func panel(ui)->void:
 			option(ui,j*2)
 			option(ui,j*2+1)
 		ui.info("Засчитываются действия с начала уровня. Для награды выполните по одному заданию в каждой паре и цель рынка. Срока нет.",24)
-		ui.info("Награда   ·   %d монет и %d 💎"%[(number()*35+100)*(c.region+1),award()])
+		ui.info("Награда   ·   %d монет и %d 💎"%[prize_money(),award()])
 	ui.button(ui.body,"Все 30 уровней  ·  Награды",ui.show_page.bind("Путь фермы"))
 func route_menu(ui)->void:
 	bar(ui)
@@ -197,6 +203,7 @@ func route_menu(ui)->void:
 				var seconds:int=c.stage_history.get(k-1,[0,0])[0] if k<=7 else (state.history[k-8].time if state.history.size()>=k-7 else 0)
 				if seconds>0:suffix="  ·  %d мин %02d с"%[int(seconds/60),seconds%60]
 			var txt:=("✓ " if k<=cleared() else ("→ " if k==number() else ""))+str(k)+"   "+name_of(k)+suffix
+			if k>=8:txt+="\n"+m.game.expansion.title(k)
 			var l=ui.info(txt,25)
 			if k==number() and not finished():l.add_theme_color_override("font_color",Color("#ffda89"))
 func fold(n:int)->void:

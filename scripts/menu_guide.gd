@@ -5,7 +5,7 @@ const LABELS:={
 	"Меню":"Меню фермы","Кампания":"Цель уровня","Экспедиции":"Мои фермы","Заказы 📜":"Заказы",
 	"Достижения 🏆":"Достижения","Таланты 💎":"Таланты","Управление":"Улучшения",
 	"Люди и доставка":"Работники","Копии":"Сохранения","Поставки":"Грузовые рейсы",
-	"Окрестности":"Новые районы","Запасы":"Склад","Лавки":"Витрины лавок",
+	"Окрестности":"Окрестности долины","Запасы":"Склад","Лавки":"Витрины лавок",
 	"Двор":"Дела во дворе","Бригады":"Участки бригады","Перестановка":"Перенос лавок"
 }
 const HOME:=[
@@ -27,7 +27,9 @@ const GROUPS:={
 		["Сад и торговля","Посадки","Кусты и реклама","flower"],
 		["Лавки","Лавки","Размер витрин","shop"],
 		["Перестановка","Переставить","Обмен лавками","swap"],
-		["Сводка дня","Итоги дня","Продажи и доход","book"]],
+		["Сводка дня","Итоги дня","Продажи и доход","book"],
+		["Экономика","Экономика","Цены, банк, опт","shop"],
+		["Команда","Команда","Все работники","crew"]],
 	"Доставка":[
 		["Моя тележка","Моя тележка","Найти и загрузить","cart"],
 		["Поставки","Рейсы","Груз и маршрут","box"],
@@ -50,10 +52,12 @@ const GROUPS:={
 	"Карта мира":[
 		["Карта двора","Карта фермы","Здания и цели","route"],
 		["Долина","Долина","Посёлок и пастбища","valley"],
-		["Окрестности","Новые районы","Сад, озеро и город","flower"],
+		["Окрестности","Окрестности","Сад, озеро и город","flower"],
 		["Путешествия","Поездки","Пять маршрутов","bouquet"],
 		["Экспедиции","Мои фермы","Сменить регион","home"],
-		["Фотокамера","Фото","Снимки и альбом","photo"]]
+		["Фотокамера","Фото","Снимки и альбом","photo"],
+		["Районы","Новые районы","Сады, порт и вокзал","tractor"],
+		["Империя","Империя","После 30 уровня","cup"]]
 }
 const DRAWINGS:={
 	"cart":'<path d="M6 13H14L23 43H53M18 22H59L53 40H23" fill="#e99157" stroke-width="4"/><path d="M19 26H57M22 34H54" stroke="#ffe3a0"/><circle cx="27" cy="50" r="7" fill="#75c5be"/><circle cx="49" cy="50" r="7" fill="#75c5be"/><path d="M24 21L29 10H40L45 21" fill="#fabc59"/>',
@@ -91,7 +95,7 @@ static func tile(ui,parent:Control,row:Array,hero:=false)->Button:
 	b.set_meta("target",address)
 	b.tooltip_text=row[1]+" · "+row[2]
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size=Vector2(0,148 if hero else 172)
+	b.custom_minimum_size=Vector2(0,148 if hero else (158 if ui.page=="Ферма" else 172))
 	b.focus_mode=Control.FOCUS_NONE
 	var style:=StyleBoxFlat.new()
 	style.bg_color=Color("#ffdd90" if hero else "#235f52")
@@ -130,7 +134,7 @@ static func tile(ui,parent:Control,row:Array,hero:=false)->Button:
 	if hero:
 		ui.task_readouts.append(func():
 			if ui.c.guild.finished():note.text="Все уровни пройдены   ·   Мои результаты"
-			else:note.text="Забрать награду" if ui.c.ready_to_advance() else "Мои цели   ·   %d%% выполнено"%ui.c.percent())
+			else:note.text="Забрать награду" if ui.c.ready_to_advance() else ("%d%%   ·   Далее %s"%[ui.c.percent(),ui.market.game.expansion.title(ui.c.guild.number()+1)] if ui.c.guild.number()>=7 else "Мои цели   ·   %d%% выполнено"%ui.c.percent()))
 	if address in ["Награды","Достижения 🏆","Знаки отличия"]:
 		ui.task_readouts.append(func():
 			var reward:bool=ui.c.guild.claimable() if address=="Знаки отличия" else ui.c.has_unclaimed()
@@ -153,3 +157,4 @@ static func build(ui)->void:
 	grid.add_theme_constant_override("v_separation",15)
 	ui.body.add_child(grid)
 	for row in rows:tile(ui,grid,row)
+	if ui.page=="Меню":ui.market.game.expansion.home_link(ui)

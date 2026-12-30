@@ -243,6 +243,7 @@ func tick(dt:float)->void:
 		g.player.motion_input=Vector2.ZERO
 		return
 	e.note_left=maxf(0.,e.note_left-dt)
+	if zone==4 and outlands.afloat and outlands.d.get("boat",false):g.player.motion_input*=1.32
 	if zone>=3:outlands.tick(dt,p)
 	elif zone==0:village.tick(dt,p)
 	else:ranch.tick(dt,p)

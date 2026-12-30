@@ -36,7 +36,7 @@ var carried := 0
 var end_inset:=Vector2.ZERO
 var wake_button:=Button.new()
 var inset := Vector2.ZERO
-const RADIUS := 108.0
+var RADIUS:=108.0
 
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -95,6 +95,7 @@ func stick_value() -> Vector2:
 func _input(e: InputEvent) -> void:
 	if market!=null:
 		if modal_open():return
+		if market.game.expansion.ready and market.game.expansion.nav.handle(e):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and market.game.pause_menu.pause_key.is_visible_in_tree() and market.game.pause_menu.pause_key.get_global_rect().has_point(e.position):return
 		if market.game.valley.kit.photo or market.game.valley.editor.pointer(e):return
 		if market.game.book.gesture_input(e):return
@@ -133,6 +134,7 @@ func release() -> void:
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if market and market.game.expansion.ready:market.game.expansion.nav.stop()
 		release()
 		if market and market.game:market.game.book.cancel_pointers()
 
@@ -218,7 +220,7 @@ func _draw() -> void:
 	if finger!=-1:
 		draw_circle(origin,RADIUS,Color("#3c695d48"))
 		draw_arc(origin,RADIUS,0,TAU,60,Color("#fff5da99"),4,true)
-		draw_circle(origin+offset,44,Color("#fff1d6bd"))
+		draw_circle(origin+offset,RADIUS*.405,Color("#fff1d6bd"))
 
 func bind_market(value)->void:
 	market=value

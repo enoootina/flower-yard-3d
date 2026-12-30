@@ -198,6 +198,12 @@ func refresh_bar()->void:
 		hub.icon=g.book.icon("home")
 		g.valley.bar()
 	mini.arrange()
+	if g.expansion.ready and g.expansion.world.active:
+		actions.hide()
+		mini.hide()
+		g.controls.toggle.hide()
+		ui.nav.hide()
+		g.controls.zoom_button.hide()
 
 func blocked(point:Vector2)->bool:
 	return chosen>=0 or (actions.is_visible_in_tree() and actions.get_global_rect().has_point(point)) or (mini.is_visible_in_tree() and mini.get_global_rect().has_point(point))
@@ -504,7 +510,9 @@ func say(txt:String,secs:=2.)->void:
 	note_left=secs
 func goal(where:Vector3)->void:
 	if inside:walk_goal=where
-	else:c.focus=where
+	else:
+		g.expansion.nav.go(where)
+		return
 	ui.close()
 func handle_input(dt:float)->void:
 	var p:Vector3=g.player.position-ORIGIN

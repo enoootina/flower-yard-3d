@@ -96,7 +96,7 @@ func slab(center: Vector3, width: float, depth: float, height: float, cut: float
 		triangle(a,a+down,b+down,edge)
 		triangle(a,b+down,b,edge)
 
-func finish() -> ArrayMesh:
+func finish(folds:=PackedVector2Array(),rhythm:=PackedVector2Array()) -> ArrayMesh:
 	if surface_material == null:
 		surface_material = StandardMaterial3D.new()
 		surface_material.vertex_color_use_as_albedo = true
@@ -105,6 +105,9 @@ func finish() -> ArrayMesh:
 		surface_material.metallic_specular = 0.28
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
+	if not folds.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV]=folds
+		arrays[Mesh.ARRAY_TEX_UV2]=rhythm
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
@@ -179,6 +182,8 @@ func bush_crown(kind:int,bud:bool)->ArrayMesh:
 		var builder=get_script().new()
 		var blossom:ArrayMesh=builder.flower(kind)
 		arrays=blossom.surface_get_arrays(0)
+	var offsets:=PackedVector2Array()
+	var rhythm:=PackedVector2Array()
 	var count:int=[8,23,7][kind]
 	for i in count:
 		var a:=i*2.39996+kind*.51
@@ -202,11 +207,20 @@ func bush_crown(kind:int,bud:bool)->ArrayMesh:
 			var nod:=Basis(Vector3.RIGHT,.192)*Basis(Vector3.UP,-a)*Basis(Vector3.FORWARD,.302*spread)
 			var width:float=[1.29,.94,1.098][kind]*(.985+.061*sin(i*4.1))
 			var base:=verts.size()
-			for v in arrays[Mesh.ARRAY_VERTEX]:verts.append(tip+nod*v*width)
+			# UVs encode each petal relative to its own stem. One crown
+			# resource handles all growth stages, including staggered buds.
+			offsets.resize(base)
+			rhythm.resize(base)
+			var delay:=float(i%5)*.064
+			for v in arrays[Mesh.ARRAY_VERTEX]:
+				var offset:Vector3=nod*v*width
+				verts.append(tip+offset)
+				offsets.append(Vector2(offset.x,offset.z))
+				rhythm.append(Vector2(offset.y,delay))
 			for n in arrays[Mesh.ARRAY_NORMAL]:normals.append(nod*n)
 			colors.append_array(arrays[Mesh.ARRAY_COLOR])
 			for index in arrays[Mesh.ARRAY_INDEX]:indices.append(base+index)
-	garden_crowns[key]=finish()
+	garden_crowns[key]=finish(offsets,rhythm)
 	return garden_crowns[key]
 
 func farmer() -> ArrayMesh:

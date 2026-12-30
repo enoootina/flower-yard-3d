@@ -292,7 +292,7 @@ func kiosk(n:int)->void:
 	orchard_fruit(Vector3(0,3.071,1.37),n,1.6)
 	for i in 3:crate(Vector3(1.29*(i-1),1.233,1.127),i)
 
-func vehicle(n:int,paint:int)->void:
+func vehicle(n:int,paint:int,integral_wheels:=true)->void:
 	var col:Color=PAINT[paint]
 	var body:=Vector3(0,.704,0)
 	soft(body,1.54,.48,2.98,.239,col)
@@ -301,12 +301,13 @@ func vehicle(n:int,paint:int)->void:
 	for s in [-1,1]:
 		orb(Vector3(.536*s,.782,1.435),.215,.218,.209,Color("#fff6a0"))
 		soft(Vector3(.542*s,.643,-1.46),.341,.251,.109,.04,Color("#fc4537"))
-		for j in [-1,1]:
-			var r:=.378 if n==0 else (.474 if j>0 else .673)
-			var p:=Vector3(.771*s,r,j*.902)
-			shape("post",p,Vector3(r*2.,.381,r*2.),IRON,Vector3(0,0,PI*.5))
-			shape("post",p+Vector3(s*.177,0,0),Vector3(r*1.11,.12,r*1.11),PALE,Vector3(0,0,PI*.5))
-			orb(p+Vector3(s*.252,0,0),.127,r*.528,r*.528,col)
+		if integral_wheels:
+			for j in [-1,1]:
+				var r:=.378 if n==0 else (.474 if j>0 else .673)
+				var p:=Vector3(.771*s,r,j*.902)
+				shape("post",p,Vector3(r*2.,.381,r*2.),IRON,Vector3(0,0,PI*.5))
+				shape("post",p+Vector3(s*.177,0,0),Vector3(r*1.11,.12,r*1.11),PALE,Vector3(0,0,PI*.5))
+				orb(p+Vector3(s*.252,0,0),.127,r*.528,r*.528,col)
 		if n:soft(Vector3(s*.793,1.337,-.882),.54,.124,1.411,.05,col)
 	var more:=.29*n
 	soft(Vector3(0,1.193+more,-.189),1.339,.695,1.573,.221,BRINE)
@@ -336,3 +337,37 @@ func avenue()->void:
 			copse(Vector3(s*(8.44+2.01*sin(j*1.59)),0,z),j%3,j%5)
 			if j%4==0:light_post(Vector3(5.43*s,0,z))
 			if j%5==1:orb(Vector3(12.862*s,-1.292,z),11.14,7.37,10.,LEAF.lightened(.17))
+
+func speedboat()->void:
+	# Ownership of the motor launch is already recorded in the lake ledger.
+	# Bow points along local +X, as on the original fishing boat.
+	var blue:=Color("#187683")
+	var coral:=Color("#ef513e")
+	slab(Vector3(0,.325,0),3.29,1.446,.302,.497,blue,blue)
+	slab(Vector3(.043,.445,0),3.44,1.558,.173,.513,PALE,coral)
+	slab(Vector3(.043,.554,0),3.401,1.531,.079,.52,WOOD,PALE)
+	soft(Vector3(-.338,.619,0),1.653,.078,1.147,.17,IRON)
+	soft(Vector3(1.038,.653,0),1.133,.203,1.156,.26,blue)
+	soft(Vector3(.522,.937,0),.146,.529,1.131,.064,BRINE,Vector3(0,0,.37))
+	soft(Vector3(.416,1.169,0),.118,.086,1.218,.044,PALE)
+	for s in [-1,1]:
+		var z:float=.568*s
+		soft(Vector3(-.423,.773,.301*s),.525,.197,.482,.084,PALE)
+		soft(Vector3(-.694,.946,.301*s),.178,.498,.487,.07,PALE)
+		soft(Vector3(-.591,.972,.302*s),.053,.237,.434,.022,coral)
+		soft(Vector3(-.026,.939,z),.981,.328,.109,.047,BRINE)
+		soft(Vector3(-.026,1.11,z),1.026,.062,.105,.032,PALE)
+		soft(Vector3(.121,.699,.697*s),2.193,.249,.127,.049,blue)
+		for j in 3:
+			var p:=Vector3(-1.166+.199*j,.712,.736*s)
+			rod(p,p+Vector3(.108,.177,0),.049,PALE)
+		orb(Vector3(.879,.829,z),.139,.112,.12,coral if s>0 else LEAF)
+		soft(Vector3(1.076,.758,.154*s),.822,.026,.067,.01,PALE)
+		soft(Vector3(-1.571,.422,.284*s),.374,.669,.384,.083,IRON)
+		soft(Vector3(-1.588,.762,.285*s),.431,.254,.41,.109,coral)
+		soft(Vector3(-1.607,.887,.284*s),.267,.034,.252,.028,PALE)
+	rod(Vector3(-1.167,.531,.611),Vector3(-1.367,1.761,.611),.047,PALE)
+	orb(Vector3(-1.369,1.789,.611),.099,.114,.093,GOLD)
+	var p:=Vector3(-1.352,1.698,.611)
+	triangle(p,p+Vector3(-.549,-.131,0),p+Vector3(.053,-.331,0),coral)
+	triangle(p,p+Vector3(.053,-.331,0),p+Vector3(-.549,-.131,0),coral)

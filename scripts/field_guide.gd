@@ -192,7 +192,7 @@ func reset_view()->void:
 	cancel_pointers()
 func _process(dt:float)->void:
 	if not g:return
-	var blocked:bool=e.inside or e.chosen>=0 or hud.modal_open()
+	var blocked:bool=g.expansion.world.active or e.inside or e.chosen>=0 or hud.modal_open()
 	g.pause_menu.pause_key.visible=e.chosen<0 and not g.valley.editor.active
 	launch.visible=not blocked
 	if blocked and (open or tray.visible):clear_panel()
@@ -210,6 +210,7 @@ func button_at(p:Vector2)->bool:
 		if b.is_visible_in_tree() and b.get_global_rect().has_point(p):return true
 	return e.blocked(p)
 func on_road()->bool:
+	if g.expansion.world.active and g.expansion.world.riding:return true
 	return "outlands" in g.valley and g.valley.outlands!=null and g.valley.outlands.riding
 func gesture_input(event:InputEvent)->bool:
 	if not g or hud.modal_open() or g.has_meta("filming") or on_road():return false
@@ -283,6 +284,9 @@ func gesture_input(event:InputEvent)->bool:
 	return gesture
 func max_size()->float:return 32. if e.inside else 70.
 func clamp_centre()->void:
+	if g.expansion.world.active:
+		centre_cam=centre_cam.clamp(g.expansion.world.ORIGIN+Vector3(-24,.65,-18),g.expansion.world.ORIGIN+Vector3(24,.65,18))
+		return
 	var origin:=Vector3.ZERO
 	if g.valley.zone>=0:
 		var extents:=Vector3(18.35,0,13.35)

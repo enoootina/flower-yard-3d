@@ -394,7 +394,7 @@ func end_break()->void:
 		chatting=false
 	skin.expression("smile")
 
-func coffee_pose(progress:float)->void:
+func coffee_pose(progress:float,lunch:=false)->void:
 	if not coffee_cup:
 		coffee_cup=Visual.Models.instance(self,Family.shape_for("tea"))
 		sip_target=Marker3D.new()
@@ -403,6 +403,7 @@ func coffee_pose(progress:float)->void:
 		sip_arm=Family.hand_solver(self,sip_target,"l")
 	# Place the cup in the left hand and lift it to the mouth.
 	if not drinking:
+		coffee_cup.mesh=Family.shape_for("snack" if lunch else "tea")
 		if role=="porter" and tray:tray.hide()
 		for solver in carrying_arms:solver.stop()
 		sip_arm.start()
@@ -423,7 +424,7 @@ func watch_break(dt:float)->void:
 		if drinking or chatting:end_break()
 		return
 	if drinking and not coffee:end_break()
-	if coffee:coffee_pose(clampf(cooldown/.82,0.,1.))
+	if coffee:coffee_pose(clampf(cooldown/.82,0.,1.),m.campaign.day>=70. and m.campaign.day<125.)
 	social_time-=dt
 	if social_time<=0.:
 		social_time=.32

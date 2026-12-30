@@ -45,6 +45,7 @@ func pause()->void:
 	if paused() or g.controls.modal_open() or g.valley.kit.photo or g.valley.portable.waiting:return
 	if g.estate.chosen>=0 or g.valley.editor.active:return
 	g.controls.release()
+	g.expansion.nav.stop()
 	g.book.cancel_pointers()
 	g.book.clear_panel()
 	g.market.life.stop_help()
@@ -69,6 +70,9 @@ func back()->void:
 	elif g.book.open:g.book.clear_panel()
 	elif g.valley.editor.active:g.valley.editor.stop()
 	elif g.estate.chosen>=0:g.estate.cancel_edit()
+	elif g.expansion.world.active:
+		if g.expansion.world.riding:pause()
+		else:g.expansion.exit_world()
 	elif g.estate.rooms.active:g.estate.rooms.leave()
 	elif g.valley.outlands.riding:pause()
 	elif g.estate.inside:g.estate.leave()

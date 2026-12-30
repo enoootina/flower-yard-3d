@@ -7,6 +7,7 @@ uniform bool vertex_paint = false;
 uniform float roughness = 0.8;
 uniform float metalness = 0.0;
 uniform float alpha_cut = 0.01;
+uniform float unfolding = 1.;
 varying float height_tint;
 
 void vertex() {
@@ -16,6 +17,11 @@ void vertex() {
 		vec3 rgb = COLOR.rgb;
 		COLOR.rgb = mix(pow((rgb + 0.055) / 1.055, vec3(2.4)),
 			rgb / 12.92, lessThanEqual(rgb, vec3(0.04045)));
+	}
+	if (unfolding < .9999) {
+		float fold = 1. - smoothstep(UV2.y, .744+UV2.y, unfolding);
+		VERTEX.xz -= UV*(.728*fold);
+		VERTEX.y += (.659*length(UV)-.227*UV2.x)*fold;
 	}
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float bend = smoothstep(0.06, 0.85, world.y);

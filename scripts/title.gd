@@ -55,7 +55,7 @@ func _ready()->void:
 	control_column.add_child(play)
 	help=PanelUI.make_button("Как играть",instructions,false,39)
 	control_column.add_child(help)
-	tagline=PanelUI.caption("v0.14.0",23,Color("#fff5d9c9"))
+	tagline=PanelUI.caption("v0.15.0",23,Color("#fff5d9c9"))
 	add_child(tagline)
 	resized.connect(layout)
 	layout()

@@ -35,6 +35,7 @@ var riding:=false
 var to:=-1
 var swerve:=0.
 var wheel_yaw:=0.
+var suspension:=preload("res://scripts/living15_ride.gd").new()
 var progress:=0.
 var bonus:=0
 var vehicle_yaw:=0.
@@ -159,8 +160,10 @@ func lake()->void:
 	a.jetty_sign()
 	sprout("",a,Vector3(-12.61,0,6.17))
 	a=Art.new()
-	a.launch_boat()
+	if d.get("boat",false):a.speedboat()
+	else:a.launch_boat()
 	var boat:=sprout("boat",a,MOOR)
+	boat.set_meta("motor",d.get("boat",false))
 	boat.rotation.y=PI*.5
 	vehicle_yaw=PI*.5
 	a=Art.new()
@@ -242,18 +245,27 @@ func animate(dt:float)->void:
 	var calm:bool=c.profile.calm
 	if riding:
 		moving.vehicle.rotation.y=lerp_angle(moving.vehicle.rotation.y,PI-wheel_yaw,1.-exp(-5.*dt))
-		moving.vehicle.position=v.local()+Vector3(0,.064 if calm else .064+.032*sin(t*11.),0)
+		moving.vehicle.position=v.local()+Vector3.UP*.067
+		suspension.update(dt,-wheel_yaw,c.evening() or c.weather=="Дождь",calm)
 		return
 	if v.zone==3:
 		if not calm:
 			moving.gear.rotation.z-=dt*(4.1 if d.press>0. else .22)
 			moving.juice.position.y=2.09+.18*sin(3.*t)
 	elif v.zone==4:
+		var motor:bool=d.get("boat",false)
+		if moving.boat.get_meta("motor",false)!=motor:
+			var hull:=Art.new()
+			if motor:hull.speedboat()
+			else:hull.launch_boat()
+			moving.boat.mesh=hull.finish()
+			moving.boat.set_meta("motor",motor)
 		var at:Vector3=v.local() if afloat else MOOR
 		if afloat and p.velocity.length()>.05:vehicle_yaw=atan2(-p.velocity.z,p.velocity.x)
 		moving.boat.rotation.y=lerp_angle(moving.boat.rotation.y,vehicle_yaw,1.-exp(-5.*dt))
 		moving.boat.position=at+Vector3.UP*(-.11 if calm else -.11+.052*cos(t*3.1))
-		moving.boat.rotation.z=0. if calm else .035*sin(t*2.35)
+		var lift:=.057*clampf(p.velocity.length()*.237,0.,1.) if motor and afloat else 0.
+		moving.boat.rotation.z=0. if calm else .035*sin(t*2.35)+lift
 		moving.treasure.position.y=.095 if calm else .096+.143*sin(t*4.11)
 		stream.set_shader_parameter("hero",v.g.player.global_position)
 		stream.set_shader_parameter("water_time",0. if calm else t)
@@ -586,8 +598,9 @@ func go(dest:int)->void:
 	road.avenue()
 	sprout("",road,Vector3.ZERO)
 	var motorcar:=Art.new()
-	motorcar.vehicle(d.vehicle,d.color[d.vehicle])
+	motorcar.vehicle(d.vehicle,d.color[d.vehicle],false)
 	sprout("vehicle",motorcar,Vector3(0,.067,0)).rotation.y=PI
+	suspension.attach(moving.vehicle,d.vehicle)
 	for j in 5:
 		var a:=Art.new()
 		a.crate(Vector3.ZERO,j%3)
