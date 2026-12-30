@@ -20,6 +20,7 @@ static var hedge_mesh:ArrayMesh
 static var leaves:Array[ArrayMesh]=[]
 static var glass_mesh:ArrayMesh
 
+var glow:=OmniLight3D.new()
 var _glass:StandardMaterial3D
 var _wings:Array[MeshInstance3D]=[]
 var _opening:=false
@@ -49,6 +50,12 @@ func build(east:float,region:int,sector:int)->void:
 	_glass.emission_enabled=true
 	_glass.emission=Color("#ffb63c")
 	lanterns.material_override=_glass
+	# A single shadowless pool of light spans both gateposts.
+	add_child(glow)
+	glow.position=Vector3(-.38,1.39,0.)
+	glow.light_color=Color("#ffb44d")
+	glow.omni_range=3.15
+	glow.visible=false
 	ready_light(false)
 	for i in 2:
 		var leaf:=Art.instance(self,leaves[i],Vector3(SETBACK,0,(2*i-1)*HINGE))
@@ -68,6 +75,7 @@ func open()->void:
 	motion.tween_property(self,"position:y",-.12,.39).set_delay(.69)
 	motion.tween_property(self,"scale:y",.02,.52).set_delay(.56).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	motion.tween_property(_glass,"emission_energy_multiplier",.0,.37).set_delay(.56)
+	motion.tween_property(glow,"light_energy",.0,.62).set_delay(.35)
 	motion.chain().tween_callback(queue_free)
 
 static func _leaf(s:int)->ArrayMesh:

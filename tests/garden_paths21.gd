@@ -40,6 +40,10 @@ func expand(index:int)->void:
 	check(pad.visible and pad.price==0 and pad.remaining==0,"Inactive or paid gate")
 	check(pad.position.x<c.EAST[index]-.24 and pad.position.x>c.EAST[index]-2.,"Pad outside approach")
 	var player=garden.player
+	var gate=m.orchard
+	var calm:bool=(index+region)%2==1
+	c.profile.calm=calm
+	check(gate!=null and gate.get_node("LanternGlass").material_override.emission_energy_multiplier>1.,"Active light absent")
 	player.position=pad.position
 	player.motion_input=Vector2.RIGHT
 	pad.tick(.51,player,m)
@@ -52,6 +56,14 @@ func expand(index:int)->void:
 	m.world_tick(.01)
 	check(player.position.x>c.EAST[index],"Old boundary retained")
 	check_sector(index+1)
+	if calm:
+		check(not is_instance_valid(gate),"Reduced motion retained gate")
+	else:
+		check(is_instance_valid(gate) and gate.get_parent()==m,"Missing transition")
+		for i in 33:await process_frame
+		check(is_instance_valid(gate) and gate.get_node("GardenDoor0").rotation.y>1.35 and gate.get_node("GardenDoor1").rotation.y< -1.35,"Doors not opening")
+		for i in 51:await process_frame
+		check(not is_instance_valid(gate),"Old gate left over")
 
 func run()->void:
 	for r in 3:
@@ -64,7 +76,7 @@ func run()->void:
 		resume_farm()
 		check_sector(0)
 		for index in 4:
-			expand(index)
+			await expand(index)
 			m.saving=false
 			resume_farm()
 			check_sector(index+1)

@@ -5,6 +5,7 @@ uniform vec3 meadow_light : source_color = vec3(.54,.71,.32);
 uniform vec3 soil : source_color = vec3(.57,.40,.25);
 uniform bool island=false;
 uniform float wet=0.;
+uniform float plot_edge=35.65;
 float lagoon(vec2 p){
 	float shore=-12.6+.24*sin(p.y*1.35);
 	return (1.-smoothstep(shore-.6,shore,p.x))*(1.-smoothstep(2.4,3.5,abs(p.y-1.4)));
@@ -18,7 +19,7 @@ void fragment(){
 	float turf=clamp(broad*.75+fine*.35,0.,1.);
 	vec3 grass=mix(meadow_dark,meadow_light,turf);
 	float path=abs(land.y-2.93-.20*sin(land.x*.62));
-	float trail=(1.-smoothstep(1.12,1.56,path+(fine-.5)*.49))*smoothstep(-22.,-18.,land.x)*(1.-smoothstep(28.,38.,land.x));
+	float trail=(1.-smoothstep(1.12,1.56,path+(fine-.5)*.49))*smoothstep(-22.,-18.,land.x)*(1.-smoothstep(plot_edge-.37,plot_edge+.06,land.x));
 	// One scalloped ribbon of rich turf through the starting flower meadow.
 	float strip=abs(land.y+1.65-.18*sin(land.x*1.24))+.17*(fine-.5);
 	float lawn=(1.-smoothstep(.85,1.51,strip))*smoothstep(-10.4,-9.6,land.x)*(1.-smoothstep(6.1,7.2,land.x));

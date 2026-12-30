@@ -64,6 +64,10 @@ func frame(view:String,at:Vector3)->void:
 		await process_frame
 		await process_frame
 	m.campaign.day=198. if view=="night" else 65.
+	m.daylife.previous_day=m.campaign.day
+	m.daylife.state.days=0
+	m.campaign.weather="Ясно"
+	m.light_clock=0.
 	g.player.position=at
 	g.focus=at+Vector3(.05,.65,-1.15)
 	g.position_camera()

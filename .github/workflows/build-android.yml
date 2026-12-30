@@ -110,6 +110,21 @@ jobs:
           path: build/paths21-*.png
           if-no-files-found: error
 
+      - name: Film the first expansion
+        if: contains(github.event.head_commit.message, '[garden-film]')
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/film"
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 820 xvfb-run -a godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 24 --write-movie "$RUNNER_TEMP/film/yard.avi" --audio-driver Dummy --script res://tests/garden_film21.gd 2>&1 | tee "$RUNNER_TEMP/film/story.log"
+          grep -q '^PASS: live garden expansion' "$RUNNER_TEMP/film/story.log"
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/film/story.log"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: contains(github.event.head_commit.message, '[garden-film]')
+        with:
+          name: paths-film
+          path: ${{ runner.temp }}/film/
+          if-no-files-found: error
+
   walkthrough:
     if: contains(github.event.head_commit.message, '[walkthrough]')
     runs-on: ubuntu-24.04
@@ -202,6 +217,15 @@ jobs:
     with:
       candidate: ${{ format('{0}', github.run_id) }}
       previous: '52794080079'
+
+  gate-check:
+    needs: export
+    if: contains(github.event.head_commit.message, '[gate-check]')
+    uses: ./.github/workflows/android-smoke.yml
+    with:
+      candidate: ${{ format('{0}', github.run_id) }}
+      previous: '52794080079'
+      gate_test: true
 
   # Recheck two retained APKs without exporting a different binary.
   recheck-inputs:

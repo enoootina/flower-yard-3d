@@ -103,11 +103,11 @@ func threshold()->void:
 	for node in [disc,emblem]:
 		var enamel:=Art.surface_material.duplicate() as StandardMaterial3D
 		enamel.emission_enabled=true
-		enamel.emission=Color("#ffdd86") if node==emblem else Color("#388465")
+		enamel.emission=Color("#ffdd86") if node==emblem else Color("#30765d")
 		enamel.emission_energy_multiplier=.86 if node==emblem else .24
 		node.material_override=enamel
 	var plate:=Badge.new()
-	plate.setup(self,Vector3(1.34,2.38,0),2.68,.46,"Новый участок",.246)
+	plate.setup(self,Vector3(1.34,2.91,0),2.68,.46,"Новый участок",.246)
 	signs=[plate,plate.lettering]
 	caption=plate.lettering
 	object_label=caption

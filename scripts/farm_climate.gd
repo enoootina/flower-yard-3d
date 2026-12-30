@@ -188,6 +188,10 @@ func light()->void:
 		lamp.visible=daylight>.12 or c.region==2 or (c.celebration>0 and 7.-c.celebration>i*.16)
 		lamp.get_child(0).visible=close and int(c.profile.get("detail",1))>0
 		lamp.get_child(0).light_energy=.58+.55*night
+	if m.orchard:
+		var pool:OmniLight3D=m.orchard.glow
+		pool.visible=daylight>.1 and g.focus.distance_squared_to(pool.global_position)<137. and g.graphics_level()>0
+		pool.light_energy=daylight*(1.13+night*.53)
 	station_lights()
 
 func station_lights()->void:

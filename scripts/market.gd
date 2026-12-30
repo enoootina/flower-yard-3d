@@ -536,7 +536,7 @@ func mark_queue(k:int)->void:
 	if campaign.shelves.has(k):
 		painter.slab(Vector3(2.42,.06,Roads.exit_z(pitch(k))-stall(k).z),1.10,.82,.05,.15,Color("#d9caae"),Color("#a39476"))
 	marks.mesh=painter.finish()
-	if pavement:lay_paths()
+	if pavement and pavement_sector==campaign.sector and pavement_region==campaign.region:lay_paths()
 
 func update_stock(k:int,customer:Node3D=null)->void:
 	stocks[k].sync(shops[k].stock,true,customer)
@@ -1473,6 +1473,11 @@ func apply_sector(reveal:=false)->void:
 			if reveal and not campaign.profile.get("calm",false):
 				orchard.reparent(self)
 				orchard.open()
+				if game.graphics_level()>0:
+					for i in 22:
+						var at:=orchard.position+Vector3(.37,1.36,1.34*(1. if i%2 else -1.))
+						var velocity:=Vector3(1.+2.13*cos(i*2.4),1.9+.61*(i%5),2.27*sin(i*2.4))
+						game.effects.emit_piece(at,velocity,[Color("#ff8ca3"),Color("#fff8cf"),Color("#ffc548")][i%3],.93+.09*(i%3),.18,true)
 			else:orchard.free()
 			orchard=null
 		if campaign.sector<4:
@@ -1534,6 +1539,7 @@ func apply_sector(reveal:=false)->void:
 	if campaign.region==1 and not boat:
 		boat=Models.instance(self,Kiosks.piece("boat",1))
 	var shade:Color=[Color("#589a57"),Color("#dfac6c"),Color("#a7c7da")][campaign.region]
+	game.land.ground_mat.set_shader_parameter("plot_edge",campaign.EAST[campaign.sector])
 	game.land.ground_mat.set_shader_parameter("island",campaign.region==1)
 	game.land.ground_mat.set_shader_parameter("meadow_dark",shade)
 	game.land.ground_mat.set_shader_parameter("meadow_light",shade.lerp(Color("#a1cb60"),.82) if campaign.region==0 else shade.lightened(.47))

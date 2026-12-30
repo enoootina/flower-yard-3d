@@ -149,18 +149,58 @@ func rosette(at:Vector2,r:float,region:int)->void:
 
 # Flower drifts between paths, aligned with the actual available grass.
 func posy(x:float,z:float,region:int,size:float)->void:
-	var tone:Color=[Color("#689649"),Color("#39925c"),Color("#548a8e")][region]
-	var blossom:Color=[Color("#f58a74"),Color("#ffb63a"),Color("#df5065")][region]
+	var tone:Color=[Color("#467d45"),Color("#297f53"),Color("#498184")][region]
+	var blossom:Color=[Color("#ef567b"),Color("#ff8b23"),Color("#dc4053")][region]
+	var phase:=z*8.6+x
 	for j in 3:
-		var p:=Vector3(x+.08*sin(4.*j+z)*size,.14*size,z+.27*(j-1)*size)
-		shape("petal",p,Vector3(.51,.42,.55)*size,tone.lightened(.09*j))
+		var p:=Vector3(x+.059*sin(4.*j+phase)*size,.12*size,z+.265*(j-1)*size)
+		var green:=tone.lightened(.08+.059*sin(j+phase))
+		shape("petal",p,Vector3(.51,.39,.59)*size,green)
+		for k in 4:
+			var a:=k*PI*.5+phase+float(j)
+			var dir:=Vector3(cos(a),0,sin(a))
+			shape("petal",p+(dir*.17+Vector3.UP*.096)*size,Vector3(.30,.119,.153)*size,green.lightened(.034*(k+1)),Vector3(.1,-a,.45))
 		if region==2:shape("petal",p+Vector3.UP*.141*size,Vector3(.44,.22,.48)*size,CANVAS)
-		if j==1:continue
-		var bud:=p+Vector3(.075,.21,.041)*size
+		var bud:=p+Vector3(.088*cos(j*2.7+phase),.231+.057*cos(j*PI+phase),.024)*size
+		var petal:=blossom if j!=1 else CANVAS
 		for i in 5:
-			var a:=i*TAU/5.
-			shape("petal",bud+Vector3(.075*cos(a),0,.075*sin(a))*size,Vector3(.108,.077,.11)*size,blossom if j==0 else CANVAS)
-		shape("petal",bud+Vector3.UP*.021*size,Vector3.ONE*.083*size,Color("#ffc354"))
+			var a:=i*TAU/5.+phase
+			shape("petal",bud+Vector3(.081*cos(a),0,.081*sin(a))*size,Vector3(.134,.083,.119)*size,petal.lightened(.05*(i%3)))
+		shape("petal",bud+Vector3.UP*.021*size,Vector3.ONE*.091*size,Color("#ffc354"))
+
+# Short, seeded grass follows the new verge at each expansion. Keep the
+# central queue aisles and the spot where the player stops entirely clear.
+func verges(plan:Mason,region:int)->void:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=41721
+	var blade:Color=[Color("#568838"),Color("#509242"),Color("#789d94")][region]
+	var petal:Color=[Color("#fff5d7"),Color("#f9d874"),Color("#f9ebff")][region]
+	var masks:Array[Rect2]=[]
+	for r in plan.beds:masks.append(r.grow(.255))
+	for i in 1740:
+		var p:=Vector2(rng.randf_range(-12.2,35.6),rng.randf_range(8.9,17.1))
+		var clear:=true
+		for rect in masks:
+			if rect.has_point(p):
+				clear=false
+				break
+		if not clear:continue
+		var at:=Vector3(p.x,-.03,p.y)
+		for j in 6:
+			var a:=2.40*j+p.y
+			var dir:=Vector3(cos(a),0,sin(a))
+			var root:=at+dir*.061
+			var tip:=root+dir*.069+Vector3.UP*rng.randf_range(.093,.234)
+			var wing:=Vector3(-dir.z,0,dir.x)*.019
+			triangle(root-wing,tip,root+wing,blade.lightened(.08*(j%3)))
+		if i%6==0:
+			var centre:=at+Vector3.UP*.148
+			for j in 5:
+				var a:=TAU*j/5.
+				var stem:=Vector3(cos(a),0,sin(a))*.085
+				var side:=Vector3(-stem.z,0,stem.x)*.44
+				triangle(centre,centre+stem-side,centre+stem+side,petal)
+			shape("petal",centre+Vector3.UP*.01,Vector3(.062,.04,.062),Color("#f0af41"))
 
 func grounds(sector:int,region:int,widths:Array,base:MeshInstance3D)->ArrayMesh:
 	var plan:=Mason.new()
@@ -170,6 +210,14 @@ func grounds(sector:int,region:int,widths:Array,base:MeshInstance3D)->ArrayMesh:
 	plan.add(-12.53,-14.59,minf(east,25.47),-12.71)
 	plan.add(-12.53,-14.59,-10.65,-4.96)
 	posy(-10.28,-12.16,region,.94)
+	posy(-10.25,-11.33,region,.87)
+	posy(-9.18,-12.29,region,.72)
+	posy(-8.66,-12.28,region,.67)
+	posy(-11.48,-14.99,region,.73)
+	for i in 4:
+		var t:=(i+.5)*.25
+		var p:=Vector3(-11.46+2.35*t,.014,-4.88+.31*sin(PI*t))
+		slab(p,.51,.56,.052,.125,Color("#d6bd94").lightened(.03*(i%2)),Color("#97734d"))
 	posy(-9.74,-12.18,region,.76)
 	posy(-11.98,-14.32,region,.67)
 	# The northern terrace and southern forecourt now end at the live plot.
@@ -194,6 +242,8 @@ func grounds(sector:int,region:int,widths:Array,base:MeshInstance3D)->ArrayMesh:
 			if widths[k]==1:
 				posy(x+1.31,9.87,region,.91)
 				posy(x+1.30,14.18,region,.79)
+				posy(x+1.26,10.76,region,.67)
+				posy(x+1.37,13.43,region,.72)
 	for x in PASSAGES:
 		if x+1.>east:continue
 		# The service aisle and the adjacent exit are one walk here.
@@ -205,12 +255,16 @@ func grounds(sector:int,region:int,widths:Array,base:MeshInstance3D)->ArrayMesh:
 		var half:=.59
 		plan.add(leg-half,7.99,leg+half,GATE_Z+1.08)
 		plan.add(leg-half,GATE_Z-1.08,wall+SILL,GATE_Z+1.08)
-		posy(wall-.69,GATE_Z-1.76,region,.99)
-		posy(wall-.75,GATE_Z+1.76,region,.86)
+		posy(wall-.54,GATE_Z-1.76,region,.96)
+		posy(wall-.54,GATE_Z-2.55,region,.72)
+		posy(wall-.57,GATE_Z+1.78,region,.84)
 		if sector==0:
 			posy(.49,10.26,region,1.05)
 			posy(.87,10.56,region,.74)
-			posy(.75,14.78,region,.91)
+			posy(.75,14.69,region,.85)
+			posy(1.43,14.75,region,.82)
+			posy(1.43,10.97,region,1.11)
+			posy(2.19,9.88,region,.71)
 	for i in 9:
 		var x:=2.46+i*4.12
 		if x<east-.98 and absf(x-GATES[1])>2.3:shrub(x,21.88,region)
@@ -218,6 +272,18 @@ func grounds(sector:int,region:int,widths:Array,base:MeshInstance3D)->ArrayMesh:
 		plan.add(27.,-11.4,35.6,1.98)
 		rosette(Vector2(31.3,-4.97),1.48,region)
 		for i in 5:shrub(26.98+1.97*i,-13.75+.32*sin(i),region)
+	# When the hedge moves, the threshold becomes a landing leading
+	# to the next vacant counter. Keep the player on the paving.
+	for i in sector:
+		var pitch:int=[2,4,5,7][i]
+		if widths[pitch]>0:continue
+		var last:int=[1,3,4,6][i]
+		var leg:=exit_x(last)
+		var at:=gate_at(i)
+		plan.add(leg-.59,GATE_Z-1.08,at.x+1.21,GATE_Z+1.08)
+		if widths[last]==0:plan.add(leg-.59,7.99,leg+.59,GATE_Z+1.08)
+		rosette(Vector2(at.x,GATE_Z),.71,region)
+	verges(plan,region)
 	# The railway sleepers are set into the forecourt.
 	for i in 25:
 		shape("box",Vector3(-11.84+.4*i,.045,RAIL_Z),Vector3(.17,.067,1.13),WALNUT)
@@ -229,8 +295,8 @@ func grounds(sector:int,region:int,widths:Array,base:MeshInstance3D)->ArrayMesh:
 		material=ShaderMaterial.new()
 		material.shader=STONE_SHADER
 		base.material_override=material
-	material.set_shader_parameter("stone",[Color("#e2c29b"),Color("#eccb9b"),Color("#bed0d5")][region])
-	material.set_shader_parameter("ochre",[Color("#d08e5b"),Color("#c88153"),Color("#749ba7")][region])
+	material.set_shader_parameter("stone",[Color("#c6a381"),Color("#d2ab7b"),Color("#9db5bd")][region])
+	material.set_shader_parameter("ochre",[Color("#bd713a"),Color("#b56739"),Color("#4e8195")][region])
 	# Keep edging and furniture together in one draw, independent of rain.
 	var shift:=verts.size()
 	verts.append_array(plan.border.verts)

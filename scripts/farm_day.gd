@@ -78,7 +78,8 @@ func setup(owner_market)->void:
 	board.position+=Vector3.BACK*.13
 	shelves=Node3D.new()
 	add_child(shelves)
-	shelves.position=m.DOCK+Vector3(-1.6,0,.40)
+	shelves.position=m.DOCK+Vector3(-1.49,0,.40)
+	shelves.scale.x=.74
 	var stones:=Art.new()
 	for i in 5:stones.shape("round",m.WELL+Vector3(.15+i*.13,.022,.78+.12*sin(i)),Vector3(.45,.018,.33),Color("#718e80"))
 	Art.instance(self,stones.finish())

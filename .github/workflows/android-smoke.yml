@@ -10,6 +10,9 @@ on:
         required: true
   workflow_call:
     inputs:
+      gate_test:
+        type: boolean
+        default: false
       candidate:
         required: true
         type: string
@@ -25,6 +28,7 @@ jobs:
     timeout-minutes: 25
     env:
       PKG: com.enoootina.floweryard3d
+      GATE_TEST: ${{ inputs.gate_test }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -86,8 +90,26 @@ jobs:
           # Seed an identifiable balance in old-version app data for a deterministic
           # migration fixture, even on a runner too slow to reach the first autosave.
           printf '[farm]\nmoney=437\nlayout_version=2\nreceipt_version=1\nshops=[[true,1,false,0],[true,1,false,0],[true,1,false,0]]\ncampaign={"sector":2,"level":2}\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
+          expected=437
+          if [[ "$GATE_TEST" == true ]]; then
+            # Keep the older menu and delivery test separate from the gate fixture.
+            expected=0
+            adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'" <<'FARM'
+          [farm]
+          money=0
+          earned=200
+          layout_version=2
+          avenues_version=1
+          receipt_version=1
+          player=Vector3(-1.23, 0, 11.02)
+          shops=[[true,1,false,0],[true,1,false,0]]
+          campaign={"level":0,"sector":0,"day":125.0,"sold":[18,10,0,0,0,0,0,0],"collected":[12,8,0,0,0,0,0,0,0]}
+          [atlas]
+          profile={"sound_on":false,"steps17":true}
+          FARM
+          fi
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/farm-before.cfg
-          grep -Fx money=437 result/farm-before.cfg
+          grep -Fx "money=$expected" result/farm-before.cfg
           adb install -r after/flower-yard-3d-debug.apk
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/farm-after.cfg
           cmp result/farm-before.cfg result/farm-after.cfg
@@ -218,6 +240,33 @@ jobs:
           tap_control start
           python -m pip -q install Pillow
           wait_panel farm farm 35
+          if [[ "$GATE_TEST" == true ]]; then
+            # Locate the real gold tutorial action, then let the farmer walk.
+            point=$(python - <<'PY'
+          from PIL import Image
+          im=Image.open("result/farm.png").convert("RGB")
+          pts=[(x,y) for x in range(270,375) for y in range(88,173)
+               if max(abs(a-b) for a,b in zip(im.getpixel((x,y)),(255,207,97)))<13]
+          assert len(pts)>250,"Missing next-step button"
+          print(*(sum(k)//len(k) for k in zip(*pts)))
+          PY
+            )
+            adb shell input tap $point
+            for delay in 3 5 7 11 15 18; do
+              sleep "$delay"
+              adb shell pidof "$PKG" >/dev/null
+              adb exec-out screencap -p >"result/gate-$delay.png"
+              adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/expanded.cfg
+              if grep -Eq '"sector": *1' result/expanded.cfg; then break; fi
+            done
+            grep -Eq '"sector": *1' result/expanded.cfg
+            grep -Fx money=0 result/expanded.cfg
+            sleep 7
+            adb exec-out screencap -p >result/new-plot.png
+            adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
+            if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR' result/game.log; then cat result/game.log; exit 1; fi
+            exit 0
+          fi
           # Android can letterbox the surface; find the painted Menu button in
           # actual screenshot coordinates instead of assuming it is at y=735.
           menu_point() {

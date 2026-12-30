@@ -27,7 +27,11 @@ void fragment() {
 	float bevel=smoothstep(-.025-aa,-.025+aa,outer);
 	float trim=step(abs(row-7.5),.51)*smoothstep(-12.45,-11.65,p.x);
 	vec3 base=mix(stone,ochre,trim*.63);
-	float v=1.+(k-.5)*.11+.015*sin(p.x*7.+p.y*3.+k*10.);
+	float v=1.+(k-.5)*.123+.013*sin(p.x*7.+p.y*3.+k*10.);
+	// Alternate the warm and cool faces of hand-set stone.
+	base+=vec3(.014,.005,-.012)*(grain(tile+130.)*2.-1.);
+	float speck=grain(floor(p*32.));
+	v+=.026*(speck-.5)*(1.-smoothstep(.012,.036,aa));
 	float edge=dot(normalize(local+vec2(.0001)),vec2(-.076,-.099));
 	vec3 tint=base*v*(1.+bevel*edge);
 	tint=mix(tint,base*.69,line);
@@ -36,7 +40,8 @@ void fragment() {
 	float road=length(min(turn,vec2(0.)))-1.5;
 	float rut=1.-smoothstep(.028,.102+aa,abs(abs(road)-.47));
 	float drive=(1.-smoothstep(-6.8,-5.17,p.y))*(1.-smoothstep(23.2,24.5,p.x));
-	tint*=1.-rut*drive*.115;
+	tint*=1.-rut*drive*.137;
+	tint*=1.-drive*.084*(1.-smoothstep(.7,1.,abs(road)));
 	ALBEDO=tint*mix(vec3(1.),vec3(.58,.65,.66),wet);
 	ROUGHNESS=mix(.88,.43,wet);
 	SPECULAR=.21;
