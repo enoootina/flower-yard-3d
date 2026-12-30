@@ -139,9 +139,14 @@ jobs:
           w,h=im.size
           surface=[im.getpixel((x,y)) for y in range(int(.34*h),int(.67*h),3)
                    for x in range(int(.2*w),int(.8*w),3)]
-          dark=sum(max(abs(c-v) for c,v in zip(px,(20,63,57)))<14 for px in surface)
-          print("Menu panel coverage",round(dark/len(surface),3))
-          raise SystemExit(0 if dark>.30*len(surface) else 1)
+          # New home screen uses green tiles across a darker card. Accept the
+          # classic plain card too, but neither a live farm nor the title screen.
+          def coverage(color):
+              return sum(max(abs(c-v) for c,v in zip(px,color))<12 for px in surface)/len(surface)
+          panel=coverage((20,63,57))
+          tiles=coverage((35,95,82))
+          print("Menu panel coverage",round(panel,3),"tiles",round(tiles,3))
+          raise SystemExit(0 if panel>.30 or (tiles>.48 and panel>.035) else 1)
           PY
               then
                 menu_open=true
