@@ -324,8 +324,10 @@ jobs:
       belt_test: true
 
   pages-check:
-    needs: export
-    if: contains(github.event.head_commit.message, '[pages-check]')
+    needs: [export, recheck-inputs]
+    if: >-
+      always() && !cancelled() && contains(github.event.head_commit.message, '[pages-check]') &&
+      (needs.export.result == 'success' || needs.recheck-inputs.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
@@ -333,6 +335,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.recheck-inputs.outputs.candidate || github.run_id }}
           name: flower-yard-3d-debug
           path: after
       - name: Boot with 16 KiB pages and play the packaged build
@@ -352,7 +356,7 @@ jobs:
               if "$sdk/sdkmanager" "platform-tools" "emulator" >/dev/null; then break; fi
             done
           fi
-          "$ANDROID_HOME/emulator/emulator" -version
+          test -x "$ANDROID_HOME/emulator/emulator"
           "$ANDROID_HOME/platform-tools/adb" version
           image=""
           "$sdk/sdkmanager" --list >"$RUNNER_TEMP/packages"

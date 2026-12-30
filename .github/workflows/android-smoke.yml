@@ -63,7 +63,7 @@ jobs:
               if "$sdk/sdkmanager" "platform-tools" "emulator" >/dev/null; then break; fi
             done
           fi
-          "$ANDROID_HOME/emulator/emulator" -version
+          test -x "$ANDROID_HOME/emulator/emulator"
           "$ANDROID_HOME/platform-tools/adb" version
           image=""
           for variant in "android-34;google_apis" "android-34;default" "android-35;google_apis"; do
