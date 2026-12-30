@@ -28,7 +28,7 @@ const ROWS:=[
 	["Фирменные наборы","Выпустить коллекцию",28,2,3,26,1320]]
 const NOTES:=[
 	"Выращивайте рассаду из цветов со склада. Она нужна для полива и выведения новых сортов.",
-	"Первый запуск подключит автоматический полив цветников во дворе. Воду можно отключить.",
+	"Капельный полив работает во дворе. Каждые 4 с поливает один растущий куст.",
 	"Расширьте сад при помощи капельных лент. Яблоки идут на сок и корм.",
 	"Делайте нектар для торговцев и водителей. Первую партию можно пустить на рейс в гараже.",
 	"На ранчо выращивают коров. Поставляйте молоко в питомник и на переработку.",
@@ -84,11 +84,12 @@ func label(n:int)->String:return m.TYPES[n] if n<8 else ROWS[n-8][0]
 func stock(n:int)->int:return c.available(n) if n<8 else int(d.stock.get(n,0))
 func event_name(n:int)->String:return EVENTS[clampi(int(n/5)-1,0,5)]
 func capacity()->int:return 5 if d.made.has(23) else 3
-func base_rate(n:int)->int:return roundi(ROWS[n-8][6]*(1.25 if d.branch==2 else 1.)*[1.,2.5,4.][c.region])
+func base_rate(n:int,with_sales_bonus:=true)->int:
+	return roundi(ROWS[n-8][6]*(1.25 if with_sales_bonus and d.branch==2 else 1.)*[1.,2.5,4.][c.region])
 func rate(n:int)->int:return roundi(base_rate(n)*g.edition.buildings.factor(n))
 func input_cost(n:int)->int:
 	var row:Array=ROWS[n-8]
-	return ceili(base_rate(n)*int(row[4])*.66)
+	return ceili(base_rate(n,false)*int(row[4])*.66)
 func tick(dt:float)->void:
 	clock+=dt
 	total_time+=dt
@@ -269,8 +270,11 @@ func page(name:String)->void:
 				var bill:Dictionary=DEALS[i]
 				if not g.expansion.unlocked(bill.keys().max()):continue
 				ui.info(STORES[i]+"   ·   %d монет"%offer(bill),29)
-				for k in bill:ui.button(ui.body,"%s    %d/%d   ›"%[label(k),stock(k),bill[k]],g.expansion.open_site.bind(k))
-				ui.button(ui.body,"Сдать комплект",ship.bind(i)).disabled=not can(bill)
+				for k in bill:
+					var product:Button=ui.button(ui.body,"",g.expansion.open_site.bind(k))
+					ui.task_readouts.append(func():product.text="%s    %d/%d   ›"%[label(k),stock(k),bill[k]])
+				var submit:Button=ui.button(ui.body,"Сдать комплект",ship.bind(i))
+				ui.task_readouts.append(func():submit.disabled=not can(bill))
 			if not g.expansion.unlocked(9):ui.info("Первый заказ откроется на 9 уровне.")
 		"Праздник уровня":
 			ui.info("Кубки   ·   %d/6"%d.cups.size(),30)

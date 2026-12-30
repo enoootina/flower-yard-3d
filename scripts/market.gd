@@ -1189,6 +1189,9 @@ func industry(dt:float,away:=false)->void:
 		truck_pause-=dt
 		if truck_pause<=0:freight_clock=60.+belt.extra_time()
 		return
+	# Reading the optional first-load lesson cannot cost a shipment.
+	# Filled orders may still leave and earn their normal reward.
+	if campaign.shipments==0 and region_menu.page=="Первые шаги" and loaded!=freight_goal:return
 	freight_clock-=dt
 	if loaded==freight_goal or freight_clock<=0:
 		var upcoming:=next_boat_manifest() if campaign.region==1 else []
@@ -1862,6 +1865,7 @@ func travel(index:int)->void:
 		if profile.gems<cost:return
 		profile.gems-=cost
 		profile.unlocked[index]=true
+	dirty=true
 	save_game()
 	var cfg:=ConfigFile.new()
 	if dirty or cfg.load(save_path)!=OK:return
@@ -1870,7 +1874,10 @@ func travel(index:int)->void:
 	var slots:Dictionary=campaign.slots.duplicate(true)
 	slots[campaign.region]=current
 	cfg.erase_section("farm")
-	for key in slots.get(index,{}):cfg.set_value("farm",key,slots[index][key])
+	if slots.get(index,{}).is_empty():
+		preload("res://scripts/start17_slots.gd").new_region(cfg)
+	else:
+		for key in slots[index]:cfg.set_value("farm",key,slots[index][key])
 	cfg.set_value("atlas","profile",profile)
 	cfg.set_value("atlas","slots",slots)
 	cfg.set_value("atlas","region",index)

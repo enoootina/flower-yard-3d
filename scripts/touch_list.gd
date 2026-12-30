@@ -3,6 +3,9 @@ extends ScrollContainer
 ## scrollbar and keyboard keep ScrollContainer's native behaviour.
 const SLOP := 12.0
 var held_stock:Button
+var held_button_id:=0
+var held_caption:=""
+var held_intent:=[]
 var finger := -1
 var start := Vector2.ZERO
 var initial_scroll := 0
@@ -10,7 +13,39 @@ var dragging := false
 
 func _ready() -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	visibility_changed.connect(func(): finger = -1)
+	visibility_changed.connect(cancel_gesture)
+	get_viewport().size_changed.connect(cancel_gesture)
+
+# A list can be reused by many pages. A gesture belongs to the buttons
+# that were present on touch-down, even if the new list fits without scrolling.
+func cancel_gesture()->void:
+	finger=-1
+	dragging=false
+	held_button_id=0
+	held_intent=[]
+	held_caption=""
+	var stock:=held_stock
+	held_stock=null
+	if is_instance_valid(stock):
+		stock.set_meta("repeated",true)
+		stock.button_up.emit()
+
+func button_at(node:Node,at:Vector2)->Button:
+	if node is Control and not node.is_visible_in_tree():return null
+	for child in node.get_children():
+		var b:=button_at(child,at)
+		if b:return b
+	if node is Button and node.get_global_rect().has_point(at):return node
+	return null
+
+func button_intent(button:Button)->Array:
+	var owner_node:Control=button.get_meta("intent_owner",button)
+	return owner_node.get_meta("intent",[])
+
+func unchanged(at:Vector2)->bool:
+	var b:=button_at(self,at)
+	if not b:return held_button_id==0
+	return b.get_instance_id()==held_button_id and not b.disabled and b.text==held_caption and button_intent(b)==held_intent
 
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
@@ -29,11 +64,24 @@ func _input(event: InputEvent) -> void:
 	var local := make_input_local(event)
 	var point: Vector2 = local.position
 	if event is InputEventScreenTouch and event.pressed:
-		if finger >= 0 or not Rect2(Vector2.ZERO, size).has_point(point):
+		if finger>=0:
+			# A second finger can press Back in a different control.
+			# Neither touch may be delivered later as a purchase.
+			cancel_gesture()
+			if Rect2(Vector2.ZERO,size).has_point(point):owner_viewport.set_input_as_handled()
 			return
+		if not Rect2(Vector2.ZERO,size).has_point(point):return
 		var bar := get_v_scroll_bar()
 		if not bar.visible or bar.get_rect().has_point(point):
 			return
+		# A drag starting on the button layout preview belongs to the preview,
+		# not to the underlying list even when the last row needs scrolling.
+		for chip in get_tree().get_nodes_in_group("layout_drag"):
+			if chip.is_visible_in_tree() and is_ancestor_of(chip) and chip.get_global_rect().has_point(event.position):return
+		var b:=button_at(self,event.position)
+		held_button_id=(b.get_instance_id() if not b.disabled else -1) if b else 0
+		held_caption=b.text if b else ""
+		held_intent=button_intent(b) if b else []
 		held_stock=null
 		for btn in get_tree().get_nodes_in_group("stock_pulls"):
 			if btn.is_visible_in_tree() and btn.get_global_rect().has_point(event.position):
@@ -61,7 +109,7 @@ func _input(event: InputEvent) -> void:
 			if event.canceled:held_stock.set_meta("repeated",true)
 			held_stock.button_up.emit()
 			held_stock=null
-		elif not event.canceled and not dragging and start.distance_to(point) <= SLOP:
+		elif not event.canceled and not dragging and start.distance_to(point) <= SLOP and unchanged(event.position):
 			# Deliver a genuine GUI click only once the gesture is known to be a tap.
 			for down in [true, false]:
 				var click := InputEventMouseButton.new()

@@ -48,6 +48,12 @@ static func plan(x)->Dictionary:
 			elif n==9:wait="Через %d с заберите ленты, чтобы цветы на ферме поливались сами."%ceili(job.left)
 			return goal(heading,wait,"Проверить производство",n)
 		return goal(heading,"Партия готова. Заберите её, чтобы продвинуться по уровню.","К готовой партии   ·   "+item,n)
+	var fleet=x.g.edition.cargo
+	var driver:int=fleet.incoming(n)
+	if driver>=0:
+		var shipment:String=fleet.shipment(driver)
+		if fleet.d.fleet[driver].phase==fleet.ROAD:shipment+=" Производство начнётся автоматически."
+		return goal(heading,shipment,"Посмотреть доставку",{"driver":driver})
 	if d.orders.size()>=w.capacity():
 		return goal(heading,"Все бригады заняты. Заберите готовую партию, чтобы освободить бригаду.","Проверить партии","Производства")
 	var recipe:Array=w.ROWS[n-8]
@@ -76,10 +82,13 @@ static func follow(x)->void:
 	var card:Button=x.ui.body.get_node_or_null("DistrictNext")
 	if not card:return
 	var target=plan(x).to
-	if card.get_meta("step")!=target:
+	var pressed=card.get_meta("held",card.get_meta("step"))
+	if card.has_meta("held"):card.remove_meta("held")
+	if pressed!=target or card.get_meta("step")!=target:
 		x.ui.refresh()
 		return
-	if target is int:x.open_site(target)
+	if target is Dictionary:x.g.edition.cargo.show_driver(target.driver)
+	elif target is int:x.open_site(target)
 	elif target=="Заказ главы":x.g.edition.story.open(x.g.edition.story.chapter())
 	else:x.ui.show_page(target)
 
@@ -87,6 +96,7 @@ static func prompt(x)->void:
 	var ui=x.ui
 	var b:Button=ui.primary17("",follow.bind(x))
 	b.name="DistrictNext"
+	b.button_down.connect(func():b.set_meta("held",b.get_meta("step")))
 	var words:=Cards.artwork(ui,b,"ramp")
 	words.add_theme_constant_override("separation",10)
 	var title:=Paper.label(words,"",33,Paper.BROWN,true)
@@ -97,6 +107,7 @@ static func prompt(x)->void:
 	ui.task_readouts.append(func():
 		var p:=plan(x)
 		b.set_meta("step",p.to)
+		b.set_meta("intent",[p.to])
 		title.text=p.title
 		detail.text=p.detail
 		action.text=p.action+"   ›")

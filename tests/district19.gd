@@ -82,6 +82,8 @@ func run()->void:
 	await tap(ui.back_button)
 	check(ui.page=="Районы" and x.section19=="map" and x.group==0,"Preserve selected district")
 	await tap(ui.back_button)
+	check(ui.page=="Районы" and x.section19=="map" and x.group==-1,"Return to the list of districts")
+	await tap(ui.back_button)
 	check(ui.page=="Районы" and x.section19=="","Close chooser")
 	await visible_tap(named("Заказы и управление"))
 	layout()

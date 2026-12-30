@@ -64,7 +64,7 @@ func _ready()->void:
 		play.get_theme_stylebox(key).set_content_margin(SIDE_LEFT,36.)
 	play.add_theme_constant_override("h_separation",20)
 	control_column.add_child(play)
-	if has_save:
+	if has_save or broken:
 		new_game=shortcut("Новая игра","flower",dialog.bind("new"))
 	else:new_game=play
 	settings=shortcut("Настройки","gear",dialog.bind("settings"))
@@ -75,7 +75,7 @@ func _ready()->void:
 	games.add_theme_constant_override("h_separation",15)
 	control_column.add_child(games)
 	games.visible=not archives.is_empty()
-	tagline=PanelUI.caption("v0.19.0",23,Color("#fff5d9"))
+	tagline=PanelUI.caption("v0.20.0",23,Color("#fff5d9"))
 	add_child(tagline)
 	resized.connect(reflow)
 	reflow()
@@ -107,6 +107,8 @@ func shortcut(label:String,symbol:String,action:Callable)->Button:
 	return b
 func read_profile()->String:
 	var state:=Slots.read(file)
+	if state.is_empty() and FileAccess.file_exists(file) and Slots.repair(file):
+		state=Slots.read(file)
 	has_save=not state.is_empty()
 	broken=not has_save and FileAccess.file_exists(file)
 	archives=Slots.list_saves(file)

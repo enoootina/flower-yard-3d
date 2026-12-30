@@ -76,11 +76,17 @@ static func row(f,i:int)->void:
 		if not t.hired:line2.text="Нет водителя"
 		elif not t.n:line2.text="Свободна   ·   Выбрать маршрут"
 		elif t.phase==f.ROAD:line2.text="В пути   ·   %d с до разгрузки"%ceili(t.left)
-		elif t.phase==f.ARRIVED:line2.text="Ждёт свободную бригаду"
+		elif t.phase==f.ARRIVED:
+			var order:Dictionary=f.x.data.orders.get(t.n,{})
+			if not order.is_empty():
+				line2.text="Заберите партию" if order.left<=0 and not order.has("carrier") else "Цех занят"
+			elif f.x.data.orders.size()>=f.w.capacity():line2.text="Ждёт бригаду"
+			else:line2.text="Груз доставлен"
 		elif t.phase==f.JOB:line2.text="Забирает заказ   ·   "+f.x.title(t.n)
 		elif not t.on:line2.text="Остановлена   ·   "+f.x.title(t.n)
 		elif f.load_size(t)==0:line2.text="Ждёт груз   ·   "+f.w.label(f.source(t.n,t.sale))
-		else:line2.text="Погрузка   ·   "+f.x.title(t.n))
+		elif not f.road_clear(t):line2.text="В очереди на погрузку"
+		else:line2.text="Готова к погрузке")
 
 static func price(f,title:String,cost:int,callable:Callable,primary:=false)->void:
 	var b:Button=f.ui.button(f.ui.body,title+"   ·   %d монет"%cost,callable)
@@ -109,10 +115,20 @@ static func details(f,i:int)->void:
 			ui.button(ui.body,"Изменить маршрут",f.edit.bind(i,0))
 		else:
 			ui.primary17("Изменить маршрут" if t.n else "Выбрать маршрут",f.edit.bind(i,0))
-			if t.on:ui.button(ui.body,"Остановить рейсы",f.toggle.bind(i))
+			if t.on:
+				ui.button(ui.body,"Остановить рейсы",f.toggle.bind(i))
+				ui.info("При изменении маршрута рейсы остановятся. Старый маршрут можно возобновить.",24)
 	elif t.phase==f.ROAD:ui.primary17("Посмотреть рейс",f.watch.bind(i))
 	elif t.phase==f.ARRIVED:
-		ui.primary17("Освободить бригаду",ui.show_page.bind("Производства"))
+		if f.x.data.orders.has(t.n):
+			var inspect:Button=ui.primary17("",f.x.open_site.bind(t.n))
+			ui.task_readouts.append(func():
+				var order:Dictionary=f.x.data.orders.get(t.n,{})
+				inspect.text="Открыть цех   ·   "+f.x.title(t.n)
+				if not order.is_empty() and order.left<=0 and not order.has("carrier"):
+					inspect.text="К готовой партии   ·   %s × %d"%[f.w.label(t.n),order.amount])
+		elif f.x.data.orders.size()>=f.w.capacity():
+			ui.primary17("Освободить бригаду",ui.show_page.bind("Производства"))
 		ui.button(ui.body,"Остановить и вернуть груз" if f.can_return(t) else "Освободите место для возврата",f.return_load.bind(i)).disabled=not f.can_return(t)
 	else:ui.primary17("Посмотреть производство",f.x.open_site.bind(t.n))
 	if t.phase!=f.DEPOT and t.loop:
@@ -158,7 +174,22 @@ static func render(f)->void:
 		var action:Button=ui.primary17("Настроить рейс   ·   «%s»"%f.TRUCKS[i],f.edit.bind(i,0))
 		action.name="PlanTrip"
 	else:
-		ui.tip17("В работе   ·   %d из %d"%[active,count],"Нажмите на машину, чтобы посмотреть груз, изменить маршрут или остановить рейсы.","route")
+		var tip:=Paper.note(ui,"Рейсы","Нажмите на машину, чтобы посмотреть груз, изменить маршрут или остановить рейсы.","route")
+		var title:Label=tip.get_child(0).get_child(1).get_child(0)
+		ui.task_readouts.append(func():
+			var road:=0
+			var waiting:=0
+			var work:=0
+			for t in f.d.fleet:
+				if t.phase==f.ROAD:road+=1
+				elif t.phase!=f.DEPOT:work+=1
+				elif t.on and f.load_size(t)==0:waiting+=1
+			var counts:=PackedStringArray()
+			if road:counts.append("В пути %d"%road)
+			if work:counts.append("В цехе %d"%work)
+			if waiting:counts.append("Ждут груз %d"%waiting)
+			if active>road+work+waiting:counts.append("На погрузке %d"%(active-road-work-waiting))
+			title.text="   ·   ".join(counts))
 	for j in count:row(f,j)
 	if count>0 and count<f.COST.size():price(f,"Купить грузовик «%s»"%f.TRUCKS[count],f.COST[count],f.buy)
 	ui.button(ui.body,"Личный транспорт   ·   "+f.CABS[f.d.car]+"   ›",ui.show_page.bind("Личный транспорт"))

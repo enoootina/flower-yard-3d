@@ -7,7 +7,7 @@ const CAPACITY:=32
 const TRUNK:=-11.4
 const MACHINES:=["mower","tractor","sprinklers","mill","jam","kettle","perfume","freight"]
 const LINES:=["mill","jam","kettle","perfume"]
-const NAMES:={"mower":"Газонокосилка","tractor":"Трактор с прицепом","sprinklers":"Автополив","mill":"Флорист","jam":"Кухня","kettle":"Медоварня","perfume":"Парфюмерная","freight":"Фура"}
+const NAMES:={"mower":"Газонокосилка","tractor":"Трактор с прицепом","sprinklers":"Разбрызгиватели","mill":"Флорист","jam":"Кухня","kettle":"Медоварня","perfume":"Парфюмерная","freight":"Фура"}
 const PRICES:={"mower":85,"tractor":310,"sprinklers":145,"mill":175,"jam":210,"kettle":355,"perfume":490}
 const HAUL_COST:=[160,390,690]
 var game
@@ -563,7 +563,7 @@ func menu(ui)->void:
 				ui.button(ui.body,"Отменить доставку",func():cancel_order();ui.rebuild())
 			ui.button(ui.body,"Маршрут к складу",ui.mark.bind(m.DOCK))
 	offer(ui,"sprinklers")
-	ui.info("Каждые 3 с орошают все открытые грядки. Политые растения растут в 1,5 раза быстрее.",23)
+	ui.info("Все открытые грядки каждые 3 с. Рост в 1,5 раза быстрее. Капельные ленты не нужны.",23)
 	ui.info("Транспортные линии",29)
 	ui.info("Со склада приходят ингредиенты, обратно идут продукты. Автоподача работает и без мастера. Конвейер ускоряет работу на 20%.",23)
 	for id in LINES:offer(ui,id)

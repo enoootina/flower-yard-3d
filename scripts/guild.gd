@@ -114,6 +114,7 @@ func resolve()->bool:
 	stamps.append("buyer" if current("buyer")>=buyers() else "earn")
 	state.history.append({"time":roundi(state.elapsed),"stamps":stamps})
 	state.done+=1
+	selected=-1
 	state.elapsed=0.
 	state.progress={}
 	c.victory_dismissed=false
@@ -195,9 +196,9 @@ func route_menu(ui)->void:
 	ui.info("Звёзды за 7, 12, 18, 24 и 30 уровней дают по 3% к обычным продажам. Лучшая репутация остаётся после смены сезона.",24)
 	ui.button(ui.body,"К текущему заданию",ui.show_page.bind("Кампания"))
 	ui.button(ui.body,"Новые достижения   ·   %d/8"%c.profile.guild_badges.size(),ui.show_page.bind("Знаки отличия"))
-	for ch in 6:
-		var start:=1 if ch==0 else 8+(ch-1)*5
-		var finish:=7 if ch==0 else mini(start+4,30)
+	for ch in Book.CHAPTERS.size():
+		var start:=Book.first_level(ch)
+		var finish:=Book.last_level(ch)
 		var opened:=ch==(Book.chapter(number()) if selected<0 else selected)
 		var label:="Глава %d   ·   %s\nУровни %d–%d"%( [ch+1,Book.CHAPTERS[ch],start,finish] )
 		ui.button(ui.body,label,fold.bind(ch))

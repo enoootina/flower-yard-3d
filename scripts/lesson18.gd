@@ -92,7 +92,8 @@ static func early(ui)->void:
 		if guide.plan.kind=="rush":
 			var rules:Control=ui.body.get_node_or_null("RaceRules")
 			if rules:ui.scroll.ensure_control_visible(rules)
-		else:guide.from_card(card.get_meta("intent",[])))
+		else:guide.confirm(card))
+	guide.guard_press(lead,card)
 	lead.name="NextAction"
 	ui.task_readouts.append(func():
 		lead.visible=not c.ready_to_advance()
@@ -101,6 +102,7 @@ static func early(ui)->void:
 		card.set_meta("intent",guide.intent())
 		var verb:String="Открыть"
 		if guide.plan.here.is_finite():verb="Идти" if c.profile.get("auto15",true) and m.game.machines.active=="" and not m.daylife.towing else "Метка"
+		if guide.short_label()=="Купить":verb="Купить"
 		lead.text=headline+"   ·   "+verb+" ›"
 		# A marathon starts only after the player has seen the rules.
 		if guide.plan.kind=="rush":
@@ -136,7 +138,13 @@ static func district(ui)->void:
 		if not action.visible:
 			instruction.text="Награда   ·   %d монет и %d кристаллов"%[guild.prize_money(),guild.award()]
 		elif story.needs_run(n):
-			instruction.text="Сначала запустите производство и заберите первую партию."
+			var fleet=m.game.edition.cargo
+			var driver:int=fleet.incoming(n)
+			var order:Dictionary=m.game.expansion.data.orders.get(n,{})
+			if not order.is_empty():
+				instruction.text="Водитель сам заберёт партию." if order.has("carrier") else ("Заберите готовую партию." if order.left<=0 else "До готовности первой партии %d с."%ceili(order.left))
+			elif driver>=0:instruction.text=fleet.shipment(driver)
+			else:instruction.text="Сначала запустите производство и заберите первую партию."
 			action.text="К предприятию   ·   "+m.game.expansion.title(n)+"   ›"
 		elif n%5==0 and not story.complete(story.chapter()):
 			instruction.text="Заказ главы можно сдавать частями. Прогресс сохранится."
@@ -180,10 +188,20 @@ static func checklist(ui)->void:
 		var sale:bool=c.sold[0]>0
 		var open:bool=m.shops[1].open
 		var cleared:=[c.collected[0]>=2 or sale,sale,open,c.sector>0]
+		var shop:String="Лавка «%s» открыта."%m.TYPES[1]
+		if not open and pad:
+			var due:int=pad.remaining
+			var missing:int=due-m.money-m.treasury.amount
+			if m.money>=due:shop="Встаньте на площадку «%s». Спишется %d монет."%[m.TYPES[1],due]
+			elif m.treasury.amount>0:
+				shop="Заберите монеты из казны (+%d)."%m.treasury.amount
+				if missing>0:shop+=" До лавки останется накопить %d мон."%missing
+			elif not sale:shop="После продажи заберите выручку. Для лавки «%s» нужно %d монет."%[m.TYPES[1],due]
+			else:shop="До лавки «%s» не хватает %d мон. Продайте ещё цветы."%[m.TYPES[1],missing]
 		var list:=[
 			"Подойдите к кустам «%s». Соберите два растения."%m.TYPES[0],
 			"Встаньте за прилавком «%s» и дождитесь оплаты."%m.TYPES[0],
-			"Лавка «%s» открыта."%m.TYPES[1] if open else "Заберите монеты в казне и встаньте на площадку «%s». Осталось внести %d."%[m.TYPES[1],pad.remaining if pad else 0],
+			shop,
 			"Откройте ворота. Встаньте на стрелку, когда обе лавки заработают."]
 		for i in 4:
 			var badge:Label=lines[i][0]

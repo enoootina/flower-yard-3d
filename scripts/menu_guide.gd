@@ -132,7 +132,8 @@ static func tile(ui,parent:Control,row:Array,height:int,hero:=false)->Button:
 	var note:=Art.label(words,row[2],28 if hero else 25,Art.BROWN if hero else Art.SOFT)
 	if hero:
 		var guide=ui.market.game.first17
-		var quick:Button=ui.button(parts,"",func():guide.from_card(b.get_meta("intent",[])))
+		var quick:Button=ui.button(parts,"",guide.confirm.bind(b))
+		guide.guard_press(quick,b)
 		quick.name="DirectAction"
 		quick.focus_mode=Control.FOCUS_NONE
 		quick.custom_minimum_size=Vector2(171,93)
@@ -149,7 +150,13 @@ static func tile(ui,parent:Control,row:Array,height:int,hero:=false)->Button:
 			else:
 				title.text=guide.heading()
 				b.set_meta("intent",guide.intent())
-				quick.text=guide.short_label()+" ›")
+				var caption:String=guide.short_label(true)+" ›"
+				if quick.text==caption:return
+				quick.text=caption
+				var face:Font=quick.get_theme_font("font")
+				var points:=26
+				while points>19 and face.get_multiline_string_size(quick.text,HORIZONTAL_ALIGNMENT_CENTER,146.,points).y>74.:points-=1
+				if quick.get_theme_font_size("font_size")!=points:quick.add_theme_font_size_override("font_size",points))
 	if address in ["Награды","Достижения 🏆","Знаки отличия"]:
 		ui.task_readouts.append(func():
 			var reward:bool=ui.c.guild.claimable() if address=="Знаки отличия" else ui.c.has_unclaimed()

@@ -1,7 +1,9 @@
 extends RefCounted
 ## Local operations are scoped to this farm's save file. A restore always
 ## writes a recoverable copy of the active farm before replacing it.
-const LABELS:=["Вручную","Начало дня","До восстановления","Перед обновлением","Из файла"]
+const Slots=preload("res://scripts/start17_slots.gd")
+var archive_key:=""
+const LABELS:=["Вручную","Начало дня","До восстановления","Перед обновлением","Из файла","Старая ручная копия","Старая копия дня","Старая точка возврата","До обновления игры"]
 const PIECES:=["Шляпа","Рубашка","Комбинезон","Сапоги","Платок"]
 const FABRICS:=[["Розы","Кепка","Берет","Косы"],["Лён","Небо","Корица","Мята"],["Слива","Океан","Брусника","Олива"],["Коньяк","Лаванда","Коралл","Уголь"],["Золото","Лилия","Вишня","Голубика"]]
 var v
@@ -21,6 +23,7 @@ func setup(valley)->void:
 	m=v.m
 	g=v.g
 	ui=v.ui
+	archive_key=Slots.ensure_id(v.c.profile)
 func wear()->void:
 	g.player.body.separate(v.data.clothes if v.data.style else [-1,-1,-1,-1,-1])
 func dress(k:int,color:int)->void:
@@ -58,8 +61,12 @@ func standard()->void:
 	v.e.save()
 	ui.rebuild()
 func path(n:int)->String:
-	var base:String=m.save_path+".valley-"+str(n)+".cfg"
-	return base+".v13" if n==3 and FileAccess.file_exists(base+".v13") else base
+	# Files created before 0.20 had no owner. Keep them available as
+	# read-only legacy entries instead of assigning them to the wrong game.
+	var local:=n<4
+	var index:=n-5 if n>=5 else n
+	var base:String=m.save_path+("."+archive_key if local else "")+".valley-"+str(index)+".cfg"
+	return base+".v13" if index==3 and FileAccess.file_exists(base+".v13") else base
 func valid(file:String)->bool:
 	if not FileAccess.file_exists(file):return false
 	var cfg:=ConfigFile.new()
@@ -101,13 +108,22 @@ func ask(n:int)->void:
 	pick=n
 	ui.show_page("Восстановление")
 func restore()->bool:
-	if not m.saving or pick<0 or pick>4 or not valid(path(pick)):return false
+	if not m.saving or pick<0 or pick>=LABELS.size() or not valid(path(pick)):return false
 	var source:=path(pick)
 	var staged:String=m.save_path+".staged"
 	if not copy(source,staged):return false
+	# Imports and older copies belong to this game after replacement.
+	# Retain the key so the pre-restore safety copy stays reachable.
+	var replacement:=ConfigFile.new()
+	if replacement.load(staged)!=OK:return false
+	var profile:Dictionary=replacement.get_value("atlas","profile",{})
+	profile[Slots.ID]=archive_key
+	replacement.set_value("atlas","profile",profile)
+	if replacement.save(staged)!=OK or not valid(staged):return false
 	m.dirty=true
 	m.save_game()
 	if m.dirty or not copy(m.save_path,path(2)):return false
+	if pick==4:return v.portable.commit(staged)
 	return DirAccess.rename_absolute(staged,m.save_path)==OK
 func reload()->void:
 	if restore():
@@ -198,16 +214,28 @@ func menu(page:String)->void:
 		"Ателье":collection()
 		"Фотокамера":camera()
 		"Копии":
-			ui.info("Резервные копии   ·   На этом устройстве",29)
-			ui.info("Все фермы и общий профиль сохраняются внутри приложения. Удаление приложения или его данных удалит и эти копии. Альбом хранится отдельно.",24)
+			ui.info("Копии этой игры",29)
+			ui.info("Ручная копия хранится в приложении. Для переноса прогресса сохраните файл .yard. Фотографии и локальные копии в файл не входят.",24)
 			if not msg.is_empty():ui.info(msg)
-			v.option("Создать ручную копию",backup,m.saving)
-			v.option("Экспорт в файл  ·  .yard",v.portable.choose.bind(true),m.saving)
+			v.option("Обновить ручную копию" if valid(path(0)) else "Создать ручную копию",backup,m.saving)
+			v.option("Экспорт всех игр  ·  .yard",v.portable.choose.bind(true),m.saving)
 			v.option("Импорт из файла  ·  .yard",v.portable.choose.bind(false),m.saving)
 			for i in 4:v.option(label(i),ask.bind(i),m.saving and valid(path(i)))
+			if not Slots.list_saves(m.save_path).is_empty():
+				v.option("Экспорт только этой игры",v.portable.choose.bind(true,false),m.saving)
+			var legacy:=false
+			for i in range(5,LABELS.size()):
+				if not valid(path(i)):continue
+				if not legacy:ui.info("Копии из старых версий могут относиться к другой игре.",24)
+				legacy=true
+				v.option(label(i),ask.bind(i),m.saving)
 		"Восстановление":
-			ui.info("Восстановить все фермы?\n"+label(pick))
-			ui.info("Последние изменения заменятся данными этой копии. Текущий прогресс останется в слоте «До восстановления».")
+			ui.info("Заменить текущую игру?\n"+label(pick))
+			var note:="Прогресс этой игры останется в копии «До восстановления»."
+			if pick==4 and not v.portable.incoming.is_empty():
+				note+=" Архивов в файле — %d. Добавим их в «Мои игры», сохранив ваши архивы."%v.portable.incoming.size()
+			if pick>=5:note+=" Старая копия может относиться к другой игре."
+			ui.info(note)
 			v.option("Отмена",ui.show_page.bind("Копии"))
 			v.option("Восстановить и перезапустить",reload)
 

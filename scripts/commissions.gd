@@ -4,7 +4,8 @@ extends RefCounted
 const FINAL:=30
 const THRESHOLDS:=[7,12,18,24,30]
 const RANKS:=["Ученик","Хозяин двора","Поставщик","Мастер долины","Глава гильдии","Легенда края"]
-const CHAPTERS:=["Первые лавки","Соседи и ремёсла","Пути через озеро","Торговый союз","Большой сезон","Наследие"]
+const CHAPTERS:=["Начинающий фермер","Развитие хозяйства","Промышленное производство","Торговая сеть","Транспортная компания","Международная корпорация"]
+const LEVELS_PER_CHAPTER:=5
 const LOCAL:=[
 	["День открытых ворот","Пикник на пристани","Тепло среди снегов"],
 	["Сливочный завтрак","Молочная бухта","Завтрак у камина"],
@@ -100,8 +101,9 @@ const SPECIAL:=["wedding","birthday","honeyday","expo","party","grand"]
 const STAMPS:=["Первые плоды","Учитель фермеров","Семейная ферма","За штурвалом","Торговый дом","Большая сцена","Золотые руки","Ботаник"]
 const BADGES:=[["fruit",100],["friend",20],["offspring",3],["treasure",10],["shop",75],["grand",4],["dish",20],["greenhouse",25]]
 static func chapter(level:int)->int:
-	if level<8:return 0
-	return 1+int((level-8)/5)
+	return clampi(int((level-1)/LEVELS_PER_CHAPTER),0,CHAPTERS.size()-1)
+static func first_level(index:int)->int:return index*LEVELS_PER_CHAPTER+1
+static func last_level(index:int)->int:return (index+1)*LEVELS_PER_CHAPTER
 static func stars(n:int)->int:
 	var total:=0
 	for k in THRESHOLDS:

@@ -235,6 +235,7 @@ func dismiss_victory()->void:
 		market.save_game()
 
 func close()->void:
+	scroll.cancel_gesture()
 	dismiss_victory()
 	trail.clear()
 	modal.hide()
@@ -242,9 +243,13 @@ func close()->void:
 	page=""
 	market.hud.release()
 
+# Checking supplies and help should keep the district, vehicle selection
+# and Back stack. Travel actions and farm markers exit explicitly.
+const REMOTE_PAGES:=["Кампания","Путь фермы","Знаки отличия","Настройки","Как играть","Меню","Запасы","Первые шаги","Доставка","Управление","Сводка дня","Карта мира","Ферма","Награды","Задания"]
+
 func show_page(title:String,going_back:=false)->void:
 	var expansion=market.game.expansion
-	if expansion.ready and expansion.world.active and not expansion.handles(title) and not market.game.edition.handles(title) and title not in ["Кампания","Путь фермы","Знаки отличия","Настройки","Как играть","Меню"]:
+	if expansion.ready and expansion.world.active and not expansion.handles(title) and not market.game.edition.handles(title) and title not in REMOTE_PAGES:
 		expansion.exit_world()
 	if expansion.ready and not market.game.valley.outlands.riding and (market.game.edition.handles(title) or expansion.handles(title)) and not market.game.valley.editor.active:
 		expansion.leave_farm_views()
@@ -304,6 +309,8 @@ func title_bar()->void:
 	current_detail.text="   ·   ".join(details)
 
 func rebuild()->void:
+	scroll.cancel_gesture()
+	body.set_meta("large_cards",c.profile.get("ui15",1)==2 and page in ["Районы","Автопарк","Автомаршруты","Предприятие","Производства"])
 	task_readouts.clear()
 	for child in body.get_children():
 		# Godot 4.3 dispatches the native touch-up after the synthetic

@@ -69,7 +69,17 @@ func shortcuts()->void:
 	ui.show_page("Первые шаги")
 	await settle()
 	layout()
-	check("Заберите монеты" in words(ui.body),"Purchase checklist")
+	check("После продажи" in words(ui.body),"Purchase checklist before the first sale")
+	c.sold[0]=2
+	m.money=42
+	ui.refresh()
+	check("не хватает 8 мон." in words(ui.body) and not "Заберите монеты" in words(ui.body),"No instruction to collect an empty till")
+	m.treasury.set_amount(13)
+	ui.refresh()
+	check("Заберите монеты" in words(ui.body),"Collect real proceeds")
+	m.treasury.set_amount(0)
+	c.sold[0]=0
+	m.money=30
 	c.record_collection(0,2)
 	ui.refresh()
 	check("✓" in words(ui.body),"Actions checked from actual inventory")

@@ -18,7 +18,7 @@ static func back(ui)->void:
 	var f=ui.market.game.edition.cargo
 	match ui.page:
 		"Районы":
-			x.section19=""
+			if x.section19!="map" or x.group<0:x.section19=""
 			x.group=-1
 		"Предприятие":
 			if x.details19:x.details19=false

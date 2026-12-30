@@ -1,7 +1,8 @@
 extends RefCounted
 ## Farm-specific commissions. Intermediate deliveries are paid once on
 ## completion. Existing profiles keep the credits for levels already passed.
-const TITLES:=["Начинающий фермер","Развитие хозяйства","Промышленное производство","Торговая сеть","Транспортная компания","Международная корпорация"]
+const Book=preload("res://scripts/commissions.gd")
+const TITLES:=Book.CHAPTERS
 const CLIENTS:=["Открытие парфюмерной лавки","Городской ботанический сад","Завтрак для экипажа","Праздник торговых улиц","Туристический экспресс","Выставка на трёх континентах"]
 const LETTERS:=[
 	"Соберите подарочную серию. Флористы, пасечники и парфюмеры передадут образцы со своих линий.",
@@ -45,13 +46,17 @@ func setup(game)->void:
 	d.show=clampi(int(d.show),-1,5)
 	selected=chapter()
 	ready=true
-func chapter()->int:return clampi(int((c.guild.number()-1)/5),0,5)
+func chapter()->int:return Book.chapter(c.guild.number())
 func needs_run(n:int)->bool:
 	return n>=8 and n>d.through and not g.expansion.data.made.has(n)
 func sent(i:int,k:int)->int:
 	if i==0:return mini(c.collected[k],NEED[0][k]) if c.guild.number()<=5 else NEED[0][k]
-	if k<=d.through or (i+1)*5<=c.guild.cleared():return NEED[i][k]
+	if k<=d.through or Book.last_level(i)<=c.guild.cleared():return NEED[i][k]
 	return int(d.loads.get(k,0))
+func remaining(k:int)->int:
+	var i:=chapter()
+	if c.guild.finished() or not NEED[i].has(k):return 0
+	return maxi(0,NEED[i][k]-sent(i,k))
 func complete(i:int)->bool:
 	for k in NEED[i]:
 		if sent(i,k)<NEED[i][k]:return false
@@ -77,7 +82,7 @@ func payout(i:int)->int:
 	return roundi(total*1.6)+500*(i+1)*(c.region+1)
 func deliver(i:int,k:int)->void:
 	if i!=chapter() or i<=0 or c.guild.finished() or not NEED[i].has(k) or not g.expansion.unlocked(k) or needs_run(k):return
-	var n:=mini(int(NEED[i][k])-sent(i,k),w.stock(k))
+	var n:=mini(remaining(k),w.stock(k))
 	if n<=0:return
 	w.spend(k,n)
 	d.loads[k]=sent(i,k)+n
@@ -103,6 +108,13 @@ func next_hint()->String:
 func open(i:int)->void:
 	selected=i
 	ui.show_page("Заказ главы")
+func batch_status(n:int)->String:
+	if not needs_run(n):return "Первая партия засчитана   ✓"
+	var job:Dictionary=g.expansion.data.orders.get(n,{})
+	if not job.is_empty():
+		return "Первая партия в работе" if job.left>0 else "Первая партия готова"
+	if g.edition.cargo.incoming(n)>=0:return "Доставка сырья"
+	return "Сделать первую партию"
 func campaign(host)->void:
 	if not ready:return
 	var i:=chapter()
@@ -111,10 +123,11 @@ func campaign(host)->void:
 		return
 	var title:="Глава %d   ·   %s"%[i+1,TITLES[i]]
 	var n:int=c.guild.number()
-	var act:=title
-	if n%5==0:act+="\n"+("Заказ готов   ✓" if complete(i) else "Общий заказ   ·   "+CLIENTS[i])
-	elif n>=8:act+="\n"+("Первая партия   ✓" if not needs_run(n) else "Новая цель   ·   "+g.expansion.title(n))
-	host.button(host.body,act,open.bind(i))
+	var order:Button=host.button(host.body,title,open.bind(i))
+	if n==Book.last_level(i):
+		host.task_readouts.append(func():order.text=title+"\n"+("Заказ готов   ✓" if complete(i) else "Общий заказ   ·   "+CLIENTS[i]))
+	elif n>=8:
+		host.task_readouts.append(func():order.text=title+"\n"+batch_status(n)+"   ·   "+g.expansion.title(n))
 	if d.show>=0 or d.active>=0:host.button(host.body,"Афиша   ·   "+FEST[maxi(d.show,d.active)],ui.show_page.bind("Афиша"))
 func goal_panel()->void:
 	var i:=selected
@@ -122,21 +135,26 @@ func goal_panel()->void:
 	ui.info("Глава %d   ·   %s"%[i+1,TITLES[i]],30)
 	ui.info(CLIENTS[i],29).add_theme_color_override("font_color",Color("#ffdd90"))
 	ui.info(LETTERS[i],25)
-	var end:=(i+1)*5
+	var end:=Book.last_level(i)
 	if c.guild.cleared()>=end:
 		ui.info("Заказ выполнен   ✓")
 		ui.button(ui.body,"Шесть глав",ui.show_page.bind("История"))
 		return
 	if i!=chapter():
-		ui.info("Глава откроется на уровне %d."%(i*5+1))
+		ui.info("Глава откроется на уровне %d."%Book.first_level(i))
 		return
 	if i==0:
 		ui.info("На пятом уровне образцы засчитываются автоматически по мере изготовления. Запасы со склада не списываются.",24)
 		for k in NEED[0]:
-			ui.info(m.TYPES[k]+"   ·   "+("%d / %d"%[sent(i,k),NEED[i][k]] if n==5 else "× "+str(NEED[i][k])),25)
+			var sample:Label=ui.info(m.TYPES[k]+"   ·   × "+str(NEED[i][k]),25)
+			if n==5:ui.task_readouts.append(func():sample.text=m.TYPES[k]+"   ·   %d / %d"%[sent(i,k),NEED[i][k]])
 		ui.button(ui.body,"Мастерские",ui.show_page.bind("Производство"))
 	else:
-		if n>=8 and needs_run(n):ui.button(ui.body,"Сделать первую партию   ·   "+g.expansion.title(n),g.expansion.open_site.bind(n))
+		if n>=8 and needs_run(n):
+			var first:Button=ui.button(ui.body,"",g.expansion.open_site.bind(n))
+			ui.task_readouts.append(func():
+				first.text=batch_status(n)+"   ·   "+g.expansion.title(n)
+				first.disabled=not needs_run(n))
 		ui.info("Каждый новый уровень требует первой партии. Сдавайте продукцию по частям. В конце главы нужны все позиции. Премия за заказ не засчитывается в выручку рынка.",24)
 		ui.info("Оплата за комплект   ·   %d монет"%payout(i) if not complete(i) else "Поставка оплачена   ✓",28)
 		for k in NEED[i]:
@@ -144,7 +162,11 @@ func goal_panel()->void:
 			if sent(i,k)>=qty:ui.info("✓   "+w.label(k)+"   × "+str(qty),26)
 			elif n<k:ui.info("%s   × %d   ·   Ур. %d"%[w.label(k),qty,k],25)
 			else:
-				ui.button(ui.body,"Сдать   ·   %s   %d/%d\nНа складе %d"%[w.label(k),sent(i,k),qty,w.stock(k)],deliver.bind(i,k)).disabled=needs_run(k) or w.stock(k)<1
+				var send:Button=ui.button(ui.body,"",deliver.bind(i,k))
+				ui.task_readouts.append(func():
+					var available:int=w.stock(k)
+					send.text="Сдать   ·   %s   %d/%d\nНа складе %d"%[w.label(k),sent(i,k),qty,available]
+					send.disabled=needs_run(k) or available<1)
 				ui.button(ui.body,"К производству   ·   "+g.expansion.title(k),g.expansion.open_site.bind(k))
 	ui.button(ui.body,"Цель уровня",ui.show_page.bind("Кампания"))
 	ui.button(ui.body,"Все главы",ui.show_page.bind("История"))
@@ -282,7 +304,7 @@ func panel(host,page:String)->void:
 	elif page=="Заказ главы":goal_panel()
 	else:
 		ui.info("Путь к империи   ·   %d/30"%c.guild.cleared(),31)
-		for i in 6:
-			var end:=(i+1)*5
-			ui.button(ui.body,"%d–%d   ·   %s\n%s"%[end-4,end,TITLES[i],("✓   " if c.guild.cleared()>=end else "")+CLIENTS[i]],open.bind(i))
+		for i in TITLES.size():
+			var end:=Book.last_level(i)
+			ui.button(ui.body,"%d–%d   ·   %s\n%s"%[Book.first_level(i),end,TITLES[i],("✓   " if c.guild.cleared()>=end else "")+CLIENTS[i]],open.bind(i))
 		ui.button(ui.body,"Афиша   ·   Редкие события",ui.show_page.bind("Афиша"))

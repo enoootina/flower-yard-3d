@@ -72,7 +72,7 @@ func gather(k:int,quantity:int,reason:="")->void:
 	var name:=name_for(k)
 	var detail:=reason if reason!="" else "Идите к кустам. Сбор рядом с ними автоматический."
 	if c.level==0 and c.sold[0]==0 and k==0 and c.region==0:
-		detail="Ведите пальцем к розовым кустам или нажмите «Идти»."
+		detail="К розовым кустам — кнопкой «Идти»."
 	if at(spot,1.35):detail="Остановитесь у куста. Герой сам соберёт урожай."
 	var task:="Собрать · "+name
 	if c.region==0 and k==0:task="Соберите пионы"
@@ -311,17 +311,26 @@ func produce(k:int)->void:
 		step("perfume","Фабрика · "+name_for(7),"На склад · %s и %s."%[name_for(3),name_for(m.perfume_honey())],m.facility_at("perfume"),"flower")
 
 func freight()->void:
-	context="Первый рейс"
+	context="Первый рейс · %d/%d · %d с"%[m.loaded.reduce(func(a,b):return a+b,0),m.freight_goal.reduce(func(a,b):return a+b,0),ceili(m.freight_clock)]
 	if m.truck_pause>0:
-		step("wait","Ожидайте транспорт","Подготовьте груз к следующему рейсу.",Vector3.INF,"cart","Поставки")
+		context="Первый рейс"
+		var note:String=c.freight_receipt if c.freight_receipt!="" else "Подготовьте груз к следующему рейсу."
+		step("wait","Следующий рейс · %d с"%ceili(m.truck_pause),note,Vector3.INF,"cart","Поставки")
 		return
+	foot="%s. Таймер на паузе. Неполный груз уедет без оплаты."%context
+	# Load a complete stack, or unload the goods we already have if
+	# out of space. The player can always approach the truck sooner.
 	for k in m.freight_goal.size():
-		var amount:int=m.freight_goal[k]-m.loaded[k]
-		if amount<=0:continue
-		if carried(k)>0:
-			step("load","Погрузка · "+name_for(k),"Встаньте у транспорта. Осталось загрузить %d."%amount,m.loading_point(),"cart")
+		var amount:int=m.freight_remaining(k,p)
+		if amount<=0 or carried(k)==0:continue
+		if carried(k)>=amount or full() or k>=3 or at(m.loading_point(),1.1):
+			step("load","Погрузка · "+name_for(k),"Подойдите к машине. Осталось загрузить %d шт."%amount,m.loading_point(),"cart")
 			return
-		if k<3:gather(k,mini(amount,p.CAPACITY),"Соберите товар для рейса. Затем идите к машине.")
+	for k in m.freight_goal.size():
+		var amount:int=m.freight_remaining(k,p)
+		if amount<=0:continue
+		var room:int=p.CAPACITY-p.bundles.size()+carried(k)
+		if k<3:gather(k,mini(amount,room),"Соберите цветы для рейса. Грузить можно частями.")
 		else:step("freight","Заполните кузов","Проверьте список недостающих товаров.",Vector3.INF,"cart","Поставки")
 		return
 	step("freight","Отправьте груз","Проверьте готовность рейса.",Vector3.INF,"cart","Поставки")
@@ -374,7 +383,16 @@ func update()->void:
 		step("victory","Заберите награду","Все цели выполнены. Откройте итоги уровня.",Vector3.INF,"star","Кампания")
 	elif c.free:
 		var n:int=c.guild.number()
-		if g.edition.story.needs_run(n):step("enterprise","Первая партия","Запустите выпуск · "+g.expansion.title(n),Vector3.INF,"shop","Районы")
+		if g.edition.story.needs_run(n):
+			var fleet=g.edition.cargo
+			var driver:int=fleet.incoming(n)
+			if g.expansion.data.orders.has(n):
+				var job:Dictionary=g.expansion.data.orders[n]
+				var detail:String="Готово. Заберите партию." if job.left<=0 else "До готовности %d с."%ceili(job.left)
+				if job.has("carrier"):detail+=" Водитель заберёт груз."
+				step("enterprise",g.expansion.title(n),detail,Vector3.INF,"shop","Районы")
+			elif driver>=0:step("enterprise",g.expansion.title(n),fleet.shipment(driver),Vector3.INF,"cart","Районы")
+			else:step("enterprise","Первая партия","Запустите выпуск · "+g.expansion.title(n),Vector3.INF,"shop","Районы")
 		elif n%5==0 and not g.edition.story.complete(g.edition.story.chapter()):step("order","Заказ главы","Сдайте товары в разделе «Шесть глав».",Vector3.INF,"box","Заказ главы")
 		else:step("guild","Цель уровня",c.guild.next_hint(),Vector3.INF,"check","Кампания")
 	elif c.level==0:flowers()

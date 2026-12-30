@@ -171,6 +171,7 @@ func panel(host,page:String)->void:
 		b.offset_right=-13. if right else 211.
 		b.offset_top=216.-69.*int(a[i])
 		b.offset_bottom=b.offset_top+65.
+		b.add_to_group("layout_drag")
 		b.gui_input.connect(preview_input.bind(i,b))
 		host.button(host.body,b.text+"   ·   "+HEIGHTS[clampi(int(a[i]),0,3)],nudge.bind(i))
 	host.button(host.body,"Поменять стороны",nudge.bind(2))

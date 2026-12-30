@@ -181,10 +181,49 @@ func finish(t:Dictionary)->void:
 	t.units+=t.sent
 	if not t.loop:t.on=false
 
+# The supplier and inventory screens opened from a route belong to
+# the same draft. A different driver should still be able to work.
+func editing(i:int)->bool:
+	if selected!=i:return false
+	if ui.page=="Автомаршруты":return true
+	for prior in ui.trail:
+		if prior.name=="Автомаршруты":return true
+	return false
+
+func incoming(n:int)->int:
+	for i in d.fleet.size():
+		var t:Dictionary=d.fleet[i]
+		if t.n==n and not t.sale and t.phase in [ROAD,ARRIVED] and t.load>0:return i
+	return -1
+
+func shipment(i:int)->String:
+	var t:Dictionary=d.fleet[i]
+	if t.phase==ARRIVED:return arrival_note(t)
+	var k:=source(t.n,false)
+	var goods:="%s × %d"%[w.label(k),t.load]
+	if k==8:
+		var form:="саженец" if t.load==1 else ("саженца" if t.load<5 else "саженцев")
+		goods="%d %s"%[t.load,form]
+	return "%s везёт %s. До прибытия %d с."%[DRIVERS[i],goods,ceili(t.left)]
+
+func show_driver(i:int)->void:
+	if i<0 or i>=d.fleet.size():return
+	ui.show_page("Автопарк")
+	Garage.switch_truck(self,i)
+
+func arrival_note(t:Dictionary)->String:
+	var job:Dictionary=x.data.orders.get(t.n,{})
+	if not job.is_empty():
+		if job.has("carrier"):return "Ждёт окончания рейса другой машины"
+		if job.left>0:return "Цех занят ещё %d с. Затем заберите партию."%ceili(job.left)
+		return "Заберите партию в цехе «%s» · %s × %d"%[x.title(t.n),w.label(t.n),job.amount]
+	if x.data.orders.size()>=w.capacity():return "Все бригады заняты"
+	return "Груз на месте. Запускаем производство."
+
 func advance(i:int,t:Dictionary,dt:float)->bool:
 	if t.phase==DEPOT:
 		# A route being edited must not leave the depot halfway through a change.
-		if ui.page=="Автомаршруты" and selected==i:return false
+		if editing(i):return false
 		if not t.on or not t.hired or not visited(t.n):return false
 		var amount:=load_size(t)
 		if amount<=0 or not road_clear(t):return false
@@ -237,6 +276,7 @@ func tick(dt:float)->void:
 		if changed:
 			commit(false)
 			if ui.page in ["Предприятие","Производства","Автопарк","Районы"]:ui.rebuild()
+			elif ui.page=="Автомаршруты" and selected>=0 and selected<d.fleet.size() and d.fleet[selected].phase==DEPOT and not choosing and not options19 and not ui.body.has_node("RouteAction"):ui.rebuild()
 	for i in d.fleet.size():
 		var t:Dictionary=d.fleet[i]
 		render(i,t,dt)
@@ -260,7 +300,7 @@ func status(i:int)->String:
 		ROAD:
 			var caption:="Погрузка" if t.duration-t.left<2. else ("Разгрузка" if t.left<2. else "В пути")
 			return header+"%s · %s × %d · %d с"%[caption,sku,t.load,ceili(t.left)]
-		ARRIVED:return header+"Ожидает свободную бригаду · %s × %d"%[sku,t.load]
+		ARRIVED:return header+arrival_note(t)
 		JOB:
 			var job:Dictionary=x.data.orders.get(t.n,{})
 			return header+"В работе · %s · %d с · Осталось партий %d"%[w.label(t.n),ceili(job.get("left",0.)),int(t.load/part)]
@@ -366,6 +406,11 @@ func edit(i:int,n:int)->void:
 	if i<0 or i>=d.fleet.size():return
 	var t:Dictionary=d.fleet[i]
 	if t.phase!=DEPOT:return
+	# "Изменить маршрут" explicitly pauses repeat trips. Keep the saved
+	# route intact for Resume, including if the game exits at the supplier.
+	if t.on:
+		t.on=false
+		commit(false)
 	selected=i
 	destination=n if n>0 else (t.n if visited(t.n) else Garage.suggest(self))
 	sale=t.sale if not n else false

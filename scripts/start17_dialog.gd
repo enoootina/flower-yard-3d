@@ -103,24 +103,26 @@ func build()->void:
 			refresh()
 		"new":
 			say(body,host.text.text,36)
-			say(body,"Текущая игра сохранится в разделе «Мои игры». Там можно будет вернуться ко всем своим фермам.",33)
+			say(body,"Нечитаемый файл сохраним отдельно. К нему нельзя будет вернуться через меню." if host.broken else "Текущая игра сохранится в разделе «Мои игры». Там можно будет вернуться ко всем своим фермам.",33)
 			say(body,"В новой игре вы начнёте с первого уровня и 30 монетами.",30)
 		"list":
 			if host.has_save:
 				say(header,"Сейчас   ·   "+host.text.text,28)
 			say(header,"Выберите игру, к которой хотите вернуться.",28)
 			for data in host.archives:
-				var item:Button=Style.make_button(data.summary+"\n"+data.label+"   ·   Монеты %d"%data.money,preview.bind(data),false,31)
+				var row:String="№ %d    %s\n%s   ·   %d мон.   ·   %d 💎"%[data.number,data.summary,data.label,data.money,data.gems]
+				var item:Button=Style.make_button(row,preview.bind(data),false,29)
 				Style.paper(item)
 				item.custom_minimum_size.y=131
 				body.add_child(item)
 			if host.archives.is_empty():say(body,"Пока нет других игр. Сюда попадёт ваша текущая ферма, когда вы начнёте новую игру.")
 		"restore":
-			say(body,selected.summary,36)
-			say(body,"Открыть сохранение от "+selected.label+"?")
+			say(body,"№ %d    %s"%[selected.number,selected.summary],34)
+			say(body,"%s   ·   %d мон.   ·   %d 💎"%[selected.label,selected.money,selected.gems],29)
+			if host.broken:say(body,"Нечитаемый файл сохраним отдельно. Выбранная игра заменит его.",29)
 			if host.has_save:say(body,"Текущая игра появится в списке «Мои игры». Вы сможете вернуться к ней в любой момент.",31)
 		"broken":
-			say(body,"Не удалось прочитать данные фермы. Мы оставили файл без изменений. Проверьте, достаточно ли места на устройстве.",32)
+			say(body,"Не удалось прочитать данные фермы. Файл не изменён. Выберите другую игру в «Моих играх» или начните новую.",32)
 	warning=Style.caption("",29,Color("#a4422e"))
 	warning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	warning.hide()
@@ -164,6 +166,7 @@ func confirm()->void:
 		if host.prepare_play():
 			var selected_path:String=selected.file if mode=="restore" else ""
 			if Prefs.write_options(host.file,options) and Slots.switch(host.file,selected_path):
+				host.broken=false
 				close()
 				host.enter()
 				return

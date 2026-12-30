@@ -37,6 +37,7 @@ static func options(f)->void:
 		f.reserve=f.KEEP[(f.KEEP.find(f.reserve)+1)%f.KEEP.size()]
 		ui.rebuild())
 	ui.primary17("Проверить маршрут",turn.bind(f,false))
+	ui.info("Запас действует только для этой машины. Другие водители могут забрать остаток.",24)
 
 static func places(f)->void:
 	var ui=f.ui
@@ -102,6 +103,7 @@ static func summary(f)->void:
 	ui.button(ui.body,"Изменить маршрут и условия   ›",turn.bind(f,true))
 	# A sale or collection can be completed while the finger is down.
 	for b in [main,wait]:
+		b.set_meta("intent_owner",state)
 		b.button_down.connect(func():state.set_meta("pressed",state.get_meta("intent",[])))
 	ui.task_readouts.append(func():
 		if not eligible(f) or not f.visited(n):return
@@ -134,7 +136,12 @@ static func preview(f)->Dictionary:
 	if not ready:
 		state="%s   ·   Не хватает %d шт."%[product,total-stock]
 		hint="На складе %d из %d."%[stock,total]
-		if f.reserve>0 and stock>=required:
+		var order:Dictionary=f.x.data.orders.get(k,{})
+		if not order.is_empty() and order.left<=0. and not order.has("carrier"):
+			action="collect"
+			hint+=" Партия готова, заберите её на склад."
+			button="Забрать   ·   %s × %d"%[product,order.amount]
+		elif f.reserve>0 and stock>=required and order.is_empty():
 			action="reserve"
 			hint+=" Вы оставляете %d шт. Уменьшите запас для отправки."%f.reserve
 			button="Изменить запас"
@@ -143,28 +150,29 @@ static func preview(f)->Dictionary:
 			hint+=" Пополните склад на ферме или проверьте резерв."
 			button="Проверить склад"
 		else:
-			var order:Dictionary=f.x.data.orders.get(k,{})
 			action="visit"
 			button="Открыть теплицу" if k==8 else "Открыть   ·   "+f.x.title(k)
-			if not order.is_empty() and order.left<=0. and not order.has("carrier"):
-				action="collect"
-				hint+=" Партия готова, заберите её на склад."
-				button="Забрать   ·   %s × %d"%[product,order.amount]
-			elif not order.is_empty():
+			if not order.is_empty():
 				hint+=" Готовится %d шт.   ·   %d с"%[order.amount,ceili(order.left)]
 			else:
 				hint+=" Вырастите саженцы в теплице." if k==8 else " Запустите партию на предприятии «%s»."%f.x.title(k)
 		if f.reserve>0 and action!="reserve":hint+=" Запас %d шт."%f.reserve
 	elif not f.road_clear(draft):
 		hint="Погрузка занята. Водитель дождётся своей очереди."
-	elif not f.sale and (f.x.data.orders.has(n) or f.x.data.orders.size()>=f.w.capacity()):
+	elif not f.sale and f.x.data.orders.has(n):
+		hint=f.arrival_note(draft)
+	elif not f.sale and f.x.data.orders.size()>=f.w.capacity():
 		hint="После доставки водитель дождётся свободной бригады."
 	elif f.sale:
 		hint="За %d шт. сейчас дадут %d мон."%[load_count,load_count*f.w.rate(n)]
-	elif f.reserve>0:
-		hint+=" На складе останется %d."%(stock-load_count)
+	else:
+		var recipe:Array=f.w.ROWS[n-8]
+		var batches:=int(load_count/required)
+		var total_seconds:=ceili(f.seconds(t)+batches*recipe[5]*(.8 if f.x.data.branch==1 else 1.))
+		hint="За рейс %d шт. → %d шт. Включая дорогу, около %d с."%[load_count,batches*recipe[4],total_seconds]
+		if f.reserve>0:hint+=" Останется %d."%(stock-load_count)
 	return {"state":state,"hint":hint,"button":button,"wait":not ready,
-		"intent":[action,f.selected,n,f.sale,f.reserve,f.looping,load_count]}
+		"intent":[action,f.selected,n,f.sale,f.reserve,f.looping,load_count,f.x.data.orders.get(k,{}).get("amount",0) if action=="collect" else 0]}
 
 static func activate(f,control:Label,wait_for_goods:bool)->void:
 	var ui=f.ui

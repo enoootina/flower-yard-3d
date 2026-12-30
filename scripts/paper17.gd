@@ -21,11 +21,19 @@ static func weight(control:Control,points:int,bold:=false)->void:
 		face.variation_embolden=.68
 		fonts[1]=face
 	control.add_theme_font_override("font",fonts[1])
+# Narrow windows use the same canvas width in normal and large modes.
+# Apply the reading preference to labels in the journal's active card tree.
+static func large_card(node:Node)->bool:
+	while node:
+		if node.has_meta("large_cards"):return node.get_meta("large_cards")
+		node=node.get_parent()
+	return false
+
 static func label(parent:Control,txt:String,points:int,paint:=INK,bold:=false)->Label:
 	var t:=Label.new()
 	t.text=txt
 	t.add_theme_color_override("font_color",paint)
-	weight(t,points,bold)
+	weight(t,points+(3 if points<=34 and large_card(parent) else 0),bold)
 	t.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	t.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(t)
@@ -66,8 +74,9 @@ static func skin(b:Button,fill:Color,edge:Color,ink:Color,radius:=23,lip:=6,pad:
 	tint(b,ink)
 static func primary(b:Button)->Button:
 	skin(b,HONEY,Color("#d59136"),Color("#56331b"),25,7)
-	weight(b,30,true)
-	b.custom_minimum_size.y=93
+	var large:=large_card(b)
+	weight(b,33 if large else 30,true)
+	b.custom_minimum_size.y=103 if large else 93
 	return b
 static func journal(ui,rows:VBoxContainer,bar:HBoxContainer)->void:
 	var base:=box(PAPER,Color("#edc687"),42,9,24)

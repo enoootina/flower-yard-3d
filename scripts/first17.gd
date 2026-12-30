@@ -82,12 +82,28 @@ func go()->void:
 		approach=nav.target if tile!="" else Vector3.INF
 		extra_walk=.7
 
-func short_label()->String:
+func quote()->int:
+	if plan.kind!="buy" or not m.pads.has(plan.pad):return 0
+	return m.pads[plan.pad].remaining
+
+func short_label(with_price:=false)->String:
 	if plan.here.is_finite() and (not c.profile.get("auto15",true) or m.daylife.towing or g.machines.active!=""):return "Метка"
+	if quote()>0:return "Купить за %d"%quote() if with_price else "Купить"
 	return plan.label
 
 func intent()->Array:
-	return [plan.kind,plan.pad,plan.crop,plan.page,plan.here if plan.kind!="gather" else Vector3.INF]
+	return [plan.kind,plan.pad,plan.crop,plan.page,plan.here if plan.kind!="gather" else Vector3.INF,quote(),short_label()]
+
+# All four shortcuts can refresh in place. Keep the goal displayed at
+# touch-down, including the actual outstanding price and the walk mode.
+func guard_press(button:Button,display:Control)->void:
+	button.set_meta("intent_owner",display)
+	button.button_down.connect(func():display.set_meta("pressed_intent",display.get_meta("intent",[])))
+
+func confirm(display:Control)->void:
+	var before:Array=display.get_meta("pressed_intent",display.get_meta("intent",[]))
+	if display.has_meta("pressed_intent"):display.remove_meta("pressed_intent")
+	from_card(before)
 
 func from_card(displayed:Array)->void:
 	# A sale can finish while a finger is down. Never send an old tap to
@@ -97,7 +113,7 @@ func from_card(displayed:Array)->void:
 	else:timer=0.
 
 func pressed()->void:
-	from_card(shown_intent)
+	confirm(banner)
 
 func finish_walk(dt:float)->void:
 	# The regular navigator stops at 0.67 units. The payment strip is narrower.
@@ -170,10 +186,12 @@ func build()->void:
 	Paper.weight(title,28,true)
 	detail=caption(Vector2(82,81),Vector2(434,65),22)
 	detail.max_lines_visible=2
+	detail.add_theme_constant_override("line_spacing",0)
 	cta=caption(Vector2(526,39),Vector2(133,72),24)
 	Paper.weight(cta,23,true)
 	cta.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	cta.add_theme_stylebox_override("normal",box(Color("#ffcf61"),Color("#e79f43")))
+	guard_press(banner,banner)
 	banner.pressed.connect(pressed)
 
 func tick(dt:float)->void:
@@ -200,6 +218,7 @@ func tick(dt:float)->void:
 	plan.update()
 	banner.show()
 	shown_intent=intent()
+	banner.set_meta("intent",shown_intent)
 	shown_target=plan.here
 	title.text=plan.heading
 	purpose.text=plan.context if plan.context!="" else "Уровень %d   ·   %d%%"%[c.guild.number(),c.percent()]
@@ -208,12 +227,17 @@ func tick(dt:float)->void:
 		var face:Font=line.get_theme_font("font")
 		var width:float=face.get_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
 		line.add_theme_font_size_override("font_size",clampi(floori(points*430./maxf(width,1.)),18,points))
-	detail.text=plan.body
+	if detail.text!=plan.body:
+		detail.text=plan.body
+		var face:Font=detail.get_theme_font("font")
+		var points:=22
+		while points>18 and face.get_multiline_string_size(detail.text,HORIZONTAL_ALIGNMENT_LEFT,424.,points).y>68.:points-=1
+		detail.add_theme_font_size_override("font_size",points)
 	cta.text=short_label()+" ›"
 
 	purpose.size=Vector2(435,35)
 	title.size=Vector2(435,44)
-	detail.size=Vector2(434,66)
+	detail.size=Vector2(434,70)
 	cta.size=Vector2(133,72)
 	if shown_icon!=plan.icon:
 		shown_icon=plan.icon
@@ -230,7 +254,8 @@ func panel(menu)->void:
 	var tip:=Paper.note(menu,plan.heading,plan.body,plan.icon)
 	var line=tip.get_child(0)
 	var message=line.get_child(1)
-	var next:Button=menu.primary17("",func():from_card(tip.get_meta("intent",[])))
+	var next:Button=menu.primary17("",confirm.bind(tip))
+	guard_press(next,tip)
 	menu.task_readouts.append(func():
 		plan.update()
 		tip.set_meta("intent",intent())
@@ -238,6 +263,7 @@ func panel(menu)->void:
 		message.get_child(0).text=plan.heading
 		message.get_child(1).text=plan.body+("\n"+plan.foot if plan.foot!="" else "")
 		var label:="Отметить на карте" if short_label()=="Метка" else "Идти к цели"
+		if short_label()=="Купить":label=short_label(true)+" мон."
 		next.text=label if plan.here.is_finite() else "Открыть · "+str(Guide.LABELS.get(plan.page,plan.page)))
 	if not c.guild.finished():menu.button(menu.body,"Скрыть подсказку на ферме" if enabled() else "Показывать подсказку на ферме",toggle)
 	menu.button(menu.body,"Все цели уровня",menu.show_page.bind("Кампания"))
@@ -257,7 +283,7 @@ func panel(menu)->void:
 func milestone()->String:
 	match c.level:
 		1:return "Наймите сборщика. Постройте стол и откройте лавку «%s». Для одной партии нужны два растения каждого из первых двух сортов."%m.TYPES[3]
-		2:return "Откройте варку и новую лавку. Загрузите первую машину частями. Полный кузов отправится сам."
+		2:return "Откройте варку и лавку варенья. Заполните машину до конца отсчёта. Неполный груз уедет без оплаты."
 		3:return "Пасека даёт соты, когда цветут пять кустов. Добавьте урожай в медоварню и продайте три готовых товара."
 		4:return "Наймите грузчика. Фабрике нужны два товара со склада — «%s» и «%s». Продайте пять готовых товаров."%[m.TYPES[3],m.TYPES[m.perfume_honey()]]
 		5:return "Сначала наполните витрины трёх лавок. Затем запустите марафон в целях уровня и обслужите 12 покупателей за 90 секунд."
