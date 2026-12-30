@@ -15,25 +15,25 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install Android export tools
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"'
-      - name: Install official Godot 4.3 editor and Android export templates
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"'
+      - name: Install official Godot 4.5.1 editor and Android export templates
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
-          editor=Godot_v4.3-stable_linux.x86_64
-          templates=Godot_v4.3-stable_export_templates.tpz
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable
+          editor=Godot_v4.5.1-stable_linux.x86_64
+          templates=Godot_v4.5.1-stable_export_templates.tpz
           for asset in "$editor.zip" "$templates" SHA512-SUMS.txt; do
             curl -fsSL --retry 3 "$base/$asset" -o "$asset"
           done
           grep -F -e "$editor.zip" -e "$templates" SHA512-SUMS.txt | sha512sum -c -
           unzip -q "$editor.zip"
-          mkdir -p "$RUNNER_TEMP/bin" "$HOME/.local/share/godot/export_templates/4.3.stable" "$HOME/.config/godot"
+          mkdir -p "$RUNNER_TEMP/bin" "$HOME/.local/share/godot/export_templates/4.5.1.stable" "$HOME/.config/godot"
           install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          unzip -jq "$templates" templates/android_debug.apk templates/android_source.zip templates/android_release.apk -d "$HOME/.local/share/godot/export_templates/4.3.stable"
-          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<SETTINGS
+          unzip -jq "$templates" templates/android_debug.apk templates/android_source.zip templates/android_release.apk -d "$HOME/.local/share/godot/export_templates/4.5.1.stable"
+          cat > "$HOME/.config/godot/editor_settings-4.5.tres" <<SETTINGS
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
@@ -54,7 +54,7 @@ jobs:
             if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]]; then opts+=(--fixed-fps 60); fi
             timeout 120 godot --headless "${opts[@]}" --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
-            # Godot 4.3's headless dummy renderer reports an empty mesh on disposal.
+            # Godot 4.5.1's headless dummy renderer reports an empty mesh on disposal.
             # Accept only this exact pair. Script errors must fail even after PASS.
             awk '
               /^ERROR: Parameter "m" is null[.]$/ {
@@ -66,7 +66,9 @@ jobs:
           done
           bash android/prepare.sh
           godot --headless --export-debug Android build/flower-yard-3d-debug.apk
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs build/flower-yard-3d-debug.apk | tee "$RUNNER_TEMP/apk-cert.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 build/flower-yard-3d-debug.apk > "$RUNNER_TEMP/align-report.txt"
+          python3 android/check_pages.py build/flower-yard-3d-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs build/flower-yard-3d-debug.apk | tee "$RUNNER_TEMP/apk-cert.txt"
           grep -Fx "Signer #1 certificate SHA-256 digest: 38c5d07de3adbfd4017eb99429ef6fc78d4fa4877a58bb85c6b9fc743a13992a" "$RUNNER_TEMP/apk-cert.txt"
       - uses: actions/upload-artifact@v4
         with:
@@ -80,13 +82,13 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Godot 4.3 for the gameplay recording
+      - name: Set up Godot 4.5.1 for the gameplay recording
         run: |
           set -euo pipefail
           mkdir -p build
           cd "$RUNNER_TEMP"
-          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
-          editor=Godot_v4.3-stable_linux.x86_64
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable
+          editor=Godot_v4.5.1-stable_linux.x86_64
           for asset in "$editor.zip" SHA512-SUMS.txt; do
             curl -fsSL --retry 3 "$base/$asset" -o "$asset"
           done
@@ -162,13 +164,13 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Godot 4.3 for the gameplay recording
+      - name: Set up Godot 4.5.1 for the gameplay recording
         run: |
           set -euo pipefail
           mkdir -p build
           cd "$RUNNER_TEMP"
-          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
-          editor=Godot_v4.3-stable_linux.x86_64
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable
+          editor=Godot_v4.5.1-stable_linux.x86_64
           for asset in "$editor.zip" SHA512-SUMS.txt; do
             curl -fsSL --retry 3 "$base/$asset" -o "$asset"
           done
@@ -247,7 +249,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52794080079'
+      previous: '52810098929'
 
   gate-check:
     needs: export
@@ -255,7 +257,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52794080079'
+      previous: '52810098929'
       gate_test: true
 
   belt-check:
@@ -264,7 +266,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52804695678'
+      previous: '52810098929'
       belt_test: true
 
   # Recheck two retained APKs without exporting a different binary.
