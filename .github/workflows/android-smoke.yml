@@ -10,6 +10,9 @@ on:
         required: true
   workflow_call:
     inputs:
+      belt_test:
+        type: boolean
+        default: false
       gate_test:
         type: boolean
         default: false
@@ -28,6 +31,7 @@ jobs:
     timeout-minutes: 25
     env:
       PKG: com.enoootina.floweryard3d
+      BELT_TEST: ${{ inputs.belt_test }}
       GATE_TEST: ${{ inputs.gate_test }}
     steps:
       - uses: actions/download-artifact@v4
@@ -91,6 +95,27 @@ jobs:
           # migration fixture, even on a runner too slow to reach the first autosave.
           printf '[farm]\nmoney=437\nlayout_version=2\nreceipt_version=1\nshops=[[true,1,false,0],[true,1,false,0],[true,1,false,0]]\ncampaign={"sector":2,"level":2}\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
           expected=437
+          if [[ "$BELT_TEST" == true ]]; then
+            # One winter batch per line. No workers or spare inputs.
+            expected=293
+            adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'" <<'FARM'
+          [farm]
+          money=293
+          earned=200
+          layout_version=2
+          avenues_version=1
+          receipt_version=1
+          player=Vector3(-2.2, 0, -10.52)
+          shops=[[true,1,false,0],[true,1,false,0],[true,1,false,0],[true,1,false,0],[true,1,false,0],[true,1,false,0]]
+          campaign={"level":3,"sector":3,"day":71.0,"structures":{"hive":true,"kettle":true}}
+          goods=[2,2,3,0,0,0,0,0]
+          florist=true
+          jam=true
+          yard_day={"days":3,"motor":{"purchases":{"mill":true,"jam":true}}}
+          [atlas]
+          profile={"sound_on":false,"steps17":true,"detail":2}
+          FARM
+          fi
           if [[ "$GATE_TEST" == true ]]; then
             # Keep the older menu and delivery test separate from the gate fixture.
             expected=0
@@ -117,7 +142,7 @@ jobs:
           cat result/version-before.txt result/version.txt
           # Actual button centres at 432x768. Retain the old layout for
           # explicit rechecks of an archived 0.16 APK.
-          if grep -Eq 'versionName=0[.]((1[789]|20)[.]0|21[.][01])[[:space:]]*$' result/version.txt; then
+          if grep -Eq 'versionName=0[.]((1[789]|20)[.]0|21[.][012])[[:space:]]*$' result/version.txt; then
             paper=true
             declare -A taps=(
               [start]="216 631" [delivery]="307 305" [cart]="125 265"
@@ -164,7 +189,7 @@ jobs:
           bar=portion(pine,(78,164,107,191))>.045
           hud=portion((47,86,71),(15,19,88,24))>.08
           world=not header and not paused and hud and paper<.08
-          guided=open("result/version.txt").read().strip() in ("versionName=0.19.0","versionName=0.20.0","versionName=0.21.0","versionName=0.21.1")
+          guided=open("result/version.txt").read().strip() in ("versionName=0.19.0","versionName=0.20.0","versionName=0.21.0","versionName=0.21.1","versionName=0.21.2")
           summary=portion(pine,(15,46,93,67))>.14
           primary=portion(gold,(14,63,94,105))>.055
           progress=portion((225,239,217),(14,63,94,104))>.09
@@ -240,6 +265,23 @@ jobs:
           tap_control start
           python -m pip -q install Pillow
           wait_panel farm farm 35
+          if [[ "$BELT_TEST" == true ]]; then
+            for n in {1..12}; do
+              sleep 4
+              adb shell pidof "$PKG" >/dev/null
+              adb exec-out screencap -p >"result/belt-$n.png"
+            done
+            # Backgrounding flushes the real production ledger even when
+            # CPU rendering is too slow for the periodic save.
+            adb shell input keyevent 3
+            sleep 10
+            adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/conveyor.cfg
+            adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
+            if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR' result/game.log; then cat result/game.log; exit 1; fi
+            grep -Fx money=293 result/conveyor.cfg
+            tr -d ' ' <result/conveyor.cfg | grep -Fx 'goods=[0,0,0,1,1,0,0,0]'
+            exit 0
+          fi
           if [[ "$GATE_TEST" == true ]]; then
             # Locate the real gold tutorial action, then let the farmer walk.
             point=$(python - <<'PY'
@@ -491,7 +533,7 @@ jobs:
           wait_panel sunny-gardens site 12
           tap_control enter
           wait_panel greenhouse workshop 5
-          if grep -Eq 'versionName=0[.]((19|20)[.]0|21[.][01])' result/version.txt; then
+          if grep -Eq 'versionName=0[.]((19|20)[.]0|21[.][012])' result/version.txt; then
             # Only tap a fully rendered, full-width gold action on this
             # disposable level 8 fixture. The device insets vary by image.
             buy_y=$(python - <<'PY'

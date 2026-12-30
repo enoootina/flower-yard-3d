@@ -76,6 +76,7 @@ func plant_bush(kind:int,at:Vector3,sector:int,angle:=0.)->void:
 	bush.plant(kind,bud_meshes[kind],bloom_meshes[kind])
 	bush.regional_crop(District.region_of(self))
 	bushes.append(bush)
+	if machines.is_inside_tree():machines.fit_plant(bush)
 	bush.cleared.connect(market.pest_reward)
 	bush.plucked.connect(effects.scatter)
 

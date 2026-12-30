@@ -179,13 +179,27 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	flowers.scale=Vector3(.79,.72,.79)
 	buds.visible = false
 
+var canopy:Node3D
+func fit_border(width:float,shift:float)->void:
+	if not canopy:
+		if width>=1. and shift==0.:return
+		canopy=Node3D.new()
+		add_child(canopy)
+		for piece in [stubble,bed,leaves,buds,flowers,thaw,sweep]:
+			if piece:piece.reparent(canopy,false)
+	# Compress across the aisle, independent of the planting angle.
+	# Pickup distance, growth, pest markers and crop IDs stay unchanged.
+	var rot:=Basis(Vector3.UP,rotation.y)
+	var size:=Vector3(width,1.,lerpf(.76,1.,width))
+	canopy.transform=Transform3D(rot.transposed()*Basis.from_scale(size)*rot,rot.transposed()*Vector3.RIGHT*shift)
+
 var cut_time:=1.
 var sweep:MeshInstance3D
 func sweep_cut(visitor:Farmer)->void:
 	var crown:=flowers as MeshInstance3D
 	if crown and crown.mesh and not get_parent().market.campaign.profile.calm:
 		if not sweep:
-			sweep=Models.instance(self,crown.mesh)
+			sweep=Models.instance(flowers.get_parent(),crown.mesh)
 			var ink:=ShaderMaterial.new()
 			ink.shader=preload("res://shaders/harvest_wave.gdshader")
 			sweep.material_override=ink

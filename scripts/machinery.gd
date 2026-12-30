@@ -6,6 +6,7 @@ const District=preload("res://scripts/district_art.gd")
 const CAPACITY:=32
 const Conveyor=preload("res://scripts/conveyor.gd")
 const TRUNK:=Conveyor.TRUNK
+const BELT_SPEED:=8.6
 const INLET_OFFSET:={"mill":.14,"jam":-.14,"kettle":-.49,"perfume":0.}
 const MACHINES:=["mower","tractor","sprinklers","mill","jam","kettle","perfume","freight"]
 const LINES:=["mill","jam","kettle","perfume"]
@@ -391,6 +392,21 @@ func branch(id:String)->Vector3:
 	var at:Vector3=m.workshop_location(id)
 	# Shift each feed within its workshop so both lanes clear neighbouring beds.
 	return Vector3(at.x+INLET_OFFSET[id],.477,at.z-1.42)
+func fit_plant(bush)->void:
+	# Leave the harvest target and its saved index in place. Only the
+	# foliage at a feed entrance needs to fit between the two rails.
+	var left:=1.6
+	var right:=1.6
+	var pos:Vector3=bush.position
+	for id in lane_routes:
+		var end:=branch(id)
+		if pos.z<TRUNK or pos.z>end.z+.68:continue
+		if pos.x>end.x:left=minf(left,pos.x-end.x)
+		else:right=minf(right,end.x-pos.x)
+	var shift:=clampf((right-left)*.5,-.23,.23)
+	var space:=minf(left+shift,right-shift)
+	bush.fit_border(clampf(space-.61,.36,1.),shift)
+
 func refresh_tracks()->void:
 	var store:=branch("store")
 	var stops:Array[Vector3]=[store]
@@ -400,6 +416,7 @@ func refresh_tracks()->void:
 		var outlet:=branch(id)
 		stops.append(outlet)
 		lane_routes[id]=[Conveyor.lane_path(store,outlet,false),Conveyor.lane_path(store,outlet,true)]
+	for bush in game.bushes:fit_plant(bush)
 	if stops.size()==1:
 		if rail:
 			rail.hide()
@@ -432,13 +449,23 @@ func dispatch(id:String,k:int,back:=false)->void:
 	var product:=Art.instance(crate,District.goods(game,k),Vector3.UP*.11)
 	product.scale=Vector3.ONE*.85
 	var metres:float=lane.stops[-1]
-	var stagger:=0.
+	# A common linear speed keeps distant shipments from overtaking
+	# crates already on the trunk. Space return trips at their merge.
+	var slots:=PackedFloat32Array()
 	for box in packages:
-		if box.back==back and (not back or box.id==id):stagger=maxf(stagger,.12-box.elapsed)
+		if box.back!=back:continue
+		var time:float=-box.elapsed
+		if back:time+=(box.lane.stops[-1]-metres)/BELT_SPEED
+		slots.append(time)
+	slots.sort()
+	var stagger:=0.
+	for slot in slots:
+		if slot>stagger+.12:break
+		stagger=maxf(stagger,slot+.12)
 	crate.visible=stagger<=0.
 	# Hold the original route through a live upgrade. These times only
 	# animate the totes, the production and save ledger live in Market.
-	packages.append({"id":id,"kind":k,"back":back,"node":crate,"route":route,"lane":lane,"elapsed":-stagger,"speed":maxf(7.5,metres/3.5)})
+	packages.append({"id":id,"kind":k,"back":back,"node":crate,"route":route,"lane":lane,"elapsed":-stagger,"speed":BELT_SPEED})
 func animate_belts(dt:float)->void:
 	for i in range(packages.size()-1,-1,-1):
 		var parcel:Dictionary=packages[i]

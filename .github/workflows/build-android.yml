@@ -258,6 +258,15 @@ jobs:
       previous: '52794080079'
       gate_test: true
 
+  belt-check:
+    needs: export
+    if: contains(github.event.head_commit.message, '[belt-check]')
+    uses: ./.github/workflows/android-smoke.yml
+    with:
+      candidate: ${{ format('{0}', github.run_id) }}
+      previous: '52804695678'
+      belt_test: true
+
   # Recheck two retained APKs without exporting a different binary.
   recheck-inputs:
     if: startsWith(github.event.head_commit.message, '[recheck-android] ')

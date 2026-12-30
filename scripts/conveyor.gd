@@ -5,7 +5,7 @@ extends "res://scripts/heirloom.gd"
 const TRUNK:=-11.94
 const R:=.987
 const LANE:=.254
-const TOP:=.064
+const TOP:=.073
 const STEPS:=16
 const FRAME:=Color("#14655d")
 const ENAMEL:=Color("#31967f")
@@ -142,18 +142,27 @@ func elbow(at:Vector3,side:float,fork:bool)->void:
 		var axis:=inward(PI*.25,side)
 		legs(centre-axis*R,axis)
 
+func inlay(at:Vector3,r:float,h:float,paint:Color)->void:
+	for i in 28:
+		var a:=TAU*i/28.
+		var b:=TAU*(i+1)/28.
+		var p:=at+Vector3(cos(a)*r,0,sin(a)*r)
+		var q:=at+Vector3(cos(b)*r,0,sin(b)*r)
+		triangle(at,p,q,paint)
+		quad(p,p-U*h,q-U*h,q,paint.darkened(.16))
+
 func transfer(at:Vector3)->void:
 	var p:=Vector3(at.x,at.y,TRUNK)
 	run_bed(p-X*R,p+X*R,true)
 	# Low, inlaid flower echoes the mosaic on the garden paths.
 	var hub:=p+Z*.046
-	shape("post",hub-U*.06,Vector3(.814,.231,.814),BRASS)
-	shape("post",hub+U*.052,Vector3(.681,.022,.681),FRAME)
+	inlay(hub+U*.049,.402,.052,BRASS)
+	inlay(hub+U*.054,.363,.007,FRAME)
 	for i in 6:
 		var theta:=TAU*i/6.
 		var axis:=Vector3(cos(theta),0,sin(theta))
-		shape("petal",hub+axis*.192+U*.064,Vector3(.216,.026,.097),PALE,Vector3(0,-theta,0))
-	shape("post",hub+U*.068,Vector3(.163,.029,.163),TIP)
+		shape("petal",hub+axis*.202+U*.055,Vector3(.216,.026,.097),PALE,Vector3(0,-theta,0))
+	shape("post",hub+U*.059,Vector3(.163,.025,.163),TIP)
 	shape("post",p-U*.282,Vector3(.456,.38,.456),FRAME)
 	shape("post",p-U*.403,Vector3(.59,.121,.59),BRASS)
 
