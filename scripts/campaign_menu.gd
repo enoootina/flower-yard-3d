@@ -582,6 +582,7 @@ func rebuild()->void:
 
 	for callback in task_readouts:callback.call()
 	Paper.legibility(body)
+	if page=="Кампания":Lesson.fit_actions(self)
 
 # Only send a player to an existing interaction. Other goals explain their prerequisites.
 func guide_action(row:Dictionary)->void:
@@ -905,6 +906,7 @@ func deal(i:int)->void:
 func refresh()->void:
 	if modal.visible:
 		for callback in task_readouts:callback.call()
+		if page=="Кампания":Lesson.fit_actions(self)
 	var e=market.game.estate
 	var zone=market.game.expansion.world
 	if zone.active:

@@ -90,6 +90,22 @@ func run()->void:
 				await physics_frame
 				if m.shops[2].open:break
 			check(m.shops[2].open,"One tap must reach and pay the poppy pad")
+			# One peony and fourteen poppies used to send the player back
+			# to the peony stall forever instead of feeding the florist.
+			g.player.collect(0,g.player.position)
+			for i in 14:g.player.collect(2,g.player.position)
+			plan.make_room()
+			check(plan.here==m.desk(2),"Prefer the largest stack when clearing space")
+			m.inputs=[1,2]
+			plan.produce(3)
+			check(plan.kind=="make" and plan.here==m.MILL,"Keep the final ingredient for a bouquet")
+			g.player.position=m.MILL
+			m.transfer()
+			check(m.inputs==[2,2] and g.player.bundles.size()==14,"Use the peony at the table")
+			g.player.collect(2,g.player.position)
+			m.jam_input=2
+			plan.produce(4)
+			check(plan.kind=="make" and plan.here==m.KITCHEN,"A full basket can feed the jam cooker")
 		g.free()
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		await settle(3)

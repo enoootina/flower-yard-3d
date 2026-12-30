@@ -193,3 +193,18 @@ static func checklist(ui)->void:
 			badge.add_theme_stylebox_override("normal",done if cleared[i] else (active if is_next else later))
 			task.text=list[i]
 			task.add_theme_color_override("font_color",Paper.LEAF if cleared[i] else (Paper.INK if is_next else Paper.SOFT)))
+
+# Godot 4.3 doesn't include wrapped text when computing the initial minimum
+# height of an auto-wrapping Button. Size at the narrowest body width and
+# re-measure only when the live row changes.
+static func fit_actions(ui)->void:
+	for item in ui.body.get_children():
+		if not item is Button or not item.visible or item.icon or item.text.is_empty():continue
+		if item.text==item.get_meta("last_caption",""):continue
+		item.set_meta("last_caption",item.text)
+		if not item.has_meta("base_y"):item.set_meta("base_y",item.custom_minimum_size.y)
+		var font:Font=item.get_theme_font("font")
+		var points:int=item.get_theme_font_size("font_size")
+		var margin:Vector2=item.get_theme_stylebox("normal").get_minimum_size()
+		var needed:=font.get_multiline_string_size(item.text,item.alignment,840.-margin.x,points)
+		item.custom_minimum_size.y=maxf(item.get_meta("base_y"),ceilf(needed.y+margin.y)+6.)

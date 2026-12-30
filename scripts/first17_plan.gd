@@ -81,11 +81,19 @@ func gather(k:int,quantity:int,reason:="")->void:
 	step("gather","%s %d/%d"%[task,mini(carried(k),quantity),quantity],detail,spot,"flower")
 
 func make_room()->void:
-	for item in p.bundles:
-		var k:int=item.get_meta("kind")
-		if m.shops[k].open and m.shops[k].stock<m.display_capacity(k):
-			sell(k)
-			return
+	# The basket is sorted by type. Always dropping its first item can
+	# sell the single ingredient just collected for a workshop.
+	var biggest:=-1
+	var most:=0
+	for k in m.shops.size():
+		if not m.shops[k].open or m.shops[k].stock>=m.display_capacity(k):continue
+		var amount:=carried(k)
+		if amount>most:
+			biggest=k
+			most=amount
+	if biggest>=0:
+		sell(biggest)
+		return
 	for item in p.bundles:
 		var k:int=item.get_meta("kind")
 		if m.goods[k]<m.LIMIT[m.storage_tier]:
@@ -255,10 +263,14 @@ func flowers()->void:
 
 func produce(k:int)->void:
 	if k in [3,4]:
+		var place:Vector3=m.MILL if k==3 else m.KITCHEN
 		if full():
+			for i in ([0,1] if k==3 else [2]):
+				if carried(i)>0 and (m.inputs[i]<2 if k==3 else m.jam_input<3):
+					step("make","Изготовить · "+name_for(k),"Оставьте сырьё в мастерской, чтобы освободить место.",place,"flower")
+					return
 			make_room()
 			return
-		var place:Vector3=m.MILL if k==3 else m.KITCHEN
 		var held:int=m.output if k==3 else m.jam_output
 		if held>0:
 			step("take","Заберите · "+name_for(k),"Подойдите к мастерской за готовым товаром.",place,"box")
