@@ -262,12 +262,18 @@ func royal_reserve(k:int)->int:
 	return 0
 
 func delivery_reserve(k:int)->int:
+	if free and m and m.game:return m.game.fair.need(k)
 	if festival_priority and level==6 and not free and fountain==3 and royal==[0,0,0] and ROYAL_SKUS.has(k):
 		return festival_need()[ROYAL_SKUS.find(k)]
 	return royal_reserve(k)
 
 func contract_stock(k:int)->int:return maxi(0,int(m.goods[k])-delivery_reserve(k))
 
+func free_for_fair(k:int)->int:
+	var held:=0
+	if (reserve and k in [3,m.perfume_honey()]) or policies.get(k,0)==1:held=2
+	if (reserve_order or policies.get(k,0)==2) and active>=0:held+=int(deals[active].need.get(k,0))
+	return maxi(0,int(m.goods[k])-held)
 func available(k:int,for_production:=false)->int:
 	var held:=0
 	if not for_production and ((reserve and k in [3,m.perfume_honey()]) or policies.get(k,0)==1):held=2

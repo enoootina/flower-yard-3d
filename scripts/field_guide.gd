@@ -144,13 +144,21 @@ func arrange()->void:
 	if not hud:return
 	cancel_pointers()
 	clear_panel()
-	var right:float=get_viewport_rect().size.x-hud.end_inset.x
-	# Foldable cover, unfolded canvas and landscape use the same buttons.
-	var bottom:float=get_viewport_rect().size.y-hud.end_inset.y-155.
-	var y:=minf(488.+hud.inset.y,bottom-maxf(704.,tray.get_combined_minimum_size().y))
+	# Landscape uses two rows. Godot 4.3 can emit size_changed before
+	# children receive their final minimums, particularly after unfolding.
+	var view:=get_viewport_rect().size
+	var grid=tray.get_child(0)
+	grid.columns=5 if view.x>view.y*1.25 else 2
+	tray.reset_size()
+	var right:float=view.x-hud.end_inset.x
+	var y:=panel_y(view.y)
 	launch.position=Vector2(right-130,maxf(205.,y-115.))
 	reset.position=launch.position+Vector2(0,125)
 	tray.position=Vector2(right+8,y)
+func panel_y(height:float)->float:
+	var space:=maxf(tray.get_combined_minimum_size().y,tray.size.y)
+	var bottom:float=height-hud.end_inset.y-155.
+	return maxf(8.,minf(488.+hud.inset.y,bottom-space))
 func clear_panel()->void:
 	anim=0.
 	open=false
@@ -185,7 +193,9 @@ func _process(dt:float)->void:
 	if not open and anim<=0.:return
 	anim=move_toward(anim,1. if open else 0.,1. if c.profile.calm else dt*6.8)
 	tray.visible=anim>.001
-	tray.position.x=get_viewport_rect().size.x-hud.end_inset.x+6.-(tray.size.x+35.)*smoothstep(0.,1.,anim)
+	var view:=get_viewport_rect().size
+	var target_x:float=view.x-hud.end_inset.x+6.-(tray.size.x+35.)*smoothstep(0.,1.,anim)
+	tray.position=Vector2(maxf(8.,target_x),panel_y(view.y))
 func indoors()->bool:return "rooms" in e and e.rooms.active
 func button_at(p:Vector2)->bool:
 	for b in [launch,reset,tray,hud.zoom_button,hud.audio_button,hud.toggle,ui.heading,ui.nav,m.daylife.context,m.life.help_button,m.life.day_button]:

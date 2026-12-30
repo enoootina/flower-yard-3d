@@ -140,6 +140,8 @@ func sales()->void:
 		event("buyer")
 
 func work(dt:float)->void:
+	g.fair.pack()
+	m.patrol(dt)
 	# Never call market.tick() here. It repositions the player and advances
 	# orders and customers. The same workers and inventories keep their jobs.
 	for patch in g.bushes:

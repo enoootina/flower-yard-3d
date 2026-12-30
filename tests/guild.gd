@@ -123,6 +123,7 @@ func run():
 	g.fair.advance()
 	g.fair.advance()
 	check(c.profile.guild_totals.grand==total+1,"grand order")
+	test_reserve()
 	test_import()
 	m.saving=false
 	g.free()
@@ -152,3 +153,45 @@ func test_import():
 	reload()
 	check(m.money==coins+1122,"undo imported save")
 	print("Transfer bytes ",ref.length())
+
+func test_reserve()->void:
+	g.fair.effect=0.
+	m.storage_tier=0
+	m.goods=[0,5,0,3,0,0,0,2]
+	c.reserve=false
+	c.reserve_order=false
+	c.active=-1
+	g.fair.reserve(0,true)
+	check(g.fair.need(3)==7 and g.fair.need(1)==3 and g.fair.need(7)==1,"bank partial shipment")
+	check(m.goods[3]==0 and m.goods[1]==0 and m.goods[7]==0,"park incoming items")
+	m.goods[3]=9
+	check(m.retail_stock(3)<=2 and c.available(3,true)==2,"protect reserved stock")
+	m.save_game()
+	reload()
+	check(c.delivery_reserve(3)==7,"reservation after reload")
+	g.fair.pack()
+	check(m.goods[3]==2 and g.fair.need(3)==0,"keep excess free")
+	m.goods[3]=10
+	g.fair.cancel_reserve()
+	check(not g.fair.data.has("packing") and m.goods[3]==10 and c.refunds[3]==10,"refund kept when full")
+	m.goods[3]=0
+	c.return_goods()
+	check(c.refunds.is_empty() and m.goods[3]==10 and m.goods[7]==2,"partial refunds conserved")
+	g.fair.reserve(0,false)
+	check(g.fair.ready_for(0,false) and not g.fair.ready_for(0,true),"only booked party can launch")
+	g.fair.launch(0,false)
+	check(m.goods[3]==5 and not g.fair.data.has("packing"),"no double charge")
+	m.hire("gatherer")
+	var count:=0
+	var old:int=c.profile.stats[3]
+	for b in g.bushes:
+		if b.visible:
+			b.infest()
+			count+=1
+	c.profile.patrol=false
+	m.patrol(10.)
+	check(g.bushes[0].infested,"off switch")
+	c.profile.patrol=true
+	for i in count:m.patrol(9.)
+	check(count>0 and not g.bushes.any(func(b):return b.visible and b.infested),"reopen infested farm")
+	check(c.profile.stats[3]==old,"patrol does not farm rewards")

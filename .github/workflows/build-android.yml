@@ -48,7 +48,7 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
           mkdir -p build
           godot --headless --editor --import
-          for suite in stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands panorama guild; do
+          for suite in panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands; do
             timeout 120 godot --headless --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
             # Godot 4.3's headless dummy renderer reports an empty mesh on disposal.

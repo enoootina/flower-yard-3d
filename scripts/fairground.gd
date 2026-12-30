@@ -47,10 +47,48 @@ func batch(id:int,large:bool)->Dictionary:
 	var bonus:int=[7,5,4,3,7][id]
 	goods[bonus]=int(goods.get(bonus,0))+3
 	return goods
+# Staging removes small lots from storage without losing them if the event
+# is cancelled. This also frees slots when a full warehouse blocks perfume.
+func need(k:int)->int:
+	if not data.has("packing"):return 0
+	return maxi(0,int(data.packing.need.get(k,0))-int(data.packing.goods.get(k,0)))
+func reserve(id:int,large:=false)->void:
+	if not c.free or data.id>=0 or data.has("packing") or id<0 or id>=5:return
+	data.packing={"id":id,"large":large,"need":batch(id,large).duplicate(),"goods":{}}
+	pack()
+	g.estate.save()
+	if ui.page=="Праздники":ui.rebuild()
+func pack()->void:
+	if not data.has("packing"):return
+	var moved:=false
+	for k in data.packing.need:
+		var n:=mini(need(k),c.free_for_fair(k))
+		if n<=0:continue
+		m.goods[k]-=n
+		if k==7:m.daylife.move_jars(n,"store","on_square")
+		data.packing.goods[k]=int(data.packing.goods.get(k,0))+n
+		m.dirty=true
+		moved=true
+	if moved and ready_for(data.packing.id,data.packing.large):c.announce("Партия собрана   ·   "+str(THEMES[data.packing.id]))
+func cancel_reserve()->void:
+	if not data.has("packing"):return
+	for k in data.packing.goods:
+		var n:int=data.packing.goods[k]
+		c.refunds[k]=int(c.refunds.get(k,0))+n
+		if k==7:m.daylife.move_jars(n,"on_square","refund")
+	data.erase("packing")
+	c.return_goods()
+	g.estate.save()
+	if ui.page=="Праздники":ui.rebuild()
 func ready_for(id:int,large:=false)->bool:
 	if large and not c.free:return false
 	if id<0 or id>=5 or c.sector!=4 or data.id>=0 or effect>0:return false
 	if id==2 and g.estate.data.stock[6]==0:return false
+	if data.has("packing"):
+		if id!=data.packing.id or large!=data.packing.large:return false
+		for k in data.packing.need:
+			if need(k)>0:return false
+		return true
 	var needs:=batch(id,large)
 	for k in needs:
 		if c.available(k)<needs[k]:return false
@@ -64,6 +102,22 @@ func menu()->void:
 		ui.info(("Большой заказ   ·   " if data.get("grand",false) else "")+THEMES[id]+"  ·  "+GOALS[id])
 		ui.info("Материалы уже на площади. Постойте на каждой золотой метке около секунды.")
 		ui.button(ui.body,"%d/3 · %s"%[data.step+1,TASKS[id][data.step]],route)
+		return
+	if data.has("packing"):
+		var id:int=data.packing.id
+		var large:bool=data.packing.large
+		ui.info(("Большой заказ   ·   " if large else "")+THEMES[id],31)
+		ui.info("Грузчики откладывают товары на площади. Лавки и цеха их не заберут. При отмене остаток вернётся на склад по мере освобождения места.",24)
+		var status=ui.info("")
+		var start=ui.button(ui.body,"Подготовить праздник   ·   %d монет"%(grand_price(id) if large else PRIZE[id]),launch.bind(id,large))
+		ui.task_readouts.append(func():
+			if not data.has("packing"):return
+			var parts:=PackedStringArray()
+			for k in data.packing.need:parts.append("%s   %d/%d"%[m.TYPES[k],data.packing.goods.get(k,0),data.packing.need[k]])
+			if id==2:parts.append("Золотая заря %d/1"%g.estate.data.stock[6])
+			status.text="\n".join(parts)
+			start.disabled=not ready_for(id,large))
+		ui.button(ui.body,"Отменить сбор и вернуть товары",cancel_reserve)
 		return
 	ui.info("Берём только свободные товары со склада. После подготовки в трёх точках пройдёт праздник. За первую победу каждого вида в регионе +3 💎.")
 	if c.free:
@@ -84,6 +138,7 @@ func menu()->void:
 			start.text="Гости на площади" if effect>0. else ("Подготовить праздник  ·  награда "+str(PRIZE[id])+" монет"))
 
 		if c.free:
+			ui.button(ui.body,"Копить для праздника",reserve.bind(id,false))
 			var big=ui.button(ui.body,"",launch.bind(id,true))
 			ui.task_readouts.append(func():
 				var parts:=PackedStringArray()
@@ -92,15 +147,17 @@ func menu()->void:
 				if id==2:parts.append("Золотая заря %d/1"%g.estate.data.stock[6])
 				big.text="Большой заказ города   ·   %d монет\n"%grand_price(id)+"   ·   ".join(parts)
 				big.disabled=not ready_for(id,true))
+			ui.button(ui.body,"Копить для большого заказа",reserve.bind(id,true))
 
 func launch(id:int,large:=false)->void:
 	if not ready_for(id,large):return
 	data.grand=large
 	var bill:=batch(id,large)
 	for k in bill:
-		m.goods[k]-=bill[k]
-		if k==7:m.daylife.move_jars(bill[k],"store","")
+		if not data.has("packing"):m.goods[k]-=bill[k]
+		if k==7:m.daylife.move_jars(bill[k],"on_square" if data.has("packing") else "store","")
 		m.record_use(k,"праздник")
+	data.erase("packing")
 	if id==2:g.estate.data.stock[6]-=1
 	data.id=id
 	data.step=0
@@ -244,6 +301,7 @@ func tick(dt:float)->void:
 	elapsed+=dt
 	next_scan-=dt
 	if next_scan<=0:
+		pack()
 		next_scan=.46
 		refresh_stage()
 	if not venue:return

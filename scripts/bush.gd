@@ -191,14 +191,7 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 		pest_pin.position.y=1.42+.035*sin(pest_time*3.)
 		clearing=clearing+dt if position.distance_to(visitor.position)<1.12 else 0.0
 		if clearing>=.5:
-			infested=false
-			clearing=0
-			bugs.queue_free()
-			leaves.rotation.z=0.
-			age=REGROW
-			flowers.visible=true
-			buds.visible=false
-			cleared.emit()
+			clear_swarm(true)
 		return
 	age = minf(REGROW,age+dt*growth*(1.5 if watered else 1.0))
 	if can_pick and age>=REGROW and global_position.distance_squared_to(visitor.global_position)<2.1 and visitor.collect(kind,global_position+Vector3.UP*.8):
@@ -218,3 +211,14 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 	flowers.visible = age>=REGROW-.85 if crop_region==0 else age>=REGROW
 	if buds.visible:
 		buds.scale=Vector3(.79,.72,.79)*lerpf(.72,1.0,(age-3.45)/5.55)
+
+func clear_swarm(manual:bool)->void:
+	if not infested:return
+	infested=false
+	clearing=0.
+	if is_instance_valid(bugs):bugs.queue_free()
+	leaves.rotation.z=0.
+	age=REGROW
+	flowers.visible=true
+	buds.visible=false
+	if manual:cleared.emit()

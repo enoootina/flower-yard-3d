@@ -278,6 +278,19 @@ func change_money(n:int)->void:
 	hud.balance=money
 	hud.queue_redraw()
 	dirty=true
+var patrol_clock:=0.
+func patrol(dt:float)->void:
+	if not campaign.free or not campaign.profile.get("patrol",true):return
+	patrol_clock-=dt
+	if patrol_clock>0:return
+	patrol_clock=9.
+	if not workers.any(func(w):return w.role=="gatherer" and w.rest==""):return
+	for bush in game.bushes:
+		if bush.visible and bush.infested and bush.clearing<=0:
+			bush.clear_swarm(false)
+			dirty=true
+			return
+
 func pest_reward()->void:
 	campaign.record_stat(3)
 	change_money(10)
@@ -1163,6 +1176,7 @@ func tick(dt:float)->void:
 	if water>0:
 		for bush in game.bushes:
 			if bush.position.distance_squared_to(game.player.position)<1.6 and bush.age<bush.REGROW:bush.water()
+	patrol(dt)
 	if campaign.level>=1 and campaign.weather!="Дождь" and shops[1].open:
 		pest_timer-=dt
 		if pest_timer<=0:

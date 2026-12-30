@@ -31,7 +31,7 @@ func spawn()->void:
 	pad=g.book
 	stage=g.panorama
 func wait_ui():
-	for i in 5:await process_frame
+	for i in 12:await process_frame
 func finger(id:int,pos:Vector2,phase:int)->void:
 	var press=InputEventScreenDrag.new() if phase==0 else InputEventScreenTouch.new()
 	press.index=id
@@ -105,7 +105,8 @@ func run():
 		pad.toggle()
 		pad._process(.34)
 		await wait_ui()
-		check(root.get_visible_rect().encloses(pad.tray.get_global_rect()),"tray fits "+str(dim))
+		print("Tray ",dim," viewport ",root.get_visible_rect()," bounds ",pad.tray.get_global_rect()," open ",pad.open)
+		check(pad.open and root.get_visible_rect().encloses(pad.tray.get_global_rect()),"tray fits "+str(dim))
 		pad.clear_panel()
 		ui.show_page("Настройки")
 		await wait_ui()

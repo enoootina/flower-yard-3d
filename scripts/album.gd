@@ -179,6 +179,9 @@ func zone_shift(w)->void:
 	ui.rebuild()
 func management()->void:
 	ui.info("Выручка и работа бригад",30)
+	if v.c.free:
+		v.option("Защита посадок   ·   "+("Вкл" if v.c.profile.get("patrol",true) else "Выкл"),func():v.c.profile.patrol=not v.c.profile.get("patrol",true);v.e.save();ui.rebuild())
+		ui.info("Раз в 9 секунд сборщики освобождают один куст от вредителей. Награду приносит только ручной уход.",23)
 	var state:Dictionary=m.daylife.state
 	v.option("Сбор монет раз в 3 с   ·   "+("Вкл" if state.get("collect_till",false) else "Выкл"),func():state.collect_till=not state.get("collect_till",false);v.e.save();ui.rebuild())
 	ui.info("Сборщики работают в выбранной зоне. Грузчики сначала обслуживают свой участок. Продавцы остаются у своих касс.",24)
