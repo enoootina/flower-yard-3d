@@ -1,0 +1,166 @@
+name: Phone with 16 KiB pages
+on: [push]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      PKG: com.enoootina.floweryard3d
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '52825214600'
+          name: flower-yard-3d-debug
+          path: after
+      - name: Boot with 16 KiB pages and play the packaged build
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/yard-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # Require a 16 KiB guest for this test.
+          "$sdk/sdkmanager" "platform-tools" "emulator" >/dev/null
+          image=""
+          "$sdk/sdkmanager" --list >"$RUNNER_TEMP/packages"
+          grep 'ps16k.*x86_64' "$RUNNER_TEMP/packages" || true
+          for variant in "android-35;google_apis_ps16k" "android-36;google_apis_ps16k"; do
+            candidate="system-images;$variant;x86_64"
+            if timeout 195 "$sdk/sdkmanager" "$candidate" >/dev/null && test -s "$ANDROID_HOME/${candidate//;/\/}/system.img"; then
+              image="$candidate"
+              break
+            fi
+            echo "Could not install $candidate, trying another x86_64 SDK image."
+          done
+          test -n "$image"
+          echo "Testing Android on $image"
+          echo no | "$sdk/avdmanager" create avd -n yard -k "$image" --device pixel_6
+          test -f "$ANDROID_AVD_HOME/yard.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx yard
+          sudo chmod a+rw /dev/kvm
+          mkdir -p result
+          adb kill-server || true
+          adb start-server
+          export ANDROID_SERIAL=emulator-5554
+          "$ANDROID_HOME/emulator/emulator" -avd yard -port 5554 -skin 432x768 -cores 4 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 >result/emulator.log 2>&1 &
+          emupid=$!
+          export emupid
+          trap 'adb logcat -d -s godot:V AndroidRuntime:E >result/engine.log || true; adb emu kill >/dev/null 2>&1 || true' EXIT
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do adb devices -l; kill -0 "$emupid" || { cat result/emulator.log; exit 1; }; sleep 2; done'
+          # A new API 35 guest can restart its framework after the first boot.
+          sleep 18
+          wait_for_package_manager() {
+            for i in {1..45}; do
+              if adb shell getprop sys.boot_completed | grep -q '^1' && adb shell cmd package path android | grep -q '^package:'; then return; fi
+              sleep 3
+            done
+            adb logcat -d -t 200 >result/framework.log
+            return 1
+          }
+          wait_for_package_manager
+          adb shell wm size 432x768
+          adb shell wm density 180
+          adb shell input keyevent 82
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell getconf PAGE_SIZE | tr -d '\r' | tee result/page-size.txt
+          grep -Fx 16384 result/page-size.txt
+          sha256sum after/*.apk | tee result/sha.txt
+          installed=false
+          for i in 1 2 3; do
+            wait_for_package_manager
+            if adb install -r after/flower-yard-3d-debug.apk; then installed=true; break; fi
+            sleep 7
+          done
+          test "$installed" = true
+          adb shell dumpsys package "$PKG" | grep versionName | tee result/version.txt
+          grep -F 'versionName=0.22.0' result/version.txt
+          python -m pip -q install Pillow
+          cat >"$RUNNER_TEMP/yard-frame.py" <<'PY'
+          from PIL import Image
+          import sys
+          # Test the displayed panel itself. On a busy software renderer multiple
+          # input events can finish before the first matching frame is presented.
+          frame=Image.open(sys.argv[1]).convert("RGB")
+          if frame.size!=(432,768):raise SystemExit(1)
+          im=frame.resize((108,192))
+          def portion(rgb,box):
+              rect=im.crop(box)
+              return sum(count for count,px in rect.getcolors(rect.width*rect.height)
+                         if max(abs(x-y) for x,y in zip(px,rgb))<13)/(rect.width*rect.height)
+          pine=(23,77,64)
+          gold=(255,207,97)
+          header=portion(pine,(12,24,96,44))>.15
+          paper=portion((255,245,219),(10,40,98,154))
+          paused=portion(gold,(6,75,102,115))>.07
+          bar=portion(pine,(78,164,107,191))>.045
+          hud=portion((47,86,71),(15,19,88,24))>.08
+          checks={"title":portion(pine,(10,155,97,181))>.2,
+                  "farm":not header and not paused and hud and paper<.08 and bar}
+          raise SystemExit(0 if checks[sys.argv[2]] else 1)
+          PY
+          wait_panel() {
+            local name="$1" kind="$2" delay
+            if [[ "$kind" == title ]]; then sleep 10; fi
+            for delay in 2 2 3 4 5 7 9 10 12 14; do
+              sleep "$delay"
+              adb shell pidof "$PKG" >/dev/null
+              adb exec-out screencap -p >"result/$name.png"
+              if python "$RUNNER_TEMP/yard-frame.py" "result/$name.png" "$kind"; then
+                echo "$SECONDS  $name  $kind" | tee -a result/confirmed-panels.txt
+                return 0
+              fi
+            done
+            echo "Timed out waiting for $name ($kind)"
+            adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
+            return 1
+          }
+          adb logcat -c
+          adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
+          sleep 25
+          adb exec-out screencap -p >result/launch.png
+          adb shell uiautomator dump /sdcard/yard-start.xml >/dev/null || true
+          adb pull /sdcard/yard-start.xml result/launch.xml >/dev/null || true
+          if grep -Fq 'Got it' result/launch.xml; then
+            adb shell input tap 337 355
+            sleep 2
+          fi
+          wait_panel start title
+          adb shell uiautomator dump /sdcard/yard-window.xml >/dev/null
+          adb pull /sdcard/yard-window.xml result/window.xml >/dev/null
+          if grep -Fq 'Got it' result/window.xml; then
+            adb shell input tap 337 355
+            sleep 2
+          fi
+          adb shell input tap 216 631
+          wait_panel first farm
+          adb shell input keyevent 3
+          sleep 10
+          adb shell am force-stop "$PKG"
+          adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/saved.cfg
+          grep -Fx closed22=true result/saved.cfg
+          grep -Fx money=30 result/saved.cfg
+          adb shell run-as "$PKG" cp files/courtyard-trade.cfg files/courtyard-trade.cfg.tmp
+          # Interrupt the test copy on a valid line boundary.
+          sed -n '1,/^money=/p' result/saved.cfg >result/truncated.cfg
+          if grep -q '^closed22=' result/truncated.cfg; then exit 1; fi
+          grep -Fx money=30 result/truncated.cfg
+          adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'" <result/truncated.cfg
+          adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
+          wait_panel recovered title
+          adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/restored.cfg
+          cmp result/saved.cfg result/restored.cfg
+          echo "Recovered complete saved game"
+          adb shell input tap 216 631
+          wait_panel resumed farm
+          adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
+          if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR|QueuePresentKHR failed' result/game.log; then cat result/game.log; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-16k
+          path: result
