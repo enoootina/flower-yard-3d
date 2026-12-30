@@ -2241,28 +2241,39 @@ func fit_manifest()->void:
 	var adjusted:=anchor
 	if Rect2(Vector2.ZERO,screen).has_point(center):
 		var inside:=center.clamp(edge,screen-edge)
+		var unit:=screen.y/cam.size
+		var rect:=Rect2(inside-edge,edge*2.)
+		var avoid:=Rect2()
 		# The front wheels reach the ramp before the player capsule does.
 		# Keep the bill of goods clear of the cart as the camera turns.
 		if daylife.towing and daylife.cart:
-			var unit:=screen.y/cam.size
 			var cargo:=cam.unproject_position(daylife.cart.global_position+Vector3.UP*.70)
 			var farmer:=cam.unproject_position(game.player.global_position+Vector3.UP)
-			var path:=Rect2(farmer,Vector2.ZERO).expand(cargo).grow(.94*unit)
-			var rect:=Rect2(inside-edge,edge*2.)
-			if path.intersects(rect):
-				var top:float=hud.inset.y+306. if hud.is_visible_in_tree() else 10.
-				var above:=path.position.y-edge.y-16.
-				var below:=path.end.y+edge.y+16.
-				var low:float=screen.y-hud.end_inset.y-155.-edge.y
-				inside.y=above if above>=top+edge.y else minf(low,below)
-				var shifted:=Rect2(inside-edge,edge*2.).grow(6.)
-				for plate in [treasury.signboard,depot_plate]:
-					if not plate.visible:continue
-					var at:Vector2=cam.unproject_position(plate.global_position)
-					var span:=Vector2(3.6*plate.scale.x,1.28*plate.scale.y)*unit
-					if shifted.intersects(Rect2(at-span*.5,span)):
-						plate.hide()
-						plate.lettering.hide()
+			avoid=Rect2(farmer,Vector2.ZERO).expand(cargo).grow(.94*unit)
+		elif is_instance_valid(nearest_pad) and nearest_pad.is_visible_in_tree():
+			# The clerk's price and the truck ticket coincide at the
+			# starting camera angle. Keep both legible, including upgrades
+			# with separate name and price signs.
+			for sign_view in nearest_pad.signs:
+				if not sign_view is Sprite3D or not sign_view.visible:continue
+				var at:Vector2=cam.unproject_position(sign_view.global_position)
+				var size:=Vector2(3.6*sign_view.scale.x,1.28*sign_view.scale.y)*unit
+				var price:=Rect2(at-size*.5,size).grow(6.)
+				avoid=avoid.merge(price) if avoid.has_area() else price
+		if avoid.has_area() and avoid.intersects(rect):
+			var top:float=hud.inset.y+306. if hud.is_visible_in_tree() else 10.
+			var above:=avoid.position.y-edge.y-16.
+			var below:=avoid.end.y+edge.y+16.
+			var low:float=screen.y-hud.end_inset.y-155.-edge.y
+			inside.y=above if above>=top+edge.y else minf(low,below)
+			var shifted:=Rect2(inside-edge,edge*2.).grow(6.)
+			for plate in [treasury.signboard,depot_plate]:
+				if not plate.visible:continue
+				var at:Vector2=cam.unproject_position(plate.global_position)
+				var span:=Vector2(3.6*plate.scale.x,1.28*plate.scale.y)*unit
+				if shifted.intersects(Rect2(at-span*.5,span)):
+					plate.hide()
+					plate.lettering.hide()
 		adjusted=cam.project_position(inside,-cam.to_local(anchor).z)
 	if truck_sign.position!=adjusted:
 		truck_sign.position=adjusted

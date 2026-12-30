@@ -113,6 +113,7 @@ func run():
 	check(m.loaded==m.freight_goal and d.state.cart.is_empty() and d.towing,"full unloading")
 	d.interact()
 	check(not d.towing and not p.pushing and d.cart_boxes.all(func(b):return not b.visible),"park at truck")
+	verify_signs()
 	var parked:Vector3=d.cart.position
 	p.position=m.DOCK
 	m.loaded.fill(0)
@@ -143,3 +144,23 @@ func run():
 	quit(1 if fail else 0)
 func check_arm()->void:
 	check(not p.support_arm.is_running(),"no conflicting IK")
+
+func verify_signs()->void:
+	var hire=m.pads.seller0
+	p.position=hire.position+Vector3.FORWARD*.6
+	m.nearest_pad=hire
+	hire.tick(.02,p,m)
+	check(hire.signs[0].visible,"clerk price on foot")
+	var price:Sprite3D=hire.signs[0]
+	var board:Sprite3D=m.truck_sign.get_meta("board")
+	var unit:float=g.get_viewport().get_visible_rect().size.y/g.camera.size
+	for r in 12:
+		g.book.orbit=TAU*r/12.
+		# Reproduce the first kiosk and vehicle together on a narrow phone.
+		g.focus=(price.global_position+m.FREIGHT+Vector3.UP*1.6)*.5
+		g.position_camera()
+		m.fit_fixed_signs()
+		m.fit_manifest()
+		var offset:Vector2=(g.camera.unproject_position(price.global_position)-g.camera.unproject_position(board.global_position)).abs()
+		check(offset.x>(price.scale.x+board.scale.x)*1.8*unit or offset.y>(price.scale.y+board.scale.y)*.64*unit,"price clear of ticket "+str(r))
+	g.book.orbit=0.
