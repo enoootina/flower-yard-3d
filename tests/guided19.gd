@@ -23,7 +23,7 @@ func frame(label:String,record:=true)->void:
 		var shot:=root.get_texture().get_image()
 		check(shot!=null and not shot.is_empty() and shot.get_size()==root.size,"Screenshot "+label)
 		check(shot.save_png("res://build/%s%02d-%s.png"%[prefix,sample,label])==OK,"Save "+label)
-	if film:await pause_frames(38)
+	if film:await pause_frames(56 if label in ["district","route","send","irrigation"] else 39)
 
 func press(b:Button)->void:
 	if not b or not b.is_visible_in_tree() or b.disabled:
@@ -62,8 +62,13 @@ func prepare()->void:
 		f.hire(j)
 		f.upgrade(j)
 		f.upgrade(j)
+	# Initialise the HUD as the save loader does after the test fleet purchase.
 	m.money=161300
+	m.hud.balance=m.money
+	m.hud.queue_redraw()
 	c.profile.gems=662
+	c.profile.sound_on=false
+	m.hud.update_switches()
 	m.goods[0]=2
 	x.visit(9)
 	await settle()
@@ -125,7 +130,25 @@ func tour()->void:
 	f.tick(.2)
 	check(f.d.fleet[2].phase==f.ROAD and f.d.fleet[2].load==4,"Trip active")
 	await frame("in-transit")
-	if not film:
+	if film:
+		# Follow the first consignment in real game time.
+		await press(ui.body.get_node_or_null("Truck2"))
+		g.set_physics_process(true)
+		await frame("moving")
+		for tick in 230:
+			if f.d.fleet[2].phase==f.JOB:break
+			await process_frame
+		check(f.d.fleet[2].phase==f.JOB,"Arrival at irrigation workshop")
+		await settle()
+		await press(named("Посмотреть производство"))
+		check(ui.page=="Предприятие" and x.choice==9,"Watch the batch")
+		for tick in 300:
+			if x.data.made.has(9):break
+			await process_frame
+		await settle()
+		check(x.works.stock(9)==3 and x.data.water and x.data.made.has(9),"First shipment enabled irrigation")
+		await frame("irrigation")
+	else:
 		for i in 560:
 			x.works.tick(.1)
 			f.tick(.1)
@@ -146,7 +169,7 @@ func run()->void:
 	if physical and not film:DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
 	await prepare()
 	await tour()
-	if not physical:
+	if not physical and not film:
 		for dim in [Vector2i(390,850),Vector2i(432,768),Vector2i(608,648),Vector2i(898,392),Vector2i(1968,2184)]:
 			root.size=dim
 			for scale in [0,1,2]:
@@ -161,7 +184,8 @@ func run()->void:
 				layout()
 				check(ui.scroll.get_global_rect().encloses(ui.body.get_node("RouteAction").get_global_rect()),"Route step on screen")
 				ui.close()
-	if not film:spot.free()
+	if film:spot.get_parent().free()
+	else:spot.free()
 	g.free()
 	print("Guided19 checks ",checks," taps ",taps," errors ",bad)
 	if bad==0:print("PASS: live level nine controls, missing stock, return to driver and shipment")
