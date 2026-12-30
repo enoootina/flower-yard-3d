@@ -18,7 +18,16 @@ func run()->void:
 	setup_farm(0)
 	ui.close()
 	nav=g.expansion.nav
-	for tick in 4:await physics_frame
+	# Send the first command before the navigation server has synced.
+	var graph=m.routes.get_navigation_map()
+	nav.go(m.desk(3))
+	for tick in 120:
+		await physics_frame
+		p.motion_input=Vector2.ZERO
+		nav.steer(DT)
+		if NavigationServer3D.map_get_iteration_id(graph)>0 and NavigationServer3D.map_get_path(graph,Vector3(0,0,21),m.desk(3),true).size()>=2:break
+	check(nav.target.is_finite(),"keep early navigation command during graph sync")
+	nav.stop()
 	for i in [3,4]:
 		for x in range(-4,5):
 			for z in range(-4,5):

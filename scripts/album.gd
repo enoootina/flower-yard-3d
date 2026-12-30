@@ -120,7 +120,7 @@ func restore()->bool:
 	profile[Slots.ID]=archive_key
 	replacement.set_value("atlas","profile",profile)
 	if not replacement.has_section_key("farm","campaign"):replacement.set_value("farm","campaign",{})
-	if replacement.save(staged)!=OK or not valid(staged):return false
+	if not Slots.write_game(replacement,staged) or not valid(staged):return false
 	if not m.save_game():return false
 	if pick==4:return v.portable.commit(staged)
 	return publish(staged)

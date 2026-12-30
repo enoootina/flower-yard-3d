@@ -143,7 +143,7 @@ func start(owner_game,enable_save:bool) -> void:
 	if saving and FileAccess.file_exists(save_path):
 		# Reloading from a different scene can bypass the title screen.
 		# Never autosave over a known incomplete modern farm.
-		var modern:=saved.has_section_key("atlas","format22") or not SaveSlots.owner(saved).is_empty()
+		var modern:=SaveSlots.is_modern(saved)
 		if not loaded or (modern and SaveSlots.summary(saved).is_empty()):
 			loaded=SaveSlots.repair(save_path) and saved.load(save_path)==OK
 			if not loaded:
@@ -1427,7 +1427,7 @@ func restore(d:ConfigFile)->void:
 		campaign.record_collection(3,output)
 		campaign.record_collection(4,jam_output)
 		campaign.record_collection(8,campaign.comb)
-	if not d.has_section_key("farm","campaign"):
+	if state.is_empty():
 		campaign.sector=2 if jam or shops[4].open else (1 if florist or shops[2].open else 0)
 		campaign.income=earned
 func next_task_title()->String:

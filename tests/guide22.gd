@@ -28,6 +28,14 @@ func basket()->void:
 	reopen(false)
 	g.first17.plan.update()
 	check(g.first17.plan.here==m.desk(0) and g.player.count_kind(0)==2,"First sale available after reload")
+	# A previous sale can still leave the wallet short of the second stall.
+	c.sold[0]=2
+	m.money=42
+	for i in 2:
+		g.player.unload(0,g.player.position)
+		g.player.collect(1,g.player.position)
+	g.first17.plan.update()
+	check(g.first17.plan.kind=="exchange","Repeat exchange after first sale")
 	clear_scene()
 	open()
 	g.player.position=m.DOCK
@@ -61,6 +69,19 @@ func trade()->void:
 	x.economy.tick(45.)
 	x.economy.send(0,2)
 	check(m.goods[0]==0 and m.money>money,"Buyer is ready after 45 seconds")
+	for i in 4:
+		m.goods[0]=8
+		x.economy.tick(45.)
+		x.economy.send(0,2)
+	check(x.economy.data.contract.is_empty(),"Contract completed")
+	reopen()
+	m.goods[0]=8
+	x.economy.start_contract(0,2)
+	x.economy.send(0,2)
+	check(m.goods[0]==8,"Completed buyer waits before a new contract")
+	x.economy.tick(45.)
+	x.economy.send(0,2)
+	check(m.goods[0]==0,"New contract ships after cooldown")
 	m.goods[0]=2
 	c.policies[0]=1
 	var worker=m.hire("porter")

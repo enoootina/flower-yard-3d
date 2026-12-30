@@ -307,6 +307,7 @@ func send(k:int,kind:int)->void:
 		if deal.done>=TERMS[kind]:
 			complete=true
 			total+=quote(k,kind)
+			data.buyer_wait[kind]=INTERVAL
 			data.contract={}
 			c.change_gems(kind)
 	data.deals+=1

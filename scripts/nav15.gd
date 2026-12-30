@@ -208,9 +208,15 @@ func steer(dt:float)->void:
 	if refresh<=0.:
 		refresh=.44
 		var graph=m.routes.get_navigation_map()
-		if NavigationServer3D.map_get_iteration_id(graph)==0:return
-		route=NavigationServer3D.map_get_path(graph,p.position,target,true)
+		route.clear()
+		if NavigationServer3D.map_get_iteration_id(graph)>0:
+			route=NavigationServer3D.map_get_path(graph,p.position,target,true)
 		ptr=1
+	# The map can report its first iteration before its regions are ready.
+	# Hold the goal through startup, keeping the usual path request interval.
+	if route.size()<2 and stuck<1.3:
+		stuck+=dt
+		return
 	if prev.distance_squared_to(p.position)<.00001:stuck+=dt
 	else:stuck=0.
 	prev=p.position

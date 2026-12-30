@@ -78,9 +78,9 @@ func valid_game(data)->bool:
 	return true
 func store_game(data:Dictionary,file:String)->bool:
 	var cfg:=ConfigFile.new()
-	for page in ["farm","atlas"]:
+	for page in ["atlas","farm"]:
 		for key in data[page]:cfg.set_value(page,key,data[page][key])
-	return cfg.save(file)==OK and v.kit.valid(file)
+	return Slots.write_game(cfg,file) and v.kit.valid(file)
 func stage(text:String,file:String)->bool:
 	incoming.clear()
 	if text.length()>LIMIT or not text.begins_with("YARD13|"):return false
@@ -98,6 +98,8 @@ func stage(text:String,file:String)->bool:
 func fingerprint(data:Dictionary)->String:
 	# Local copy keys are reassigned on import. Compare the actual progress.
 	var copy:Dictionary=data.duplicate(true)
+	copy.farm.erase("closed22")
+	copy.atlas.erase("format22")
 	if copy.get("atlas",{}).get("profile") is Dictionary:copy.atlas.profile.erase(Slots.ID)
 	return Marshalls.raw_to_base64(var_to_bytes(copy)).sha256_text()
 func commit(staged:String)->bool:

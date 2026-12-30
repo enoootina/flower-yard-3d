@@ -126,12 +126,12 @@ func make_room()->void:
 			return
 	if exchange_kind()>=0:
 		context="Корзина полна"
-		step("exchange","Обмен для первой продажи","Обменяйте 2 цветка на товар для первой лавки.",Vector3.INF,"box","Запасы")
+		step("exchange","Обмен для продажи","Обменяйте 2 цветка на товар для первой лавки.",Vector3.INF,"box","Запасы")
 		return
 	step("supply","Проверьте запасы","Корзина и склад заполнены. Освободите место.",Vector3.INF,"box","Запасы")
 
 func exchange_kind()->int:
-	if c.level!=0 or c.sold[0]>0 or not full() or ready_for_sale(0):return -1
+	if c.level!=0 or not full() or ready_for_sale(0):return -1
 	for k in [1,2]:
 		if not m.shops[k].open and carried(k)>=2 and m.goods[k]>=m.LIMIT[m.storage_tier]:return k
 	return -1

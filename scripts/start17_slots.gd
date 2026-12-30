@@ -46,6 +46,15 @@ static func interrupted(cfg:ConfigFile)->bool:
 # Every complete write has a header and a final marker. A clean EOF in
 # the middle of a ConfigFile (e.g. just after money) can still parse as OK.
 static func write_game(cfg:ConfigFile,path:String)->bool:
+	# A restore may be sourced from an older, farm-first ConfigFile.
+	# Always publish the header before money, even on the first write.
+	if cfg.get_sections().is_empty() or cfg.get_sections()[0]!="atlas":
+		var ordered:=ConfigFile.new()
+		ordered.set_value("atlas","format22",1)
+		for section in cfg.get_sections():
+			for key in cfg.get_section_keys(section):
+				ordered.set_value(section,key,cfg.get_value(section,key))
+		cfg=ordered
 	cfg.set_value("atlas","format22",1)
 	if cfg.has_section_key("farm","closed22"):cfg.erase_section_key("farm","closed22")
 	cfg.set_value("farm","closed22",true)
@@ -99,6 +108,11 @@ static func read(path:String)->Dictionary:
 	if cfg.load(path)!=OK:return {}
 	return summary(cfg)
 
+static func is_modern(cfg:ConfigFile)->bool:
+	# Imports made before 0.22 could start with the farm, followed by
+	# the atlas. A truncated prefix can have crops but no owner yet.
+	return cfg.has_section_key("atlas","format22") or cfg.has_section_key("farm","annex_crops") or not owner(cfg).is_empty()
+
 static func summary(cfg:ConfigFile)->Dictionary:
 	if not cfg.has_section_key("farm","money"):return {}
 	if not cfg.get_value("atlas","profile",{}) is Dictionary or not cfg.get_value("atlas","slots",{}) is Dictionary:return {}
@@ -106,7 +120,7 @@ static func summary(cfg:ConfigFile)->Dictionary:
 	if sealed and cfg.get_value("farm","closed22",false)!=true:return {}
 	# Before version 22, new regions and the first save of a season could
 	# be sparse. They always contained a campaign when they had an owner.
-	if sealed or not owner(cfg).is_empty():
+	if is_modern(cfg):
 		if not cfg.has_section_key("farm","campaign"):return {}
 		if cfg.has_section_key("farm","annex_crops"):
 			for field in ["goods","shops","spawn","player"]:
@@ -217,7 +231,7 @@ static func from_backup(path:String,selected:String)->bool:
 	if not cfg.has_section_key("farm","campaign"):cfg.set_value("farm","campaign",{})
 	if DirAccess.make_dir_recursive_absolute(folder(path))!=OK:return false
 	var staged:=folder(path).path_join("restore-"+new_id()+".cfg")
-	if cfg.save(staged)!=OK:return false
+	if not write_game(cfg,staged) or read(staged).is_empty():return false
 	if switch(path,staged):return true
 	DirAccess.remove_absolute(staged)
 	return false

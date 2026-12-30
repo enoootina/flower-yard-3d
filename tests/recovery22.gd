@@ -105,6 +105,31 @@ func run()->void:
 	await play()
 	check(current_scene.market.money==116 and current_scene.market.campaign.guild.finished(),"completed season restored")
 	current_scene.market.saving=false
+	var legacy:String=path+".valley-0.cfg"
+	write_text(legacy,"[farm]\nmoney=5678\nearned=3759\nflorist=true\njam=true\n")
+	check(Slots.from_backup(path,legacy),"Restore pre-campaign save")
+	await boot()
+	await play()
+	m=current_scene.market
+	check(m.money==5678 and m.campaign.income==3759 and m.campaign.sector==2,"Legacy income and sector")
+	m.campaign.level=3
+	m.campaign.sector=3
+	m.money=9234
+	m.goods[0]=9
+	m.save_game()
+	portable=current_scene.valley.portable
+	portable.finish(portable.pack(path,false))
+	check(current_scene.valley.kit.restore(),"Successful file import")
+	m.saving=false
+	var full:=FileAccess.get_file_as_string(path)
+	check(full.begins_with("[atlas]") and full.strip_edges().ends_with("closed22=true"),"Imported data framed")
+	write_text(path+".tmp",full)
+	write_text(path,"[farm]\nannex_crops=[]\nmoney=9234\n")
+	await boot()
+	await play()
+	m=current_scene.market
+	check(m.campaign.level==3 and m.goods[0]==9 and m.money==9234,"Recover old farm-first import")
+	m.saving=false
 	print("Recovery22 ",checks," checks, ",failures," failures")
 	print("FAILED" if failures else "PASS: temporary write, manual restore, camera, exports, failed import, benchmark and new season")
 	quit(1 if failures else 0)
