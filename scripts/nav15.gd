@@ -19,6 +19,7 @@ var stuck:=0.
 var prev:=Vector3.ZERO
 var press:=Vector2.ZERO
 var held:=-1.
+var context=preload("res://scripts/context25.gd").new()
 var pointer:=-1
 var indoor:=""
 var ping:=0.
@@ -136,13 +137,21 @@ func handle(e:InputEvent)->bool:
 			if b.is_visible_in_tree() and b.get_global_rect().has_point(pt):
 				held=-1.
 				return true
-		if not g.estate.inside and not g.book.open and not g.book.gesture and (c.profile.get("hold15",true) or g.edition.touch.pref.get("pick",true)) and not g.has_meta("filming") and not g.expansion.world.riding and not g.book.button_at(pt) and hud.finger==-1:
+		if not g.estate.inside and not g.book.open and not g.book.gesture and not g.has_meta("filming") and not g.expansion.world.riding and not g.book.button_at(pt) and hud.finger==-1:
 			held=0.
 			press=pt
 			pointer=e.index if e is InputEventScreenTouch else -2
 		else:held=-1.
 	elif held>=0.:
-		if e is InputEventScreenTouch or e is InputEventMouseButton or press.distance_to(pt)>22.:held=-1.
+		var touch:bool=e is InputEventScreenTouch and e.index==pointer and not e.pressed
+		var mouse:bool=e is InputEventMouseButton and pointer==-2 and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed
+		if touch or mouse:
+			var tap:bool=held<.44 and pointer==hud.finger and press.distance_to(pt)<=19. and hud.offset.length()<=19. and not e.canceled
+			held=-1.
+			if tap and context.open(g,press):
+				g.get_viewport().set_input_as_handled()
+				return true
+		elif press.distance_to(pt)>19.:held=-1.
 	return false
 func hold_action()->void:
 	var cam:Camera3D=g.camera

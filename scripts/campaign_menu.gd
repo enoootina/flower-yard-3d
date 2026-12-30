@@ -45,12 +45,12 @@ func setup(m)->void:
 	heading.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	heading.offset_left=-337
 	heading.offset_right=337
-	heading.offset_top=135+m.hud.inset.y
-	heading.offset_bottom=195+m.hud.inset.y
+	heading.offset_top=119+m.hud.inset.y
+	heading.offset_bottom=177+m.hud.inset.y
 	heading.add_theme_font_size_override("font_size",27)
 	heading.pressed.connect(func():show_page("Кампания" if market.game.valley.zone>=0 and c.free else ("Усадьба" if market.game.estate.inside else "Кампания")))
 	var header_skin:=StyleBoxFlat.new()
-	header_skin.bg_color=Color("#244d42ed")
+	header_skin.bg_color=Color("#2f5647")
 	header_skin.set_corner_radius_all(20)
 	heading.add_theme_stylebox_override("normal",header_skin)
 	add_child(progress)
@@ -67,8 +67,8 @@ func setup(m)->void:
 	progress.anchor_right=.5
 	progress.offset_left=-325
 	progress.offset_right=325
-	progress.offset_top=196+m.hud.inset.y
-	progress.offset_bottom=206+m.hud.inset.y
+	progress.offset_top=177+m.hud.inset.y
+	progress.offset_bottom=187+m.hud.inset.y
 	add_child(nav)
 	nav.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	nav.offset_left=-250
@@ -280,6 +280,19 @@ func dismiss_victory()->void:
 		c.victory_dismissed=true
 		market.save_game()
 
+# Animate only newly opened screens. Tap coordinates and the clipping mask
+# never move, including while a repeated purchase rebuilds the same list.
+var reveal25:Tween
+func reveal_window(fresh:bool)->void:
+	if reveal25 and reveal25.is_valid():reveal25.kill()
+	modal.modulate.a=1.
+	body.modulate.a=1.
+	if c.profile.get("calm",false) or not is_inside_tree():return
+	var target:Control=modal if fresh else body
+	target.modulate.a=.46 if fresh else .68
+	reveal25=create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	reveal25.tween_property(target,"modulate:a",1.,.165 if fresh else .115).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
 func close()->void:
 	scroll.cancel_gesture()
 	finder.dismiss()
@@ -298,6 +311,8 @@ func close()->void:
 const REMOTE_PAGES:=["Копии","Восстановление","Все занятия","Прилавки","Кампания","Путь фермы","Знаки отличия","Настройки","Как играть","Меню","Запасы","Первые шаги","Доставка","Управление","Лавки","Таланты 💎","Постройки","Сводка дня","Карта мира","Ферма","Награды","Задания"]
 
 func show_page(title:String,going_back:=false)->void:
+	var fresh:=not modal.visible
+	var prior:String=page
 	# A welcome overlay pauses the current view without triggering travel.
 	if title!="С возвращением":
 		var expansion=market.game.expansion
@@ -338,10 +353,11 @@ func show_page(title:String,going_back:=false)->void:
 	market.hud.sync_modal()
 	arrange_modal()
 	rebuild()
+	if fresh or prior!=title:reveal_window(fresh)
 
 func arrange_modal()->void:
 	var wide:=get_viewport_rect().size.x/get_viewport_rect().size.y>.76
-	var half:=450 if page=="С возвращением" else 730
+	var half:=450 if page=="С возвращением" else (495 if page=="На ферме" else 730)
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT if wide else Control.PRESET_CENTER)
 	modal.offset_left=-962-market.hud.end_inset.x if wide else -470
 	modal.offset_right=-22-market.hud.end_inset.x if wide else 470
@@ -402,6 +418,7 @@ func rebuild()->void:
 	if page in ["Меню","Долина"] and market.offline_credit>0:
 		button(body,"Забрать монеты за отсутствие   ·   +%d"%market.offline_credit,show_page.bind("С возвращением"))
 	if page==finder.PAGE:finder.show_results()
+	elif page=="На ферме":market.game.expansion.nav.context.build(self)
 	elif page=="Прилавки":Guide.shops(self)
 	elif page=="Первые шаги":market.game.first17.panel(self)
 	elif market.game.edition.handles(page):market.game.edition.panel(self,page)
@@ -849,9 +866,6 @@ func operations()->void:
 			button(body,("Для %s   ·   По 2 × %s / %s   ·   "%[market.TYPES[7],market.TYPES[3],market.TYPES[market.perfume_honey()]])+("вкл" if c.reserve else "выкл"),toggle_policy.bind("reserve"))
 		if c.structures.has("hive"):
 			button(body,"Медоносная полоса · "+("сохранить цветы ✓" if c.meadow else "отдать пчёлам 6 кустов"),toggle_policy.bind("meadow"))
-		if c.structures.has("kettle"):
-			var label:String="Чередовать" if c.alternate else market.TYPES[5+c.recipe]
-			button(body,"Рецепт · "+label,recipe).disabled=c.level<4
 		market.game.machines.lines_menu(self)
 	if page=="Поставки":
 		if market.freight_open():
@@ -1002,7 +1016,7 @@ func refresh()->void:
 		var event:String=c.event_line()
 		if not event.is_empty():
 			heading.text=event
-		elif c.guild.number()<30 and not c.guild.finished() and fmod(c.day,11.)>=6.:
+		elif c.guild.number()>=7 and c.guild.number()<30 and not c.guild.finished() and not (is_instance_valid(market.game.first17.banner) and market.game.first17.banner.visible) and fmod(c.day,11.)>=6.:
 			var unlock:String=market.game.expansion.title(c.guild.number()+1) if c.guild.number()>=7 else c.district_name(c.guild.number())
 			heading.text="Ур. %d/30 · %d%%  ›  %s"%[c.guild.number(),c.percent(),unlock]
 	heading.add_theme_font_size_override("font_size",clampi(int(1030./maxi(1,heading.text.length())),19,28))

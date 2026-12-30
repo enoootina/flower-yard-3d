@@ -4,6 +4,8 @@ const Visual=preload("res://scripts/character_visual.gd")
 const Family=preload("res://scripts/companions.gd")
 const CAPACITY:=8
 var tray:MeshInstance3D
+var shears:Array[MeshInstance3D]=[]
+var snip:Tween
 var carrying_arms:Array[SkeletonIK3D]=[]
 var cart:=false:
 	set(value):
@@ -108,6 +110,14 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 	pack.position=Vector3(0,.49,-.56)
 	if role=="gatherer":
 		tray=Visual.Models.instance(skin,Visual.basket_model(),pack.position)
+		# Place the pivot just beyond the thumb in the suit's rest pose.
+		var sk:Skeleton3D=skin.head_socket.get_parent()
+		var mount:=Node3D.new()
+		skin.socket(sk,"hand.r").add_child(mount)
+		mount.transform=sk.get_bone_global_rest(sk.find_bone("hand.r")).affine_inverse()*Transform3D(Basis.IDENTITY,Vector3(-.84,1.10,.17))
+		for side in [-1,1]:
+			shears.append(Visual.Models.instance(mount,Visual.shear_model(side)))
+		set_shears(.035)
 	elif role=="porter":
 		pack.position=Vector3(0,.389,.484)
 		tray=Visual.Models.instance(skin,Visual.basket_model(true),pack.position)
@@ -127,6 +137,25 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 			arm.target_node=arm.get_path_to(tip)
 			arm.start()
 			carrying_arms.append(arm)
+
+func set_shears(angle:float)->void:
+	shears[0].rotation.y=-angle
+	shears[1].rotation.y=angle
+
+func harvest_pose()->void:
+	skin.action(&"Interact")
+	if snip and snip.is_valid():snip.kill()
+	skin.rotation.x=0.
+	if not shears.is_empty():set_shears(.035)
+	if not skin.animator.active or get_parent().campaign.profile.calm:return
+	var style:int=get_meta("personality",0)
+	var reach:=.116+.012*style
+	snip=skin.create_tween().set_trans(Tween.TRANS_SINE)
+	snip.tween_property(skin,"rotation:x",.33+.022*style,reach)
+	if not shears.is_empty():
+		snip.parallel().tween_method(set_shears,.035,.33,reach)
+		snip.tween_method(set_shears,.33,.035,.066)
+	snip.tween_property(skin,"rotation:x",0.,.18)
 
 func fit_cart()->void:
 	if cart_view:return

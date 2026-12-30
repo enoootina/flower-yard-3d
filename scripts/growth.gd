@@ -45,14 +45,14 @@ func bonus(id:String)->float:
 	if not m:return 1.
 	return 1.+.05*(int(m.daylife.state.buildings.get(id,1))-1)
 
-func receipt(k:int,value:int)->int:
+func receipt(k:int,value:int,preview:=false)->int:
 	var extra:=int(m.daylife.state.buildings.get(RETAIL[k],1))-1
 	if extra<=0:return value
 	# Keep fractions of a coin across receipts. Small flower orders must earn
 	# the same cumulative bonus as one large purchase.
 	var tips:Dictionary=m.daylife.state.growth_tips
 	var twentieths:=value*extra+clampi(int(tips.get(k,0)),0,19)
-	tips[k]=twentieths%20
+	if not preview:tips[k]=twentieths%20
 	return value+floori(twentieths/20.)
 
 func building(id:String)->Node3D:

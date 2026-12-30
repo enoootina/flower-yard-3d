@@ -72,8 +72,8 @@ func gather(k:int,quantity:int,reason:="")->void:
 	var name:=name_for(k)
 	var detail:=reason if reason!="" else "Идите к кустам. Сбор рядом с ними автоматический."
 	if c.level==0 and c.sold[0]==0 and k==0 and c.region==0:
-		detail="К розовым кустам — кнопкой «Идти»."
-	if at(spot,1.35):detail="Остановитесь у куста. Герой сам соберёт урожай."
+		detail="Нажмите «Идти». У розовых кустов герой сам соберёт цветы."
+	if at(spot,1.35) and reason=="":detail="Остановитесь у куста. Герой сам соберёт урожай."
 	var task:="Собрать · "+name
 	if c.region==0 and k==0:task="Соберите пионы"
 	elif c.region==0 and k==1:task="Соберите фиалки"
@@ -145,13 +145,21 @@ func exchange(k:int)->void:
 	ui.close()
 
 func cash()->void:
-	step("cash","Казна · +%d"%m.treasury.amount,"Подойдите к казне, чтобы забрать выручку.",m.TREASURY,"cup")
+	var why:="Подойдите к казне. Выручка перейдёт в кошелёк."
+	if c.level==0 and not m.shops[1].open:why="Продажа прошла! Заберите монеты на вторую лавку."
+	step("cash","Казна · +%d"%m.treasury.amount,why,m.TREASURY,"cup")
 
 func sell(k:int)->void:
 	var desk:Vector3=m.desk(k)
 	var detail:="Встаньте за прилавком. Продажа идёт автоматически."
-	if at(desk,1.08):detail="Стойте за прилавком, пока покупатель не заплатит."
-	step("sell","Лавка · "+name_for(k),detail,desk,"shop")
+	var title:="Лавка · "+name_for(k)
+	if c.level==0 and c.sold[0]==0:
+		title="Продайте урожай"
+		detail="Встаньте за прилавок. Покупатель заплатит за товар."
+	if at(desk,1.08):
+		title="Стойте за прилавком"
+		detail="Продажа идёт сама. Деньги поступят в казну."
+	step("sell",title,detail,desk,"shop")
 
 func demand(k:int)->int:
 	if c.level==0 and k==0 and c.sold[0]==0:return 2
@@ -250,16 +258,19 @@ func buy(id:String)->bool:
 	pad=id
 	if id=="gate":
 		context="Новый участок · бесплатно"
-		step("gate","Расширьте ферму","Встаньте на круг со стрелкой у ворот.",tile.position,"up")
+		var next_place:String=["стола для «%s»"%name_for(3),"кухни","пасеки и медоварни","фабрики"][clampi(c.sector,0,3)]
+		step("gate","Расширьте ферму","Встаньте на стрелку у ворот. Откроется место для "+next_place+".",tile.position,"up")
 	else:
 		context="В кошельке · %d монет"%m.money
 		var effect:="Стойте на площадке до полной оплаты."
-		if id=="open1":effect="Стойте на площадке. Монеты спишутся за новую лавку."
-		elif id=="mill":effect="Оплатите стол, чтобы делать товар «%s»."%name_for(3)
-		elif id=="jam":effect="Оплатите постройку для варки товара «%s»."%name_for(4)
-		elif id=="hive":effect="Оплатите пасеку. Пчёлы начнут приносить соты."
-		elif id=="kettle":effect="Оплатите медоварню для переработки сот."
-		elif id=="perfume":effect="Здесь из двух товаров делают «%s»."%name_for(7)
+		if id.begins_with("open"):
+			effect="Оплатите лавку на площадке, чтобы продавать «%s»."%tile.title
+			if id=="open1":effect="Оплатите лавку на площадке. Откроются ворота на новый участок."
+		elif id=="mill":effect="На столе из двух сортов урожая получатся «%s»."%name_for(3)
+		elif id=="jam":effect="На кухне из трёх единиц урожая получится «%s»."%name_for(4)
+		elif id=="hive":effect="Пчёлы будут приносить соты для медоварни."
+		elif id=="kettle":effect="Из сот и урожая здесь делают «%s»."%name_for(5)
+		elif id=="perfume":effect="Для производства нужны «%s» и «%s»."%[name_for(3),name_for(m.perfume_honey())]
 		elif id=="fountain" and tile.wait_exit:effect="Сойдите с площадки и вернитесь для следующей оплаты."
 		step("buy",title+" · "+str(price),effect,tile.position,"up")
 		label="К месту"
@@ -294,7 +305,9 @@ func flowers()->void:
 		if ready_for_sale(0):sell(0)
 		else:gather(0,maxi(1,2-int(m.shops[0].stock)-m.retail_stock(0)))
 		return
-	if not m.shops[1].open and buy("open1"):return
+	if not m.shops[1].open and buy("open1"):
+		if kind=="gather":body="Продайте ещё один заказ, чтобы накопить на вторую лавку."
+		return
 	if c.sector==0 and buy("gate"):return
 	if crop_goal():return
 	earn()
@@ -430,7 +443,7 @@ func update()->void:
 				if job.has("carrier"):detail+=" Водитель заберёт груз."
 				step("enterprise",g.expansion.title(n),detail,Vector3.INF,"shop","Районы")
 			elif driver>=0:step("enterprise",g.expansion.title(n),fleet.shipment(driver),Vector3.INF,"cart","Районы")
-			else:step("enterprise","Первая партия","Запустите выпуск · "+g.expansion.title(n),Vector3.INF,"shop","Районы")
+			else:step("enterprise",g.expansion.title(n),g.expansion.works.note(n).get_slice(".",0)+".",Vector3.INF,"shop","Районы")
 		elif n%5==0 and not g.edition.story.complete(g.edition.story.chapter()):step("order","Заказ главы","Сдайте товары в разделе «Шесть глав».",Vector3.INF,"box","Заказ главы")
 		else:step("guild","Цель уровня",c.guild.next_hint(),Vector3.INF,"check","Кампания")
 	elif c.level==0:flowers()

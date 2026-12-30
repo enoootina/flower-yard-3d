@@ -267,10 +267,7 @@ func tick(w,dt:float)->void:
 			var bush=market.game.bushes[task.index]
 			if not bush.infested and bush.age>=bush.REGROW and w.bag.size()<w.CAPACITY:
 				bush.cut()
-				w.skin.action(&"Interact")
-				var bend:Tween=w.skin.create_tween()
-				bend.tween_property(w.skin,"rotation:x",.37,.13)
-				bend.tween_property(w.skin,"rotation:x",0.,.20)
+				w.harvest_pose()
 				var harvest:=mini(2,mini(w.CAPACITY-w.bag.size(),maxi(1,room(k)+shelf(k)-w.bag.count(k))))
 				for unit in harvest:w.bag.append(k)
 				market.campaign.record_collection(k,harvest)

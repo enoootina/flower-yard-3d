@@ -436,6 +436,7 @@ func set_wide_view(wide:bool,instant:=false)->void:
 	target_camera_size=NORMAL_CAMERA_SIZE/(.75 if wide else 1.)
 	if instant:camera.size=target_camera_size
 
+var signs25=preload("res://scripts/signs25.gd").new()
 func _process(dt: float) -> void:
 	living15.tick(dt)
 	book.tick_camera(dt)
@@ -500,7 +501,13 @@ func _process(dt: float) -> void:
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()
 	market.fit_fixed_signs()
+	# Refresh the ticket before culling so a turn of the camera or a change
+	# of destination can bring a hidden label back on the very next frame.
+	if market.truck_sign and market.freight_open():
+		market.truck_sign.visible=true
+		market.truck_sign.get_meta("board").visible=true
 	market.fit_manifest()
+	signs25.display(self)
 
 func build_yard() -> void:
 	var scenery := {

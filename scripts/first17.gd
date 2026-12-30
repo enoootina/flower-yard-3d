@@ -2,6 +2,7 @@ extends RefCounted
 ## One contextual action on the farm. Progress is inferred, including on old saves.
 const Paper=preload("res://scripts/paper17.gd")
 const Guide=preload("res://scripts/menu_guide.gd")
+var lesson=preload("res://scripts/tutorial25.gd").new()
 var plan=preload("res://scripts/first17_plan.gd").new()
 var g
 var m
@@ -54,6 +55,7 @@ func on_farm()->bool:
 func visibility()->void:
 	if hud.modal_open():
 		banner.hide()
+		lesson.dismiss()
 		approach=Vector3.INF
 	timer=0.
 
@@ -79,6 +81,7 @@ func go()->void:
 		g.expansion.leave_farm_views()
 		if plan.kind=="return":m.daylife.depot_lock=false
 		nav.go(plan.here)
+		lesson.start_walk(self)
 		tile=plan.pad
 		approach=nav.target if tile!="" else Vector3.INF
 		extra_walk=.7
@@ -194,11 +197,13 @@ func build()->void:
 	cta.add_theme_stylebox_override("normal",box(Color("#ffcf61"),Color("#e79f43")))
 	guard_press(banner,banner)
 	banner.pressed.connect(pressed)
+	lesson.build(self)
 
 func tick(dt:float)->void:
 	finish_walk(dt)
 	if not enabled() or hud.modal_open() or g.valley.kit.photo or not on_farm() or g.book.open or g.overview or g.has_meta("filming") or c.rare_hold>0. or c.rush_left>0.:
 		banner.hide()
+		lesson.dismiss()
 		timer=0.
 		return
 	# The stock, payment and boost strips occupy the same vertical band.
@@ -208,11 +213,9 @@ func tick(dt:float)->void:
 	var top:int=289 if compact else 214
 	banner.offset_top=top+hud.inset.y
 	banner.offset_bottom=(373 if compact else 368)+hud.inset.y
-	title.position.y=0 if compact else 36
-	purpose.position.y=46 if compact else 0
-	detail.visible=not compact
-	badge.position.y=11 if compact else 46
-	cta.position.y=5 if compact else 39
+	lesson.arrange(self,compact)
+	lesson.finish_pair(self)
+	lesson.pulse(self,dt)
 	timer-=dt
 	if timer>0.:return
 	timer=.18
@@ -222,12 +225,13 @@ func tick(dt:float)->void:
 	banner.set_meta("intent",shown_intent)
 	shown_target=plan.here
 	title.text=plan.heading
-	purpose.text=plan.context if plan.context!="" else "Уровень %d   ·   %d%%"%[c.guild.number(),c.percent()]
+	purpose.text=lesson.purpose(self)
+	lesson.target(self)
 	for line in [title,purpose]:
 		var points:=28 if line==title else 22
 		var face:Font=line.get_theme_font("font")
 		var width:float=face.get_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
-		line.add_theme_font_size_override("font_size",clampi(floori(points*430./maxf(width,1.)),18,points))
+		line.add_theme_font_size_override("font_size",clampi(floori(points*(line.size.x-5.)/maxf(width,1.)),18,points))
 	if detail.text!=plan.body:
 		detail.text=plan.body
 		var face:Font=detail.get_theme_font("font")
@@ -236,19 +240,23 @@ func tick(dt:float)->void:
 		detail.add_theme_font_size_override("font_size",points)
 	cta.text=short_label()+" ›"
 
-	purpose.size=Vector2(435,35)
-	title.size=Vector2(435,44)
-	detail.size=Vector2(434,70)
-	cta.size=Vector2(133,72)
 	if shown_icon!=plan.icon:
 		shown_icon=plan.icon
 		badge.texture=Guide.pictogram(ui,shown_icon)
 
+func skip_lesson()->void:
+	if not enabled() or not banner.is_visible_in_tree() or hud.modal_open():return
+	toggle()
+	c.announce("Подсказки скрыты. Вернуть можно в настройках.")
+
 func toggle()->void:
 	c.profile["steps17"]=not enabled()
 	timer=0.
+	if not enabled():
+		banner.hide()
+		lesson.dismiss()
 	m.save_game()
-	ui.rebuild()
+	if ui.modal.visible:ui.rebuild()
 
 func panel(menu)->void:
 	plan.update()

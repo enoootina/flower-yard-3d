@@ -817,11 +817,12 @@ func move_jars(n:int,origin:String,destination:String)->int:
 func clear_jars(origin:String)->void:
 	move_jars(int(state.jars.get(origin,0)),origin,"")
 
+const SPICED_TIP:=40
 func premium(k:int,n:int,origin:="store")->int:
 	if k==3 and state.get("silver_sale",false):
 		state["silver_sale"]=false
 		return 35
-	if k==7:return move_jars(n,origin,"")*40
+	if k==7:return move_jars(n,origin,"")*SPICED_TIP
 	return 0
 
 func stock_buttons(ui,k:int)->void:

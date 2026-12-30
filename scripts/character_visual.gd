@@ -640,6 +640,24 @@ func _finished(clip:StringName)->void:
 	if clip==&"Cheer":expression("smile")
 	locomotion(speed_hint)
 
+# Two shared halves meet at the brass pin. The handle moves with its blade.
+static func shear_model(side:int)->Mesh:
+	var key:="pruner_%d"%side
+	if garments.has(key):return garments[key]
+	var a:=Tailor.new()
+	var steel:=Color("#62849b")
+	var y:=.016*side
+	a.puff(Vector3(-.046*side,y,-.149),Vector3(.082,.083,.301),TOMATO)
+	a.puff(Vector3(-.055*side,y,-.265),Vector3(.087,.087,.086),GOLD)
+	a.puff(Vector3(0,y,0),Vector3(.146,.041,.148),steel)
+	a.puff(Vector3(.028*side,y,.132),Vector3(.097,.039,.334),steel)
+	a.puff(Vector3(.016*side,y+.011,.153),Vector3(.066,.029,.298),Color("#eaf9fa"))
+	if side>0:
+		a.shape("post",Vector3.ZERO,Vector3(.075,.104,.075),GOLD)
+		a.shape("box",Vector3(0,.053,0),Vector3(.052,.006,.014),BOOTS)
+	garments[key]=a.finish()
+	return garments[key]
+
 static func basket_model(crate:=false)->Mesh:
 	var key:="crate" if crate else "wicker"
 	if garments.has(key):return garments[key]

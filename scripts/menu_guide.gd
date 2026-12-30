@@ -279,6 +279,7 @@ static func shops(ui)->void:
 static func help(ui)->void:
 	ui.tip17("Что делать сейчас",ui.market.game.first17.action(),"star")
 	ui.primary17("Показать мой следующий шаг   ›",ui.show_page.bind("Первые шаги"))
+	ui.tip17("Действия прямо на карте","Коснитесь куста, лавки, работника или здания. Откроется карточка с действиями. Чтобы идти, ведите пальцем по экрану.","route")
 	for item in preload("res://scripts/welcome_panel.gd").LESSONS.slice(0,3):ui.tip17(item[1],item[2],item[0])
 	ui.button(ui.body,"Лавки и казна   ›",ui.show_page.bind("Прилавки"))
 	ui.tip17("Куда вложить первые монеты","Сначала откройте вторую лавку. Когда начнёте зарабатывать, ускорьте бег героя или расширьте склад.","tractor")

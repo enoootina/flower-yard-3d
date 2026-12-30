@@ -79,10 +79,10 @@ func update_insets() -> void:
 			menu.nav.offset_top=-126-end_inset.y
 			menu.nav.offset_bottom=-40-end_inset.y
 			menu.nav.offset_right=-24-end_inset.x
-			menu.heading.offset_top=135+inset.y
-			menu.heading.offset_bottom=195+inset.y
-			menu.progress.offset_top=196+inset.y
-			menu.progress.offset_bottom=206+inset.y
+			menu.heading.offset_top=119+inset.y
+			menu.heading.offset_bottom=177+inset.y
+			menu.progress.offset_top=177+inset.y
+			menu.progress.offset_bottom=187+inset.y
 			menu.rush_hud.offset_top=211+inset.y
 			if menu.modal.visible:menu.arrange_modal()
 	queue_redraw()
@@ -157,45 +157,30 @@ func boost_in_heading()->bool:
 
 func _draw() -> void:
 	var w := get_viewport_rect().size.x
-	var panel := Rect2(Vector2(w*.5-330,28+inset.y),Vector2(660,102))
-	var style := StyleBoxFlat.new()
-	style.bg_color=Color("#194e45fa")
+	preload("res://scripts/counters25.gd").paint(self,w*.5)
+	var style:=StyleBoxFlat.new()
 	style.border_color=Color("#ffe6a5")
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(40)
-	style.shadow_color=Color("#374e3f40")
-	style.shadow_size=6
-	style.shadow_offset=Vector2(0,5)
-	draw_style_box(style,panel)
-	var center := panel.position+Vector2(70,50)
-	draw_circle(center,23,Color("#d49840"))
-	draw_circle(center-Vector2(2,3),18,Color("#ffcf66"))
-	draw_circle(center-Vector2(6,9),5,Color("#fff5c3"))
-	label_at(center+Vector2(34,14),short_number(balance),36,Color("#fff1cc"))
-	center.x+=192
-	draw_colored_polygon(PackedVector2Array([center+Vector2(-24,-6),center+Vector2(-12,-19),center+Vector2(13,-19),center+Vector2(24,-6),center+Vector2(0,24)]),Color("#62b8c2"))
-	label_at(center+Vector2(36,15),short_number(market.campaign.profile.gems if market else 0),36,Color("#fff1cc"))
-	center.x+=167
-	draw_arc(center-Vector2(0,10),11,PI,TAU,12,Color("#8b6949"),5)
-	draw_rect(Rect2(center-Vector2(21,8),Vector2(42,31)),Color("#c79b61"))
-	label_at(center+Vector2(33,15),"%d / 15"%carried,43,Color("#fff1cc"))
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(24)
+	var line_y:=222.+inset.y
+	if market and market.campaign.rush_left>0:line_y+=58.
 	var boost_height:=0.
-	if market and not market.game.estate.inside and market.campaign.boost>0 and not boost_in_heading():
+	if market and not market.game.estate.inside and market.campaign.boost>0 and not boost_in_heading() and not modal_open():
 		boost_height=60.
-		var pill:=Rect2(Vector2(w*.5-218,panel.end.y+87),Vector2(436,52))
+		var pill:=Rect2(Vector2(w*.5-218,line_y-5.),Vector2(436,52))
 		style.bg_color=Color("#885827")
 		draw_style_box(style,pill)
 		var boost_text:String=market.campaign.BOOST_NAMES[market.campaign.boost_kind]+" · %d с"%ceili(market.campaign.boost)
 		draw_string(ThemeDB.fallback_font,pill.position+Vector2(0,37),boost_text,HORIZONTAL_ALIGNMENT_CENTER,pill.size.x,30,Color("#fff5c3"))
 	if market and not market.game.estate.inside and market.campaign.rare_hold>0. and not modal_open():
-		var meter:=Rect2(Vector2(w*.5-260,panel.end.y+92+boost_height),Vector2(520,64))
+		var meter:=Rect2(Vector2(w*.5-260,line_y+boost_height),Vector2(520,64))
 		style.bg_color=Color("#193e36f2")
 		style.set_corner_radius_all(18)
 		draw_style_box(style,meter)
 		draw_string(ThemeDB.fallback_font,meter.position+Vector2(0,37),"Кристальный цветок · стойте рядом",HORIZONTAL_ALIGNMENT_CENTER,meter.size.x,26,Color("#e4fffc"))
 		draw_rect(Rect2(meter.position+Vector2(17,48),Vector2(486*clampf(market.campaign.rare_hold/1.5,0.,1.),7)),Color("#68e2db"))
-	elif depot_near and market and not self.panel.visible:
-		var strip:=Rect2(Vector2(w*.5-303,panel.end.y+92+boost_height),Vector2(606,60))
+	elif depot_near and market and not modal_open():
+		var strip:=Rect2(Vector2(w*.5-303,line_y+boost_height),Vector2(606,60))
 		style.bg_color=Color("#193e36f2")
 		draw_style_box(style,strip)
 		var kinds:=range(market.goods.size())
@@ -203,14 +188,14 @@ func _draw() -> void:
 		for i in 3:
 			var k:int=kinds[i]
 			label_at(strip.position+Vector2(16+i*194,41),"%s %d/%d"%[market.order_icon(k),market.goods[k],market.LIMIT[market.storage_tier]],31,Color.WHITE)
-	elif not pad_title.is_empty() and not self.panel.visible:
-		var chip:=Rect2(Vector2(w*.5-340,panel.end.y+92+boost_height),Vector2(680,56))
+	elif not pad_title.is_empty() and not modal_open():
+		var chip:=Rect2(Vector2(w*.5-340,line_y+boost_height),Vector2(680,56))
 		style.bg_color=Color("#193e36f2")
 		style.set_corner_radius_all(20)
 		draw_style_box(style,chip)
 		draw_string(ThemeDB.fallback_font,chip.position+Vector2(0,39),pad_title,HORIZONTAL_ALIGNMENT_CENTER,chip.size.x,30,Color("#fff5db"))
 	if market and market.game.machines.active!="" and not modal_open():
-		var machine:Rect2=Rect2(Vector2(w*.5-231,359+inset.y),Vector2(462,48))
+		var machine:Rect2=Rect2(Vector2(w*.5-231,maxf(393.+inset.y,line_y+boost_height+74.)),Vector2(462,48))
 		style.bg_color=Color("#1a4f49f2")
 		style.set_corner_radius_all(18)
 		draw_style_box(style,machine)

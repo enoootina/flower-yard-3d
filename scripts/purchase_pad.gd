@@ -15,6 +15,7 @@ var emblem:MeshInstance3D
 var meter:MeshInstance3D
 var phase:=0.0
 var signs:Array[Node3D]=[]
+var wants_signs25:=false
 var title:String
 func setup(id:String,at:Vector3,label:String,cost:int) -> void:
 	code=id
@@ -133,6 +134,7 @@ func tick(dt:float,player,market) -> void:
 	var offset:Vector3=player.position-position
 	# Stopping to unload must not start a purchase under the player's feet.
 	if player.pushing:
+		wants_signs25=false
 		for sign_view in signs:sign_view.hide()
 		hold=0.
 		pulse=0.
@@ -144,6 +146,7 @@ func tick(dt:float,player,market) -> void:
 		var guide=market.game.first17
 		var named:bool=is_instance_valid(guide.banner) and guide.banner.is_visible_in_tree() and guide.plan.kind=="gate"
 		detailed=not market.game.has_meta("filming") and (not named or market.campaign.profile.get("labels",false))
+	wants_signs25=detailed
 	for sign_view in signs:sign_view.visible=detailed
 
 	phase=fmod(phase+dt*2.,TAU)

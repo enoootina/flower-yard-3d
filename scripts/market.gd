@@ -113,6 +113,7 @@ var routes:=Routes.new()
 var crew:=Crew.new()
 var growth:=preload("res://scripts/growth.gd").new()
 var room_art:=AtelierView.new()
+var stock25:=preload("res://scripts/stock25.gd").new()
 var readouts:={}
 var bottle_badge:MeshInstance3D
 var bottle_time:=0.
@@ -180,6 +181,7 @@ func start(owner_game,enable_save:bool) -> void:
 	truck_sign.set_meta("board",freight_board)
 	fixtures["aisles"]=Models.instance(self,Props.new().service_walks())
 	room_art.setup(self,"barn",campaign.region,DOCK+Vector3.FORWARD*1.61)
+	stock25.setup(self)
 	var nav:=routes
 	add_child(nav)
 	var blocked:Array[Rect2]=[]
@@ -674,6 +676,7 @@ func refresh_facilities()->void:
 		room_art.set_meta("tier",storage_tier)
 		room_art.expand(storage_tier)
 		room_art.inspect_stock(goods,LIMIT[storage_tier])
+		stock25.sync(goods,LIMIT[storage_tier])
 	if florist and not worktable:
 		worktable=AtelierView.new()
 		worktable.setup(self,"mill",campaign.region,MILL+Vector3.FORWARD*1.10)
@@ -1006,12 +1009,22 @@ func order_icon(k:int)->String:return ORDER_ICONS[campaign.region][k] if k<8 els
 func queue_spot(c,index:int)->Vector3:
 	var x:float=(float(c.lane)-.5*(shops[c.shop_id].width-1))*1.15
 	return stall(c.shop_id)+Vector3(x,0,1.65+LINE_GAP*index)
-func retail_price(k:int,value:int,onsite:bool)->int:
+# Recipe comparisons use the same pricing as a regular customer. Actual
+# sales commit shop fractions and consume special bottles at the call site.
+func checkout_price(k:int,units:int,multiplier:int,premium:int,preview:=false)->int:
+	var retail:int=premium+units*PRICES[k]*multiplier*(3 if k in [5,6] and campaign.exhibition(0) else 1)
+	if multiplier==1:
+		retail=game.climate.retail(k,retail)
+		if campaign.free or campaign.prestige>0:retail+=roundi(retail*.03*campaign.guild.reputation())
+	if campaign.level==5 and campaign.rush_won and not campaign.free:retail*=2
+	return retail_price(k,retail,true,preview)
+
+func retail_price(k:int,value:int,onsite:bool,preview:=false)->int:
 	value=game.expansion.retail(k,game.expansion.economy.price(k,value))
 	if game.edition.ready:
 		var chapter:float=game.edition.story.bonus(k) if onsite else 1.
 		value=roundi(value*chapter*game.edition.company.rate())
-	return growth.receipt(k,value)
+	return growth.receipt(k,value,preview)
 
 func clients(dt:float)->void:
 	for display in stocks:
@@ -1119,12 +1132,7 @@ func clients(dt:float)->void:
 				update_stock(k,c)
 				var multiplier:=4 if c.has_meta("special_guest") else (3 if c.vip else 1)
 				campaign.retail(k,c.order)
-				var retail:int=daylife.premium(k,c.order,"sell")+c.order*PRICES[k]*multiplier*(3 if k in [5,6] and campaign.exhibition(0) else 1)
-				if multiplier==1:
-					retail=game.climate.retail(k,retail)
-					if campaign.free or campaign.prestige>0:retail+=roundi(retail*.03*campaign.guild.reputation())
-				if campaign.level==5 and campaign.rush_won and not campaign.free:retail*=2
-				retail=retail_price(k,retail,true)
+				var retail:=checkout_price(k,c.order,multiplier,daylife.premium(k,c.order,"sell"))
 				if game.edition.ready:game.edition.story.sale(k,c.order,c.has_meta("special_guest"))
 				drop_cash(stall(k),retail,k)
 				campaign.record_stat(1)
@@ -1796,6 +1804,7 @@ func world_tick(dt:float)->void:
 	if light_clock<=0.:
 		light_clock=.16
 		room_art.inspect_stock(goods,LIMIT[storage_tier])
+		stock25.sync(goods,LIMIT[storage_tier])
 		porter_at_dock=false
 		for worker in workers:
 			if worker.position.distance_squared_to(DOCK)<3.:

@@ -188,11 +188,18 @@ static func prepare(x,n:int,r:Array,seconds:int,again:bool)->void:
 			w.start(n,true))
 	buy.name="SitePrimary"
 	var get_raw:Button
+	var gather:Button
 	if source>=8:
 		get_raw=ui.primary17("К поставщику   ·   "+x.title(source)+"   ›",x.open_site.bind(source))
 		ui.body.move_child(get_raw,buy.get_index())
 	else:
 		get_raw=ui.button(ui.body,"Проверить склад   ›",ui.show_page.bind("Запасы"))
+		if source<3:
+			gather=ui.button(ui.body,"",func():
+				if x.choice!=n or ui.page!="Предприятие" or w.stock(source)>=r[3]:return
+				if x.g.player.count_kind(source)>=r[3]-w.stock(source):x.nav.go(x.m.DOCK)
+				else:preload("res://scripts/chain25.gd").go_raw(x.m,source))
+			gather.name="FarmSource"
 	ui.task_readouts.append(func():
 		var available:int=w.stock(source)
 		var ready:bool=available>=r[3]
@@ -209,6 +216,10 @@ static func prepare(x,n:int,r:Array,seconds:int,again:bool)->void:
 		buy.disabled=not afford
 		buy.visible=afford
 		get_raw.visible=not ready
+		if gather:
+			gather.visible=not ready
+			var to_store:bool=x.g.player.count_kind(source)>=r[3]-available or x.g.first17.plan.full()
+			gather.text="На ферму   ·   Разгрузить корзину   ›" if to_store else "На ферму   ·   Собрать %s   ›"%w.label(source).to_lower()
 		emphasize(local,not again)
 		emphasize(buy,not again and not ready and source<8)
 		emphasize(get_raw,not again and (source>=8 or not afford)))

@@ -60,6 +60,31 @@ jobs:
           path: build/flower-yard-3d-debug.apk
           if-no-files-found: error
 
+      - name: Export a non-debuggable local release with the existing install certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Never publish this local testing key to a store. Keeping the same
+          # app ID and signer is necessary for in-place updates on test phones.
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$GITHUB_WORKSPACE/android/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
+          godot --headless --export-release Android build/flower-yard-3d.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -c -P 16 4 build/flower-yard-3d.apk
+          python3 android/check_pages.py build/flower-yard-3d.apk
+          "$tools/apksigner" verify --print-certs build/flower-yard-3d.apk > "$RUNNER_TEMP/release-cert.txt"
+          diff <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/apk-cert.txt") <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/release-cert.txt")
+          "$tools/aapt" dump badging build/flower-yard-3d.apk > "$RUNNER_TEMP/badging.txt"
+          grep "^package: name='com.enoootina.floweryard3d' versionCode='57' versionName='0.25.0'" "$RUNNER_TEMP/badging.txt"
+          if grep -Fq application-debuggable "$RUNNER_TEMP/badging.txt"; then exit 1; fi
+          sha256sum build/flower-yard-3d.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flower-yard-3d-release
+          path: build/flower-yard-3d.apk
+          if-no-files-found: error
+
   game-tests:
     if: "!startsWith(github.event.head_commit.message, '[recheck-android] ') && !startsWith(github.event.head_commit.message, '[tour-only] ')"
     runs-on: ubuntu-24.04
@@ -85,10 +110,10 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --editor --import
-          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16 guide22 recovery22 continuity22 movement22 fleet22 touch22 quick23 growth23 repeat23 upgrade23 find24 options24 business24 farm24 explore24; do
+          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16 guide22 recovery22 continuity22 movement22 fleet22 touch22 quick23 growth23 repeat23 upgrade23 find24 options24 business24 farm24 explore24 context25 chain25 tutorial25 polish25 balance25 stock25; do
             opts=()
             if [ "$suite" = startup ]; then opts+=(--verbose); fi
-            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]] || [[ "$suite" = *22 ]] || [[ "$suite" = *23 ]] || [[ "$suite" = *24 ]]; then opts+=(--fixed-fps 60); fi
+            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]] || [[ "$suite" = *22 ]] || [[ "$suite" = *23 ]] || [[ "$suite" = *24 ]] || [[ "$suite" = *25 ]]; then opts+=(--fixed-fps 60); fi
             timeout 120 godot --headless "${opts[@]}" --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
             # Godot 4.5.1's headless dummy renderer reports an empty mesh on disposal.
@@ -103,7 +128,7 @@ jobs:
           done
 
   garden-views:
-    if: contains(github.event.head_commit.message, '[garden-views]') || contains(github.event.head_commit.message, '[belt-views]') || contains(github.event.head_commit.message, '[menu-views]') || contains(github.event.head_commit.message, '[guide-views]')
+    if: contains(github.event.head_commit.message, '[garden-views]') || contains(github.event.head_commit.message, '[belt-views]') || contains(github.event.head_commit.message, '[menu-views]') || contains(github.event.head_commit.message, '[guide-views]') || contains(github.event.head_commit.message, '[action-views]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -123,6 +148,20 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Capture onboarding, farm interactions and recipes on a phone viewport
+        if: contains(github.event.head_commit.message, '[action-views]')
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 420 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method gl_compatibility --resolution 658x1536 --audio-driver Dummy --fixed-fps 30 --script res://tests/views25.gd 2>&1 | tee "$RUNNER_TEMP/menu25.log"
+          grep -q '^PASS: first steps and context views' "$RUNNER_TEMP/menu25.log"
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/menu25.log"; then exit 1; fi
+          test "$(find build -name 'menu25-*.png' | wc -l)" -eq 10
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[action-views]')
+        with:
+          name: action-views
+          path: build/menu25-*.png
       - name: Capture beginner and advanced menus on a phone viewport
         if: contains(github.event.head_commit.message, '[guide-views]')
         run: |
@@ -303,7 +342,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52837404420'
+      previous: '52846682650'
 
   gate-check:
     needs: export
@@ -311,7 +350,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52837404420'
+      previous: '52846682650'
       gate_test: true
 
   belt-check:
@@ -320,7 +359,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52837404420'
+      previous: '52846682650'
       belt_test: true
 
   pages-check:
@@ -339,6 +378,18 @@ jobs:
           run-id: ${{ needs.recheck-inputs.outputs.candidate || github.run_id }}
           name: flower-yard-3d-debug
           path: after
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.recheck-inputs.outputs.candidate || github.run_id }}
+          name: flower-yard-3d-release
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.recheck-inputs.outputs.previous || '52846682650' }}
+          name: flower-yard-3d-debug
+          path: before
       - name: Boot with 16 KiB pages and play the packaged build
         shell: bash
         run: |
@@ -401,11 +452,17 @@ jobs:
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell getconf PAGE_SIZE | tr -d '\r' | tee result/page-size.txt
           grep -Fx 16384 result/page-size.txt
-          sha256sum after/*.apk | tee result/sha.txt
+          sha256sum release/*.apk | tee result/sha.txt
           wait_for_package_manager
-          adb install after/flower-yard-3d-debug.apk
+          adb install before/flower-yard-3d-debug.apk
+          adb shell dumpsys package "$PKG" | grep versionName | tee result/prior.txt
+          grep -F 'versionName=0.24.0' result/prior.txt
+          # A deterministic previous-version fixture on a clean emulator.
+          adb shell run-as "$PKG" mkdir -p files
+          printf '[farm]\nmoney=437\nlayout_version=2\nreceipt_version=1\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
+          adb install -r release/flower-yard-3d.apk
           adb shell dumpsys package "$PKG" | grep versionName | tee result/version.txt
-          grep -F 'versionName=0.24.0' result/version.txt
+          grep -F 'versionName=0.25.0' result/version.txt
           python -m pip -q install Pillow
           cat >"$RUNNER_TEMP/yard-frame.py" <<'PY'
           from PIL import Image
@@ -460,20 +517,29 @@ jobs:
           adb shell input keyevent 3
           sleep 10
           adb shell am force-stop "$PKG"
+          # Only the test twin of the same version exposes Android run-as.
+          # Reinstall it without first starting it to inspect the release save.
+          adb install -r after/flower-yard-3d-debug.apk
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/saved.cfg
           grep -Fx closed22=true result/saved.cfg
-          grep -Fx money=30 result/saved.cfg
+          grep -Fx money=437 result/saved.cfg
           adb shell run-as "$PKG" cp files/courtyard-trade.cfg files/courtyard-trade.cfg.tmp
           # Interrupt the test copy on a valid line boundary.
           sed -n '1,/^money=/p' result/saved.cfg >result/truncated.cfg
           if grep -q '^closed22=' result/truncated.cfg; then exit 1; fi
-          grep -Fx money=30 result/truncated.cfg
+          grep -Fx money=437 result/truncated.cfg
           adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'" <result/truncated.cfg
+          adb install -r release/flower-yard-3d.apk
           adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
           wait_panel recovered title
+          adb shell am force-stop "$PKG"
+          adb install -r after/flower-yard-3d-debug.apk
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/restored.cfg
           cmp result/saved.cfg result/restored.cfg
           echo "Recovered complete saved game"
+          adb install -r release/flower-yard-3d.apk
+          adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
+          wait_panel relaunch title
           adb shell input tap 216 631
           wait_panel resumed farm
           adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
