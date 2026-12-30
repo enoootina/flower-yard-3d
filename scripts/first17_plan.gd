@@ -70,7 +70,11 @@ func gather(k:int,quantity:int,reason:="")->void:
 	if c.level==0 and c.sold[0]==0 and k==0 and c.region==0:
 		detail="Ведите пальцем к розовым кустам или нажмите «Идти»."
 	if at(spot,1.35):detail="Остановитесь у куста. Герой сам соберёт урожай."
-	step("gather","Сбор · %s %d/%d"%[name,mini(carried(k),quantity),quantity],detail,spot,"flower")
+	var task:="Собрать · "+name
+	if c.region==0 and k==0:task="Соберите пионы"
+	elif c.region==0 and k==1:task="Соберите фиалки"
+	elif c.region==0 and k==2:task="Соберите маки"
+	step("gather","%s %d/%d"%[task,mini(carried(k),quantity),quantity],detail,spot,"flower")
 
 func make_room()->void:
 	for item in p.bundles:

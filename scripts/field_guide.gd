@@ -1,7 +1,7 @@
 extends Control
 ## Quick access drawer and two-finger camera. No separate input layer over the joystick.
 const PAGES:=["Путешествия","Техника","Праздники","Дом и одежда","Украшения","Доставка","Дневник","Настройки","Долина","Фотокамера"]
-const SHORT:=["Поездки","Техника","Праздники","Мой дом","Декор","Доставка","Дневник","Настройки","Долина","Фото"]
+const SHORT:=["Поездки","Техника","Праздники","Мой дом","Декор","Доставка","Дневник","Настройки","Рыбалка","Фото"]
 const ICONS:=["route","tractor","party","home","flower","crew","book","gear","valley","photo"]
 const PAGE_ICONS:={"Усадьба":"home","Дом и одежда":"home","Постройки":"home","Календарь":"book","Скрещивание":"flower","Карта сада":"route","Карта двора":"route","Экспедиции":"route","Заказы 📜":"book","Люди и доставка":"crew","Двор":"tractor","Производство":"gear","Управление":"gear","Таланты 💎":"star","Достижения 🏆":"star","Лавки":"flower"}
 static var textures:={}

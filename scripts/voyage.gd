@@ -234,7 +234,7 @@ func leave()->void:
 	plots.clear()
 	flies.clear()
 	rotor=null
-	e.hub.text="Усадьба"
+	e.hub.text="Дом и сад"
 	e.refresh_bar()
 	e.rebuild_props()
 	m.refresh_status()

@@ -80,5 +80,6 @@ func run()->void:
 		if key!="Меню":ui.show_page(key)
 		await photo(i+5,key)
 		check(ui.modal.is_visible_in_tree() and ui.page==key and ui.body.get_child_count()>0,"Visible menu "+key)
+		check(ui.status.is_visible_in_tree() and ui.status.size.y>=38 and ui.status.size.x>250 and not ui.status.text.is_empty(),"Page title has space "+key)
 		check(ui.scroll.scroll_vertical==0,"Page starts at top "+key)
 	await finish()

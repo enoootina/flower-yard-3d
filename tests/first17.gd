@@ -103,4 +103,5 @@ func run()->void:
 	g.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Guide checks ",checks," failures ",failures)
+	if not failures:print("PASS: live objectives, harvest, shop expansion, saved preferences and late progression")
 	quit(1 if failures else 0)

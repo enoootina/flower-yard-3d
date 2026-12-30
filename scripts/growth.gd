@@ -78,7 +78,7 @@ func title(id:String)->String:
 func menu(ui)->void:
 	var budget:Label=ui.info("")
 	ui.task_readouts.append(func():budget.text="В кошельке %d монет"%m.money)
-	ui.info("Улучшения действуют в этом регионе. Купленные кассы, витрины и рабочие места сохраняются.",24)
+	ui.tip17("Как выбрать постройку","Каждая ступень даёт ещё 5% от базовой выручки лавки или скорости работы мастерской. Бонус действует в этом регионе.","home")
 	for group in 2:
 		var count:=0
 		for site in SITES:
@@ -104,7 +104,8 @@ func render_offer(btn:Button,id:String)->void:
 	elif busy:
 		text+="\nСтройка"
 	else:
-		text+="\n%s · %d монет\n%s +%d%% → +%d%%"%[tiers[rank],amount,effect,(rank-1)*5,rank*5]
+		text+="\n%s +%d%% → +%d%%\n%s · %d монет"%[effect,(rank-1)*5,rank*5,tiers[rank],amount]
+		text+=(" · Не хватает %d"%(amount-m.money) if amount>m.money else " · Купить")
 	btn.text=text
 	btn.disabled=busy or amount<=0 or m.money<amount
 

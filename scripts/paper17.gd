@@ -88,9 +88,11 @@ static func journal(ui,rows:VBoxContainer,bar:HBoxContainer)->void:
 	weight(ui.current_detail,24)
 	ui.status.add_theme_color_override("font_color",PALE)
 	ui.current_detail.add_theme_color_override("font_color",Color("#ffdf96"))
-	ui.status.max_lines_visible=2
+	ui.status.autowrap_mode=TextServer.AUTOWRAP_OFF
+	ui.status.clip_text=true
+	ui.status.custom_minimum_size=Vector2(0,46)
+	ui.status.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	ui.current_detail.max_lines_visible=2
-	ui.status.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	ui.body.add_theme_constant_override("separation",13)
 	var theme:=Theme.new()
 	theme.set_color("font_color","Label",INK)

@@ -117,7 +117,7 @@ func setup(m)->void:
 	label_box.add_child(status)
 	label_box.add_child(current_detail)
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	status.autowrap_mode=TextServer.AUTOWRAP_OFF
 	status.add_theme_color_override("font_color",Color("#fff2cf"))
 	status.add_theme_font_size_override("font_size",32)
 	current_detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -283,6 +283,9 @@ func arrange_modal()->void:
 
 func title_bar()->void:
 	status.text=market.game.expansion.title(market.game.expansion.choice) if page=="Предприятие" else Guide.LABELS.get(page,page)
+	var free:float=842.-(178. if back_button.visible else 0.)-(root_button.custom_minimum_size.x+10. if root_button.visible else 0.)
+	var title_width:=status.get_theme_font("font").get_string_size(status.text,HORIZONTAL_ALIGNMENT_LEFT,-1,35).x
+	status.add_theme_font_size_override("font_size",clampi(floori(34.*free/maxf(1.,title_width)),21,34))
 	var details:=PackedStringArray()
 	details.append("%s мон.   ·   %d 💎"%[market.hud.short_number(market.money),c.profile.gems])
 	if page in ["Настройки","Экспедиции","Новый сезон","С возвращением"]:
@@ -378,8 +381,8 @@ func rebuild()->void:
 			var tier:int=c.profile.talents[i]
 			var cost:=tier+2
 			var next:=mini(5,tier+1)
-			var effects:=["Сбор из казны: %.2f → %.2f м"%[1.12+.32*tier,1.12+.32*next],"При переходе на уровень: %d → %d монет"%[50*tier,50*next],"Двойной сбор +%d%% → +%d%%"%[10*tier,10*next],"Скорость +%d%% → +%d%%"%[20*tier,20*next]]
-			button(body,"%s   %d/5   ·   %s\n%s"%[c.TALENTS[i],tier,"MAX" if tier==5 else str(cost)+" 💎",effects[i]],buy.bind(i)).disabled=tier==5 or c.profile.gems<cost
+			var effects:=["Сбор из казны: %.2f → %.2f м"%[1.12+.32*tier,1.12+.32*next],"При переходе на уровень: %d → %d монет"%[50*tier,50*next],"Двойной сбор +%d%% → +%d%%"%[10*tier,10*next],"Скорость производства +%d%% → +%d%%"%[20*tier,20*next]]
+			button(body,"%s   %d/5   ·   %s\n%s"%[c.TALENTS[i],tier,"Максимум" if tier==5 else str(cost)+" 💎",effects[i]],buy.bind(i)).disabled=tier==5 or c.profile.gems<cost
 	elif page.begins_with("Достижения"):
 		var earned_badges:String="Забрать приз" if c.guild.claimable() else "%d/8"%c.profile.guild_badges.size()
 		button(body,"Знаки отличия долины  ·  "+earned_badges,show_page.bind("Знаки отличия"))

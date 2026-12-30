@@ -1,4 +1,5 @@
 extends Control
+const Paper17=preload("res://scripts/paper17.gd")
 ## Canvas-space pointer capture keeps the stick proportional at any Android density.
 var pad_title:=""
 var depot_near:=false
@@ -276,16 +277,16 @@ func bind_market(value)->void:
 	panel.offset_right=325
 	panel.offset_top=-420
 	panel.offset_bottom=420
-	var bg:=StyleBoxFlat.new()
-	bg.bg_color=Color("#294b43f5")
-	bg.set_corner_radius_all(26)
-	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:bg.set_content_margin(side,28)
+	var bg:=Paper17.box(Paper17.PAPER,Color("#ebc78a"),34,7,24)
+	bg.shadow_color=Color("#12342965")
+	bg.shadow_size=15
 	panel.add_theme_stylebox_override("panel",bg)
 	var rows:=VBoxContainer.new()
 	rows.add_theme_constant_override("separation",16)
 	panel.add_child(rows)
 	rows.add_child(notice)
-	notice.add_theme_font_size_override("font_size",34)
+	Paper17.weight(notice,34,true)
+	notice.add_theme_color_override("font_color",Paper17.INK)
 	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var scroll:=preload("res://scripts/touch_list.gd").new()
 	rows.add_child(scroll)
@@ -298,7 +299,8 @@ func bind_market(value)->void:
 		if btn in [gather,stride_button]:
 			var section:=Label.new()
 			section.text="Найм работников" if btn==gather else "Развитие хозяйства"
-			section.add_theme_font_size_override("font_size",26)
+			Paper17.weight(section,27,true)
+			section.add_theme_color_override("font_color",Paper17.LEAF)
 			choices.add_child(section)
 		choices.add_child(btn)
 		btn.custom_minimum_size=Vector2(490,76)
@@ -336,7 +338,7 @@ func bind_market(value)->void:
 	priority.item_selected.connect(market.set_mode)
 	var close:=Button.new()
 	rows.add_child(close)
-	close.text="Вернуться в сад"
+	close.text="Вернуться на ферму"
 	close.custom_minimum_size.y=74
 	close.add_theme_font_size_override("font_size",29)
 	toggle.pressed.connect(func():release();panel.show();sync_modal();update_menu())
@@ -346,7 +348,12 @@ func bind_market(value)->void:
 	planting.pressed.connect(func():market.buy_planting();update_menu())
 	stride_button.pressed.connect(func():market.buy_stride();update_menu())
 	for button in [gather,porter,planting,stride_button,follow,wake_button,pet_button,close]:
-		polish_button(button,button==close)
+		Paper17.skin(button,Paper17.PALE,Paper17.LINE,Paper17.INK)
+		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		Paper17.weight(button,27)
+	Paper17.skin(close,Paper17.LEAF,Paper17.INK,Paper17.PALE)
+	Paper17.weight(close,29,true)
+	Paper17.skin(priority,Paper17.PALE,Paper17.LINE,Paper17.INK)
 	for btn in [toggle,audio_button,zoom_button]:
 		polish_button(btn,true)
 	panel.hide()
@@ -392,19 +399,19 @@ func update_menu()->void:
 		for job in counts:parts.append("%d %s"%[counts[job],job])
 		var cap:int=market.hire_cap(k)
 		var state:="%d монет"%cost if cost>=0 else ("С уровня 2" if cap==0 else ("Нужен восточный сектор" if market.campaign.sector==0 and count<cap else "Нанято %d/%d"%[count,cap]))
-		btn.text=["Сборщики","Грузчики"][k]+" · %d · "%count+state+("\n"+", ".join(parts) if count else "")
+		btn.text=["Сборщики","Грузчики"][k]+" · %d · "%count+state+"\n"+(", ".join(parts) if count else ["Несут цветы на склад","Развозят товары со склада"][k])
 		btn.disabled=cost<0 or cost>market.money
 	wake_button.visible=market.workers.any(func(w):return w.rest=="sleep")
 	pet_button.visible=market.estate_available()
-	pet_button.text="Верный пёс • в усадьбе" if market.dog_owned else "Усадьба · Верный пёс · 5000"
+	pet_button.text="Верный пёс дома" if market.dog_owned else "Верный пёс · 5000 монет"
 	pet_button.disabled=market.dog_owned or market.money<market.DOG_PRICE
 	var row:int=market.game.planted_rows
 	var cost:int=market.planting_cost()
-	var hint:String="MAX" if row==5 else ("Сектор %d"%(market.game.ROW_SECTORS[row]+1) if cost<0 else "%d ●"%cost)
-	planting.text="Расширить плантацию · %d/5 · %s"%[row,hint]
+	var hint:String="Максимум" if row==5 else ("Сектор %d"%(market.game.ROW_SECTORS[row]+1) if cost<0 else "%d ●"%cost)
+	planting.text="Ряды цветов · %d/5 · %s"%[row,hint]+("\nПо кусту каждого сорта" if row<5 else "")
 	planting.disabled=cost<0 or cost>market.money
 	var level:int=market.stride
-	stride_button.text="Скорость бригады   %d/5"%level+("   %d ●"%market.STRIDE_COST[level] if level<5 else "")
+	stride_button.text="Бригада · %d/5"%level+(" · %d монет\n+15%% к скорости и ещё 15 дел"%market.STRIDE_COST[level] if level<5 else " · Максимум")
 	stride_button.disabled=level>=5 or market.money<market.STRIDE_COST[level]
 
 func toggle_zoom()->void:

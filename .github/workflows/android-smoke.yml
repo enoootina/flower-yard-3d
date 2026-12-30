@@ -77,6 +77,7 @@ jobs:
           adb shell input keyevent 82
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb install before/flower-yard-3d-debug.apk
+          adb shell dumpsys package "$PKG" | grep versionName >result/version-before.txt
           adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
           sleep 25
           adb shell input keyevent 3
@@ -91,6 +92,44 @@ jobs:
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/farm-after.cfg
           cmp result/farm-before.cfg result/farm-after.cfg
           adb shell dumpsys package "$PKG" | grep versionName >result/version.txt
+          cat result/version-before.txt result/version.txt
+          # Actual button centres at 432x768. Retain the old layout for
+          # explicit rechecks of an archived 0.16 APK.
+          if grep -Fq 'versionName=0.17.0' result/version.txt; then
+            paper=true
+            declare -A taps=(
+              [start]="216 631" [delivery]="307 305" [cart]="125 265"
+              [garden]="216 171" [quick]="400 173" [valley]="280 483" [pasture]="214 341"
+              [districts]="216 586" [level8]="214 170" [travel]="216 225"
+              [enter]="214 732" [batch]="216 293"
+            )
+          elif grep -Fq 'versionName=0.16.0' result/version.txt; then
+            paper=false
+            declare -A taps=(
+              [start]="216 633" [delivery]="298 280" [cart]="134 216"
+              [garden]="205 218" [quick]="399 188" [valley]="289 487" [pasture]="216 314"
+              [districts]="216 560" [level8]="216 198" [travel]="216 251"
+              [enter]="216 732" [batch]="216 317"
+            )
+          else
+            echo "Missing tap coordinates for this Android release"
+            exit 1
+          fi
+          panel_shift=0
+          top_shift=0
+          bottom_shift=0
+          tap_control() {
+            local name="$1" x y
+            read -r x y <<<"${taps[$name]}"
+            case "$name" in
+              start) ;;
+              quick|valley) y=$((y + top_shift)) ;;
+              enter) y=$((y + bottom_shift)) ;;
+              *) y=$((y + panel_shift)) ;;
+            esac
+            echo "Tap $name at $x $y"
+            adb shell input tap "$x" "$y"
+          }
           adb logcat -c
           adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
           sleep 60
@@ -102,19 +141,22 @@ jobs:
             adb shell input tap 337 355
             sleep 2
           fi
-          if grep -Fq 'versionName=0.16.0' result/version.txt; then
-            adb exec-out screencap -p >result/start.png
-            adb shell input tap 216 633
-            sleep 35
-            adb shell pidof "$PKG"
-          fi
+          adb exec-out screencap -p >result/start.png
+          # Continue should read the active farm without archiving it.
+          adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/farm-title.cfg
+          cmp result/farm-before.cfg result/farm-title.cfg
+          tap_control start
+          sleep 35
+          adb shell pidof "$PKG"
           adb exec-out screencap -p >result/farm.png
           # Android can letterbox the surface; find the painted Menu button in
           # actual screenshot coordinates instead of assuming it is at y=735.
           python -m pip -q install Pillow
-          point=$(python - <<'PY'
+          menu_point() {
+            python - "$1" <<'PY'
+          import sys
           from PIL import Image
-          im=Image.open("result/farm.png").convert("RGB")
+          im=Image.open(sys.argv[1]).convert("RGB")
           w,h=im.size
           ys=[]
           for y in range(int(.6*h),h):
@@ -124,7 +166,8 @@ jobs:
           assert ys, "Menu button not detected on farm screenshot"
           print(int(.87*w),ys[len(ys)//2])
           PY
-          )
+          }
+          point=$(menu_point result/farm.png)
           # A running process and a delivered tap don't prove the menu appeared.
           # Some SwiftShader hosts need several seconds for the first UI frame.
           menu_open=false
@@ -133,22 +176,47 @@ jobs:
             for wait in 3 5 8 12; do
               sleep "$wait"
               adb exec-out screencap -p >result/menu.png
-              if python - <<'PY'
+              if panel_shift=$(python - "$paper" <<'PY'
           from PIL import Image
+          import sys
           im=Image.open("result/menu.png").convert("RGB")
           w,h=im.size
-          surface=[im.getpixel((x,y)) for y in range(int(.34*h),int(.67*h),3)
-                   for x in range(int(.2*w),int(.8*w),3)]
-          # New home screen uses green tiles across a darker card. Accept the
-          # classic plain card too, but neither a live farm nor the title screen.
-          def coverage(color):
-              return sum(max(abs(c-v) for c,v in zip(px,color))<12 for px in surface)/len(surface)
-          panel=coverage((20,63,57))
-          tiles=coverage((35,95,82))
-          print("Menu panel coverage",round(panel,3),"tiles",round(tiles,3))
-          raise SystemExit(0 if panel>.30 or (tiles>.48 and panel>.035) else 1)
+          def near(px,rgb):
+              return max(abs(c-v) for c,v in zip(px,rgb))<12
+          def coverage(rgb,x0,y0,x1,y1):
+              rect=im.crop((int(w*x0),int(h*y0),int(w*x1),int(h*y1)))
+              counts=rect.getcolors(rect.width*rect.height)
+              return sum(n for n,px in counts if near(px,rgb))/(rect.width*rect.height)
+          if sys.argv[1]=="true":
+              # Other journal pages can also have a gold action. Only the
+              # main grid has both the blue Delivery and lilac Garden tiles.
+              paper=coverage((255,245,219),.06,.11,.94,.89)
+              gold=coverage((255,207,97),.10,.17,.90,.33)
+              delivery=coverage((222,239,246),.10,.325,.90,.795)
+              garden=coverage((243,227,247),.10,.325,.90,.795)
+              xs=range(int(.10*w),int(.90*w),3)
+              rows=[y for y in range(int(.08*h),int(.235*h))
+                    if sum(near(im.getpixel((x,y)),(23,77,64)) for x in xs)>.45*len(xs)]
+              print("Paper",round(paper,3),"gold",round(gold,3),"header rows",len(rows),
+                    "tiles",round(delivery,3),round(garden,3),file=sys.stderr)
+              if paper<.04 or gold<.10 or len(rows)<12 or min(delivery,garden)<.025:
+                  raise SystemExit(1)
+              # Account for an Android safe-area offset. Nominal header
+              # centre is y=124 on the 432x768 test display.
+              print(round((rows[0]+rows[-1]+1)*384/h)-124)
+          else:
+              panel=coverage((20,63,57),.2,.34,.8,.67)
+              tiles=coverage((35,95,82),.2,.34,.8,.67)
+              print("Menu panel",round(panel,3),"tiles",round(tiles,3),file=sys.stderr)
+              if not (panel>.30 or (tiles>.48 and panel>.035)):
+                  raise SystemExit(1)
+              print(0)
           PY
-              then
+              ); then
+                if [[ "$paper" == true ]]; then
+                  bottom_shift=$((${point#* } - 735))
+                  top_shift=$((2 * panel_shift - bottom_shift))
+                fi
                 menu_open=true
                 break 2
               fi
@@ -160,11 +228,12 @@ jobs:
             echo "Menu panel not visible after two attempts"
             exit 1
           fi
-          if grep -Fq 'versionName=0.16.0' result/version.txt; then
-            adb shell input tap 298 280
+          # Check both generations, including Back, pause, estate and resize.
+          exercise_navigation() {
+            tap_control delivery
             sleep 6
             adb exec-out screencap -p >result/delivery.png
-            adb shell input tap 134 216
+            tap_control cart
             sleep 6
             adb exec-out screencap -p >result/handcart.png
             adb shell input keyevent 4
@@ -184,7 +253,7 @@ jobs:
             adb shell input tap 216 "${point#* }"
             sleep 9
             adb exec-out screencap -p >result/estate.png
-            adb shell input tap 205 218
+            tap_control garden
             sleep 15
             adb shell pidof "$PKG"
             adb exec-out screencap -p >result/garden.png
@@ -269,19 +338,26 @@ jobs:
             done
             adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/reopen.cfg
             grep -Fx money=437 result/reopen.cfg
-            adb shell input tap 264 "${point#* }"
+            adb shell input tap 269 "${point#* }"
             sleep 7
-            adb shell input tap 399 188
+            tap_control quick
             sleep 9
             adb exec-out screencap -p >result/drawer.png
-            adb shell input tap 289 487
+            tap_control valley
             sleep 7
             adb exec-out screencap -p >result/districts.png
-            adb shell input tap 216 314
+            tap_control pasture
             sleep 12
             adb exec-out screencap -p >result/pasture.png
             adb shell pidof "$PKG"
-          fi
+            if [[ "$paper" == true ]]; then
+              # A screenshot alone could still be the drawer. Starting
+              # Pastures increments visits[1] and writes the shared atlas.
+              adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/pasture.cfg
+              grep -Eq '"visits": *\[0, *1, *0, *0, *0, *0\]' result/pasture.cfg
+            fi
+          }
+          exercise_navigation
           # On a second disposable profile, open a real level-8 workshop,
           # start production through the touch controls and inspect its receipt.
           adb shell am force-stop "$PKG"
@@ -289,30 +365,48 @@ jobs:
           adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
           sleep 23
           adb exec-out screencap -p >result/level8.png
-          adb shell input tap 216 633
+          tap_control start
           sleep 31
           adb shell input tap $point
           sleep 6
           adb exec-out screencap -p >result/level8-menu.png
-          adb shell input tap 216 560
+          tap_control districts
           sleep 6
           adb exec-out screencap -p >result/seven-areas.png
-          adb shell input tap 216 198
+          tap_control level8
           sleep 5
           adb exec-out screencap -p >result/greenhouse-route.png
-          adb shell input tap 216 251
+          tap_control travel
           sleep 12
           adb exec-out screencap -p >result/sunny-gardens.png
-          adb shell input tap 216 732
+          tap_control enter
           sleep 5
           adb exec-out screencap -p >result/greenhouse.png
-          adb shell input tap 216 317
+          tap_control batch
           sleep 6
           adb exec-out screencap -p >result/greenhouse-batch.png
           adb shell pidof "$PKG"
           adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/test-order.cfg
           grep -Eq '"seen": *\[8\]' result/test-order.cfg
           grep -Eq '"amount": *4' result/test-order.cfg
+          # Exercise the other title layout on a disposable empty profile.
+          # Keep the workshop fixture intact for inspection.
+          if [[ "$paper" == true ]]; then
+            adb shell am force-stop "$PKG"
+            adb shell run-as "$PKG" mv files/courtyard-trade.cfg files/smoke-order.cfg
+            adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
+            sleep 23
+            adb exec-out screencap -p >result/new-game.png
+            tap_control start
+            sleep 31
+            adb shell pidof "$PKG"
+            adb exec-out screencap -p >result/new-farm.png
+            menu_point result/new-farm.png
+            adb shell input keyevent 3
+            sleep 8
+            adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/new-farm.cfg
+            grep -Fx money=30 result/new-farm.cfg
+          fi
           adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
           if [[ "${frames_ok:-true}" != true ]]; then exit 1; fi
           if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR' result/game.log; then cat result/game.log; exit 1; fi
