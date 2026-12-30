@@ -230,7 +230,7 @@ func animate(job:Dictionary,dt:float)->void:
 	var leave:=smoothstep(3.21,DURATION,t)
 	var travel:=1.-enter+leave
 	var height:=smoothstep(.72,1.65,t)*(1.-smoothstep(3.,3.84,t))
-	var rise:=smoothstep(1.2,3.349,t)
+	var rise:=preload("res://scripts/field_effects.gd").rise(t)
 	if is_instance_valid(job.target):job.target.scale.y=job.height*(.038+.962*rise)
 	job.frame.scale.y=maxf(.01,height)
 	job.frame.visible=height>.01

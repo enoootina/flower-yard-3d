@@ -45,7 +45,12 @@ const STORE_PAD:=Vector3(-5.46,0,-7.084)
 const DOG_PRICE:=5000
 const FREIGHT:=Vector3(-11.175,0,3.668)
 const CAFE:=Vector3(4.5,0,-7.658)
-const ENTRY:=Vector3(-.72,0,20.)
+const Roads=preload("res://scripts/avenues.gd")
+const ENTRY:=Vector3(-.72,0,Roads.ENTRY_Z)
+var old_market:=false
+var pavement:MeshInstance3D
+var pavement_sector:=-1
+var pavement_region:=-1
 const SAVE:="user://courtyard-trade.cfg"
 var game
 var plaza_surface:MeshInstance3D
@@ -200,6 +205,11 @@ func start(owner_game,enable_save:bool) -> void:
 			var actor=hire(w.role,w.get("shop",-1))
 			crew.introduce(actor,workers.size()-1,w)
 			actor.position=expanded_position(w.at) if legacy_layout else w.at
+			if old_market:
+				actor.position=Roads.migrate(actor.position)
+				for k in shops.size():
+					var local:Vector3=actor.position-stall(k)
+					if shops[k].open and absf(local.x)<1.36 and absf(local.z)<1.04:actor.position=desk(k)
 			actor.actions=w.actions
 			actor.rest=w.rest
 			actor.cart=w.get("cart",false)
@@ -243,8 +253,7 @@ func start(owner_game,enable_save:bool) -> void:
 
 func stall(k:int)->Vector3:
 	# Two cross passages divide the flower, pantry and perfumery counters.
-	var x:float=[-9.,-4.65,-.30,4.35,8.70,13.05,17.40,22.64][k]
-	return Vector3(x,0,6.272 if k<3 else (6.99 if k<7 else 7.57))
+	return Roads.stand(k)
 func desk(k:int)->Vector3:return stall(k)+Vector3(1.34,0,-.83)
 func freight_open()->bool:return campaign.sector>=2 and shops[2].open
 func sign_at(at:Vector3,value:String,pixel:float)->Label3D:
@@ -474,7 +483,7 @@ func mark_queue(k:int)->void:
 		marks.add_child(layer)
 		positions.visible_instance_count=mini(LANE_CAPACITY,shops[k].lanes[lane].size())
 	if campaign.shelves.has(k):
-		painter.slab(Vector3(1.48,.06,14.68-stall(k).z),1.22,1.04,.05,.22,Color("#d9caae"),Color("#a39476"))
+		painter.slab(Vector3(2.42,.06,Roads.exit_z(k)-stall(k).z),1.10,.82,.05,.15,Color("#d9caae"),Color("#a39476"))
 	marks.mesh=painter.finish()
 
 func update_stock(k:int,customer:Node3D=null)->void:
@@ -511,7 +520,7 @@ func staff_workshop(id:String,station:Node3D)->void:
 	workpiece.scale=Vector3.ONE*.64
 
 func artisan_rate(id:String,source:="")->float:
-	return growth.bonus(id if source.is_empty() else source)*(1.75 if life.helping==id else 1.0)*(ARTISAN_RATE if campaign.hired_artisans.has(id) else 1.0)*(1.5 if campaign.exhibition(2) else 1.)
+	return game.machines.rate(id if source.is_empty() else source)*growth.bonus(id if source.is_empty() else source)*(1.75 if life.helping==id else 1.0)*(ARTISAN_RATE if campaign.hired_artisans.has(id) else 1.0)*(1.5 if campaign.exhibition(2) else 1.)
 
 func work_gesture(id:String)->void:
 	if artisans.has(id):
@@ -538,6 +547,7 @@ func work_gesture(id:String)->void:
 
 func finish_product(id:String,k:int)->void:
 	daylife.finished(k)
+	if id in ["kettle","perfume"]:game.machines.dispatch(id,k,true)
 	if k==7 and id=="perfume":
 		bottle_time=1.05
 		if not bottle_badge:
@@ -778,6 +788,7 @@ func service(k:int)->bool:
 func transfer()->void:
 	campaign.return_goods()
 	life.deliver_family()
+	game.machines.transfer()
 	var player=game.player
 	for k in shops.size():
 		if not shops[k].open:continue
@@ -855,7 +866,7 @@ func client_spawn(at_opening:=false)->bool:
 				best=length
 				choices.clear()
 			choices.append(Vector2i(k,n))
-	if choices.is_empty() or not at_opening and visitors.any(func(v):return v.position.distance_to(ENTRY)<1.3):return false
+	if choices.is_empty():return false
 	var rare:=-1 if at_opening else campaign.guest_kind()
 	var pick:=rare if rare>=0 else (-1 if at_opening else daylife.visitor_kind())
 	if pick>=0:
@@ -868,6 +879,8 @@ func client_spawn(at_opening:=false)->bool:
 			for lane in preferred:shortest=mini(shortest,shops[pick].lanes[lane.y].size())
 			choices=preferred.filter(func(l):return shops[pick].lanes[l.y].size()==shortest)
 	var chosen:Vector2i=choices.pick_random()
+	var door:=Roads.entry(chosen.x)
+	if not at_opening and visitors.any(func(v):return v.position.distance_to(door)<1.25):return false
 	var c:=Actor.new()
 	add_child(c)
 	var lane:Array=shops[chosen.x].lanes[chosen.y]
@@ -880,7 +893,7 @@ func client_spawn(at_opening:=false)->bool:
 		for i in range(maxi(0,row-(2 if n==chosen.y else 1)),mini(nearby.size(),row+2)):
 			palette.erase(nearby[i].outfit)
 	var regular:=rare<0 and ((pick==1 and chosen.x==1 and campaign.day<95 and not daylife.regulars.has("post")) or (pick==4 and chosen.x==4 and campaign.evening() and not daylife.regulars.has("cook")))
-	c.setup("customer",ENTRY,(0 if pick==1 else 1) if regular else palette.pick_random())
+	c.setup("customer",door,(0 if pick==1 else 1) if regular else palette.pick_random())
 	if pick>=0 and chosen.x==pick and not at_opening:c.set_meta("board_pause",.65)
 	if regular:
 		daylife.regulars["post" if pick==1 else "cook"]=true
@@ -936,21 +949,18 @@ func clients(dt:float)->void:
 				c.exit_step=1 if c.position.z<stall(k).z+2. else 2
 				c.tag("",Color.WHITE)
 		if c.leaving:
-			var side_x:float=stall(k).x+2.10
 			var viewing:bool=c.purchased and campaign.shelves.has(k)
-			var pause_at:=Vector3(side_x-.62,0,14.68) if viewing else Vector3(side_x,0,15.46)
-			var path:=[Vector3(c.position.x,0,stall(k).z+.98),Vector3(side_x,0,stall(k).z+.98),pause_at,Vector3(.72,0,15.46),Vector3(.72,0,20.)]
 			if c.cooldown>0:
 				if c.purchased and c.exit_step==0:c.skin.rotation.x=lerpf(c.skin.rotation.x,0.,minf(1.,dt*5.))
 				c.cooldown-=dt
 				if c.purchased and c.exit_step==0 and c.cooldown<.45:c.rotation.y=lerp_angle(c.rotation.y,.55,1.-exp(-6.*dt))
-			elif c.walk(path[c.exit_step],dt,2.8):
+			elif c.walk(Roads.outgoing(k,c.exit_step,c.position),dt,2.8):
 				if c.exit_step==0:queue.erase(c)
 				c.exit_step+=1
 				if c.exit_step==3 and viewing and not visitors.any(func(v):return v!=c and v.shop_id==k and v.exit_step==3 and v.cooldown>0.):
 					c.cooldown=1.15
 					c.admire_purchase()
-				if c.exit_step==path.size():
+				if c.exit_step==Roads.EXIT_STEPS:
 					visitors.erase(c)
 					c.queue_free()
 			continue
@@ -966,7 +976,7 @@ func clients(dt:float)->void:
 			c.skin.locomotion(0.)
 			continue
 		if c.entry_step<2:
-			var goal:=Vector3(-.72,0,16.55) if c.entry_step==0 else Vector3(slot.x,0,16.55)
+			var goal:=Vector3(Roads.entry(k).x if c.entry_step==0 else slot.x,0,Roads.arrival(k))
 			if c.walk(goal,dt,2.6):
 				c.position=goal
 				c.entry_step+=1
@@ -1041,17 +1051,23 @@ func clients(dt:float)->void:
 		elif not c.vip:c.tag("",Color.WHITE)
 		elif index==0:c.tag("",Color.WHITE)
 func industry(dt:float)->void:
-	if florist and campaign.hired_artisans.has("mill") and output>0 and goods[3]<LIMIT[storage_tier]:
+	var belt=game.machines
+	var run_mill:bool=campaign.hired_artisans.has("mill") or belt.enabled("mill")
+	if florist and run_mill and output>0 and goods[3]<LIMIT[storage_tier]:
 		var moved:=mini(output,LIMIT[storage_tier]-int(goods[3]))
 		output-=moved
 		goods[3]+=moved
+		belt.dispatch("mill",3,true)
 		dirty=true
 	if florist and output<6:
-		if campaign.hired_artisans.has("mill") and campaign.available(0,true)+int(inputs[0])>=2 and campaign.available(1,true)+int(inputs[1])>=2:
+		if run_mill and campaign.available(0,true)+int(inputs[0])>=2 and campaign.available(1,true)+int(inputs[1])>=2:
 			for k in 2:
 				var missing:=maxi(0,2-int(inputs[k]))
 				goods[k]-=missing
 				inputs[k]+=missing
+				if missing>0:
+					belt.dispatch("mill",k)
+					dirty=true
 		if crafting<0 and inputs[0]>=2 and inputs[1]>=2:
 			inputs[0]-=2
 			inputs[1]-=2
@@ -1067,16 +1083,20 @@ func industry(dt:float)->void:
 				finish_product("mill",3)
 				crafting=-1.
 				dirty=true
-	if jam and campaign.hired_artisans.has("jam"):
+	if jam and (campaign.hired_artisans.has("jam") or belt.enabled("jam")):
 		var moved:=mini(jam_output,LIMIT[storage_tier]-int(goods[4]))
 		if moved>0:
 			jam_output-=moved
 			goods[4]+=moved
+			belt.dispatch("jam",4,true)
 			dirty=true
 		var missing:=maxi(0,3-jam_input)
 		if jam_output<6 and campaign.available(2,true)>=missing:
 			goods[2]-=missing
 			jam_input+=missing
+			if missing>0:
+				belt.dispatch("jam",2)
+				dirty=true
 	if jam and jam_output<6:
 		if jam_time<0 and jam_input>=3:
 			jam_input-=3
@@ -1095,7 +1115,7 @@ func industry(dt:float)->void:
 	if not freight_open():return
 	if truck_pause>0:
 		truck_pause-=dt
-		if truck_pause<=0:freight_clock=60
+		if truck_pause<=0:freight_clock=60.+belt.extra_time()
 		return
 	freight_clock-=dt
 	if loaded==freight_goal or freight_clock<=0:
@@ -1105,7 +1125,7 @@ func industry(dt:float)->void:
 		if loaded==freight_goal:
 			var value:=0
 			for k in loaded.size():value+=int(loaded[k])*int(PRICES[k])
-			drop_cash(FREIGHT,2*(value+daylife.premium(7,loaded[7],"truck")))
+			drop_cash(FREIGHT,belt.freight_value(2*(value+daylife.premium(7,loaded[7],"truck"))))
 			campaign.shipments+=1
 			if campaign.shipments==1:freight_goal=[18,14,0,0,0,0,0,0] if campaign.region==1 else [12,10,0,0,0,0,0,0]
 			campaign.record_stat(2)
@@ -1196,7 +1216,7 @@ func save_game()->void:
 		list.append([b.age,b.watered,b.infested])
 	cfg.set_value("farm","annex_crops",annex_crops)
 	var staff:Array=[]
-	for w in workers:staff.append({"worker_name":w.get_meta("worker_name"),"skill":w.get_meta("skill"),"cart":w.cart,"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate(),"delivering":w.delivering})
+	for w in workers:staff.append({"grade":w.get_meta("grade",0),"xp":w.get_meta("xp",0),"personality":w.get_meta("personality",0),"worker_name":w.get_meta("worker_name"),"skill":w.get_meta("skill"),"cart":w.cart,"role":w.role,"shop":w.shop_id,"at":w.position,"actions":w.actions,"rest":w.rest,"bag":w.bag.duplicate(),"delivering":w.delivering})
 	var slots:Array=[]
 	for s in shops:slots.append([s.open,s.width,s.seller,s.stock])
 	var deposits:={}
@@ -1218,6 +1238,7 @@ func save_game()->void:
 	data["campaign"]=campaign.snapshot()
 	data["guests"]=guest_snapshot()
 	data["layout_version"]=2
+	data["avenues_version"]=1
 	data["player"]=game.estate.remember() if game.estate.g else game.player.position
 	data["spawn"]=spawn_clock
 	for key in data:cfg.set_value("farm",key,data[key])
@@ -1231,6 +1252,10 @@ func restore(d:ConfigFile)->void:
 	game.player.position=d.get_value("farm","player",game.player.position)
 	legacy_layout=d.get_value("farm","layout_version",1)<2
 	if legacy_layout and d.has_section_key("farm","player"):game.player.position=expanded_position(game.player.position)
+	old_market=d.has_section("farm") and d.get_value("farm","avenues_version",0)<1
+	if old_market:
+		if d.has_section_key("farm","player"):game.player.position=Roads.migrate(game.player.position)
+		Roads.relocate_items(daylife.state,campaign.profile)
 	spawn_clock=d.get_value("farm","spawn",0.)
 	dog_owned=d.get_value("farm","dog_owned",false)
 	money=maxi(0,d.get_value("farm","money",30))
@@ -1341,10 +1366,18 @@ func manual_pick(k:int)->void:
 func apply_sector(reveal:=false)->void:
 	game.set_meta("yard_region",campaign.region)
 	for child in hedge.get_children():child.free()
+	if pavement_sector!=campaign.sector or pavement_region!=campaign.region:
+		pavement_sector=campaign.sector
+		pavement_region=campaign.region
+		var floor_mesh:=Roads.new().grounds(pavement_sector,pavement_region)
+		if not pavement:
+			pavement=Models.instance(self,floor_mesh)
+			pavement.name="MarketAvenues"
+		else:pavement.mesh=floor_mesh
 	if campaign.sector<4:
 		var b:=Models.new()
-		for i in 36:
-			var at:=Vector3(campaign.EAST[campaign.sector],.35,-11.4+i*.82)
+		for i in 47:
+			var at:=Vector3(campaign.EAST[campaign.sector],.35,-15.28+i*.814)
 			b.shape("round",at,Vector3(.58,.78,1.05),Color("#438055").lightened(.025*(i%3)))
 		Models.instance(hedge,b.finish())
 	game.mark_nectar_strip()
@@ -1503,6 +1536,7 @@ func event_meadow()->Vector3:
 	for x in range(-10,ceili(campaign.EAST[campaign.sector])-1,2):
 		for z in [-9.1,-5.1,-2.8,-.4]:
 			var p:=Vector3(x,0,z)
+			if Roads.TOWN_SQUARE.grow(.75).has_point(Vector2(x,z)):continue
 			if not clear_for_bush(p) or p.distance_to(game.player.position)<2.:continue
 			if game.footprints.any(func(r):return r.grow(.9).has_point(Vector2(x,z))):continue
 			if game.bushes.any(func(b):return b.visible and b.position.distance_squared_to(p)<1.70):continue
@@ -1517,7 +1551,7 @@ func world_tick(dt:float)->void:
 	campaign.tick(dt)
 	var player=game.player
 	player.position.x=clampf(player.position.x,-12.24,campaign.EAST[campaign.sector]-.24)
-	player.position.z=minf(17.25,player.position.z)
+	player.position.z=clampf(player.position.z,-15.23,22.25)
 	light_clock-=dt
 	if light_clock<=0.:
 		light_clock=.16
@@ -1623,6 +1657,7 @@ func world_tick(dt:float)->void:
 			campaign.industry_clocks[1]+=speed*artisan_rate("kettle")
 			if campaign.industry_clocks[1]>=2.5:
 				campaign.comb-=1
+				if not daylife.state.get("supplies",{}).get(flower,0):game.machines.dispatch("kettle",flower)
 				daylife.consume(flower)
 				audio.cue("craft")
 				goods[k]+=1
@@ -1631,8 +1666,9 @@ func world_tick(dt:float)->void:
 				campaign.industry_clocks[1]=0.
 				if campaign.alternate:campaign.recipe=1-campaign.recipe
 	if campaign.structures.has("perfume") and goods[7]<LIMIT[storage_tier] and not campaign.perfume_reserved and daylife.amount(3)>0 and daylife.amount(6 if daylife.state.spicy else 5)>0:
-		daylife.consume(3)
-		daylife.consume(perfume_honey())
+		for ingredient in [3,perfume_honey()]:
+			if not daylife.state.get("supplies",{}).get(ingredient,0):game.machines.dispatch("perfume",ingredient)
+			daylife.consume(ingredient)
 		record_use(3,"фабрика")
 		record_use(perfume_honey(),"фабрика")
 		campaign.perfume_reserved=true
@@ -1727,6 +1763,7 @@ func restore_guests(rows:Array)->void:
 		for key in d:
 			if key in ["shortage_seen","special_guest"]:c.set_meta(key,d[key])
 			elif key not in ["position","outfit","purchased","regular"]:c.set(key,d[key])
+		if old_market:Roads.move_customer(c)
 		visitors.append(c)
 		if d.get("purchased",false):c.carry_purchase(c.shop_id)
 		elif c.leaving:c.skin.expression("sad")
@@ -1848,7 +1885,7 @@ func freight_plan(premium:bool)->Array:
 	return [0,0,0,4,3,0,0,0] if premium and jam else [12,10,0,0,0,0,0,0]
 
 func can_choose_freight()->bool:
-	return campaign.shipments>0 and daylife.state.cart.is_empty() and not loaded.any(func(n):return n>0)
+	return campaign.shipments>0 and daylife.state.cart.is_empty() and not game.machines.state.get("shipping",false) and not loaded.any(func(n):return n>0)
 
 func choose_freight(premium:bool)->void:
 	if not can_choose_freight():return
@@ -2109,6 +2146,14 @@ func fit_fixed_signs()->void:
 	var center:=cam.unproject_position(daylife.board.global_position)
 	var extent:=Vector2(1.7,.28)*screen.size.y/cam.size
 	daylife.board.visible=area.encloses(Rect2(center-extent,2.*extent))
+	if not campaign.profile.get("labels",false):
+		if game.player.position.distance_squared_to(DOCK)>22. and not campaign.focus.is_equal_approx(DOCK) and not game.focus.is_equal_approx(depot_plate.position) and game.focus.distance_squared_to(DOCK)>12.:
+			depot_plate.hide()
+			depot_plate.lettering.hide()
+		if game.player.position.distance_squared_to(TREASURY)>16. and treasury.amount==0:
+			treasury.signboard.hide()
+			treasury.signboard.lettering.hide()
+		if game.player.position.distance_squared_to(daylife.board.position)>11.:daylife.board.hide()
 
 # Keep the entire manifest in frame while the loading point is on screen.
 func fit_manifest()->void:

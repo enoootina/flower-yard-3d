@@ -154,7 +154,7 @@ jobs:
           adb shell pidof "$PKG"
           # The station button first appeared in 0.10.0. Preserve the upgrade
           # workflow for older APK pairs too. Screenshots are diagnostic evidence.
-          if grep -Fq 'versionName=0.10.0' result/version.txt; then
+          if grep -Fq 'versionName=0.11.0' result/version.txt; then
             adb shell input tap 208 541
             sleep 7
             adb shell input tap 216 "${point#* }"
@@ -209,6 +209,12 @@ jobs:
               adb exec-out screencap -p >"result/resize-$surface.png"
             done
             adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/reopen.cfg
+            adb shell input tap 264 "${point#* }"
+            sleep 7
+            adb shell input tap 399 188
+            sleep 9
+            adb exec-out screencap -p >result/drawer.png
+            adb shell pidof "$PKG"
           fi
           adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
           if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR' result/game.log; then cat result/game.log; exit 1; fi

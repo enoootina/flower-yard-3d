@@ -125,7 +125,7 @@ func terrain() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4197
 	for row in 5:
-		for col in 55:
+		for col in 71:
 			var x:=-12.25+col*.68+(row%2)*.22
 			var z:=1.72+row*.47
 			var color:=Color("#d4b69c").lightened(rng.randf_range(0.,.065))

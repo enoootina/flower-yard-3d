@@ -14,7 +14,9 @@ func sync_modal()->void:
 	var menu=market.region_menu
 	shield.visible=panel.visible or (menu!=null and menu.modal.visible)
 	set_process_input(not shield.visible)
-	if shield.visible:release()
+	if shield.visible:
+		release()
+		market.game.book.cancel_pointers()
 
 var zoom_button:=Button.new()
 var audio_button:=Button.new()
@@ -93,6 +95,7 @@ func stick_value() -> Vector2:
 func _input(e: InputEvent) -> void:
 	if market!=null:
 		if modal_open():return
+		if market.game.book.gesture_input(e):return
 		if market.game.estate.g and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and market.game.estate.blocked(e.position):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and market.daylife.context.visible and market.daylife.context.get_global_rect().has_point(e.position):return
 		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and ((market.life.help_button.visible and market.life.help_button.get_global_rect().has_point(e.position)) or (market.life.day_button.visible and market.life.day_button.get_global_rect().has_point(e.position))):return
@@ -129,6 +132,7 @@ func release() -> void:
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		release()
+		if market and market.game:market.game.book.cancel_pointers()
 
 func set_count(n: int) -> void:
 	carried=n
@@ -196,6 +200,12 @@ func _draw() -> void:
 		style.set_corner_radius_all(20)
 		draw_style_box(style,chip)
 		draw_string(ThemeDB.fallback_font,chip.position+Vector2(0,39),pad_title,HORIZONTAL_ALIGNMENT_CENTER,chip.size.x,30,Color("#fff5db"))
+	if market and market.game.machines.active!="" and not modal_open():
+		var machine:Rect2=Rect2(Vector2(w*.5-231,359+inset.y),Vector2(462,48))
+		style.bg_color=Color("#1a4f49f2")
+		style.set_corner_radius_all(18)
+		draw_style_box(style,machine)
+		draw_string(ThemeDB.fallback_font,machine.position+Vector2(0,33),market.game.machines.status(),HORIZONTAL_ALIGNMENT_CENTER,machine.size.x,24,Color("#fff6d8"))
 	if sleep_point!=null:
 		var bounds:=get_viewport_rect().size
 		var direction:Vector2=(sleep_point-bounds*.5).normalized()
@@ -393,6 +403,7 @@ func update_menu()->void:
 	stride_button.disabled=level>=5 or market.money<market.STRIDE_COST[level]
 
 func toggle_zoom()->void:
+	market.game.book.reset_view()
 	var overview:bool=market.campaign.sector>=3 and market.campaign.profile.wide_view and not market.game.overview
 	var wide:bool=overview or not market.campaign.profile.wide_view
 	market.campaign.profile.overview=overview

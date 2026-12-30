@@ -29,8 +29,8 @@ var train:Node3D
 var departure_time:=0.
 var station:Node3D
 var delegates:Node3D
-const STATION:=Vector3(-9.05,0,14.55)
-const ENGINE:=Vector3(-7.,0,16.9)
+const STATION:=Vector3(-9.05,0,19.52)
+const ENGINE:=Vector3(-7.,0,21.4)
 const LIVERY:=[Color("#cc5275"),Color("#e79b38"),Color("#508e9e")]
 var gate:Node3D
 var barriers:Array[Rect2]=[]
@@ -56,11 +56,11 @@ func setup(owner_market)->void:
 	restore_jars()
 	if m.campaign.profile.get("train_rewarded",false):place_station()
 	previous_day=m.campaign.day
-	board=m.sign_at(Vector3(-2.2,1.05,12.7),"",.006)
+	board=m.sign_at(Vector3(-2.36,1.05,19.67),"",.006)
 	var easel:=Art.new()
 	for side in [-1,1]:easel.shape("box",Vector3(.34*side,.56,0),Vector3(.08,1.1,.09),Art.WALNUT,Vector3(0,0,.1*side))
 	easel.slab(Vector3(0,.84,0),1.2,.12,.76,.045,Color("#34584b"),Art.HONEY)
-	Art.instance(self,easel.finish(),Vector3(-2.2,0,12.7))
+	Art.instance(self,easel.finish(),Vector3(-2.36,0,19.67))
 	board.position+=Vector3.BACK*.13
 	shelves=Node3D.new()
 	add_child(shelves)
@@ -144,7 +144,7 @@ func interact()->void:
 		c.order=m.shops[c.shop_id].stock
 		m.save_game()
 	elif towing and near(m.loading_point()):unload_cart()
-	elif cart and near(cart.position,2.) and not towing:
+	elif cart and near(cart.position,2.) and not towing and m.game.machines.active=="":
 		towing=true
 	elif towing:towing=false
 	elif not target_station().is_empty():send_porter(target_station())
@@ -285,6 +285,7 @@ func page(ui)->void:
 		if not m.workers.is_empty():ui.info("Нажмите на имя, чтобы сменить навык.")
 		for w in m.workers:
 			title(ui,m.crew.worker_info(w),func():m.crew.rotate_skill(w);ui.rebuild())
+			m.crew.career(w,ui)
 			if w.role=="gatherer":
 				title(ui,"Следить · %s · %d/%d"%[w.get_meta("worker_name"),w.bag.size(),w.CAPACITY],func():watch=w;watch_delivery=false;ui.close())
 		for id in ["truck","mill","jam","kettle","perfume"]:
@@ -502,7 +503,7 @@ func play_departure()->void:
 		delegates.add_child(team)
 		team.name="Farm%d"%r
 		team.set_meta("yard_region",r)
-		team.position=Vector3(-6.48+1.49*r,0,14.81-(.18 if r==1 else 0.))
+		team.position=Vector3(-6.48+1.49*r,0,19.36-(.18 if r==1 else 0.))
 		var worker:=preload("res://scripts/character_visual.gd").new()
 		team.add_child(worker)
 		worker.dress(["mill","kettle","porter"][r])
@@ -726,7 +727,7 @@ func tick(dt:float)->void:
 	if short_buyer():choice="Предложить остаток"
 	elif towing and near(m.loading_point()):choice="Выгрузить тележку"
 	elif towing:choice="Оставить тележку"
-	elif cart and near(cart.position,1.65):choice="Взять тележку"
+	elif cart and near(cart.position,1.65) and m.game.machines.active=="":choice="Взять тележку"
 	elif not target_station().is_empty() and m.workers.any(func(w):return w.role=="porter" and w.rest=="" and not dispatch.has(w)):choice="Позвать грузчика"
 	elif near(board.position,2.2):choice="Витрина дня"
 	context.visible=not choice.is_empty() and not m.hud.modal_open()

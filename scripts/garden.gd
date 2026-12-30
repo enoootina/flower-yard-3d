@@ -7,6 +7,10 @@ const Controls = preload("res://scripts/controls.gd")
 const Library = preload("res://scripts/model_library.gd")
 const Market = preload("res://scripts/market.gd")
 var market:=Market.new()
+var fair:=preload("res://scripts/fairground.gd").new()
+var book:=preload("res://scripts/field_guide.gd").new()
+var voyage:=preload("res://scripts/voyage.gd").new()
+var machines:=preload("res://scripts/machinery.gd").new()
 var estate:=preload("res://scripts/retreat.gd").new()
 var paving:MeshInstance3D
 var land:=Countryside.new()
@@ -45,7 +49,9 @@ var route_end:=Vector3.INF
 var guide_clock:=0.
 var showers:=Node3D.new()
 var wildlife:=preload("res://scripts/wildlife.gd").new()
+var town_life:=preload("res://scripts/town_life.gd").new()
 var guide_time:=0.
+var effects:=preload("res://scripts/field_effects.gd").new()
 
 
 func plant_bush(kind:int,at:Vector3,sector:int,angle:=0.)->void:
@@ -65,6 +71,7 @@ func plant_bush(kind:int,at:Vector3,sector:int,angle:=0.)->void:
 	bush.regional_crop(District.region_of(self))
 	bushes.append(bush)
 	bush.cleared.connect(market.pest_reward)
+	bush.plucked.connect(effects.scatter)
 
 func plant_rows(tier:int)->void:
 	while planted_rows<tier:
@@ -88,7 +95,7 @@ func _ready() -> void:
 	var farm:=Countryside.FARM
 	boundary(Vector3(farm.end.x,.75,farm.get_center().y),Vector3(.3,1.5,farm.size.y))
 	boundary(Vector3(farm.get_center().x,.75,farm.position.y),Vector3(farm.size.x,1.5,.32))
-	for side in [[farm.position.x,-1.7],[1.7,farm.end.x]]:
+	for side in [[farm.position.x,-1.7],[1.7,Countryside.Roads.GATES[1]-1.7],[Countryside.Roads.GATES[1]+1.7,farm.end.x]]:
 		boundary(Vector3((side[0]+side[1])*.5,.75,farm.end.y),Vector3(side[1]-side[0],1.5,.28))
 	for k in 3:
 		bud_meshes.append(Models.new().bush_crown(k,true))
@@ -141,6 +148,9 @@ func _ready() -> void:
 	market.start(self,persist_trade)
 	estate.setup(self)
 	wildlife.setup(self)
+	effects.setup(self)
+	town_life.setup(self)
+	machines.setup(self)
 	var marker:=Models.new()
 	for side in [-1,1]:
 		marker.shape("box",Vector3(.125*side,.17,0),Vector3(.17,.48,.16),Color("#43d6dc"),Vector3(0,0,-.63*side))
@@ -158,6 +168,9 @@ func _ready() -> void:
 		step.hide()
 		route_marks.append(step)
 	guide.hide()
+	voyage.setup(self)
+	fair.setup(self)
+	book.setup(self)
 
 func refresh_guide()->void:
 	var destination:=Vector3.INF
@@ -283,24 +296,32 @@ func boundary(at: Vector3, dimensions: Vector3) -> void:
 
 func position_camera() -> void:
 	var pitch:=deg_to_rad(PITCH)
-	var boom:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,deg_to_rad(YAW))*(34.0 if overview else 19.0)
+	var boom:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,deg_to_rad(YAW))*(53.0 if overview else 19.0)
 	camera.position=focus+boom
 	camera.look_at(focus)
+	book.apply()
 
 func _physics_process(dt: float) -> void:
 	if market.region_menu and market.region_menu.modal.visible and market.region_menu.page in ["Настройки","Экспедиции","Новый сезон","С возвращением"]:
 		player.motion_input=Vector2.ZERO
 		return
 	player.motion_input=controls.stick_value()
+	if voyage.active:
+		voyage.tick(dt)
+		return
 	estate.tick(dt)
 	if estate.inside or estate.chosen>=0:
+		machines.dismount()
 		market.growth.tick(dt)
 		return
 	if market.daylife.departure_time>0. and player.motion_input.length_squared()>.04:
 		market.daylife.clear_departure()
+	machines.tick(dt)
 	for patch in bushes:
-		if patch.visible:patch.advance(dt,player,not market.protected_patch(patch))
+		if patch.visible:patch.advance(dt,player,machines.active=="" and not market.protected_patch(patch))
 	market.tick(dt)
+	effects.tick(dt)
+	fair.tick(dt)
 	guide_clock-=dt
 	if guide_clock<=0:
 		guide_clock=.16
@@ -355,7 +376,8 @@ func set_wide_view(wide:bool,instant:=false)->void:
 
 func _process(dt: float) -> void:
 	if estate.inside:
-		estate.animate(dt)
+		if voyage.active:voyage.animate(dt)
+		else:estate.animate(dt)
 		return
 	if spray and fountain_view.visible:
 		spray.visible=market.campaign.fountain==3
@@ -379,12 +401,12 @@ func _process(dt: float) -> void:
 		target_focus=market.growth.preview.position+Vector3.UP*.96
 	if overview:
 		var east:float=market.campaign.EAST[market.campaign.sector]
-		var span:=Vector3(east+14.,4.,30.)
+		var span:=Vector3(east+14.,4.,39.5)
 		var viewport_size:=get_viewport().get_visible_rect().size
 		var width:=camera.basis.x.abs().dot(span)
 		var height:=camera.basis.y.abs().dot(span)
-		target_camera_size=minf(78.,maxf(height*1.14,width*viewport_size.y/maxf(viewport_size.x,1.)*1.04))
-		target_focus=Vector3((east-14.)*.5,2.,3.)
+		target_camera_size=minf(160.,maxf(height*1.14,width*viewport_size.y/maxf(viewport_size.x,1.)*1.04))
+		target_focus=Vector3((east-12.69)*.5,2.,3.51)
 	if market.campaign.celebration>0:
 		var t:=7.-float(market.campaign.celebration)
 		var mix_amount:=smoothstep(0.,1.1,t)*(1.-smoothstep(5.5,7.,t))
@@ -401,7 +423,7 @@ func _process(dt: float) -> void:
 		var remaining:float=market.daylife.departure_time
 		var amount:=smoothstep(0.,.78,remaining)*smoothstep(0.,.65,6.-remaining)
 		var train_size:=clampf(9.55*screen.y/maxf(1.,screen.x),10.7,24.)
-		target_focus=target_focus.lerp(Vector3(-5.65,.78,15.85),amount)
+		target_focus=target_focus.lerp(Vector3(-5.65,.78,20.35),amount)
 		target_camera_size=lerpf(target_camera_size,train_size,amount)
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))

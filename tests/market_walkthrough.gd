@@ -165,7 +165,7 @@ func next_district()->void:
 		g.controls.modal_layer.hide()
 		g.set_meta("filming",true)
 		g.camera.size=12.8
-	var targets:Array=[m.FREIGHT,m.facility_at("kettle"),m.facility_at("perfume"),m.stall(3),g.fountain_view.position,m.loading_point(),m.stall(0),m.DOCK,m.facility_at("hive"),m.MILL,m.KITCHEN,m.stall(5),m.stall(7),m.stall(1),Vector3(-5.65,0,15.85)]
+	var targets:Array=[m.FREIGHT,m.facility_at("kettle"),m.facility_at("perfume"),m.stall(3),g.fountain_view.position,m.loading_point(),m.stall(0),m.DOCK,m.facility_at("hive"),m.MILL,m.KITCHEN,m.stall(5),m.stall(7),m.stall(1),Vector3(-5.65,0,20.35)]
 	var at:Vector3=targets[district_shot]
 	g.player.position=at+Vector3(.80,0,1.30)
 	if clean_reel:

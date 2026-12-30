@@ -9,6 +9,7 @@ const BASKET_ORIGIN := Vector3(0,.55,-.58)
 const BASE_MOVE_SPEED := 4.8
 signal harvested(kind:int)
 var speed_tier:=0
+var driving:=""
 var has_speed_boost:=false
 signal inventory_changed(count: int)
 
@@ -112,7 +113,7 @@ func recalculate_player_speed()->float:
 
 func _physics_process(dt: float) -> void:
 	var direction := Vector3(motion_input.x,0,motion_input.y).rotated(Vector3.UP,camera_yaw)
-	var desired:=direction*recalculate_player_speed()
+	var desired:=direction*recalculate_player_speed()*(1.4 if driving=="tractor" else 1.)
 	if get_parent().market.daylife.towing:
 		velocity=velocity.move_toward(desired*.78,dt*8.)
 	else:velocity=desired
@@ -120,7 +121,8 @@ func _physics_process(dt: float) -> void:
 	var pace := direction.length()
 	if pace>0.01:
 		look.rotation.y = lerp_angle(look.rotation.y,atan2(direction.x,direction.z),1-exp(-14*dt))
-	body.locomotion(pace)
+	body.locomotion(0. if driving=="tractor" else pace)
+	if driving!="":get_parent().machines.move_vehicle(dt)
 	settle_time=maxf(0.,settle_time-dt)
 	gather_bend=gather_bend.lerp(Vector2.ZERO,1.-exp(-8.*dt))
 	body.rotation.x=gather_bend.y
@@ -140,7 +142,7 @@ func _physics_process(dt: float) -> void:
 			stamp.set_meta("life",life)
 			stamp.visible=life>0.
 			stamp.scale=Vector3.ONE*maxf(.02,smoothstep(0.,.48,life))
-	if stride_distance>.64 and pace>.12:
+	if stride_distance>.64 and pace>.12 and driving!="tractor":
 		stride_distance=0.
 		var stamp:=tracks[track_cursor]
 		var side:=1. if track_cursor%2==0 else -1.
@@ -163,7 +165,7 @@ func _physics_process(dt: float) -> void:
 			if reach_time<=0.:arm.stop()
 	foot_phase=fmod(foot_phase+minf(6.,get_real_velocity().length())*dt*3.65,TAU)
 	var load_ratio:=float(bundles.size())/CAPACITY
-	basket.position=BASKET_ORIGIN+Vector3.UP*(.023*pace*sin(foot_phase)-.039*settle-.029*load_ratio)
+	basket.position=BASKET_ORIGIN+body.position+Vector3.UP*(.023*pace*sin(foot_phase)-.039*settle-.029*load_ratio)
 	basket.rotation.z=.036*pace*sin(foot_phase*.5)*cos(foot_phase*.5)
 	var target := -get_real_velocity()*.058
 	spring_speed += ((target-deflection)*65.0-spring_speed*12.0)*dt
@@ -193,14 +195,14 @@ func collect(kind: int, from: Vector3) -> bool:
 	if bundles.size()>=CAPACITY:
 		return false
 	var reach:=look.to_local(from)
-	if kind<3:
+	if kind<3 and driving=="":
 		harvest_tip.position=Vector3(clampf(reach.x,-.77,.77),.79,clampf(reach.z,-.22,.65))
 		var hand:=0 if reach.x>0 else 1
 		harvest_arms[1-hand].stop()
 		harvest_arms[hand].start()
 		cut_origin=harvest_tip.position
 		reach_time=.48
-	gather_bend=Vector2(reach.x,reach.z).limit_length(1.)*.32
+	if driving=="":gather_bend=Vector2(reach.x,reach.z).limit_length(1.)*.32
 	var item:=Models.instance(get_parent(),District.goods(self,kind,true))
 	if kind==7:
 		var frame:=Art.new()
@@ -217,7 +219,7 @@ func collect(kind: int, from: Vector3) -> bool:
 	bundles.insert(index,item)
 	if OS.get_name()=="Android" and get_parent().market.campaign.profile.vibrate:
 		Input.vibrate_handheld(15)
-	body.action(&"Cheer" if bundles.size()==CAPACITY else &"Interact")
+	if driving=="":body.action(&"Cheer" if bundles.size()==CAPACITY else &"Interact")
 	inventory_changed.emit(bundles.size())
 	return true
 
@@ -232,10 +234,11 @@ func unload(k:int,destination:Vector3,display:Node3D=null) -> bool:
 		var item:=bundles[i]
 		if int(item.get_meta("kind"))!=k:continue
 		bundles.remove_at(i)
-		settle_time=.30
-		support_arm.start()
-		body.action(&"Interact")
-		gather_bend=Vector2(.16,-.12)
+		if driving=="":
+			settle_time=.30
+			support_arm.start()
+			body.action(&"Interact")
+			gather_bend=Vector2(.16,-.12)
 		if display:
 			# One rendered transfer: the display owns the flight from this exact slot.
 			display.set_meta("arrival_origin",item.global_position)

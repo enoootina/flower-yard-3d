@@ -21,6 +21,7 @@ var m
 var c
 var ui
 var pages:=Pages.new()
+var rooms:=preload("res://scripts/home_interior.gd").new()
 var data:Dictionary
 var inside:=false
 var return_at:=Vector3.ZERO
@@ -72,7 +73,7 @@ func setup(game)->void:
 	actions.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	actions.add_theme_constant_override("separation",10)
 	hub=ui.button(actions,"Усадьба",open_hub)
-	back=ui.button(actions,"На ферму",leave)
+	back=ui.button(actions,"На ферму",go_back)
 	spin=ui.button(actions,"Повернуть",rotate_preview)
 	confirm=ui.button(actions,"Поставить",place)
 	cancel=ui.button(actions,"Отмена",cancel_edit)
@@ -87,6 +88,7 @@ func setup(game)->void:
 	berry.set_border_width_all(3)
 	berry.set_corner_radius_all(24)
 	for state in ["normal","hover","pressed"]:hub.add_theme_stylebox_override(state,berry)
+	rooms.setup(self)
 	g.controls.add_child(mini)
 	mini.setup(self,false)
 	refresh_bar()
@@ -147,9 +149,16 @@ func remember()->Vector3:
 	if data!=null and data.has("stamp"):data.stamp=Time.get_unix_time_from_system()
 	return return_at if inside else g.player.position
 
+func go_back()->void:
+	if rooms.active:rooms.leave()
+	else:leave()
+
 func open_hub()->void:
+	if g.voyage.active:
+		ui.show_page("Путешествия")
+		return
 	roll_date()
-	ui.show_page("Усадьба")
+	ui.show_page("Мой дом" if rooms.active else "Усадьба")
 
 func refresh_bar()->void:
 	if not hub:return
@@ -158,7 +167,11 @@ func refresh_bar()->void:
 	for button in [spin,confirm,cancel]:button.visible=placing
 	hub.visible=not placing
 	back.visible=inside and not placing
-	var wide:=440. if placing else (262. if inside else 144.)
+	rooms.doorway.visible=not placing and (rooms.active or rooms.near_door())
+	rooms.doorway.text="Комнаты" if rooms.active else "Войти в дом"
+	back.text="В сад" if rooms.active else "На ферму"
+	hub.text="Обставить" if rooms.active else ("Японский сад" if inside else "Усадьба")
+	var wide:=440. if placing else (415. if rooms.doorway.visible else (262. if inside else 144.))
 	actions.offset_left=-wide
 	actions.offset_right=wide
 	actions.offset_top=-126-bottom
@@ -172,7 +185,8 @@ func refresh_bar()->void:
 	g.controls.queue_redraw()
 	if inside or placing:
 		for b in [m.daylife.context,m.life.day_button,m.life.help_button]:b.hide()
-	mini.visible=not placing
+	mini.visible=not placing and not rooms.active and not g.voyage.active
+	if g.voyage.active:hub.text="Задание"
 	mini.arrange()
 
 func blocked(point:Vector2)->bool:
@@ -191,12 +205,21 @@ func _unhandled_input(event:InputEvent)->void:
 		var plane:=Plane(Vector3.UP,0.)
 		var ray=plane.intersects_ray(g.camera.project_ray_origin(screen),g.camera.project_ray_normal(screen))
 		if ray!=null:
-			cursor=snap_ground(ray-(ORIGIN if inside else Vector3.ZERO))
+			cursor=snap_ground(rooms.to_local(ray) if rooms.active else ray-(ORIGIN if inside else Vector3.ZERO))
 			draw_ghost()
 		get_viewport().set_input_as_handled()
-func placements()->Array:return data.placed if inside else m.daylife.state.decorations
-func place_cost()->int:return 0 if edit>=0 or chosen in data.rewards else PRICES[chosen]
+func placements()->Array:
+	if rooms.active:return rooms.items()
+	return data.placed if inside else m.daylife.state.decorations
+func stockpile()->Array:return rooms.state.stock if rooms.active else data.rewards
+func tariffs()->Array:return rooms.COST if rooms.active else PRICES
+func prop_mesh(id:int)->Mesh:
+	return rooms.Art.part("piece",id) if rooms.active else Art.asset("furniture",id)
+func at_world(local:Vector3)->Vector3:
+	return rooms.to_global(local) if rooms.active else local+(ORIGIN if inside else Vector3.ZERO)
+func place_cost()->int:return 0 if edit>=0 or chosen in stockpile() else tariffs()[chosen]
 func can_place()->bool:
+	if rooms.active:return rooms.allowed(cursor,turn)
 	var p:=Vector2(cursor.x,cursor.z)
 	if not p.is_finite():return false
 	if inside:
@@ -206,7 +229,8 @@ func can_place()->bool:
 		for t in trees:
 			if cursor.distance_to(t.position)<.91:return false
 	else:
-		if p.x< -11.85 or p.x>c.EAST[c.sector]-.87 or p.y< -10.78 or p.y>16.33:return false
+		if p.x>c.EAST[c.sector]-.87 or m.Roads.reserved(p):return false
+		if g.machines.occupies(cursor):return false
 		for rect in g.footprints:
 			if rect.grow(.62).has_point(p):return false
 		for b in g.bushes:
@@ -222,8 +246,8 @@ func can_place()->bool:
 		if i!=edit and placements()[i].at.distance_to(cursor)<1.36:return false
 	return g.player.position.distance_to(cursor+(ORIGIN if inside else Vector3.ZERO))>.64
 func begin_place(id:int,index:=-1)->void:
-	if id<0 or id>=FURNITURE.size() or index< -1 or index>=placements().size() or chosen>=0:return
-	if index<0 and (placements().size()>=24 or (id not in data.rewards and m.money<PRICES[id])):return
+	if id<0 or id>=tariffs().size() or index< -1 or index>=placements().size() or chosen>=0:return
+	if index<0 and (placements().size()>=(rooms.MAX_ITEMS if rooms.active else 24) or (id not in stockpile() and m.money<tariffs()[id])):return
 	if index>=0 and int(placements()[index].id)!=id:return
 	ui.close()
 	g.controls.release()
@@ -238,7 +262,9 @@ func begin_place(id:int,index:=-1)->void:
 	if index>=0:
 		turn=placements()[index].turn
 		props[index].hide()
-	ghost=Art.instance(self,Art.asset("furniture",id))
+		cursor=placements()[index].at
+	elif rooms.active:cursor=rooms.opening()
+	ghost=Art.instance(self,prop_mesh(id))
 	halo=MeshInstance3D.new()
 	var ring:=TorusMesh.new()
 	ring.inner_radius=.856
@@ -257,8 +283,11 @@ func rotate_preview()->void:
 	turn=(turn+1)%4
 	draw_ghost()
 func draw_ghost()->void:
-	ghost.position=cursor+(ORIGIN if inside else Vector3.ZERO)
-	ghost.rotation.y=turn*PI*.5
+	ghost.position=at_world(cursor)
+	ghost.rotation.y=turn*PI*.5+(rooms.rotation.y if rooms.active else 0.)
+	if rooms.active:
+		var scale_factor:float=rooms.SIZE[chosen].length()*.6
+		halo.scale=Vector3(scale_factor,1.,scale_factor)
 	halo.position=ghost.position+Vector3.UP*.096
 	var good:=can_place()
 	halo.material_override.albedo_color=Color("#7affb5") if good else Color("#ff4254")
@@ -272,7 +301,7 @@ func place()->void:
 	var row:={"at":cursor,"turn":turn,"id":chosen}
 	if edit>=0:placements()[edit]=row
 	else:
-		if chosen in data.rewards:data.rewards.erase(chosen)
+		if chosen in stockpile():stockpile().erase(chosen)
 		else:m.change_money(-place_cost())
 		placements().append(row)
 	m.audio.cue("wrap")
@@ -280,7 +309,7 @@ func place()->void:
 	save()
 func store_item(index:int)->void:
 	if chosen>=0 or index<0 or index>=placements().size():return
-	data.rewards.append(placements()[index].id)
+	stockpile().append(placements()[index].id)
 	placements().remove_at(index)
 	rebuild_props()
 	save()
@@ -300,9 +329,10 @@ func rebuild_props()->void:
 	for item in props:item.queue_free()
 	props.clear()
 	for item in placements():
-		var view:=Art.instance(self,Art.asset("furniture",item.id),item.at+(ORIGIN if inside else Vector3.ZERO))
-		view.rotation.y=item.turn*PI*.5
+		var view:=Art.instance(self,prop_mesh(item.id),at_world(item.at))
+		view.rotation.y=item.turn*PI*.5+(rooms.rotation.y if rooms.active else 0.)
 		props.append(view)
+	if rooms.active:rooms.obstacles()
 
 func create_garden()->void:
 	garden=Node3D.new()
@@ -330,6 +360,7 @@ func create_garden()->void:
 	refresh_beds()
 func enter()->void:
 	if inside or chosen!=-1:return
+	g.machines.dismount()
 	m.daylife.watch=null
 	if m.daylife.towing:
 		m.daylife.towing=false
@@ -358,7 +389,11 @@ func enter()->void:
 	ui.refresh()
 	save()
 func leave()->void:
+	if g.voyage.active:
+		g.voyage.leave()
+		return
 	if not inside:return
+	if rooms.active:rooms.leave()
 	cancel_edit()
 	ui.close()
 	inside=false
@@ -379,7 +414,7 @@ func leave()->void:
 	save()
 func home_upgrade()->void:
 	var stage:int=data.home
-	if not inside or stage>=5 or m.money<HOME_COST[stage-1]:return
+	if not inside or rooms.active or stage>=5 or m.money<HOME_COST[stage-1]:return
 	m.change_money(-HOME_COST[stage-1])
 	data.home+=1
 	house.mesh=Art.asset("home",data.home)
@@ -490,16 +525,22 @@ func tick(dt:float)->void:
 	tick_clock-=dt
 	if tick_clock<=0:
 		tick_clock=.25
-		if inside:refresh_beds()
+		if inside and not rooms.active:refresh_beds()
 		roll_date()
-		hub.text="Японский сад" if inside else ("Усадьба  •" if reward_ready() else "Усадьба")
-	if inside:handle_input(dt)
+		if not inside:hub.text="Усадьба  •" if reward_ready() else "Усадьба"
+	if rooms.active:rooms.tick(dt)
+	elif inside:
+		handle_input(dt)
+		rooms.update_door()
 func reward_ready()->bool:
 	for i in 3:
 		if not data.claimed[i] and progress(i)==TARGETS[i]:return true
 	return not data.festival_today and data.stock[festival_plant()]>0
 func animate(dt:float)->void:
 	if not inside:return
+	if rooms.active:
+		rooms.animate(dt)
+		return
 	var p:Vector3=g.player.position-ORIGIN
 	var focus:Vector3=p+Vector3(0,.65,-.87)
 	if terrace_time>0 and not c.profile.calm:focus=HOME+Vector3.UP*1.33

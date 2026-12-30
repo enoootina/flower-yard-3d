@@ -4,7 +4,13 @@ var market
 const NAMES:=["Ася","Лев","Ира","Мирон","Соня","Марк","Тома","Федя","Вера","Макс","Зоя","Тимур","Лиза","Пётр","Яна","Глеб","Аня","Стас","Варя","Коля"]
 const ROLES:={"gatherer":"Сборщик","porter":"Грузчик","seller":"Продавец"}
 const SKILLS:=["Скороход · шаг +15%","Проворство · пауза −25%","Выносливость · +15 дел"]
+const PERSONALITY:=["Общительный","Терпеливый","Любознательный","Энергичный"]
+const GRADES:=["Ученик","Помощник","Специалист","Мастер","Наставник"]
+const MILESTONES:=[12,36,80,150]
 func introduce(w,index:int,data:Dictionary={})->void:
+	w.set_meta("personality",clampi(data.get("personality",index%4),0,3))
+	w.set_meta("xp",maxi(0,data.get("xp",0)))
+	w.set_meta("grade",clampi(data.get("grade",0),0,4))
 	var label:String=NAMES[index%NAMES.size()]
 	w.set_meta("worker_name",data.get("worker_name",label))
 	var options:Array=[1,2] if w.role=="seller" else [0,1,2]
@@ -18,6 +24,27 @@ func worker_info(w)->String:
 	if w.role=="seller":job+=" · "+str(market.TYPES[w.shop_id])
 	return "%s · %s\n%s"%[w.get_meta("worker_name",""),job,SKILLS[skill]]
 
+func promotion(w,ui)->void:
+	if not market.workers.has(w):return
+	var rank:int=w.get_meta("grade",0)
+	if rank==4 or w.get_meta("xp",0)<MILESTONES[rank]:return
+	w.set_meta("grade",rank+1)
+	market.audio.cue("win")
+	market.save_game()
+	ui.rebuild()
+func career(w,ui)->void:
+	var rank:int=w.get_meta("grade",0)
+	var xp:int=w.get_meta("xp",0)
+	var trait_id:int=w.get_meta("personality",0)
+	var title:String=PERSONALITY[trait_id]+" · "+GRADES[rank]
+	var info:String=["Быстрее восстанавливается за кофе","На 5 дел больше до отдыха","Каждое пятое дело даёт ещё 1 опыт","Быстрее ходит"][trait_id]
+	ui.info(title+" · "+str(xp)+" опыта\n"+info,24)
+	if rank<4:
+		var b:Button=ui.button(ui.body,"Повысить · "+GRADES[rank+1]+" · %d/%d"%[xp,MILESTONES[rank]],promotion.bind(w,ui))
+		ui.task_readouts.append(func():
+			if is_instance_valid(w):
+				b.text="Повысить · "+GRADES[rank+1]+" · %d/%d"%[w.get_meta("xp",0),MILESTONES[rank]]
+				b.disabled=w.get_meta("xp",0)<MILESTONES[rank])
 func rotate_skill(w)->void:
 	if not market.workers.has(w):return
 	var next:int=(int(w.get_meta("skill",0))+1)%3
@@ -27,9 +54,9 @@ func rotate_skill(w)->void:
 	market.save_game()
 
 func walk_rate(w)->float:
-	return 2.2*(1.+.15*market.stride)*(1.5 if market.campaign.exhibition(2) else 1.)*(1.15 if w.get_meta("skill",0)==0 else 1.)
+	return 2.2*(1.+.045*w.get_meta("grade",0)+(.05 if w.get_meta("personality",0)==3 and w.get_meta("grade",0)>0 else 0.))*(1.+.15*market.stride)*(1.5 if market.campaign.exhibition(2) else 1.)*(1.15 if w.get_meta("skill",0)==0 else 1.)
 func delay(w,seconds:float)->float:
-	return seconds*(.75 if w and w.get_meta("skill",0)==1 else 1.)
+	return seconds*(1.-.065*w.get_meta("grade",0) if w else 1.)*(.75 if w and w.get_meta("skill",0)==1 else 1.)
 
 func job(verb:String,kind:int,at:Vector3,index:=-1)->Dictionary:
 	return {"verb":verb,"k":kind,"at":at,"index":index}
@@ -152,7 +179,7 @@ func rest_tick(w,dt:float)->bool:
 		w.rest="coffee"
 		w.tag("Кофе",Color("#ffe3a2"))
 		if w.walk(market.CAFE,dt,2.1*(1+.15*market.stride)):
-			w.cooldown+=dt*market.growth.bonus("coffee")
+			w.cooldown+=dt*market.growth.bonus("coffee")*(1.22 if w.get_meta("personality",0)==0 and w.get_meta("grade",0)>0 else 1.)
 			if w.cooldown>.85:wake(w)
 	else:
 		w.skin.locomotion(0)
@@ -173,8 +200,11 @@ func wake(w)->void:
 	market.dirty=true
 func record(w)->void:
 	w.actions+=1
+	var xp:int=w.get_meta("xp",0)+1
+	if w.get_meta("personality",0)==2 and xp%6==5:xp+=1
+	w.set_meta("xp",xp)
 	w.skin.action(&"Interact")
-	if w.actions>=55+market.stride*15+(15 if w.get_meta("skill",0)==2 else 0):
+	if w.actions>=55+(5 if w.get_meta("grade",0)>0 and w.get_meta("personality",0)==1 else 0)+market.stride*15+(15 if w.get_meta("skill",0)==2 else 0):
 		w.rest="coffee" if market.coffee else "sleep"
 		w.cooldown=0
 		w.job={}
@@ -199,6 +229,17 @@ func tick(w,dt:float)->void:
 			w.cooldown=.35
 			return
 	var task:Dictionary=w.job
+	# Deliver from the rear across the service strip. Local restocks can stay
+	# at the till. Cache both waypoints instead of recalculating every frame.
+	if task.verb=="sell":
+		if not task.has("aisle"):
+			task["aisle"]=[]
+			if absf(w.position.x-task.at.x)>4.:
+				if w.position.z>4.25:task.aisle.append(Vector3(w.position.x,0,market.Roads.STAFF_Z))
+				task.aisle.append(Vector3(task.at.x,0,market.Roads.STAFF_Z))
+		if not task.aisle.is_empty():
+			if w.walk(task.aisle[0],dt,speed):task.aisle.pop_front()
+			return
 	if not w.walk(task.at,dt,speed):return
 	var k:int=task.k
 	var moved:=false

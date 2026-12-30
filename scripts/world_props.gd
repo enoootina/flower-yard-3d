@@ -137,9 +137,9 @@ func market_kiosk(tint:Color)->ArrayMesh:
 
 func plaza_walk()->ArrayMesh:
 	# Continuous market floor, with a timber apron and open gaps at every desk.
-	for col in 55:
+	for col in 71:
 		var x:=-12.25+col*.68
-		var rows:=10+(2 if x>2. else 0)+(1 if x>19.6 else 0)
+		var rows:=10+(2 if x>2. else 0)+(1 if x>28.5 else 0)
 		for row in rows:
 			var p:=Vector3(x+(row%2)*.22,.041,4.07+row*.47)
 			var tone:=(Color("#e2ac73") if row in [2,3] else Color("#e2c29f")).lightened(.008*((row*7+col*3)%5))

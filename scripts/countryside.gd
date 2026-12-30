@@ -3,7 +3,8 @@ const Library = preload("res://scripts/model_library.gd")
 const Builder = preload("res://scripts/procedural_meshes.gd")
 const GROUND = preload("res://shaders/pasture.gdshader")
 const WIND = preload("res://shaders/meadow_wind.gdshader")
-const FARM:=Rect2(-12.69,-11.69,39.09,29.4)
+const Roads=preload("res://scripts/avenues.gd")
+const FARM:=Roads.BOUNDS
 const TRUCK_Z:=1.40
 const GATE_HALF:=2.10
 var canopy_mat:=ShaderMaterial.new()
@@ -78,7 +79,7 @@ func woodland() -> void:
 	var templates: Array[Node3D]=[]
 	for key in ["canopy_oak","canopy_birch","tree_oak","tree_fir"]:
 		templates.append(Library.place(self,key))
-	for cx in range(-3,3):
+	for cx in range(-3,5):
 		for cz in range(-3,3):
 			var groups: Array=[[],[],[],[]]
 			for i in 12:
@@ -123,14 +124,18 @@ func meadow_mesh(flowers: bool) -> Mesh:
 func meadow() -> void:
 	var grass:=meadow_mesh(false)
 	var daisies:=meadow_mesh(true)
-	for xcell in range(-2,4):
-		for zcell in range(-2,3):
+	for xcell in range(-2,6):
+		for zcell in range(-3,4):
 			var blades: Array[Transform3D]=[]
 			var stems: Array[Transform3D]=[]
 			for i in 140:
 				var x: float=xcell*7+rng.randf()*7
 				var z: float=zcell*7+rng.randf()*7
-				if z>1.45 and z<9.5 and x>=-12.65 and x<25.5:continue
+				if FARM.has_point(Vector2(x,z)):
+					if z< -10.58 or z>15.5 or x< -10.53:continue
+					if z>1.45 and z<10.13:continue
+					if Roads.TOWN_SQUARE.grow(.35).has_point(Vector2(x,z)):continue
+					if z>10. and (absf(x-5.025)<.73 or absf(x-22.375)<.74):continue
 				if x>-11. and x<9. and z> -3.8 and z<.5:continue
 				if absf(z-2.95-.23*sin(x*.62))<2.1: continue
 				if Vector2(x,z).distance_to(Vector2(1.15,-.20))<1.1: continue
@@ -148,10 +153,12 @@ func fence_line() -> void:
 		for i in count:
 			var fence:=Library.place(self,"fence",Vector3(FARM.position.x,0,segment[0]+(i+.5)*step))
 			fence.scale.z=step/2.1
-	for i in 14:
-		var z:float=FARM.position.y+(i+.5)*2.10
-		Library.place(self,"fence",Vector3(FARM.end.x,0,z))
-	for segment in [[FARM.position.x,FARM.end.x,FARM.position.y],[FARM.position.x,-1.7,FARM.end.y],[1.7,FARM.end.x,FARM.end.y]]:
+	var steps:=ceili(FARM.size.y/2.1)
+	for i in steps:
+		var z:float=FARM.position.y+(i+.5)*FARM.size.y/steps
+		var fence:=Library.place(self,"fence",Vector3(FARM.end.x,0,z))
+		fence.scale.z=FARM.size.y/steps/2.1
+	for segment in [[FARM.position.x,FARM.end.x,FARM.position.y],[FARM.position.x,-1.7,FARM.end.y],[1.7,Roads.GATES[1]-1.7,FARM.end.y],[Roads.GATES[1]+1.7,FARM.end.x,FARM.end.y]]:
 		var width:float=segment[1]-segment[0]
 		var count:=ceili(width/2.1)
 		for i in count:

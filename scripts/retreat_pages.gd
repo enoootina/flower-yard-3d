@@ -1,6 +1,6 @@
 extends RefCounted
 const Atlas=preload("res://scripts/pocket_map.gd")
-const TITLES:=["Усадьба","Дом и одежда","Скрещивание","Украшения","Календарь","Карта сада","Карта двора","Постройки"]
+const TITLES:=["Усадьба","Дом и одежда","Скрещивание","Украшения","Календарь","Карта сада","Карта двора","Постройки","Мой дом","Комнаты","Мебель","Расстановка","Стены и пол","Витрина наград","Питомцы"]
 var estate
 func option(ui,title:String,action:Callable,active:=true)->Button:
 	var btn:Button=ui.button(ui.body,title,action)
@@ -12,6 +12,9 @@ func build(ui)->void:
 	var c=e.c
 	var data:Dictionary=e.data
 	e.roll_date()
+	if e.rooms.active:
+		e.rooms.menu(ui)
+		return
 	if ui.page=="Усадьба":
 		if e.inside:
 			ui.info("Японский сад · ферма на паузе\nПодойдите к кусту за цветком. После сбора он зацветёт снова через 14 с.",26)
@@ -28,6 +31,7 @@ func build(ui)->void:
 		return
 	if ui.page=="Дом и одежда":
 		ui.info("Ваш дом · "+e.HOME_STAGE[data.home-1]+"\nГрядок %d  ·  Время выращивания −%d%%"%[e.capacity(),8*(data.home-1)])
+		option(ui,"Войти в дом  ·  мебель, питомцы и награды",e.rooms.enter)
 		if not e.inside:option(ui,"К дому в японском саду",e.enter)
 		elif data.home<5:
 			var due:int=e.HOME_COST[data.home-1]
@@ -101,6 +105,8 @@ func build(ui)->void:
 			option(ui,caption,e.goal.bind(point[0]))
 	elif ui.page=="Постройки" and "growth" in m:
 		m.growth.menu(ui)
+	elif ui.page in ["Мой дом","Комнаты","Мебель","Расстановка","Стены и пол","Витрина наград","Питомцы"]:
+		option(ui,"Войти в дом",e.rooms.enter)
 	option(ui,"Назад в усадьбу",estate.open_hub)
 
 func outfit(index:int)->void:

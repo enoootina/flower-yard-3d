@@ -169,6 +169,13 @@ func button(parent:Control,title:String,action:Callable)->Button:
 		b.add_theme_stylebox_override("pressed",pressed)
 	b.add_theme_font_size_override("font_size",28 if parent==body else 26)
 	parent.add_child(b)
+	if parent==body and market and market.game.book.g:
+		var book=market.game.book
+		for i in book.PAGES.size():
+			if title.begins_with(book.PAGES[i]):
+				book.skin(b,book.ICONS[i],50)
+				break
+		if b.icon==null and book.PAGE_ICONS.has(title):book.skin(b,book.PAGE_ICONS[title],48)
 	b.pressed.connect(action)
 	return b
 
@@ -185,6 +192,7 @@ func close()->void:
 	market.hud.release()
 
 func show_page(title:String)->void:
+	if market.game.voyage.active and title not in ["С возвращением","Путешествия"]:title="Путешествия"
 	if market.game.estate.chosen>=0:market.game.estate.cancel_edit()
 	if title!=page:scroll.scroll_vertical=0
 	page=title
@@ -210,7 +218,7 @@ func rebuild()->void:
 		body.remove_child(child)
 		child.queue_free()
 	return_button.visible=page!="Новый сезон"
-	return_button.text="Вернуться в сад" if market.game.estate.inside else "Вернуться на ферму"
+	return_button.text="Вернуться в дом" if market.game.estate.rooms.active else "Продолжить путь" if market.game.voyage.active else "Вернуться в сад" if market.game.estate.inside else "Вернуться на ферму"
 	tabs.visible=not market.game.estate.inside and page not in ["Кампания","Новый сезон"]
 	for tab in tabs.get_children():
 		var selected:bool=tab.get_meta("page")==page
@@ -219,6 +227,10 @@ func rebuild()->void:
 	next_level_button.text="Открыть фестиваль (+5 💎)" if c.level==6 else "Следующий уровень (+5 💎)"
 	status.text="%s     ·     %d 💎"%[page,c.profile.gems]
 	if page in market.game.estate.pages.TITLES:market.game.estate.pages.build(self)
+	elif page=="Путешествия":market.game.voyage.menu()
+	elif page=="Дневник":market.game.book.journal()
+	elif page=="Праздники":market.game.fair.menu()
+	elif page=="Техника":market.game.machines.menu(self)
 	elif page=="С возвращением":
 		info("Пока вас не было: %d мин. Бригада заработала %d монет."%[floori(market.offline_seconds/60.),market.offline_credit])
 		button(body,"Забрать монеты",func():market.claim_offline();close())
@@ -235,6 +247,9 @@ func rebuild()->void:
 		button(body,"Остаться на ферме",close)
 		button(body,"Начать новый сезон",confirm_season)
 	elif page=="Настройки":
+		info("Два пальца меняют масштаб и двигают камеру. Коснитесь прицела справа, чтобы вернуться к герою.",24)
+		if OS.get_name()=="Android":button(body,"Ориентация · "+("портретная" if c.profile.get("portrait",false) else "автоматическая"),market.game.book.flip_orientation)
+		button(body,"Надписи над зданиями · "+("все" if c.profile.get("labels",false) else "рядом"),func():c.profile["labels"]=not c.profile.get("labels",false);market.save_game();rebuild())
 		button(body,"Звук · "+("вкл" if c.profile.sound_on else "выкл"),func():market.hud.toggle_sound();rebuild())
 		button(body,"Графика · "+["Экономная","Сбалансированная","Высокая"][int(c.profile.get("detail",1))],cycle_detail)
 		button(body,"Кадры в секунду · "+str(c.profile.get("fps",60)),cycle_fps)
@@ -288,7 +303,9 @@ func rebuild()->void:
 				if c.expired_slot==i and c.active<0:btn.text="Время вышло · новый заказ\n"+btn.text)
 		button(body,"Резерв для заказа · "+("вкл" if c.reserve_order else "выкл"),toggle_policy.bind("reserve_order"))
 	elif page in ["Двор","Люди и доставка","Сад и торговля","Площадь и вокзал"]:
-		if page=="Двор":button(body,"Усадьба и японский сад",show_page.bind("Усадьба"))
+		if page=="Двор":
+			button(body,"Усадьба и японский сад",show_page.bind("Усадьба"))
+			for address in ["Техника","Праздники","Дневник"]:button(body,address,show_page.bind(address))
 		market.daylife.page(self)
 	elif page=="Запасы":
 		for k in market.TYPES.size():
@@ -309,6 +326,7 @@ func rebuild()->void:
 		operations()
 	elif page=="Экспедиции":
 		button(body,"Усадьба и японский сад",show_page.bind("Усадьба"))
+		button(body,"Путешествия · 5 маршрутов",show_page.bind("Путешествия"))
 		for i in 3:
 			var slot:Dictionary=c.slots.get(i,{})
 			var saved:Dictionary=slot.get("campaign",{})
@@ -697,6 +715,8 @@ func refresh()->void:
 		progress.hide()
 		rush_hud.hide()
 		heading.text="Коснитесь земли и выберите место" if e.chosen>=0 else (e.notice if e.note_left>0 else "Японский сад · дом %d/5 · %d из 7 сортов"%[e.data.home,e.data.known.count(true)])
+		if market.game.voyage.active:heading.text=market.game.voyage.heading()
+		if e.rooms.active and e.chosen<0:heading.text=e.rooms.title()
 		heading.add_theme_font_size_override("font_size",24)
 		if modal.visible:status.text="%s     ·     %d 💎"%[page,c.profile.gems]
 		return

@@ -51,7 +51,7 @@ func refresh_points()->void:
 			var pick:bool=not row.is_empty() and row.left<=0
 			points.append([estate.POTS[i],"Грядка "+str(i+1),GOLD if pick else MINT,pick])
 	else:
-		logical=Rect2(-13.1,-11.8,m.campaign.EAST[m.campaign.sector]+13.7,30.)
+		logical=Rect2(-13.1,-15.99,m.campaign.EAST[m.campaign.sector]+13.7,39.05)
 		points.append([m.DOCK,"Склад",GOLD,false])
 		points.append([m.TREASURY,"Казна",Color("#ffe892"),false])
 		if m.freight_open():

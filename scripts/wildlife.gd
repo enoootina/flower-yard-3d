@@ -65,7 +65,7 @@ func setup(g)->void:
 	var light_pool:=PlaneMesh.new()
 	light_pool.size=Vector2(3.21,3.21)
 	light_pool.material=glow
-	for point in [Vector3(-12.29,0,4.35),Vector3(-12.34,0,-3.96),Vector3(-10.68,0,-11.3),Vector3(.16,0,-11.3),Vector3(10.24,0,-11.3),Vector3(21.33,0,-11.3)]:
+	for point in [Vector3(-12.29,0,4.35),Vector3(-12.34,0,-3.96),Vector3(-10.68,0,-15.09),Vector3(.16,0,-15.09),Vector3(10.24,0,-15.09),Vector3(21.33,0,-15.09)]:
 		Art.instance(self,model("post"),point)
 		Art.instance(lamps,model("lantern"),point)
 		var spot:=Art.instance(lamps,light_pool,point+Vector3.UP*.083)

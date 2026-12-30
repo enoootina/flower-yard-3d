@@ -12,10 +12,12 @@ var infested:=false
 var clearing:=0.0
 var bugs:Node3D
 signal cleared
+signal plucked(bush)
 var thaw:MeshInstance3D
 func water() -> void:
 	watered=true
 func cut() -> void:
+	if age>=REGROW:plucked.emit(self)
 	age=0
 	stubble.visible=crop_region==0
 	leaves.scale=grown_scale*Vector3(.35,.15,.35)

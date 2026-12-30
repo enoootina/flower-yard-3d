@@ -3,7 +3,7 @@ const District=preload("res://scripts/district_art.gd")
 const Models=preload("res://scripts/procedural_meshes.gd")
 const Art=preload("res://scripts/market_art.gd")
 const Visual=preload("res://scripts/character_visual.gd")
-const FAMILY_AT:=Vector3(-11.56,0,9.15)
+const FAMILY_AT:=Vector3(-11.50,0,6.18)
 const RAMP_AT:=Vector3(-9.85,0,-.52)
 var market
 var family_view:Node3D
