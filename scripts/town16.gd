@@ -16,9 +16,12 @@ func setup(game)->void:
 	g=game
 	m=g.market
 	var data:Dictionary=g.edition.data
-	data.merge({"staff":{"manager":-1,"tips":{}}})
+	if not data.get("staff") is Dictionary:data.staff={}
 	staff=data.staff
-	staff.manager=int(staff.manager) if int(staff.manager)>=0 and int(staff.manager)<m.workers.size() else -1
+	staff.merge({"manager":-1,"tips":{}})
+	if not staff.tips is Dictionary:staff.tips={}
+	if not staff.manager is int or staff.manager<0 or staff.manager>=m.workers.size():staff.manager=-1
+	selected=maxi(0,staff.manager)
 	refresh_staff()
 
 func tick(dt:float)->void:
@@ -37,6 +40,7 @@ func tick(dt:float)->void:
 				for actor in m.workers:
 					if actor.rest=="sleep":
 						m.crew.wake(actor)
+						refresh_staff()
 						break
 	var c=m.campaign
 	var detail:int=g.living15.quality
@@ -84,13 +88,15 @@ func refresh_staff()->void:
 	var led:=supervisor_on_duty()
 	for i in m.workers.size():
 		var w=m.workers[i]
-		var tipped:=remaining(w)>0
+		var left:=remaining(w)
+		var tipped:=left>0
 		var energy:=mood(w)
 		var rate:float=1.+(.08 if led else 0.)+(.1 if tipped else 0.)
 		if energy<50:rate-=.04
 		w.set_meta("team_rate",rate)
 		w.skin.staff_style(i,w.get_meta("grade",0),staff.manager==i)
-		w.skin.expression("sad" if energy<50 or w.rest=="sleep" else ("joy" if tipped else "smile"))
+		if not w.drinking and not w.chatting:
+			w.skin.expression("sad" if energy<50 or w.rest=="sleep" else ("joy" if left>=TERM-1 else "smile"))
 
 func appoint(ui,index:int)->void:
 	if index<0 or index>=m.workers.size():return
@@ -114,12 +120,17 @@ func select_worker(ui,index:int)->void:
 	ui.rebuild()
 	ui.scroll.scroll_vertical=0
 
+func total_jobs(w)->int:
+	# A curious worker earns a sixth XP point on every fifth completed task.
+	var xp:int=w.get_meta("xp",0)
+	return xp-floori(xp/6.) if w.get_meta("personality",0)==2 else xp
+
 func status(w)->String:
 	var energy:=mood(w)
-	var attitude:="В отличном настроении" if energy>=80 else ("Спокоен" if energy>=50 else "Устал")
+	var attitude:="Отличное настроение" if energy>=80 else ("Хорошее настроение" if energy>=50 else "Пора отдохнуть")
 	if w.rest!="":attitude="На перерыве" if w.rest=="coffee" else "Спит"
 	var bonus:=roundi(100.*(float(w.get_meta("team_rate",1.))-1.))
-	return "%s · настроение %d%%\nУсталость %d%% · темп %+d%%\nПосле отдыха выполнено дел %d/%d"%[attitude,energy,fatigue(w),bonus,w.actions,m.crew.limit(w)]
+	return "%s · %d%%\nУсталость %d%% · темп %+d%%\nДел после отдыха %d/%d · за всё время %d"%[attitude,energy,fatigue(w),bonus,w.actions,m.crew.limit(w),total_jobs(w)]
 
 func panel(ui,_page:String)->void:
 	ui.button(ui.body,"Нанять сотрудников  ›",g.expansion.nav.hire)
@@ -130,10 +141,20 @@ func panel(ui,_page:String)->void:
 	var w=m.workers[selected]
 	var title:String="Управляющий · "+str(m.workers[staff.manager].get_meta("worker_name")) if staff.manager>=0 and staff.manager<m.workers.size() else "Управляющий не назначен"
 	ui.info(title,26)
-	ui.info("Управляющий продолжает свою работу. Пока он на смене, команда работает на 8% быстрее. Без кофейни он будит по одному коллеге каждые 18 с.",22)
-	ui.info(m.crew.worker_info(w),26)
+	if m.workers.size()>1:
+		var switcher:=HBoxContainer.new()
+		ui.body.add_child(switcher)
+		var count:int=m.workers.size()
+		for direction in [-1,1]:
+			var index:=posmod(selected+direction,count)
+			var label:String="‹  Назад" if direction<0 else "Далее  ›"
+			var arrow:Button=ui.button(switcher,label,select_worker.bind(ui,index))
+			arrow.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	ui.info("%d/%d   ·   "%[selected+1,m.workers.size()]+m.crew.worker_info(w),26)
 	var health:Label=ui.info(status(w),23)
+	if w.rest=="sleep":ui.button(ui.body,"Разбудить",g.expansion.nav.wake.bind(w))
 	ui.button(ui.body,"Снять с должности управляющего" if staff.manager==selected else "Назначить управляющим",appoint.bind(ui,selected))
+	ui.info("Управляющий работает вместе со всеми и ускоряет команду на 8%. Без кофемашины он будит по одному коллеге каждые 18 с.",22)
 	var b:Button=ui.button(ui.body,"Премия",award.bind(ui,w))
 	ui.task_readouts.append(func():
 		if not is_instance_valid(w):return
@@ -143,6 +164,9 @@ func panel(ui,_page:String)->void:
 		b.text="Премия · ещё %d опыта"%left if left>0 else "Выдать премию за %d монет"%PREMIUM)
 	ui.info("Премия даёт +25 к настроению и +10%% к темпу на следующие %d опыта. При настроении ниже 50%% темп падает на 4%%."%TERM,22)
 	m.crew.career(w,ui)
+	ui.button(ui.body,"Сменить навык",g.expansion.nav.change_skill.bind(w))
+	ui.button(ui.body,"Показать на ферме",func():
+		if is_instance_valid(w):g.expansion.nav.go(w.position))
 	ui.info("Выбрать сотрудника",26)
 	for i in m.workers.size():
 		var employee=m.workers[i]

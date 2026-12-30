@@ -174,8 +174,8 @@ func dress(job:String,outfit:=-1)->void:
 	animator.play(&"Idle")
 	animator.seek(fmod(phase,1.),true)
 
-# Keep the trained pose, basket, harvest IK and all animation clocks intact.
-# Keep one rig per actor. A change of rank only replaces the shared mesh.
+# Keep only the most recent uniform for each role and staff slot. Rank
+# changes preserve the rig, attachments, harvest IK and animation clocks.
 var supervisor:=false
 var uniform_id:=""
 var stars:=0
@@ -190,8 +190,11 @@ func staff_style(index:int,grade:int,manager:bool)->void:
 	var colors:Dictionary={"gatherer":["80b948","45976a","579f87","b3c247"],"seller":["f05e71","d44f8c","e36344","a85792"],"porter":["477abe","478caa","5862a6","548ec9"]}
 	shade=Color(colors[role][(index+floori(index/4.))%4])
 	if supervisor:shade=shade.darkened(.17)
-	if not garments.has(key):garments[key]=build_suit(suit.get_parent() as Skeleton3D)
-	suit.mesh=garments[key]
+	var slot:="worker_%s_%d"%[role,index]
+	if not garments.has(slot) or garments[slot].get_meta("style")!=key:
+		garments[slot]=build_suit(suit.get_parent() as Skeleton3D)
+		garments[slot].set_meta("style",key)
+	suit.mesh=garments[slot]
 	var hat:="hat_%s_%d_%d"%[role,index,int(manager)]
 	if not garments.has(hat):garments[hat]=headwear()
 	cap.mesh=garments[hat]
