@@ -169,6 +169,7 @@ func open_hub()->void:
 
 func refresh_bar()->void:
 	if not hub:return
+	actions.show()
 	var placing:=chosen>=0
 	var bottom:float=g.controls.end_inset.y
 	for button in [spin,confirm,cancel]:button.visible=placing

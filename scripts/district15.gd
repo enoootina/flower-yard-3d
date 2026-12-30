@@ -23,7 +23,8 @@ var active:=false
 var riding:=false
 var zone:=-1
 var g
-var x
+var x:
+	get:return g.expansion
 var tile:Node3D
 var return_at:=Vector3.ZERO
 var world_time:=0.
@@ -57,7 +58,6 @@ var cutaways:=[]
 
 func setup(game)->void:
 	g=game
-	x=g.expansion
 
 func region(level:int)->int:
 	for i in SITES.size():

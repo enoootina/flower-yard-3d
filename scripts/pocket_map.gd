@@ -118,8 +118,9 @@ func _draw()->void:
 	var text:="Нажмите на метку для маршрута" if large else ("Карта  ·  ! "+str(alerts) if alerts>0 else "Карта")
 	draw_string(ThemeDB.fallback_font,Vector2(0,size.y-13),text,HORIZONTAL_ALIGNMENT_CENTER,size.x,25,CREAM if not alerts else GOLD)
 func _gui_input(e:InputEvent)->void:
-	if not (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.pressed):return
+	if not (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT):return
 	accept_event()
+	if e.pressed or not Rect2(Vector2.ZERO,size).has_point(e.position):return
 	if not large:
 		estate.ui.show_page("Карта района" if estate.g.expansion.world.active else ("Карта сада" if estate.inside else "Карта двора"))
 		return

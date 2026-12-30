@@ -125,7 +125,7 @@ func handle(e:InputEvent)->bool:
 	var pt:Vector2=e.position
 	var down:bool=(e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT)
 	if down:
-		if e is InputEventMouseButton and pointer>=0 and held>=0. and hud.finger==pointer:return false
+		if held>=0. and hud.finger==pointer and pt.distance_to(press)<2. and ((e is InputEventMouseButton and pointer>=0) or (e is InputEventScreenTouch and pointer==-2)):return false
 		for b in [trip,mini,bell]:
 			if b.is_visible_in_tree() and b.get_global_rect().has_point(pt):
 				held=-1.
@@ -141,7 +141,7 @@ func handle(e:InputEvent)->bool:
 func hold_action()->void:
 	var cam:Camera3D=g.camera
 	var w=g.expansion.world
-	var near:=maxf(64.,g.get_viewport_rect().size.y/cam.size*1.52)
+	var near:=maxf(64.,g.get_viewport().get_visible_rect().size.y/cam.size*1.52)
 	var site:=-1
 	var page:=""
 	if w.active:
