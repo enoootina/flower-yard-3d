@@ -53,7 +53,7 @@ func setup(game)->void:
 	data=ex.data.economy
 	var day:=int(m.daylife.state.days)
 	data.merge({"prices":[1,1,1,1,1,1,1,1],"votes":[0,0,0,0,0,0,0,0],
-		"counts":[0,0,0,0,0,0,0,0],"premiums":false,"contract":{},"cooldown":0.,
+		"counts":[0,0,0,0,0,0,0,0],"payroll":true,"premiums":false,"contract":{},"cooldown":0.,
 		"record":fresh(day),"reports":[],"deals":0})
 	for key in ["prices","votes","counts"]:
 		var initial:int=1 if key=="prices" else 0
@@ -179,9 +179,14 @@ func miss(k:int)->void:
 	m.dirty=true
 func salary_pct()->int:
 	if not ready or not c.free or m.workers.is_empty():return 0
-	return mini(5,1+floori(m.workers.size()/3.))+(6 if data.premiums else 0)
+	var base:=mini(5,1+floori(m.workers.size()/3.)) if data.payroll else 0
+	return base+(6 if data.premiums else 0)
+func toggle_payroll()->void:
+	if not ready or not c.free or m.workers.is_empty():return
+	data.payroll=not data.payroll
+	commit()
 func toggle_bonus()->void:
-	if salary_pct()==0:return
+	if not ready or not c.free or m.workers.is_empty():return
 	data.premiums=not data.premiums
 	commit()
 func sale(k:int,paid:int)->void:

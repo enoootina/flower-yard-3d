@@ -156,6 +156,15 @@ func run()->void:
 	before=m.money
 	e.sale(0,10000)
 	var base:int=e.salary_pct()
+	var accrued:int=e.data.record.bills
+	e.toggle_payroll()
+	e.sale(0,10000)
+	check(e.salary_pct()==0 and e.data.record.bills==accrued,"city payroll keeps prior accruals")
+	e.toggle_bonus()
+	check(e.salary_pct()==6,"city covers base, farm covers bonus")
+	e.toggle_bonus()
+	e.toggle_payroll()
+	check(e.salary_pct()==base,"restore farm payroll")
 	e.toggle_bonus()
 	e.sale(0,10000)
 	e.close_day(2)

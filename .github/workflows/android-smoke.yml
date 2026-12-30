@@ -282,6 +282,37 @@ jobs:
             adb exec-out screencap -p >result/pasture.png
             adb shell pidof "$PKG"
           fi
+          # On a second disposable profile, open a real level-8 workshop,
+          # start production through the touch controls and inspect its receipt.
+          adb shell am force-stop "$PKG"
+          printf '[farm]\nmoney=37000\nlayout_version=2\nreceipt_version=1\nshops=[[true,1,false,0],[true,1,false,0],[true,1,false,0]]\ncampaign={"sector":4,"level":6,"free":true,"guild_save":{"done":0}}\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
+          adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
+          sleep 23
+          adb exec-out screencap -p >result/level8.png
+          adb shell input tap 216 633
+          sleep 31
+          adb shell input tap $point
+          sleep 6
+          adb exec-out screencap -p >result/level8-menu.png
+          adb shell input tap 216 560
+          sleep 6
+          adb exec-out screencap -p >result/seven-areas.png
+          adb shell input tap 216 198
+          sleep 5
+          adb exec-out screencap -p >result/greenhouse-route.png
+          adb shell input tap 216 251
+          sleep 12
+          adb exec-out screencap -p >result/sunny-gardens.png
+          adb shell input tap 216 732
+          sleep 5
+          adb exec-out screencap -p >result/greenhouse.png
+          adb shell input tap 216 317
+          sleep 6
+          adb exec-out screencap -p >result/greenhouse-batch.png
+          adb shell pidof "$PKG"
+          adb exec-out run-as "$PKG" cat files/courtyard-trade.cfg >result/test-order.cfg
+          grep -Eq '"seen": *\[8\]' result/test-order.cfg
+          grep -Eq '"amount": *4' result/test-order.cfg
           adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
           if [[ "${frames_ok:-true}" != true ]]; then exit 1; fi
           if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR' result/game.log; then cat result/game.log; exit 1; fi
