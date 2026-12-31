@@ -1,4 +1,5 @@
 extends Node3D
+const Finish=preload("res://scripts/cast_finish.gd")
 ## The farmer has her own skeleton and bind poses. The crowd shares a
 ## separate set of retargeted clips and keeps the original job sockets.
 const CastRig=preload("res://scripts/cast_rig.gd")
@@ -309,12 +310,14 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	if role!="farmer":
 		CastClothes.build(a,sk,role,variant,shade,stars,supervisor)
 		CastRig.fit(a)
+		Finish.finish(a,Finish.slot(sitter(),variant,0),Finish.SUIT)
 		return a.posed()
 	var shirt:=Color(["#f5ddc1","#e7898f","#ffdfaf","#fff3de"][outfit_index])
 	if custom[1]>=0:shirt=Color(["#ffeab6","#a4d5ed","#db7d46","#99deb6"][custom[1]])
 	var boot:=Color("#884628") if custom[3]<0 else Color(["#bb7431","#a581cc","#ef5641","#473e46"][custom[3]])
 	var scarf:=Color(SCARF[outfit_index]) if custom[4]<0 else Color(["#fcb442","#f6edce","#b82946","#767dde"][custom[4]])
 	Pattern.build(a,sk,shade,shirt,boot,scarf,outfit_index,custom)
+	if outfit_index>0:Finish.finish(a,Finish.slot(role,0,outfit_index),Finish.SUIT)
 	return a.posed()
 
 # When the entire character occupies only a few pixels, keep the same
@@ -415,6 +418,7 @@ func build_face()->Mesh:
 		a.shape("petal",Vector3(0,.063,.12),Vector3(.052,.008,.01),Color("#a14337"))
 		return a.finish()
 	CastFace.build(a,sitter(),variant,mood,blinking)
+	Finish.finish(a,Finish.slot(sitter(),variant,0),Finish.LOCKS)
 	return a.sewn()
 
 func blossom(a:Tailor,p:Vector3,size:float,colour:Color)->void:
@@ -583,6 +587,21 @@ func headwear()->Mesh:
 			if style=="beret":
 				daisy(a,Vector3(-.373,.878,.356),.601)
 				blossom(a,Vector3(-.198,.93,.411),.475,Color("#f5a1a1"))
+	if style in ["gatherer","blossom","straw","sailor"] and (role!="farmer" or outfit_index>0):
+		# A dropped rear brim and a rolled front reveal the eyes even
+		# on the two figures leaning toward the basket.
+		for i in mini(12*52,a.verts.size()):
+			var p:=a.verts[i]
+			var edge:=smoothstep(.535,.869,Vector2(p.x,p.z).length())
+			var dip:=.355 if style=="gatherer" else (.207 if style=="blossom" else .123)
+			p.y-=edge*dip*smoothstep(-.123,.71,-p.z)
+			if style=="gatherer":
+				p.x+=edge*(.043-.024*p.x)
+			if style=="blossom":
+				p.x-=edge*.051
+				p.z*=1.+.102*edge
+			a.verts[i]=p
+	# Rotate the brim and crown as a unit.
 	if role=="farmer" and style!="farmer":
 		# The alternate hats were authored in the older millinery units.
 		var b:=Basis(Vector3.RIGHT,-.075).scaled(Vector3(.34,.35,.34))
@@ -591,6 +610,7 @@ func headwear()->Mesh:
 			a.verts[i]=b*a.verts[i]+Vector3.UP*(.006 if style=="bill" else .015)
 			a.normals[i]=(normal_basis*a.normals[i]).normalized()
 		if style=="braids":Portrait.braid_crown(a)
+	if role!="farmer" or custom[0]<0:Finish.finish(a,Finish.slot(sitter(),variant,outfit_index),Finish.HAT)
 	return a.sewn()
 
 func braids(a:Tailor,hair:Color,bow:Color)->void:

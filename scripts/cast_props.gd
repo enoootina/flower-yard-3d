@@ -1,4 +1,5 @@
 extends RefCounted
+const Finish=preload("res://scripts/cast_finish.gd")
 ## Portrait accessories. Slot order follows folio sheets 3 and 4 (not save
 ## indices). A one-handed object has its grip at the origin. Two-handed
 ## objects pivot between the palms; all dimensions are in world units.
@@ -153,6 +154,7 @@ static func make(slot:int)->Node3D:
 			18:helmet(a)
 			19:cane(a)
 			20:shears(a)
+		Finish.finish(a,slot,Finish.PROP)
 		var surface:=a.finish()
 		if slot in [2,5,6,7,17,18,19,20]:
 			var finish:=surface.surface_get_material(0).duplicate() as StandardMaterial3D
@@ -426,7 +428,7 @@ static func violets(a:Workshop)->void:
 static func daisies(a:Workshop)->void:
 	for i in 11:
 		var u:=TAU*i/11.
-		var v:=Vector3(.11*cos(u),.173+.051*sin(u*3.),.065*sin(u))
+		var v:=Vector3(.119*cos(u),.178+.056*sin(u*3.),.065*sin(u))
 		if i>=9:v.x*=.46
 		a.line(Vector3(-.026*cos(u),-.136+.034*cos(u*3.4),-.021*sin(u)),v,.009,LEAF.darkened(.05*(i%4)))
 		Flora.garden_leaf(a,v*.37,u,.082,.022,.059,LEAF)
@@ -827,6 +829,7 @@ static func garnish(slot:int)->Node3D:
 		var a:=Workshop.new()
 		if slot==21:bee(a)
 		else:stems(a,slot==20)
+		Finish.finish(a,slot,Finish.FLOWERS)
 		cache[key]=a.finish()
 	var mesh:=MeshInstance3D.new()
 	mesh.mesh=cache[key]
@@ -866,6 +869,12 @@ static func stems(a:Workshop,sakura:bool)->void:
 		if absf(x)<.096:height*=.82
 		var side:=signf(x+.014)
 		var tip:=p+Vector3(side*.034,height,-.029)
+		if sakura and x>.16:
+			tip.x+=.094
+			tip.y-=.005
+		if sakura and x>.09 and i>4:
+			tip.x+=.083
+			tip.y+=.063
 		var pivot:=p.lerp(tip,.51)+Vector3(-.009*side,.018,.0)
 		var stem:=OAK if sakura else green
 		a.cord([p,pivot,tip],.006,stem,Vector3.BACK,5)

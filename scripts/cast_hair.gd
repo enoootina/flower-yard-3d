@@ -144,10 +144,10 @@ static func bob(a,h:Color,bounce:float,neat:=false)->void:
 static func braid(a,h:Color,child:bool)->void:
 	for side in [-1.,1.]:
 		var s:float=side
-		var scale:=1.04 if child else 1.16
-		var length:=(130. if side<0. else 82.) if child else 177.
+		var scale:=1.217 if child else 1.25
+		var length:=(120. if side<0. else 113.) if child else 177.
 		var tip:=101.-length
-		var width:=(288. if side<0. else 194.) if child else 136.
+		var width:=(267. if side<0. else 171.) if child else 150.
 		var reach:=(-15. if side<0. else 105.) if child else 133.
 		var root:=138. if child else 145.
 		var swing:=-8. if child else -13.

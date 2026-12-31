@@ -554,6 +554,9 @@ static func personal(a,id:String,shade:Color)->void:
 					var at:=Vector3(.266*sin(angle),.695-spread*f,.303*cos(angle))
 					at.x-=.106+.088*f
 					at.z+=.066*(1.-f)-.048*f
+					if id=="gatherer":
+						at.x=absf(at.x)+.153*f
+						at.z+=.103*f
 					for j in 4:
 						var n:=Vector3(sin(angle),.12,cos(angle)).normalized()
 						var p:=at+Vector3(cos(angle),.0,-sin(angle))*(j-1.5)*.032
@@ -927,7 +930,7 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 			if long_dress:Couture.fit_skirt(a,sk,base)
 		Cut.drape(a,skirt_start,id)
 		if id in ["seller","mill","jam","gatherer","perfume"]:
-			a.bow(Vector3(-.194,.701,-.251),.71,APRON if id=="jam" else shade.lightened(.113))
+			a.bow(Vector3(.194 if id=="gatherer" else -.194,.701,-.251),.71,APRON if id=="jam" else shade.lightened(.113))
 			personal(a,id,shade)
 	a.bind_to(sk,"hips")
 	var bodice:int=a.verts.size()
