@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f3e7">
+<title>Цветочный дворик 3D · Галерея 0.26.1</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--green:#123f36;--muted:#4b655b;--sand:#f8f5e9;--orange:#ae482a;--pos:46%}
+body{margin:0;color:var(--green);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:radial-gradient(ellipse at 87% 8%,#f2e6cf,transparent 58%),var(--sand)}
+button{cursor:pointer;color:inherit;font:inherit;border:0;background:transparent;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible,#stage:focus-within{outline:3px solid #e76d39;outline-offset:3px}
+main{width:min(1040px,100%);margin:auto;min-height:100svh;display:grid;grid-template-columns: minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;align-content:center;column-gap:clamp(24px,6vw,86px);padding:clamp(18px,4vh,58px) 25px;align-items:center}
+header{grid-column:2;display:flex;align-items:center;gap:12px;padding:8px 0 25px;border-bottom:1px solid #234f392d}
+.mark{width:46px;color:var(--orange);flex-shrink:0}
+.name{font:600 clamp(21px,2.4vw,27px)/1.1 Georgia,serif;letter-spacing:-.7px}
+.version{margin-left:auto;font:600 13px/1.2 system-ui;background:#1a493b;color:#f8f5e9;padding:7px 12px;border-radius:20px;letter-spacing:1px}
+figure{margin:0;grid-column:1;grid-row:1/4;display:flex;justify-content:center;align-items:center}
+#stage{aspect-ratio:9/16;width:min(100%,51svh);background:#19362d;position:relative;overflow:hidden;border-radius:26px;box-shadow:0 12px 30px #1f38252b,0 1px 5px #1f38251e;user-select:none;isolation:isolate}
+#stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#over{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+[hidden]{display:none!important}
+#handle{position:absolute;top:0;bottom:0;left:var(--pos);width:2px;transform:translateX(-1px);background:#fffaf0;box-shadow:0 0 6px #0005;pointer-events:none}
+#handle svg{width:42px;height:42px;color:var(--green);position:absolute;left:1px;top:55%;transform:translate(-50%,-50%);background:var(--sand);border-radius:100%;padding:8px;box-shadow:0 2px 6px #0004}
+#range{position:absolute;inset:0;cursor:ew-resize;opacity:0;width:100%;height:100%;margin:0;touch-action:none}
+.tag{position:absolute;top:15px;max-width:45%;background:#102820cc;color:#fff8e9;font-size:12px;line-height:1.2;font-weight:650;letter-spacing:.03em;padding:8px 13px;border-radius:30px}
+#l{left:14px}#r{right:14px}
+article{grid-column:2;align-self:start;padding:28px 0 22px}
+aside{display:flex;justify-content:space-between;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--orange)}
+h1{font:500 clamp(31px,3.8vw,48px)/1.06 Georgia,serif;letter-spacing:-.033em;margin:12px 0 13px;text-wrap:balance}
+p{margin:0;max-width:42ch;color:var(--muted);font-size:clamp(15px,1.5vw,17px)}
+#solo{margin-top:17px;border-radius:10px;display:inline-flex;padding:4px;background:#dfe4d5}
+#solo button{font-weight:620;font-size:14px;padding:9px 16px;border-radius:7px}
+#solo [aria-pressed=true]{color:#fff;background:var(--green)}
+nav{grid-column:2;align-self:end}
+#rail{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 10px}
+#rail button{font-weight:600;line-height:1.2;font-size:13px;border-radius:8px;display:grid;justify-items:center;align-content:start;gap:7px;padding:2px}
+#rail img{width:100%;height:clamp(56px,8.5svh,85px);border-radius:10px;object-fit:cover;object-position:50% 48%;filter:saturate(.89)}
+#rail [aria-pressed=true]{color:var(--orange)}#rail [aria-pressed=true] img{outline:3px solid var(--orange);outline-offset:2px;filter:none}
+footer{font-size:13px;line-height:1.5;border-top:1px solid #234f392d;margin-top:24px;padding-top:16px;color:var(--muted)}
+footer b{color:var(--green)}
+@media(max-width:720px) and (orientation:portrait){
+main{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;padding:13px 15px 24px;min-height:100svh}
+header{padding:0 0 12px;gap:9px;border:none}.mark{width:32px}.version{font-size:11px;padding:6px 9px}.name{font-size:21px}
+#stage{width:min(100%,34svh);border-radius:18px}
+article{padding:16px 3px 4px;position:relative;width:100%}aside{font-size:10px}
+h1{font-size:28px;margin:6px 0 8px}p{font-size:14px;max-width:100%}
+#solo{margin-top:10px}#solo button{font-size:13px;padding:7px 14px}
+nav{width:100%;align-self:center}
+#rail{display:flex;gap:10px;overflow-x:auto;padding:7px 4px 11px;scrollbar-width:thin;margin-top:8px}
+#rail button{flex:0 0 74px;font-size:12px}#rail img{height:55px}
+footer{margin-top:6px;padding-top:10px}
+}
+@media(min-width:721px) and (orientation:portrait){main{grid-template-rows:auto auto auto;align-content:center}}
+@media(max-height:560px) and (orientation:landscape){
+main{height:100svh;grid-template-columns:min(38vw,51svh) minmax(0,1fr);padding:12px;column-gap:22px;align-items:start;grid-template-rows:auto auto 1fr}
+figure{position:sticky;top:12px}header{padding:0 0 8px}.mark{width:25px}.name{font-size:20px}article{padding:10px 0}aside{font-size:10px}h1{font-size:26px;margin:4px 0 6px}p{font-size:14px;max-width:56ch}
+#solo{margin-top:10px}#solo button{padding:6px 11px}#rail{gap:6px}#rail img{height:48px}#rail button{font-size:11px}footer{margin-top:10px;padding:9px 0}#l,#r{padding:6px 9px;font-size:10px;top:8px}#l{left:6px}#r{right:6px}
+}
+</style></head>
+<body><main>
+<header><svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><g fill="currentColor"><ellipse id="petal" cx="24" cy="12" rx="8" ry="11"/><use href="#petal" transform="rotate(72 24 24)"/><use href="#petal" transform="rotate(144 24 24)"/><use href="#petal" transform="rotate(216 24 24)"/><use href="#petal" transform="rotate(288 24 24)"/></g><circle cx="24" cy="24" r="6" fill="#ffce6b"/></svg><span class="name">Цветочный дворик 3D</span><span class="version">0.26.1</span></header>
+<figure><div id="stage">
+<img id="base" alt=""><img id="over" alt="">
+<span id="l" class="tag"></span><span id="r" class="tag"></span>
+<span id="handle"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 8l-6 6 6 6M18 8l6 6-6 6"/></svg></span>
+<input id="range" type="range" min="0" max="100" step="1" value="46" aria-label="Граница сравнения">
+</div></figure>
+<article aria-live="polite">
+<aside><span id="kind"></span><span id="count"></span></aside>
+<h1 id="title"></h1><p id="desc"></p>
+<div id="solo"><button id="a"></button><button id="ab">Сравнить</button><button id="b"></button></div>
+</article>
+<nav aria-label="Выбор сцены"><div id="rail"></div>
+<footer><b>Как включить вечер в игре</b><br>Во время игры откройте «Настройки» → «Изображение и заряд» → «Вечер после дождя».</footer></nav>
+</main>
+<script>
+const assets=__ASSETS__;
+const scenes=[
+['Свет','День и вечер','Проведите пальцем по кадру. На одном и том же месте у склада видно, как меняются тени, свет фонарей и блеск мокрой плитки.','dusk','sun','День','Вечер','Сравнение в игре'],
+['Эскиз','От эскиза к игре','Слева выбранная иллюстрация, справа кадр из Godot. Сравните крышу, стеклянную пристройку, одежду героини и пионы.','dusk','ref','Эскиз','Игра','Художественный замысел'],
+['Сад','Дорожка к складу','Общий вид фермы. Пионы растут у каменной дорожки, а между грядками и прилавками гуляет рыжий кот.','garden'],
+['Пионы','Пионы крупным планом','У каждого цветка несколько рядов лепестков. В игре бутоны постепенно раскрываются, а листья покачиваются от ветра.','bloom'],
+['Рынок','Цветочная лавка','На краях навеса появились цветы, у лотка — деревянные планки и латунные уголки. По пустому лотку видно, что пора принести товар.','market'],
+['Мастерские','Букеты и варенье','Слева стол флориста с двумя вазами, справа печь для варенья. Во время работы над котлом поднимается пар.','workshop'],
+['Android','Ферма на Android','Экран после установки обновления поверх 0.25.0. Здесь видны задание, карта, вместимость корзины и баланс тестовой фермы.','android',null,null,null,'Эмулятор Android · APK']
+];
+const $=id=>document.getElementById(id);
+let index=0;
+function split(n){
+  $('range').value=n;
+  $('stage').style.setProperty('--pos',n+'%');
+  $('handle').hidden=n<=0||n>=100;
+  $('l').hidden=n<21;$('r').hidden=n>79;
+  $('range').setAttribute('aria-valuetext',scenes[index][5]+' '+n+'%, '+scenes[index][6]+' '+(100-n)+'%');
+  ['a','ab','b'].forEach((id,j)=>$(id).setAttribute('aria-pressed',j===(n===100?0:n===0?2:1)));
+}
+function select(i){
+  index=i;
+  const [label,title,desc,base,over,left,right,kind]=scenes[i];
+  $('kind').textContent=kind||'Кадр из Godot · без интерфейса';
+  $('title').textContent=title;$('desc').textContent=desc;
+  $('count').textContent='0'+(i+1)+' / 07';
+  $('base').src=assets[base];$('base').alt=title+(over?' · '+right:'');
+  ['over','range','handle','l','r','solo'].forEach(id=>$(id).hidden=!over);
+  if(over){
+    $('over').src=assets[over];$('over').alt=left;
+    $('l').textContent=$('a').textContent=left;
+    $('r').textContent=$('b').textContent=right;
+    split(46);
+  }
+  [...$('rail').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+}
+scenes.forEach((s,i)=>{
+  const btn=document.createElement('button'),pic=new Image();pic.alt='';pic.src=assets[i===1?'ref':s[3]];
+  btn.append(pic,document.createTextNode(s[0]));btn.onclick=()=>{select(i);btn.scrollIntoView({block:'nearest',inline:'nearest'})};$('rail').append(btn);
+});
+$('range').addEventListener('input',e=>split(Number(e.target.value)));
+$('a').onclick=()=>split(100);$('ab').onclick=()=>split(50);$('b').onclick=()=>split(0);
+select(0);
+</script></body></html>

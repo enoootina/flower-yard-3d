@@ -626,3 +626,29 @@ jobs:
     with:
       candidate: ${{ needs.recheck-inputs.outputs.candidate }}
       previous: ${{ needs.recheck-inputs.outputs.previous }}
+
+  gallery-check:
+    if: contains(github.event.head_commit.message, '[gallery-check]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52874346883
+          name: nursery-views
+          path: check/render
+      - name: Check comparison controls and phone layouts in Chrome
+        run: |
+          set -euo pipefail
+          python -m pip install -q playwright
+          # Local illustration and emulator frames are not distributed with
+          # the source tree. Use render fixtures in both slots for touch QA.
+          python docs/gallery/assemble.py check/render check/render/yard26-sun.png check/render/yard26-garden.png check/gallery.html
+          python -u docs/gallery/check.py check/gallery.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gallery-layout
+          path: check/gallery*.jpg
