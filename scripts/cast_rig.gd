@@ -117,6 +117,18 @@ static func adapt(rig:Node3D,sk:Skeleton3D,role:String,variant:int)->void:
 					if bone=="hips":
 						p.y+=.8*(p.y-orig.origin.y)
 					anim.track_set_key_value(i,key,p+delta)
+			# The original idle kept both elbows at chest height for armour.
+			# Drop and relax the free arm before deriving each walking clip.
+			# A carried item takes over only its own supporting joints.
+			if tag==&"Idle":
+				for side in [".l",".r"]:
+					var joint:=NodePath("Rig/Skeleton3D:upperarm"+side)
+					var track:=anim.find_track(joint,Animation.TYPE_ROTATION_3D)
+					if track<0:continue
+					var drop:=Quaternion(Vector3.RIGHT,-.167)*Quaternion(Vector3.BACK,-.246 if side==".l" else .246)
+					for key in anim.track_get_key_count(track):
+						var old_q:Quaternion=anim.track_get_key_value(track,key)
+						anim.track_set_key_value(track,key,(drop*old_q).normalized())
 			plant(sk,anim,tag==&"Running_A")
 			library.add_animation(tag,anim)
 	player.remove_animation_library(&"")

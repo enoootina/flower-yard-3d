@@ -35,10 +35,13 @@ func run()->void:
 	check(life.road.find_children("*","CollisionShape3D",true,false).size()==0,"no obstacles")
 	var courier=life.road.courier
 	var full:Mesh=courier.suit.mesh
+	var head:Mesh=courier.face.mesh
+	var hair:Mesh=courier.cap.mesh
 	courier.distance_detail(true)
-	check(courier.distant and courier.suit.mesh!=full,"simplified character")
+	check(courier.distant and courier.suit.mesh==full and courier.face.mesh==head and courier.cap.mesh==hair,"courier keeps original meshes")
+	check(courier.suit.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"skip distant shadow")
 	courier.distance_detail(false)
-	check(not courier.distant and courier.suit.mesh==full,"restore original")
+	check(not courier.distant and courier.suit.mesh==full and courier.suit.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON,"restore shadow")
 	var normal:Mesh=g.player.body.face.mesh
 	g.player.body.blink(true)
 	check(normal!=g.player.body.face.mesh,"blink")

@@ -60,12 +60,14 @@ func model(role:String,variant:int)->void:
 		v.locomotion(.35)
 		check(v.animator.current_animation==&"market/Walk","Walk after changing")
 	if role=="customer":
+		var uniform:Mesh=v.suit.mesh
+		var coiffure:Mesh=v.cap.mesh
 		v.distance_detail(true)
-		check(v.face.mesh.surface_get_array_len(0)<300,"Queue LOD")
+		check(v.face.mesh==regular and v.cap.mesh==coiffure and v.suit.mesh==uniform,"Queue keeps full costume")
 		v.vip_attire(true)
 		v.distance_detail(false)
 		v.vip_attire(false)
-		check(v.cap.visible and not v.vip_hat.visible and v.face.mesh==regular,"VIP and LOD")
+		check(v.cap.visible and not v.vip_hat.visible and v.face.mesh==regular and v.cap.mesh==coiffure and v.suit.mesh==uniform,"VIP and distance")
 		v.has_package=true
 		v.locomotion(.82)
 		check(v.animator.current_animation==&"market/Carry","Parcel gait")

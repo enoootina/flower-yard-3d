@@ -26,9 +26,9 @@ func run()->void:
 	farmer.look.rotation.y=.27
 	await shoot("backpack29",spot,spot+Vector3.UP*.94,3.54,57.,.0,-.161)
 	farmer.look.rotation.y=2.84
-	await shoot("back29",spot,spot+Vector3.UP*.925,3.54,57.,.0,-.161)
+	await shoot("back-alt",spot,spot+Vector3.UP*.925,3.54,57.,.0,-.161)
 	farmer.look.rotation.y=.18
-	await shoot("dock29",spot,spot+Vector3.UP*.9,6.45,179.,.0,-.365)
+	await shoot("dock-alt",spot,spot+Vector3.UP*.9,6.45,179.,.0,-.365)
 	for n in 15:
 		check(farmer.bundles.size()==15-n,"cargo count")
 		for i in farmer.bundles.size():
@@ -37,6 +37,28 @@ func run()->void:
 		check(farmer.unload(0,spot+Vector3.FORWARD),"unload")
 		farmer._physics_process(.55)
 	check(farmer.bundles.is_empty(),"empty after sale")
+	# Twelve live MarketActors on the approach to the row of stalls.
+	# Hold one sample of each walk to compare both camera scales.
+	var centre:Vector3=m.stall(1)+Vector3(0,0,4.31)
+	var guests:=[]
+	for i in 12:
+		var visitor:=preload("res://scripts/market_actor.gd").new()
+		m.add_child(visitor)
+		guests.append(visitor)
+		var offset:=Vector3(((i%4)-1.5)*1.44,.0,(floori(i/4.)-1)*1.92)
+		var place:=centre+offset.rotated(Vector3.UP,.489)
+		visitor.setup("customer",place,[3,0,2,1,4,5,6,7,8,9,10,11][i])
+		visitor.rotation.y=.27+.12*(i%4)
+		visitor.skin.locomotion(.83)
+		visitor.skin.animator.advance(.2)
+		visitor.skin.animator.seek(.04+.025*(i%7),true)
+		visitor.skin.animator.pause()
+		visitor.skin.distance_detail(true)
+		visitor.reset_physics_interpolation()
+	await shoot("visitors29",centre+Vector3(3.1,0,2.1),centre+Vector3.UP*.82,18.,61.,0.)
+	var near:Vector3=guests[5].position
+	await shoot("market29",centre+Vector3(3.1,0,2.1),near+Vector3.UP*.84,4.89,61.,0.,.148)
+	for person in guests:person.free()
 	await cleanup()
 	if bad==0:print("PASS: live farm and all 15 cut peonies")
 	quit(1 if bad else 0)

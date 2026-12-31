@@ -64,6 +64,15 @@ static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,
 	var folds:=PackedFloat32Array()
 	for hem in [false,true]:
 		var profile:Array=CUFF if hem else BLOUSE
+		if hem and outfit==1:
+			# Turn the silk back into the bell. The shadow is at the top
+			# of the lining, leaving a hollow opening around the elbow.
+			profile=[[1.278,.172,-.013,.028,.029],[1.257,.174,-.013,.036,.038],
+				[1.234,.176,-.014,.042,.044],[1.225,.176,-.014,.042,.045],
+				[1.222,.176,-.014,.045,.047],[1.224,.176,-.014,.048,.050],
+				[1.231,.176,-.014,.049,.052],[1.242,.175,-.014,.049,.052],
+				[1.265,.172,-.013,.050,.054],[1.27,.171,-.013,.048,.052],
+				[1.272,.171,-.013,.038,.041]]
 		var start:int=a.verts.size()
 		var steps:=16 if hem else 20
 		for j in profile.size():
@@ -77,19 +86,26 @@ static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,
 				var z:=sin(phase)
 				var pleat:=sin(phase*6.+1.8*t)+.46*cos(phase*4.-3.*t)
 				var fold:=.008*pleat if hem else (.019+.054*lower)*pleat
-				var flare:=1.+(lower*.79+.16 if outfit==1 else (.34 if outfit==2 else .08 if outfit==3 else .0))
+				var flare:=1.+(lower*.94+.22 if outfit==1 else (.34 if outfit==2 else .08 if outfit==3 else .0))
 				var rx:float=row[3]*x*(1.+fold)*flare
 				var rz:float=row[4]*z*(1.+fold)*flare
 				var p:=Vector3((row[1]+rx)*side,y+rx*.31*lower,row[2]+rz)
 				if outfit==1:
-					p.y-=.021*lower
+					p.y-=.029*lower
 					p.x+=.018*lower*side
-					if side==1:
-						folds.append(lower)
+					# Flare toward the wrist as the silk gathers at the elbow.
+					# The outer arc hangs lower, while the top lifts towards
+					# the palm on the side that catches the falling petal.
+					p.x+=.006*side*lower
+					if side==-1:
+						var pivot:=Vector3(-.194,1.196,-.014)
+						p=p.lerp(pivot+Basis(Vector3.RIGHT,-.47)*(p-pivot)+Vector3(-.004,.001,.012),lower)
+					folds.append(lower)
 				a.verts.append(p)
 				var tint:=shirt.lightened(.11) if hem else shirt
 				var crease:=.93+(.07+.05*lower)*pleat-.18*maxf(-x,0.)
-				if hem:crease=[.54,.70,.9,.98,.98,.88,.62,.49][j]
+				if hem:
+					crease=[.21,.34,.51,.68,.77,.94,1.,.96,.89,.73,.44][j] if outfit==1 else [.54,.70,.9,.98,.98,.88,.62,.49][j]
 				elif j<4:crease*=[.48,.57,.70,.9][j]
 				if outfit==1 and hem:tint=Color("#ffe6cb")
 				var pigment:=tint*Color(crease,crease,crease)
@@ -113,11 +129,13 @@ static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,
 				a.colors[k]=shirt.darkened(.417)
 	a.bind_to(sk,"upperarm"+suffix)
 	var chest:=sk.find_bone("chest")
+	var lower_arm:=sk.find_bone("lowerarm"+suffix)
 	for k in range(begin,a.verts.size()):
 		var p:Vector3=a.verts[k]
 		var fixed:float=1.-smoothstep(.096,.176,absf(p.x))
 		if not folds.is_empty() and folds[k-begin]>0.:
-			blend(a,k,sk.get_bone_count(),folds[k-begin])
+			if side==1:blend(a,k,sk.get_bone_count(),folds[k-begin])
+			else:blend(a,k,lower_arm,.22*folds[k-begin])
 		else:
 			blend(a,k,chest,fixed*smoothstep(1.343,1.442,p.y))
 
@@ -142,7 +160,7 @@ const DIGITS:=[
 
 static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->void:
 	var glove:=outfit==2
-	var skin:=Color("#ffa67f") if not glove else Color("#ffb533")
+	var skin:=Color("#ffb88b") if not glove else Color("#ffb533")
 	var start:int=a.verts.size()
 	for row in ARM:
 		var y:float=row[0]
@@ -159,12 +177,14 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 			var knuckle:float=palm*(1.-smoothstep(.88,.921,y))
 			var p:=Vector3((row[1]+r*row[3]*x-.009*palm*z)*side,y+.002*x+.004*knuckle*z*z,row[2]+r*row[4]*z)
 			a.verts.append(p)
-			var warmth:=.14+.26*palm+.29*exp(-pow((y-1.19)*28.,2.))
+			var warmth:=.12+.14*palm+.20*exp(-pow((y-1.19)*28.,2.))
 			var tint:=skin.lerp(Color("#ed8055"),warmth)
 			if glove:tint=skin if y<1.05 else shirt
-			var shade:float=.19*maxf(.0,-x)+.28*smoothstep(1.176,1.234,y)
-			if not glove:shade+=palm*(.04+.061*maxf(.0,-x))+.032*knuckle
+			var shade:float=.125*maxf(.0,-x)+.18*smoothstep(1.176,1.234,y)
+			if not glove:shade+=palm*(.019+.048*maxf(.0,-x))+.032*knuckle
 			a.colors.append(tint.darkened(shade))
+			if glove and y>1.085:
+				a.colors[-1]=shirt.darkened(.17*absf(sin(y*57.+.4*x))+.21*smoothstep(1.135,1.23,y))
 			var v:=clampf((1.214-y)/.231,0.,1.)
 			var tex:=Vector2(740.-v*38.-x*7.,384.+v*86.)
 			a.paint(a.verts.size()-1,tex,.40*(1.-palm) if outfit==0 else .0,.69)
@@ -192,7 +212,7 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 		var base:int=a.verts.size()
 		for j in 9:
 			var t:float=[1.,.968,.887,.72,.54,.39,.22,.11,.0][j]
-			var radius:float=digit[4]*[.18,.74,.97,.94,.98,1.03,1.04,1.,.72][j]*(1.16 if glove else 1.)
+			var radius:float=digit[4]*[.18,.74,.97,.94,.98,1.03,1.04,1.,.72][j]*(1.26 if glove else 1.106)
 			var axis:float=digit[0]+.007*sin(PI*t*.89)-digit[3]*smoothstep(.43,1.16,t)
 			var depth:float=digit[1]+(.004-.002*n)*t
 			if thumb:
@@ -212,10 +232,13 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 				var tint:=skin.lerp(Color("#e97f59"),.26*t+.12 if not glove else .15)
 				if thumb and z>.60 and j in [2,3] and not glove:tint=Color("#ffb490")
 				# Soft occlusion at the webbing and between adjacent digits.
-				var shade:=.13*maxf(.0,-x)+.028*(1.-t)
+				var shade:=.095*maxf(.0,-x)+.024*(1.-t)
 				if not glove:
 					shade+=.012+.036*float(n%2)
-					if not thumb:shade+=.15*maxf(.0,-z)+.17*absf(x)*smoothstep(.0,.32,t)
+					if not thumb:shade+=.091*maxf(.0,-z)+.081*absf(x)*smoothstep(.0,.32,t)
+				if glove:
+					shade+=.18*maxf(0.,-z)+.12*x*x
+					tint=skin.lightened(.11*(.5+.5*x))
 				a.colors.append(tint.darkened(shade))
 				a.paint(a.verts.size()-1,Vector2.ZERO,0.,.45)
 		surface(a,base,7)
@@ -243,7 +266,7 @@ static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,sh
 	var marine:=outfit==3
 	if marine and stock:shoe=Color("#fff0d9")
 	var brass:=Color("#bf8040")
-	var cord:=Color("#62301d") if not marine else Color("#ffecd4")
+	var cord:=Color("#97532a") if not marine else Color("#ffecd4")
 	var sole:=Color("#482e24") if not marine else Color("#e8bf90")
 	var welt:=Color("#ab6738") if not marine else Color("#293858")
 	var start:int=a.verts.size()
@@ -323,7 +346,7 @@ static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,sh
 					var mid:=yz.lerp(next,t)
 					var rise:float=sin(PI*t)*(.008+.003*edge)
 					path.append(Vector3((.127+.048*(mid.y+.016))*side+edge*.029*(1.-2.*t),mid.x+.003*sin(PI*t)*edge,mid.y-.001+rise))
-				lace(a,path,cord,.0040)
+				lace(a,path,cord,.0051)
 		var flap:Array=[]
 		flap.append(Vector3(.131*side+.043*edge,.088 if marine else .089,.072))
 		for q in points:flap.append(q+Vector3(.010*edge,.0,-.010))
@@ -335,7 +358,7 @@ static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,sh
 				knot+Vector3(.018*edge,-.009,.003),
 				knot+Vector3(.030*edge,-.026,.004),
 				knot+Vector3(.037*edge,-.052-.008*edge,-.004)]
-		lace(a,tail,cord.lightened(.05),.0039)
+		lace(a,tail,cord.lightened(.05),.0048)
 		a.shape("petal",tail[-1],Vector3(.008,.015,.008),brass)
 	a.shape("petal",Vector3(.131*side,.202,.064),Vector3(.017,.015,.013),cord)
 	# Seam between the cap toe and quarters follows the front of the vamp.

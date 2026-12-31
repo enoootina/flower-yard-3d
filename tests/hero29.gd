@@ -212,14 +212,24 @@ func inspect_cast()->void:
 			actor.expression("smile")
 			check(actor.face.mesh==head,name+" cached head")
 			if page==4:
+				var locks:Mesh=actor.cap.mesh
+				var binding:Skin=actor.suit.skin
+				var fabric:Material=actor.suit.material_override
+				actor.greet()
+				var greeting:Mesh=actor.face.mesh
+				actor.blink(true)
+				var closed:Mesh=actor.face.mesh
 				actor.distance_detail(true)
-				check(actor.face.mesh.surface_get_array_len(0)<300 and actor.face.mesh.get_aabb().size.y<.4,name+" distance silhouette")
+				check(actor.face.mesh==closed and actor.blinking,name+" blink survives distance")
+				actor.blink(false)
+				check(actor.face.mesh==greeting and greeting!=head,name+" same greeting")
+				check(actor.cap.mesh==locks and actor.suit.mesh==outfit,name+" original hair and clothes")
+				check(actor.suit.skin==binding and actor.suit.material_override==fabric,name+" same skin and fabric")
 				var reduced:Mesh=actor.suit.mesh
 				var count:int=reduced.surface_get_array_len(0)
-				var bounds:=reduced.get_aabb()
-				check(reduced.get_surface_count()==1 and count>300 and count<=720,name+" simplified clothing budget")
-				check(bounds.end.y>1.65 and bounds.position.y<.025,name+" distant neck and feet")
-				check(bounds.end.x>.84 and bounds.position.x<-.84,name+" distant hands")
+				check(reduced.get_surface_count()==1 and count<5400,name+" one surface")
+				actor.expression("joy")
+				var cheerful:Mesh=actor.face.mesh
 				var arrays:=reduced.surface_get_arrays(0)
 				var ids:PackedInt32Array=arrays[Mesh.ARRAY_BONES]
 				var weights:PackedFloat32Array=arrays[Mesh.ARRAY_WEIGHTS]
@@ -236,7 +246,9 @@ func inspect_cast()->void:
 				for bone in ["chest","hips","hand.l","hand.r","upperarm.l","upperarm.r","lowerarm.l","lowerarm.r"]:
 					check(bound.has(skeleton.find_bone(bone)),name+" distant "+bone)
 				actor.distance_detail(false)
-				check(actor.face.mesh==head and actor.suit.mesh==outfit,name+" returns to full detail")
+				check(actor.face.mesh==cheerful and actor.suit.mesh==outfit,name+" joy survives return")
+				actor.expression("smile")
+				check(actor.face.mesh==greeting,name+" back to greeting")
 			var sk:Skeleton3D=actor.head_socket.get_parent()
 			check(sk.get_bone_global_rest(sk.find_bone("head")).origin.y>1.5,name+" body proportions")
 			model.free()
@@ -377,7 +389,55 @@ func capture(view,label:String,viewport:=false)->void:
 				if color.r<.34 and color.b>color.r+.058 and color.g>color.r+.035:denim+=1
 		check(warm>140 and denim>95,"visible head and clothing "+label+" "+str([warm,denim]))
 
+func inspect_visitors()->void:
+	var market:=Node3D.new()
+	root.add_child(market)
+	for variant in 12:
+		var guest:=preload("res://scripts/market_actor.gd").new()
+		market.add_child(guest)
+		guest.setup("customer",Vector3.ZERO,variant)
+		var model=guest.skin
+		var carry=model.keepsake
+		var before:Mesh=model.suit.mesh
+		var first:Skin=model.suit.skin
+		var label:="visitor %d "%variant
+		check(carry and carry.object and carry.object.visible and carry.joints.size()>=4,label+"attachments")
+		check((variant==2)==carry.meshes.is_empty(),label+"props")
+		check(model.mood=="welcome",label+"expression")
+		var sk:Skeleton3D=model.head_socket.get_parent()
+		model.locomotion(.94)
+		for frame in 8:
+			model.animator.advance(.06)
+			model.distance_detail(frame%2==0)
+			carry._process_modification()
+			check(model.suit.mesh==before and model.suit.skin==first,label+"stable clothing")
+			for j in carry.joints.size():
+				check(sk.get_bone_pose(carry.joints[j]).is_equal_approx(carry.poses[j]),label+"holding pose")
+			check(carry.object.transform.is_finite(),label+"grip transform")
+			for part in carry.meshes:check((part.cast_shadow==0)==model.distant,label+"shadow")
+		for reason in ["acting","has_package","purchased","drinking","Stroller","Puppy","Junior","rain"]:
+			var extra:Node3D
+			if reason in ["acting","has_package"]:model.set(reason,true)
+			elif reason in ["purchased","drinking"]:guest.set(reason,true)
+			elif reason=="rain":guest.set_meta(&"rain_canopy",true)
+			else:
+				extra=Node3D.new()
+				extra.name=reason
+				guest.add_child(extra)
+			carry._process_modification()
+			var keep:bool=reason=="rain" and not carry.needs_left
+			check(carry.object.visible==keep and model.suit.skin==(first if keep else carry.normal),label+reason)
+			if extra:extra.free()
+			elif reason=="rain":guest.remove_meta(&"rain_canopy")
+			elif reason in ["acting","has_package"]:model.set(reason,false)
+			else:guest.set(reason,false)
+			carry._process_modification()
+			check(carry.object.visible and model.suit.skin==first,label+"resumed pose")
+		guest.free()
+	market.free()
+
 func run()->void:
+	inspect_visitors()
 	inspect()
 	inspect_cast()
 	inspect_stand()

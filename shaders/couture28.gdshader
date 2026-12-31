@@ -40,6 +40,10 @@ void fragment() {
 		vec2 eye = vec2(abs(local_point.x)-.057,local_point.y-.15);
 		float patch = 1.-smoothstep(.76,1.08,length(eye/vec2(.036,.030)));
 		float iris = (1.-smoothstep(.022,.028,length(eye)))*smoothstep(.028,.22,dye.r)*(1.-smoothstep(.54,.77,dye.r));
+		// Tint skin right up to the lash line. Preserve only the sclera,
+		// iris and corneal reflections, even on darker complexions.
+		float peach = smoothstep(.075,.26,dye.r-dye.b)*smoothstep(.27,.72,dye.r);
+		patch *= 1.-peach*smoothstep(.011,.026,length(eye));
 		vec3 base = dye*(OUTPUT_IS_SRGB?complexion:pow(complexion,vec3(2.2)));
 		vec3 detail = mix(dye,eye_tone*(dye.r*1.93+.09),iris*.79);
 		float brow = smoothstep(.177,.196,local_point.y)*(1.-smoothstep(.21,.56,dye.r));
@@ -103,16 +107,19 @@ void fragment() {
 		float strand = UV2.y*8.15;
 		float fine = 1.-smoothstep(.16,.72,fwidth(strand));
 		float ridge = .5+.5*sin(strand*6.2831853);
+		float wisp = sin(6.2831853*strand*2.35+local_point.y*9.);
+		float fine_hair = 1.-smoothstep(.09,.48,fwidth(strand*2.35));
+		dyed*=1.+.092*wisp*fine_hair;
 		dyed *= 1.028+fine*(.17*ridge-.115+.084*sin(17.31*strand))*((gardener || cast_face)?.45:1.);
 		dyed += vec3(.038,.016,.005)*ridge*ridge*fine;
 		if (gardener || cast_face) {
 			// A broad highlight along each wave, with a darker root and
 			// softer tips at the neck. Use head space so it follows the pose.
 			float height = local_point.y + .26*local_point.x - .14*local_point.z;
-			float wave = .5+.5*cos(height*48.+UV2.y*2.7);
+			float wave = .5+.5*cos(height*48.+UV2.y*2.7+sin(local_point.x*46.)*.42);
 			float gloss = wave*wave*smoothstep(-.40,.77,NORMAL.y+.62*NORMAL.z);
 			dyed *= .86+.17*smoothstep(.00,.09,local_point.y);
-			dyed += vec3(.081,.051,.030)*gloss;
+			dyed += vec3(.064,.037,.020)*gloss*(.79+.21*ridge);
 		}
 		fill += .132;
 		rough=.525;
@@ -187,7 +194,7 @@ void fragment() {
 		if (face>.01 && UV2.y<1.01) {
 			float under_chin=smoothstep(.0,.46,-n.y);
 			dyed*=vec3(1.,.998,.986)*(1.-.088*under_chin);
-			dyed+=vec3(.043,.013,.004)*edge;
+			dyed+=vec3(.026,.009,.003)*edge;
 			// Broad bounce off the cheeks. Avoid a hard terminator
 			// where the eyelid meets the malar ridge, even in profile.
 			vec2 cheek=vec2((abs(local_point.x)-.068)/.051,(local_point.y-.104)/.046);
@@ -209,6 +216,19 @@ void fragment() {
 	}
 	// Occlusion increases along the inside of the lips. The lamp cannot
 	// illuminate the back of the mouth through the cheeks in profile.
+	// Creases are measured on the bind mesh. A short warm bounce
+	// preserves the colour of the cloth in the darkest folds.
+	float seam = clamp(1.-COLOR.a,0.,1.);
+	float shade = seam*(OUTPUT_IS_SRGB?.48:.76);
+	dyed *= vec3(1.)-vec3(.88,.97,1.)*shade;
+	spec *= 1.-.78*seam;
+	softbox *= 1.-.83*seam;
+	rim *= 1.-.85*seam;
+	// Separate the upper silhouette in play as well as in the gallery.
+	if (!portrait_studio) {
+		float gold = smoothstep(.31,.9,edge)*max(0.,-.91*NORMAL.x+.39*NORMAL.y);
+		softbox += vec3(.16,.102,.049)*gold*(1.-seam)*(1.-.69*face);
+	}
 	float mouth = (gardener || cast_face) ? clamp(UV2.y-1.,0.,1.) : 0.;
 	rim *= 1.-mouth;
 	softbox *= 1.-mouth;

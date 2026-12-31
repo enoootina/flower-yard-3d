@@ -285,6 +285,9 @@ func make_umbrella()->Dictionary:
 	return item
 
 func update_rain(enabled:bool,detail:int)->void:
+	for i in umbrellas_open:
+		var owner_actor=umbrellas[i].owner
+		if is_instance_valid(owner_actor):owner_actor.remove_meta(&"rain_canopy")
 	umbrellas_open=0
 	if enabled:
 		var limit:int=[3,8,12][detail]
@@ -292,6 +295,9 @@ func update_rain(enabled:bool,detail:int)->void:
 			if actor.is_queued_for_deletion() or not actor.is_visible_in_tree() or not game.camera.is_position_in_frustum(actor.position+Vector3.UP):continue
 			if not actor.skin or not actor.skin.head_socket:continue
 			if actor.has_node("Stroller") or actor.has_node("Puppy"):continue
+			# The blue parasol is already attached to this visitor's wrist.
+			if actor.outfit==5 and actor.skin.keepsake and actor.skin.keepsake.available():continue
+			actor.set_meta(&"rain_canopy",true)
 			var item:Dictionary=umbrellas[umbrellas_open] if umbrellas_open<umbrellas.size() else make_umbrella()
 			if not is_instance_valid(item.owner) or item.owner!=actor:
 				var rig:Skeleton3D=actor.skin.head_socket.get_parent()

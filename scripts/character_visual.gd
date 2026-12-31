@@ -53,7 +53,8 @@ var speed_hint:=0.
 var phase:=0.
 var blinking:=false
 var distant:=false
-var full_suit:Mesh
+var greeting:=false
+var keepsake:SkeletonModifier3D
 var cadence:=1.
 
 # A curved profile, revolved around Y. Values are [height, x radius, z radius].
@@ -311,12 +312,27 @@ func separate(items:Array)->void:
 	cap.mesh=headwear()
 	apply_cloth()
 
+# Occlusion of seams, cuffs and folds is sampled on the original geometry.
+# Apply it once, before caching, with no new texture or draw call per actor.
+const BAKED_CLOTH=preload("res://art/tailoring.tres")
+func fit_shadows(a:Tailor,kind:String)->void:
+	var id:=Finish.slot(sitter(),variant,outfit_index)
+	if role=="farmer" and outfit_index==0:id=23
+	var key:=kind+str(id)
+	if not BAKED_CLOTH.has_meta(key):return
+	var entry:Array=BAKED_CLOTH.get_meta(key)
+	if entry[0]!="%d_%d"%[a.verts.size(),a.indices.size()]:return
+	var value:=Marshalls.base64_to_raw(entry[1]).decompress(a.verts.size(),FileAccess.COMPRESSION_DEFLATE)
+	if value.size()!=a.verts.size():return
+	for i in value.size():a.colors[i].a=value[i]/255.
+
 func build_suit(sk:Skeleton3D)->Mesh:
 	var a:=Tailor.new()
 	if role!="farmer":
 		CastClothes.build(a,sk,role,variant,shade,stars,supervisor)
 		CastRig.fit(a)
 		Finish.finish(a,Finish.slot(sitter(),variant,0),Finish.SUIT)
+		if not stars and not supervisor:fit_shadows(a,"seam")
 		return a.posed()
 	var shirt:=Color(["#f5ddc1","#e7898f","#ffdfaf","#fff3de"][outfit_index])
 	if custom[1]>=0:shirt=Color(["#ffeab6","#a4d5ed","#db7d46","#99deb6"][custom[1]])
@@ -324,34 +340,34 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	var scarf:=Color(SCARF[outfit_index]) if custom[4]<0 else Color(["#fcb442","#f6edce","#b82946","#767dde"][custom[4]])
 	Pattern.build(a,sk,shade,shirt,boot,scarf,outfit_index,custom)
 	if outfit_index>0:Finish.finish(a,Finish.slot(role,0,outfit_index),Finish.SUIT)
+	if custom[1]<0 and custom[3]<0:fit_shadows(a,"seam")
 	return a.posed()
 
-# When the entire character occupies only a few pixels, keep the same
-# silhouette, armature and lane motion but save the detailed skinned mesh.
+# Distance can reduce shadow work, but never changes the customer's
+# silhouette, expression, clothing, accessories or skeleton.
 func distance_detail(reduced:bool)->void:
 	if role!="customer" or distant==reduced or not suit:return
 	distant=reduced
-	if reduced:
-		full_suit=suit.mesh
-		var key:="far_garment_%d"%variant
-		if not garments.has(key):
-			var sk:Skeleton3D=head_socket.get_parent()
-			var a:=Tailor.new()
-			var skin:=Couture.skin_color(sitter(),variant)
-			preload("res://scripts/cast_distance.gd").outfit(a,sk,variant,skin)
-			a.form(Vector3.ZERO,[[1.163,.126,.133],[1.267,.101,.105],[1.384,.088,.097]],skin.darkened(.094),8)
-			a.bind_to(sk,"chest")
-			CastRig.fit(a)
-			garments[key]=a.posed()
-		suit.mesh=garments[key]
-	else:
-		suit.mesh=full_suit
-		full_suit=null
-	suit.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if reduced else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	face.cast_shadow=suit.cast_shadow
-	cap.cast_shadow=suit.cast_shadow
-	blink(false)
-	show_face()
+	var mode:=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if reduced else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for piece in [suit,face,cap]:piece.cast_shadow=mode
+	if vip_hat:vip_hat.cast_shadow=mode
+	if keepsake:
+		for piece in keepsake.meshes:piece.cast_shadow=mode
+
+func greet()->void:
+	if greeting:return
+	greeting=true
+	# A slight turn and an upward glance keep the eyes visible to the
+	# overhead camera. Rotate the hat and face about the same point.
+	if role!="farmer":
+		var id:=Finish.slot(sitter(),variant,0)
+		if id>=0:
+			var tilt:Array=preload("res://scripts/cast_pose.gd").LOOK[id]
+			var gaze:=Basis.from_euler(Vector3(-.103+deg_to_rad(tilt[1])*.18,deg_to_rad(tilt[0])*.29,deg_to_rad(tilt[2])*.34))
+			var pivot:=Vector3(0,.097,0)
+			head_socket.set_meta(&"market_gaze",Transform3D(gaze,pivot-gaze*pivot))
+			for part in [face,cap]:part.transform=head_socket.get_meta(&"market_gaze")*part.transform
+	if mood=="smile":expression("welcome")
 
 func blink(enabled:bool)->void:
 	if blinking==enabled:return
@@ -359,12 +375,13 @@ func blink(enabled:bool)->void:
 	show_face()
 
 func expression(value:String)->void:
+	if greeting and value=="smile":value="welcome"
 	if mood==value:return
 	mood=value
 	show_face()
 
 func show_face()->void:
-	var key:="face_%s_%d_%s"%[sitter(),variant,"far" if distant else mood+("_blink" if blinking else "")]
+	var key:="face_%s_%d_%s"%[sitter(),variant,mood+("_blink" if blinking else "")]
 	if not garments.has(key):garments[key]=build_face()
 	if not face:
 		face=Models.instance(head_socket,garments[key])
@@ -399,11 +416,8 @@ static func upper_lashes(a:Tailor)->void:
 func build_face()->Mesh:
 	var a:=Tailor.new()
 	if role=="farmer":
-		Portrait.face(a,"joy" if mood=="portrait" else mood,blinking,true,mood=="portrait")
+		Portrait.face(a,"joy" if mood in ["portrait","welcome"] else mood,blinking,true,mood in ["portrait","welcome"])
 		if not blinking and mood!="joy":upper_lashes(a)
-		return a.sewn()
-	if distant:
-		CastFace.distant(a,variant)
 		return a.sewn()
 	CastFace.build(a,sitter(),variant,mood,blinking)
 	Finish.finish(a,Finish.slot(sitter(),variant,0),Finish.LOCKS)
@@ -640,6 +654,7 @@ func headwear()->Mesh:
 			a.normals[i]=(normal_basis*a.normals[i]).normalized()
 		if style=="braids":Portrait.braid_crown(a)
 	if role!="farmer" or custom[0]<0:Finish.finish(a,Finish.slot(sitter(),variant,outfit_index),Finish.HAT)
+	if custom[0]<0 and not supervisor:fit_shadows(a,"brim")
 	return a.sewn()
 
 func braids(a:Tailor,hair:Color,bow:Color)->void:
@@ -776,6 +791,7 @@ func vip_attire(enabled:bool)->void:
 	if vip_hat:
 		vip_hat.visible=enabled
 		CastRig.mount(vip_hat,role,variant,true,.125)
+		if greeting:vip_hat.transform=head_socket.get_meta(&"market_gaze",Transform3D.IDENTITY)*vip_hat.transform
 		if regular=="cook":vip_hat.position+=vip_hat.basis.y*.36
 
 func regular_uniform(post:bool)->void:

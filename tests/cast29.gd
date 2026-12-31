@@ -2,7 +2,7 @@ extends RefCounted
 ## Shoot the production crew and guest entries on the same sweep as the farmer.
 ## Measure each frozen pose once so boots, tall hats and the basket fit the frame.
 const GALLERY=preload("res://scripts/showcase27.gd")
-const FULL:=Vector2i(640,800)
+const FULL:=Vector2i(768,960)
 const PROOF:=Vector2i(368,460)
 
 static func posed_points(model:Node3D)->PackedVector3Array:
@@ -105,15 +105,20 @@ static func strides(view,dir:String)->bool:
 			view.light_model()
 			var actor=view.model.get_child(0)
 			if sheet==2:actor.field_gaze()
+			else:actor.greet()
+			if sheet==4:
+				preload("res://scripts/cast_travel.gd").mount(actor)
+				actor.distance_detail(true)
+				view.model.rotation.y=.0
 			var clip:=&"Running_A" if sheet==3 else &"market/Walk"
 			actor.animator.play(clip,.0)
 			actor.animator.pause()
 			var period:float=actor.animator.get_animation(clip).length
 			var prefix:="look" if sheet==2 else ("crew" if sheet==3 else "guest")
 			view.stage.size=WALK_SIZE
-			view.yaw=deg_to_rad(-34.)
-			view.pitch=deg_to_rad(15.)
-			view.zoom=.99
+			view.yaw=deg_to_rad(-19.)
+			view.pitch=deg_to_rad(11.)
+			view.zoom=.96
 			view.centre_y=.035
 			view.frame_model()
 			await tree.process_frame
@@ -127,18 +132,18 @@ static func strides(view,dir:String)->bool:
 					return false
 				await tree.process_frame
 			if sheet==4:
-				# Exercise the reduced mesh used in the market queue and
-				# across the road. Keep the rig and phase for direct comparisons.
+				# Keep the same market rig, clothing, accessories and clock at
+				# distance. Only dynamic shadow casting may change.
 				var target:=dir.trim_suffix("strides/")+"distance/"
 				if DirAccess.make_dir_recursive_absolute(target)!=OK:return false
 				actor.distance_detail(true)
-				for k in 3:
-					view.yaw=deg_to_rad([4.,-100.,149.][k])
-					view.pitch=deg_to_rad([6.,8.,17.][k])
-					view.zoom=1.02
+				for k in 4:
+					view.yaw=deg_to_rad([-7.,-100.,149.,-27.][k])
+					view.pitch=deg_to_rad([6.,8.,17.,39.][k])
+					view.zoom=.99 if slot!=5 else .93
 					view.centre_y=.012
 					view.frame_model()
-					actor.animator.seek(period*[.245,.718,.07][k],true)
+					actor.animator.seek(period*[.245,.718,.07,.421][k],true)
 					await tree.process_frame
 					await RenderingServer.frame_post_draw
 					var far:Image=view.stage.get_texture().get_image()

@@ -78,6 +78,8 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 	if role=="customer":
 		outfit=saved_outfit if saved_outfit>=0 and saved_outfit<Visual.CUSTOMER_COLORS.size() else randi_range(0,Visual.CUSTOMER_COLORS.size()-1)
 	skin.dress(role,outfit)
+	skin.greet()
+	if role=="customer":preload("res://scripts/cast_travel.gd").mount(skin,self)
 	add_child(nav)
 	nav.path_desired_distance=.17
 	nav.target_desired_distance=.15
