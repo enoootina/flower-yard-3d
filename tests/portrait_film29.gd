@@ -5,6 +5,15 @@ const STUDIO=preload("res://scripts/studio27.gd")
 const RATE:=24
 const N:=RATE*12
 const FRAME_SIZE:=Vector2i(864,960)
+const FACE_YAW:=11.
+const TURNS:=[FACE_YAW,-78.,FACE_YAW,101.,FACE_YAW]
+
+func still(view,dir:String,label:String)->void:
+	view.frame_model()
+	await settle(2)
+	await RenderingServer.frame_post_draw
+	var shot:Image=view.stage.get_texture().get_image()
+	check(shot and shot.get_size()==FRAME_SIZE and shot.save_png(dir+label+".png")==OK,label)
 
 # Use the same idle sample and lens for both ears. The profile view
 # isolates the cheek even with the idle head turn and brim inclination.
@@ -15,11 +24,20 @@ func portraits(view,dir:String)->void:
 	for pose in [[0,3,"front"],[-36,4,"cheek"],[-78,3,"left"],[58,4,"reverse"],[101,3,"right"],[-160,4,"back"]]:
 		view.yaw=deg_to_rad(pose[0])
 		view.pitch=deg_to_rad(pose[1])
-		view.frame_model()
-		await settle(2)
-		await RenderingServer.frame_post_draw
-		var shot:Image=view.stage.get_texture().get_image()
-		check(shot and shot.get_size()==FRAME_SIZE and shot.save_png(dir+pose[2]+".png")==OK,pose[2])
+		await still(view,dir,pose[2])
+	# Keep the head still and vary only the face mesh. The idle head
+	# is turned eleven degrees relative to the shoulders.
+	var actor=view.model.get_child(0)
+	view.zoom=5.
+	view.centre_y=.645
+	view.yaw=deg_to_rad(FACE_YAW)
+	view.pitch=deg_to_rad(3.)
+	for label in ["direct","joy","sad","blink"]:
+		actor.expression(label if label in ["joy","sad"] else "smile")
+		actor.blink(label=="blink")
+		await still(view,dir,label)
+	actor.blink(false)
+	view.zoom=3.75
 
 func run()->void:
 	if DisplayServer.get_name()=="headless":
@@ -43,13 +61,17 @@ func run()->void:
 	var last_clip:="Idle"
 	for i in N:
 		var t:=float(i)/RATE
-		var orbit:=clampf((t-.30)/7.36,.0,1.)
-		var arc:=orbit-.42*sin(TAU*orbit)/TAU
-		view.yaw=-TAU*arc
-		view.pitch=deg_to_rad(3.+1.45*pow(sin(PI*orbit),2.))
 		var clip:="Idle"
 		var pos:=.2+fmod(t,3.2)
-		if t>=8.:
+		if t<8.:
+			# Ease to a stop on each profile and return through the smile.
+			var leg:=clampf((t-.25)/1.875,.0,4.)
+			var k:=mini(floori(leg),3)
+			var yaw:=lerpf(TURNS[k],TURNS[k+1],smoothstep(.0,1.,leg-k))
+			view.yaw=deg_to_rad(yaw)
+			view.pitch=deg_to_rad(3.)
+			actor.blink((i>=18 and i<21) or (i>=110 and i<113))
+		else:
 			if i==8*RATE:
 				view.zoom=1.
 				view.centre_y=.0
