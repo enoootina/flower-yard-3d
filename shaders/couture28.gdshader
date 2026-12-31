@@ -3,6 +3,7 @@ shader_type spatial;
 // surfaces negative values measure distance across a curl or straw coil.
 global uniform float yard_dusk26;
 uniform sampler2D folio : source_color, filter_linear_mipmap, repeat_disable;
+uniform bool portrait_studio = false;
 varying vec3 paint;
 varying vec3 local_point;
 
@@ -56,11 +57,28 @@ void fragment() {
 		vec2 grain = UV*vec2(1536.,1024.);
 		float phase = dot(grain,vec2(1.9,1.3));
 		float visible = 1.-smoothstep(1.23,3.98,fwidth(phase));
-		dyed *= 1.+visible*(.041*sin(phase)+.022*cos(grain.y*2.46));
+		dyed *= 1.+visible*(.022*sin(phase)+.012*cos(grain.y*2.46));
+	}
+	// A strip light grazing the left edge of the studio softens the
+	// silhouette. Subtle cloth falloff keeps the painted details legible.
+	vec3 softbox = vec3(0.);
+	if (portrait_studio) {
+		float textile = 1.-smoothstep(.0,.45,face);
+		float facing = clamp(dot(NORMAL,vec3(-.875,.41,-.214)),.0,1.);
+		float contour = smoothstep(.16,.91,edge)*facing;
+		float glow = contour*(.26+.63*contour);
+		float warm = .095*facing*facing;
+		softbox = vec3(1.,.616,.285)*(glow+warm)*(OUTPUT_IS_SRGB?.78:1.55);
+		float occlusion = clamp(.956+.079*NORMAL.y-.082*edge,.71,1.);
+		dyed*=mix(1.,occlusion,textile);
+		if (UV2.y<-.50 && UV2.y>-1.90) {
+			dyed*=.842;
+			softbox*=1.24;
+		}
 	}
 	ALBEDO = dyed*(1.-fill*.88);
 	EMISSION = dyed*(vec3(fill)+dusk*lift*vec3(.23,.144,.095)*(1.-.54*coverage))
-			+rim*edge*edge*light*lift;
+			+rim*edge*edge*light*lift+softbox;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 }

@@ -129,11 +129,11 @@ static func ear(a,s:float)->void:
 		var row=ROWS[i]
 		for k in 12:
 			var phi:=-TAU*k/12.
-			var local:Vector3=Vector3(.022*cos(phi),.035*sin(phi),0.)*row[1]
+			var local:Vector3=Vector3(.021*cos(phi),.033*sin(phi),0.)*row[1]
 			if i>=5:local+=Vector3(-s*.006,.006,.0)
 			local.x+=s*.18*local.y-.003*s*sin(2.*phi)*row[1]
 			local.z=row[0]-.004*s*cos(phi)*row[1]
-			a.verts.append(Vector3(.111*s,.122,.040)+local.rotated(Vector3.UP,s*.87))
+			a.verts.append(Vector3(.112*s,.122,.043)+local.rotated(Vector3.UP,s*.68))
 			a.normals.append(Vector3.BACK)
 			var col:=Color("#df815e") if i<5 else Color("#bd5942")
 			a.colors.append(col.darkened(.11+.12*sin(phi)+.064*cos(phi)*s))
@@ -350,7 +350,7 @@ static func hat(a)->void:
 			r.z+=.003*pow(r.x/.024,2.)
 			a.verts[j]=origin+bud*r
 			a.normals[j]=bud*a.normals[j]
-			a.colors[j]=Color("#dd8c75").lerp(Color("#fffaf2"),clampf(.55+22.*r.z+6.6*r.x,.0,1.))
+			a.colors[j]=Color("#bb7467").lerp(Color("#fae6e5"),clampf(.45+21.*r.z+7.6*r.x,.0,1.))
 	a.puff(center+basis.z*.012,Vector3(.039,.039,.037),Color("#ffb322"))
 	a.shape("petal",center+basis.z*.029+basis.y*.009-basis.x*.006,Vector3(.012,.012,.008),Color("#fff07b"))
 

@@ -370,13 +370,19 @@ static func neckwear(a,sk:Skeleton3D,red:Color,outfit:int)->void:
 	var start:int=a.verts.size()
 	a.form(Vector3.ZERO,[[1.449,.061,.057],[1.499,.052,.054],[1.531,.044,.047],[1.561,.043,.045],[1.598,.047,.048],[1.652,.05,.054]],Color("#ffb189"),20)
 	a.bind_to(sk,"neck")
-	for i in range(start,a.verts.size()):influence(a,i,sk.find_bone("head"),smoothstep(1.55,1.638,a.verts[i].y))
+	# Warm reflected colour from the scarf, falling off under the jaw.
+	for i in range(start,a.verts.size()):
+		var h:float=a.verts[i].y
+		var shade:=smoothstep(1.506,1.588,h)
+		a.colors[i]=Color("#f8a77c").lerp(Color("#9a4733"),.67*shade)
+		a.paint(i,Vector2.ZERO,0.,.39)
+		influence(a,i,sk.find_bone("head"),smoothstep(1.55,1.638,h))
 	if outfit==1:return
 	# The scarf folds down towards the knot at the breastbone.
 	var scarf:int=a.verts.size()
 	var rows:=[[1.477,.059,.059],[1.483,.083,.086],[1.496,.091,.092],[1.508,.087,.089],
 		[1.516,.082,.084],[1.528,.075,.079],[1.543,.064,.065],[1.550,.056,.055],[1.549,.040,.043]]
-	var claret:=red.darkened(.066 if outfit==0 else .015)
+	var claret:=red.darkened(.151 if outfit==0 else .015)
 	var first_face:int=a.indices.size()
 	a.form(Vector3.ZERO,rows,claret,32)
 	for i in range(scarf,a.verts.size()):

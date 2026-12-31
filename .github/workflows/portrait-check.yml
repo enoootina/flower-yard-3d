@@ -59,3 +59,42 @@ jobs:
           name: garden-orbit
           path: build/orbit/
           retention-days: 2
+  on-farm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Godot 4.5.1 for automated tests
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable
+          editor=Godot_v4.5.1-stable_linux.x86_64
+          for asset in "$editor.zip" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 "$base/$asset" -o "$asset"
+          done
+          grep -F "$editor.zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor.zip"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Inspect the farmer in the starting scene and with a full load
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          export LP_NUM_THREADS=3 LIBGL_ALWAYS_SOFTWARE=1
+          timeout 390 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method gl_compatibility --resolution 810x1440 --audio-driver Dummy --fixed-fps 30 --disable-vsync --script res://tests/portrait_farm29.gd 2>&1 | tee build/farm.log
+          grep -q '^PASS: live farm and all 15 cut peonies' build/farm.log
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/farm.log; then exit 1; fi
+          test "$(find build -name 'yard26-*29.png' | wc -l)" -eq 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: in-game
+          path: |
+            build/yard26-*29.png
+            build/farm.log
+          retention-days: 2

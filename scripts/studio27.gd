@@ -141,6 +141,7 @@ func light_model()->void:
 	rim_light.light_energy=.69 if portrait else .57
 	# Keep the eyes clear of the brim shadow in the wardrobe.
 	key_light.rotation_degrees=Vector3(-19,-29,0) if sheet<=2 else Vector3(-43,-32,0)
+	key_light.shadow_opacity=.46 if sheet<=2 else 1.
 	podium.visible=sheet>2
 	sweep.visible=sheet<=2
 	stage.transparent_bg=sheet>2
@@ -150,14 +151,14 @@ func light_model()->void:
 		var linear:=RenderingServer.get_current_rendering_method()!="gl_compatibility"
 		# Warm grazing light like the study, with a large cool fill.
 		# Reduce the exposure of the linen, skin and polished buckles.
-		camera.environment.ambient_light_color=Color("#efebfb")
-		camera.environment.ambient_light_energy=.436 if linear else .376
+		camera.environment.ambient_light_color=Color("#f7e8ee")
+		camera.environment.ambient_light_energy=.411 if linear else .369
 		camera.environment.tonemap_exposure=.961
 		key_light.rotation_degrees=Vector3(-21,23,0)
-		key_light.light_energy=.81 if linear else .55
+		key_light.light_energy=.78 if linear else .493
 		fill_light.rotation_degrees=Vector3(-16,-49,0)
-		fill_light.light_energy=.321 if linear else .194
-		rim_light.rotation_degrees=Vector3(-28,-124,0)
+		fill_light.light_energy=.286 if linear else .151
+		rim_light.rotation_degrees=Vector3(-23,-117,0)
 		rim_light.light_energy=1.12 if linear else .84
 	else:
 		fill_light.rotation_degrees=Vector3(-24,43,0)
@@ -263,6 +264,18 @@ func layout()->void:
 func show_item()->void:
 	if model:model.free()
 	model=Collection.build(rig,sheet,slot)
+	if sheet<=2:
+		# The gallery has its own lens and rim. Do not tint the cached
+		# material used by the live player or by the title preview.
+		var actor=model.get_child(0)
+		var materials:={}
+		for piece in [actor.suit,actor.face,actor.cap]:
+			var source:ShaderMaterial=piece.material_override
+			if not materials.has(source):
+				var copy:=source.duplicate() as ShaderMaterial
+				copy.set_shader_parameter("portrait_studio",true)
+				materials[source]=copy
+			piece.material_override=materials[source]
 	light_model()
 	tip.text="Поворот пальцем  •  Двойное касание для приближения" if sheet<=2 else "Вращайте одним пальцем, меняйте масштаб двумя"
 	selectors[0].subtitle.text="Раздел %d из %d"%[sheet,SHEETS]
