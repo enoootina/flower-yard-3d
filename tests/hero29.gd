@@ -78,6 +78,17 @@ func capture(view,label:String,viewport:=false)->void:
 	await RenderingServer.frame_post_draw
 	var pic:Image=view.stage.get_texture().get_image() if viewport else root.get_texture().get_image()
 	check(pic and pic.save_png("res://build/hero29-"+label+".png")==OK,label)
+	# Geometry can be present in depth but invisible if obscured by a
+	# UI layer. Require warm hat/skin and coloured garment pixels.
+	if viewport and label in ["front","side","back"]:
+		var warm:=0
+		var denim:=0
+		for row in range(0,pic.get_height(),8):
+			for col in range(0,pic.get_width(),8):
+				var color:=pic.get_pixel(col,row)
+				if color.r>color.b+.19 and color.r>.51:warm+=1
+				if color.r<.34 and color.b>color.r+.058 and color.g>color.r+.035:denim+=1
+		check(warm>140 and denim>95,"visible head and clothing "+label+" "+str([warm,denim]))
 
 func run()->void:
 	inspect()

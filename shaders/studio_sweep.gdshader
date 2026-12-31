@@ -1,5 +1,5 @@
-shader_type canvas_item;
-render_mode unshaded;
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled;
 // A single seamless sweep, with a soft grounding shadow for shallow angles.
 uniform float floor_y = .92;
 uniform float world_height = 2.123;
@@ -8,9 +8,9 @@ void fragment() {
 	float falloff = exp(-2.51*dot(offset,offset));
 	vec3 hue = mix(vec3(.232,.28,.377),vec3(.517,.567,.683),falloff);
 	vec2 d = (UV-vec2(.5,floor_y))*world_height;
-	d.x *= SCREEN_PIXEL_SIZE.y/SCREEN_PIXEL_SIZE.x;
+	d.x *= VIEWPORT_SIZE.x/VIEWPORT_SIZE.y;
 	float penumbra = exp(-dot(d*d,vec2(4.5,124.)));
 	float contact = exp(-dot(d*d,vec2(13.,998.)));
 	hue *= 1.-.22*penumbra-.39*contact;
-	COLOR = vec4(hue,1.);
+	ALBEDO = OUTPUT_IS_SRGB ? hue : pow(hue,vec3(2.2));
 }

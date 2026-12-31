@@ -19,7 +19,7 @@ var last:=Vector2.ZERO
 var stage:=SubViewport.new()
 var screen:=TextureRect.new()
 var camera:=Camera3D.new()
-var sweep:=ColorRect.new()
+var sweep:=MeshInstance3D.new()
 var key_light:DirectionalLight3D
 var fill_light:DirectionalLight3D
 var rim_light:DirectionalLight3D
@@ -49,15 +49,15 @@ func _ready()->void:
 	stage.add_child(rig)
 	stage.add_child(podium)
 	stage.add_child(camera)
-	var backdrop:=CanvasLayer.new()
-	backdrop.layer=-1
-	stage.add_child(backdrop)
-	backdrop.add_child(sweep)
-	sweep.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	sweep.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	# A physical backdrop behind the model avoids canvas-order differences
+	# between the OpenGL and Vulkan renderers.
+	camera.add_child(sweep)
+	sweep.mesh=QuadMesh.new()
+	sweep.position.z=-10.
+	sweep.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var studio_mat:=ShaderMaterial.new()
 	studio_mat.shader=preload("res://shaders/studio_sweep.gdshader")
-	sweep.material=studio_mat
+	sweep.material_override=studio_mat
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.current=true
 	var env:=Environment.new()
@@ -143,8 +143,6 @@ func light_model()->void:
 	key_light.rotation_degrees=Vector3(-19,-29,0) if sheet<=2 else Vector3(-43,-32,0)
 	podium.visible=sheet>2
 	sweep.visible=sheet<=2
-	camera.environment.background_mode=Environment.BG_CANVAS if sheet<=2 else Environment.BG_COLOR
-	camera.environment.background_canvas_max_layer=-1
 	stage.transparent_bg=sheet>2
 	camera.environment.tonemap_exposure=1.046
 	rim_light.rotation_degrees=Vector3(-35,162,0)
@@ -318,8 +316,10 @@ func frame_model()->void:
 	if sheet<=2:
 		# Project the shadow onto the same studio floor at every zoom.
 		var floor_y:=.5+target.y*cos(pitch)/camera.size
-		sweep.material.set_shader_parameter("floor_y",floor_y)
-		sweep.material.set_shader_parameter("world_height",camera.size)
+		var ratio:=float(stage.size.x)/maxf(1.,stage.size.y)
+		sweep.scale=Vector3(camera.size*ratio,camera.size,1.)*1.003
+		sweep.material_override.set_shader_parameter("floor_y",floor_y)
+		sweep.material_override.set_shader_parameter("world_height",camera.size)
 
 func clear_drag()->void:
 	fingers.clear()
