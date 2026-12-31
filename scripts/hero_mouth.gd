@@ -6,11 +6,11 @@ extends RefCounted
 # Horizontal allowance, upper/lower roll, upper/lower relief, tints,
 # fraction of the studio lighting occluded by the lips.
 const FOLDS:=[
-	[.0090,.0090,.0100,.0000,-.0004,"ffb186","ffad86",.0],
-	[.0052,.0057,.0067,.0007,.0006,"f79e7c","f49a79",.0],
-	[.0029,.0042,.0052,.0023,.0033,"e67e65","ee8771",.0],
-	[.0013,.0022,.0029,.0034,.0056,"cf6656","f18e78",.0],
-	[.0000,.0000,.0000,.0021,.0039,"9f433e","dc6158",.12],
+	[.0090,.0090,.0100,.0000,-.0004,"f1a182","e99b7e",.0],
+	[.0052,.0057,.0067,.0007,.0006,"e79479","e68d72",.0],
+	[.0029,.0042,.0052,.0023,.0033,"de7860","e77b67",.0],
+	[.0013,.0022,.0029,.0034,.0056,"c95d4c","ef8774",.0],
+	[.0000,.0000,.0000,.0021,.0039,"913930","d85b53",.12],
 	[-.0005,-.0010,-.0011,.0000,.0000,"6a2829","a43a40",.67],
 	[.0007,-.0005,.0001,-.0052,-.0054,"4c1720","922f37",.94],
 	[.0022,.0027,.0020,-.0140,-.0130,"451721","76242f",1.],
@@ -29,9 +29,9 @@ static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Calla
 	var sad:=mood=="sad"
 	var joy:=mood=="joy"
 	var half:=.031 if sad else (.044 if joy else .037)
-	var corner:=.050 if sad else (.075 if joy else .070)
-	var high:=.059 if sad else (.067 if joy else .064)
-	var low:=.058 if sad else (.038 if joy else .049)
+	var corner:=.053 if sad else (.077 if joy else .074)
+	var high:=.062 if sad else (.070 if joy else .068)
+	var low:=.061 if sad else (.040 if joy else .052)
 	var n:=rim.size()
 	var base:int=a.verts.size()
 	var last:=rim
@@ -51,19 +51,23 @@ static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Calla
 			var y:=lerpf(corner,high if upper else low,mid)
 			var thickness:=pow(mid,.56)
 			if upper:
-				y+=(f[1]+.0011*bow*(1. if layer<4 else .35))*thickness
+				y+=(f[1]+.0015*bow*(1. if layer<4 else .35))*thickness
 			else:
 				y-=f[2]*thickness
 			var z:float=skin.call(x,y)
 			var relief:float=f[3] if upper else f[4]
 			var crease:=smoothstep(.72,1.,edge)
 			z+=relief*(.15+.85*thickness if relief>0. else 1.)
-			z-=crease*(.0007 if layer==0 else .0026)
+			z-=crease*(.0015 if layer==0 else .0026)
 			var tint:=outer if upper else lower
+			# Carry the crease into the cheek instead of ending the
+			# colour of the lip with an outline.
+			if layer<2:
+				tint=tint.lerp(Color("#b55741"),crease*(.34 if layer==0 else .59))
 			if layer in [2,3,4]:
 				tint=tint.lerp(Color("#823738"),crease*.78)
 			if layer==3 and not upper:
-				tint=tint.lerp(Color("#ffb9a0"),.45*exp(-pow((u+.19)/.29,2.)))
+				tint=tint.lerp(Color("#ffd5b2"),.57*exp(-pow((u+.19)/.29,2.)))
 			next.append(point(a,Vector3(x,y,z),tint,Vector3.BACK,f[7]))
 			# End the cheek's paint at its own texel. Crossing unrelated
 			# areas of the atlas during interpolation leaves dark streaks.
@@ -96,7 +100,7 @@ static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Calla
 # Each cross-section folds back on itself. The warm upper shadow and
 # rounded lower edge of the dental arch remain behind the upper lip.
 const ENAMEL:=[
-	[-.0048,-.0069,"a86d5e",-.85],[-.0011,-.0063,"f3ceb6",-.38],
+	[-.0048,-.0066,"a86d5e",-.85],[-.0011,-.0063,"f3ceb6",-.38],
 	[.0,-.0050,"ffefdd",.08],[-.0004,-.0013,"eebfa9",.24],[-.0023,.0050,"bc8173",.54]]
 const TONGUE:=[
 	[-.006,-.0020,"882934",.1],[-.001,.0020,"bf404b",.45],
@@ -110,10 +114,10 @@ static func arch(a,half:float,level:float,tongue:bool)->void:
 		for i in n:
 			var u:=2.*i/(n-1)-1.
 			var x:=u*half*(.65 if tongue else .90)
-			var y:float=level+row[1]+(-.007 if tongue else .0081)*u*u
-			if not tongue and j<=2:y+=.00036*cos(TAU*x/.014)
-			var z:float=(.115 if tongue else .124)+row[0]-(.005 if tongue else .013)*u*u
-			var col:=Color(row[2]).darkened(.47*pow(absf(u),2.6))
+			var y:float=level+row[1]+(-.007 if tongue else .0073)*u*u
+			if not tongue and j<=2:y+=.00019*cos(TAU*x/.014)
+			var z:float=(.115 if tongue else .125)+row[0]-(.005 if tongue else .013)*u*u
+			var col:=Color(row[2]).darkened(.54*pow(absf(u),2.6))
 			point(a,Vector3(x,y,z),col,Vector3(.66*u,row[3],1.),.92 if tongue else .72)
 			if i and j:
 				var k:=base+j*n+i

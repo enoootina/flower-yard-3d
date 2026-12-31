@@ -131,6 +131,10 @@ static func face(a,mood:String,blink:bool)->void:
 			var col:=SKIN.lerp(Color("#ec6757"),.52*front*exp(-flush.length_squared()))
 			var lower:=1.-smoothstep(.008,.075,y)
 			col=col.lerp(Color("#ff9d80"),lower*.44)
+			# Match the warm half-tone of the surrounding cheek where
+			# the cheek paint fades out above the chin.
+			var chin:=front*(1.-smoothstep(.046,.077,ax))*smoothstep(.009,.027,y)*(1.-smoothstep(.062,.102,y))
+			col=col.lerp(Color("#e79b7d"),chin*.84)
 			col=col.darkened(.082*(1.-front)+.036*lower+.16*smoothstep(.206,.269,y))
 			var recess:=Vector2((z-.024)/.046,(y-.105)/.053)
 			col=col.darkened(.17*exp(-recess.length_squared()))
