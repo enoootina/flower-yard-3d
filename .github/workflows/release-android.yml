@@ -79,13 +79,25 @@ jobs:
         run: |
           set -euo pipefail
           python3 android/store_preset.py aab
+          # Keep the first export's Gradle assets out of the bundle's base module.
+          if test -d android/build/assets; then mv android/build/assets "$RUNNER_TEMP/apk-assets"; fi
           godot --headless --export-release Android build/flower-yard.aab
           unzip -tq build/flower-yard.aab
           python3 - <<'PYCODE'
           import zipfile
-          with zipfile.ZipFile("build/flower-yard.aab") as z:
-              for file in ("BundleConfig.pb","base/manifest/AndroidManifest.xml","base/dex/classes.dex","base/assets/project.binary"):
+          with zipfile.ZipFile("build/flower-yard.aab") as z, zipfile.ZipFile("build/flower-yard.apk") as apk:
+              for file in ("BundleConfig.pb","base/manifest/AndroidManifest.xml","base/dex/classes.dex","base/resources.pb"):
                   assert file in z.namelist(),file
+              # Godot uses an install-time asset pack for AAB exports.
+              packs = [n.split('/')[0] for n in z.namelist() if n.endswith("/assets/project.binary")]
+              print("Project modules:",packs,flush=True)
+              assert len(packs)==1,packs
+              module = packs[0]+"/"
+              assert module+"manifest/AndroidManifest.xml" in z.namelist()
+              game = [n for n in apk.namelist() if n.startswith(("assets/scripts/", "assets/scenes/", "assets/shaders/"))]
+              assert len(game)>250
+              for n in game:
+                  assert apk.read(n)==z.read(module+n),n
               assert not any(n.upper().endswith((".RSA",".DSA",".EC",".JKS",".KEYSTORE")) for n in z.namelist())
           PYCODE
           (cd build; sha256sum flower-yard.aab | tee bundle-sums.txt)
@@ -97,6 +109,19 @@ jobs:
             build/bundle-sums.txt
           if-no-files-found: error
           retention-days: 1
+      - name: Check Android App Bundle structure and delivery
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/bundletool.jar"
+          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar -o "$tool"
+          java -jar "$tool" validate --bundle=build/flower-yard.aab
+          java -jar "$tool" dump manifest --bundle=build/flower-yard.aab --module=base >build/base.xml
+          grep -F 'package="com.enoootina.floweryard"' build/base.xml
+          pack=$(unzip -Z1 build/flower-yard.aab | awk -F/ '/\/assets\/project.binary$/ {print $1}')
+          if test "$pack" != base; then
+            java -jar "$tool" dump manifest --bundle=build/flower-yard.aab --module="$pack" | tee build/delivery.xml
+            grep -F 'install-time' build/delivery.xml
+          fi
   launch:
     needs: package
     if: always() && !cancelled()
@@ -240,6 +265,12 @@ jobs:
           adb logcat -c
           adb shell am start -W -n "$PKG"/com.godot.game.GodotApp
           wait_panel start title
+          adb shell uiautomator dump /sdcard/yard-window.xml >/dev/null
+          adb pull /sdcard/yard-window.xml result/window.xml >/dev/null
+          if grep -Fq 'Got it' result/window.xml; then
+            adb shell input tap 337 355
+            sleep 2
+          fi
           adb shell input tap 216 631
           wait_panel level farm
           sleep 9
