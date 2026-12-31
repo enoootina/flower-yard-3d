@@ -13,7 +13,6 @@ static func get_piece(tag:String,r:int,n:=0)->Mesh:
 			"crop":a.floral(r,n)
 			"roof":a.landmark(r)
 			"tree":a.silhouette(r,n)
-			"sails":a.sails()
 			"jet":a.spring(r)
 			"stump":a.lantern(r)
 			"boat":a.pier(r)
@@ -219,15 +218,6 @@ func landmark(r:int)->void:
 			soft(Vector3((i-3.5)*.443,2.23,1.414),.14,.32,.18,.018,PALE if r==2 else paint)
 		soft(Vector3(1.24,2.96,-.24),.47,1.01,.5,.04,DARK)
 		soft(Vector3(1.24,3.43,-.24),.59,.18,.56,.05,PALE)
-func sails()->void:
-	for i in 4:
-		var a:=i*PI*.5
-		rod(Vector3.ZERO,Vector3(1.86*cos(a),1.86*sin(a),0),.1,DARK)
-		soft(Vector3(1.19*cos(a),1.19*sin(a),0),1.23,.36,.075,.035,PALE,Vector3(0,0,a))
-		for j in 4:
-			var p:=Vector3(cos(a),sin(a),0)*(j*.28+.73)
-			soft(p+Vector3(0,0,.065),.05,.38,.04,.01,WOOD,Vector3(0,0,a))
-	orb(Vector3(0,0,.06),.4,.4,.35,GOLD)
 func spring(r:int)->void:
 	var hue:=Color(PAINT[r])
 	shape("post",Vector3.UP*.26,Vector3(1.64,.55,1.64),PALE)
@@ -245,4 +235,3 @@ func pier(r:int)->void:
 	soft(Vector3.UP*.47,1.6,.87,.82,.086,WOOD)
 	for x in [-.71,.71]:rod(Vector3(x,.46,0),Vector3(x,1.9,0),.088,DARK)
 	for i in 9:soft(Vector3((i-4)*.22,1.91,0),.213,.21,1.16,.045,paint if i%2 else PALE)
-	for i in 3:preserve(0,4,Vector3((i-1)*.34,.95,0),.54)

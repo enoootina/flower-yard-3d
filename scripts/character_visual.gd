@@ -1,15 +1,14 @@
 extends Node3D
-## The existing KayKit armature drives a single, shared, vertex-coloured suit.
+## The existing KayKit armature drives a single textured suit.
 ## Faces and hats stay on the head socket so a change of mood or VIP status
 ## never rebuilds an animation, a material or a whole character.
+const Couture=preload("res://scripts/couture28.gd")
 const Atelier=preload("res://scripts/finery26.gd")
 const Models=preload("res://scripts/procedural_meshes.gd")
 const CIVILIAN:=preload("res://assets/models/characters/Rogue.glb")
-const CLOTHES:={"farmer":"#266773","gatherer":"#93ac47","porter":"#415e99","seller":"#db4547","jam":"#c84169","mill":"#739050","kettle":"#e6a336","perfume":"#9670bc"}
+const CLOTHES:={"farmer":"#315969","gatherer":"#93ac47","porter":"#415e99","seller":"#db4547","jam":"#c84169","mill":"#739050","kettle":"#e6a336","perfume":"#9670bc"}
 # The first five slots also accept 0.8 saves, including the postman and cook.
-const CUSTOMER_COLORS:=["#3f85c6","#f2ac33","#eb6580","#46a381","#9265b9","#db6946","#4bb5c0","#c43860","#819d39","#5570af","#b86738","#db82bf"]
-const SKINS:=["#ffc18d","#b86b40","#f8b280","#df935f","#914e39","#f1a37c"]
-const HAIR:=["#542d23","#633520","#ab5025","#503033","#3c2927","#804331","#d18a3d","#64402f","#462c20","#9a5730","#62433b","#4d3430"]
+const CUSTOMER_COLORS:=["#395083","#ffe2bd","#255345","#a13952","#d48c2f","#f9ad33","#996739","#c84135","#5974ad","#445188","#619073","#9d643e"]
 const HEIGHT:=[1.04,.95,.99,1.08,.91,1.04,1.1,.94,1.,.97,1.06,.96]
 const IVORY:=Color("#fff0cf")
 const TOMATO:=Color("#e64339")
@@ -18,14 +17,12 @@ const INK:=Color("#432629")
 const DENIM:=Color("#33446a")
 const BOOTS:=Color("#76402a")
 static var garments:Dictionary={}
-static var portrait_material:ShaderMaterial
-static var farmer_threads:ShaderMaterial
 static var shadow_mesh:PlaneMesh
 static var binds:Skin
 static var motions:AnimationLibrary
 const WARDROBE:=["Садовник","Сакура","Пасечник","Морской бриз"]
-const FABRIC:=["#266773","#b93967","#ed8b26","#20568f"]
-const SCARF:=["#e64339","#ffd96f","#332939","#ed4352"]
+const FABRIC:=["#315969","#d26d78","#f0a42a","#344e78"]
+const SCARF:=["#d73c2d","#882a36","#ffefd2","#dc392d"]
 var custom:=[-1,-1,-1,-1,-1]
 var outfit_index:=0
 var has_package:=false
@@ -48,8 +45,6 @@ var phase:=0.
 var blinking:=false
 var distant:=false
 var full_suit:Mesh
-const IRIS:=[Color("#34625f"),Color("#794b2e"),Color("#346784"),Color("#744030"),Color("#4c713c")]
-
 var cadence:=1.
 
 # A curved profile, revolved around Y. Values are [height, x radius, z radius].
@@ -58,6 +53,23 @@ class Tailor:
 	extends "res://scripts/procedural_meshes.gd"
 	var bone_ids:=PackedInt32Array()
 	var weights:=PackedFloat32Array()
+
+	var atlas:=PackedVector2Array()
+	var dye:=PackedVector2Array()
+
+	func paint(index:int,pixel:Vector2,coverage:float,fill:=.0)->void:
+		if atlas.size()<verts.size():
+			var capacity:=maxi(verts.size(),atlas.size()*2)
+			atlas.resize(capacity)
+			dye.resize(capacity)
+		atlas[index]=pixel/Vector2(1536,1024)
+		dye[index]=Vector2(clampf(coverage,0.,1.),fill)
+
+	func sewn()->ArrayMesh:
+		if atlas.is_empty():return finish()
+		atlas.resize(verts.size())
+		dye.resize(verts.size())
+		return finish(atlas,dye)
 
 	func form(center:Vector3,profile:Array,tint:Color,segments:=16,stripes:=0)->void:
 		var first:=verts.size()
@@ -99,7 +111,7 @@ class Tailor:
 				bone_ids[j+tail]=0
 				weights[j+tail]=0.
 	func posed()->Mesh:
-		var raw:=finish()
+		var raw:=sewn()
 		var arrays:=raw.surface_get_arrays(0)
 		arrays[Mesh.ARRAY_BONES]=bone_ids
 		arrays[Mesh.ARRAY_WEIGHTS]=weights
@@ -128,7 +140,7 @@ func dress(job:String,outfit:=-1)->void:
 	var rig:Node3D=CIVILIAN.instantiate()
 	for piece in rig.find_children("*","MeshInstance3D",true,false):piece.free()
 	add_child(rig)
-	rig.scale=Vector3(.693,.962,.701) if role=="farmer" else Vector3(.77,.82,.778)
+	rig.scale=Vector3(.617,.996,.639) if role=="farmer" else Vector3(.628,.884,.648)
 	if role=="customer":
 		variant=posmod(outfit,CUSTOMER_COLORS.size())
 		shade=Color(CUSTOMER_COLORS[variant])
@@ -144,6 +156,16 @@ func dress(job:String,outfit:=-1)->void:
 	phase=variant*.17
 	var sk:Skeleton3D=rig.find_children("*","Skeleton3D",true,false)[0]
 	if not binds:binds=sk.create_skin_from_rest_transforms()
+	# Only adjust pose translations without animation tracks. Joint names,
+	# original bind transforms, arms and hand socket offsets remain intact.
+	if role=="farmer":
+		rig.position.y=.205
+		for side in [".l",".r"]:
+			for joint in ["lowerleg","foot"]:
+				var id:=sk.find_bone(joint+side)
+				sk.set_bone_pose_position(id,sk.get_bone_pose_position(id)+Vector3.UP*(.108 if joint=="lowerleg" else .097))
+		var chest:=sk.find_bone("chest")
+		sk.set_bone_pose_position(chest,sk.get_bone_pose_position(chest)-Vector3.UP*.15)
 	var key:="suit_%s_%d"%[role,variant]
 	if not garments.has(key):garments[key]=build_suit(sk)
 	suit=MeshInstance3D.new()
@@ -158,17 +180,11 @@ func dress(job:String,outfit:=-1)->void:
 	var hat_key:="hat_%s_%d"%[role,variant]
 	if not garments.has(hat_key):garments[hat_key]=headwear()
 	cap=Models.instance(head_socket,garments[hat_key])
-	if role=="farmer":
-		if not farmer_threads:
-			farmer_threads=ShaderMaterial.new()
-			farmer_threads.shader=preload("res://shaders/portrait26.gdshader")
-			farmer_threads.set_shader_parameter("garment",true)
-		suit.material_override=farmer_threads
-		cap.material_override=farmer_threads
+	apply_cloth()
 	# Lift the chin towards the elevated camera; tilt the brim a little
 	# further so the farmer's eyes stay visible when facing the player.
-	tilt_headpiece(face,.308 if role=="farmer" else .21)
-	tilt_headpiece(cap,.448 if role=="farmer" else .21)
+	tilt_headpiece(face,.299 if role=="farmer" else .241)
+	tilt_headpiece(cap,.386 if role=="farmer" else .327)
 	animator=rig.find_children("*","AnimationPlayer",true,false)[0]
 	for clip in [&"Idle",&"Running_A",&"Interact",&"Cheer"]:
 		var animation:=animator.get_animation(clip)
@@ -210,11 +226,23 @@ func staff_style(index:int,grade:int,manager:bool)->void:
 	cap.mesh=garments[hat]
 	show_face()
 
+func apply_cloth()->void:
+	var page:=4 if role=="customer" else 3
+	if role=="farmer":page=1 if outfit_index==0 else 2
+	suit.material_override=Couture.material(page)
+	cap.material_override=Couture.material(page)
+
+func sitter()->String:
+	return "driver" if role=="porter" and supervisor else role
+
 func change_outfit(index:int)->void:
 	if role!="farmer" or not is_instance_valid(suit):return
 	var next:=index if index>=0 and index<WARDROBE.size() else 0
 	if next==outfit_index:return
 	outfit_index=next
+	if custom!=[-1,-1,-1,-1,-1]:
+		separate(custom)
+		return
 	shade=Color(FABRIC[next])
 	var suit_key:="suit_farmer_0" if next==0 else "farmer_body%d"%next
 	var hat_key:="hat_farmer_0" if next==0 else "farmer_hat%d"%next
@@ -222,14 +250,16 @@ func change_outfit(index:int)->void:
 	if not garments.has(hat_key):garments[hat_key]=headwear()
 	suit.mesh=garments[suit_key]
 	cap.mesh=garments[hat_key]
+	apply_cloth()
 
 func tilt_headpiece(node:Node3D,angle:float)->void:
-	var factor:=.711 if role=="farmer" else .923
+	var factor:=.612 if role=="farmer" else .682
 	node.scale=Vector3.ONE*factor
+	node.scale.y*=.802 if role!="farmer" else 1.
 	if role=="farmer":
-		node.scale*=Vector3(1.09,.88,1.076)
+		node.scale*=Vector3(1.023,.748,1.055)
 		node.rotation.z=-.064
-	var pivot:=Vector3.UP*(.067 if role=="farmer" else .255)
+	var pivot:=Vector3.UP*(-.074 if role=="farmer" else .133)
 	node.rotation.x=-angle
 	node.position=pivot-node.basis*pivot
 
@@ -274,19 +304,20 @@ func separate(items:Array)->void:
 	# unique clothes meshes in the shared NPC cache.
 	suit.mesh=build_suit(head_socket.get_parent() as Skeleton3D)
 	cap.mesh=headwear()
+	apply_cloth()
 
 func build_suit(sk:Skeleton3D)->Mesh:
 	var a:=Tailor.new()
-	var tone:=Color(SKINS[variant%SKINS.size()])
+	var tone:=Couture.skin_color(sitter(),variant)
 	var skirt:=role in ["seller","gatherer","jam","perfume","mill"] or role=="customer" and variant in [2,3,7,11]
 	var shirt:=shade if role=="customer" else (Color("#ef9136") if role=="gatherer" else IVORY)
 	if role=="farmer":
-		shirt=Color(["#fff0cf","#ffdae0","#ffe7a4","#b5f2f4"][outfit_index])
+		shirt=Color(["#f5ddc1","#e7898f","#ffdfaf","#fff3de"][outfit_index])
 	if custom[1]>=0:shirt=Color(["#ffeab6","#a4d5ed","#db7d46","#99deb6"][custom[1]])
 	var boot:=BOOTS if custom[3]<0 else Color(["#bb7431","#a581cc","#ef5641","#473e46"][custom[3]])
 	if role=="farmer":
 		var scarf:=Color(SCARF[outfit_index]) if custom[4]<0 else Color(["#fcb442","#f6edce","#b82946","#767dde"][custom[4]])
-		Atelier.workwear(a,sk,shade,shirt,Color("#884628") if custom[3]<0 else boot,scarf,outfit_index)
+		Atelier.workwear(a,sk,shade,shirt,Color("#884628") if custom[3]<0 else boot,scarf,outfit_index,custom)
 		return a.posed()
 	var pants:=shade if role=="porter" or skirt else DENIM
 	for side in [-1,1]:
@@ -379,7 +410,7 @@ func distance_detail(reduced:bool)->void:
 				a.bind_to(sk,"foot"+suffix)
 				a.shape("petal",Vector3(.376*side,1.092,0),Vector3(.49,.383,.364),shade)
 				a.bind_to(sk,"upperarm"+suffix)
-				a.shape("petal",Vector3(.667*side,1.108,.008),Vector3(.559,.245,.238),Color(SKINS[variant%SKINS.size()]))
+				a.shape("petal",Vector3(.667*side,1.108,.008),Vector3(.559,.245,.238),Couture.skin_color(sitter(),variant))
 				a.bind_to(sk,"lowerarm"+suffix)
 			a.form(Vector3.ZERO,[[.35,.388,.303],[.62,.354,.269],[.979,.368,.289],[1.23,.235,.203]],shade,8)
 			a.bind_to(sk,"chest")
@@ -405,28 +436,25 @@ func expression(value:String)->void:
 	show_face()
 
 func show_face()->void:
-	var key:="face_%d_%d_%s"%[variant,int(role=="farmer"),"far" if distant else ("blink" if blinking else mood)]
+	var key:="face_%s_%d_%s"%[sitter(),variant,"far" if distant else mood+("_blink" if blinking else "")]
 	if not garments.has(key):garments[key]=build_face()
 	if not face:
 		face=Models.instance(head_socket,garments[key])
-		if not portrait_material:
-			portrait_material=ShaderMaterial.new()
-			portrait_material.shader=preload("res://shaders/portrait26.gdshader")
-		face.material_override=portrait_material
+		face.material_override=Couture.material(1 if role=="farmer" else (4 if role=="customer" else 3))
 	else:face.mesh=garments[key]
 
 func build_face()->Mesh:
 	var a:=Tailor.new()
-	var skin:=Color(SKINS[variant%SKINS.size()])
-	var hair:=Color(HAIR[variant])
+	var skin:=Couture.skin_color(sitter(),variant)
+	var hair:=Couture.hair_color(sitter(),variant)
 	if distant:
 		a.form(Vector3.ZERO,[[-.023,0.,0.],[.212,.492,.432],[.583,.525,.477],[.856,0.,0.]],skin,10)
 		a.shape("petal",Vector3(0,.578,-.151),Vector3(1.134,.931,.918),hair)
 		for side in [-1,1]:
 			a.shape("petal",Vector3(.178*side,.415,.434),Vector3(.124,.158,.069),INK)
 		return a.finish()
-	Atelier.portrait(a,variant,skin,hair,Color("#a45624") if role=="farmer" else IRIS[variant%IRIS.size()],mood,blinking,role=="farmer")
-	return a.finish()
+	Atelier.portrait(a,variant,skin,hair,mood,blinking,sitter())
+	return a.sewn()
 
 func daisy(a:Tailor,center:Vector3,s:float)->void:
 	var up:=Vector3(-.26,.79,-.56)
@@ -439,7 +467,7 @@ func daisy(a:Tailor,center:Vector3,s:float)->void:
 
 func headwear()->Mesh:
 	var a:=Tailor.new()
-	var hair:=Color(HAIR[variant])
+	var hair:=Couture.hair_color(sitter(),variant)
 	var style:=role
 	if role=="customer":
 		style=["bill","bun","cloche","braids","beret","curls","bill","bow","bob","beret","curls","braids"][variant]
@@ -517,7 +545,7 @@ func headwear()->Mesh:
 		_:
 			a.puff(Vector3(-.101,.851,-.035),Vector3(1.245,.424,1.098),shade,.15)
 			a.puff(Vector3(-.134,1.061,-.023),Vector3(.14,.125,.129),GOLD)
-	return a.finish()
+	return a.sewn()
 
 func chef_cap(a:Tailor)->void:
 	a.shape("post",Vector3(0,.852,0),Vector3(.958,.363,.917),IVORY)

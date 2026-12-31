@@ -2,6 +2,7 @@ extends RefCounted
 ## Only the neighbourhood the player is visiting exists in the scene tree.
 ## Coordinates given to the map and pathfinder are local to that neighbourhood.
 const Art=preload("res://scripts/district15_art.gd")
+const Folio=preload("res://scripts/folio.gd")
 const Fleet=preload("res://scripts/district15_fleet.gd")
 const Wildlife=preload("res://scripts/ranch_art.gd")
 const Garden=preload("res://scripts/hanami_art.gd")
@@ -244,10 +245,7 @@ func add_site(n:int,at:Vector3,opened:bool)->void:
 	var open_plot:bool=n in [10,12,17,32,34]
 	var span:=Vector2(7.5,4.98) if open_plot else Vector2(6.34,4.4)
 	if n in [28,30,31,29,24]:span=Vector2(8.24,4.85)
-	var art:Mesh
-	if not opened:art=Art.detail("plot")
-	elif n in [31,32,33]:art=Art.detail({31:"manor",32:"field",33:"store"}[n],build_step(n))
-	else:art=Art.detail("place",n)
+	var art:=Art.premises(n,build_step(n),span.x) if opened else Art.detail("plot")
 	var house:=Art.instance(tile,art,at)
 	house.name="Site%d"%n
 	register_sight(house)
@@ -271,17 +269,18 @@ func add_site(n:int,at:Vector3,opened:bool)->void:
 	if n in [22,28]:
 		for i in 6:
 			if i in x.data.breed:
-				var pos:=Vector3((1. if i%2 else -1.)*(1.22+.78*floorf(i*.5)),0,2.52)
+				var pos:=Vector3((1. if i%2 else -1.)*(1.14+.79*floorf(i*.5)),.045,2.51)
 				Art.instance(house,Art.detail("hybrid",i),pos)
 	if n in [8,11,13,19,23]:
-		var p:Vector3={8:Vector3(2.46,3.55,1.14),11:Vector3(-1.48,1.26,1.98),13:Vector3(.0,3.04,2.4),19:Vector3(.0,2.95,2.18),23:Vector3(1.67,2.35,2.2)}[n]
-		var part:=Art.instance(house,Art.detail("fan" if n in [8,13,23] else "cog"),p)
-		part.scale=Vector3.ONE*(.64 if n!=11 else 1.)
+		var p:=Vector3(-2.27,.03,1.92)
+		Art.instance(house,Art.detail("mast"),p)
+		var part:=Art.instance(house,Art.detail("fan" if n in [8,13,23] else "cog"),p+Vector3(0,1.52,.14))
+		part.scale=Vector3.ONE*.62
 		dynamic.append({"node":part,"motion":"fan","rate":.88 if n in [11,19] else 2.8})
 	if n in [12,17]:
 		for i in 3:
 			var kind:=0 if n==12 else (4 if i==0 else 2)
-			var pet:=Art.instance(house,Wildlife.asset("body",kind),Vector3(-1.33+i*1.52,.11,.44-.67*(i%2)))
+			var pet:=Art.instance(house,Wildlife.asset("body",kind),Vector3(-1.62+i*1.62,.06,1.84+.19*(i%2)))
 			pet.rotation.y=.7-i*.59
 			pet.scale=Vector3.ONE*(.88 if n==12 else .7)
 			for j in 2:
@@ -290,19 +289,18 @@ func add_site(n:int,at:Vector3,opened:bool)->void:
 			var head:=Art.instance(pet,Wildlife.asset("head",kind),Wildlife.NECK[kind])
 			dynamic.append({"node":head,"motion":"nod","rate":.8+i*.17})
 	if n==9:
-		var spray:=Art.instance(house,Art.detail("spray"),Vector3(0,1.64,.61))
+		Art.instance(house,Art.detail("mast"),Vector3(0,0,1.45))
+		var spray:=Art.instance(house,Art.detail("spray"),Vector3(0,1.57,1.45))
 		dynamic.append({"node":spray,"motion":"spray","rate":1.55})
 	if n in [15,26]:
 		var vessel:=Art.instance(tile,Fleet.part("boat" if n==15 else "barge"),at+Vector3(0,-.25,-4.75))
 		dynamic.append({"node":vessel,"motion":"bob","rate":1.24})
-	if n==16:
-		var auto_body:=Art.instance(house,Art.detail("car",1),Vector3(1.16,.02,1.32))
-		auto_body.rotation.y=-.42
 	if n==33 and stamp(n)>=6:Art.instance(house,Art.detail("manager"),Vector3(-3.39,0.,1.98))
 	if n in [20,21,28,30] or n==31 and build_step(31)>=2:
+		Art.instance(house,Art.detail("gate"),Vector3(0,0,2.36))
 		var doors:=[]
 		for side in [-1,1]:
-			var door:=Art.instance(house,Art.detail("door"),Vector3(side*.421,1.203,2.123))
+			var door:=Art.instance(house,Art.detail("door"),Vector3(side*.421,.50,2.36))
 			doors.append(door)
 		features.append({"base":at+Vector3.BACK*2.7,"panels":doors,"progress":0.})
 
@@ -336,6 +334,14 @@ func airstrip()->void:
 	dynamic.append({"node":jet,"motion":"fly","rate":1.})
 
 func decorate(season:int)->void:
+	if zone==6:
+		# The exhibition faces the palace across the garden avenue.
+		for j in 2:
+			if not x.unlocked([28,34][j]):continue
+			var at:=Vector3(10.+9.*j,0,-10.)
+			var pavilion:=Folio.place(tile,23,4+j,5.73,at)
+			register_sight(pavilion)
+			wall(at,5.63,3.98)
 	for side in [-1,1]:
 		for k in 6:
 			var x0:float=-20.+8.*k
@@ -398,8 +404,13 @@ func sightline(dt:float)->void:
 		if item.cut>0.:
 			if not mesh.material_override:
 				var ink:=ShaderMaterial.new()
-				ink.shader=preload("res://shaders/roof_cutaway.gdshader")
-				ink.set_shader_parameter("painted",true)
+				var surface:=mesh.mesh.surface_get_material(0) as ShaderMaterial
+				if surface and surface.get_shader_parameter("atlas") is Texture2D:
+					ink.shader=preload("res://shaders/district_folio_cut.gdshader")
+					ink.set_shader_parameter("atlas",surface.get_shader_parameter("atlas"))
+				else:
+					ink.shader=preload("res://shaders/roof_cutaway.gdshader")
+					ink.set_shader_parameter("painted",true)
 				mesh.material_override=ink
 			mesh.material_override.set_shader_parameter("cut",item.cut)
 		else:mesh.material_override=null
@@ -591,10 +602,10 @@ func move_features(dt:float)->void:
 			"nod":n.rotation.x=-.14+.27*sin(phase)
 			"spray":n.rotation.y=phase
 			"bob":
-				n.position.y=-.28+.061*sin(phase)
+				n.position.y=-.151+.042*sin(phase)
 				n.rotation.z=.027*sin(phase)
 			"ferry":
-				n.position=Vector3(fposmod(phase+39.,84.)-42.,-.23+.04*sin(phase*1.56),-17.35)
+				n.position=Vector3(42.-fposmod(phase+39.,84.),-.16+.04*sin(phase*1.56),-17.35)
 			"swim":
 				var a:float=(.0 if calm else t*.31)-rate*.28
 				n.position=Vector3(-3.+4.17*sin(a),-.061+.017*sin(a*8.),-12.31-1.11*cos(a))
@@ -602,14 +613,14 @@ func move_features(dt:float)->void:
 			"rail":
 				var span:=fposmod(phase,15.)
 				var u:=smoothstep(1.45,13.55,span)
-				n.position=Vector3(fposmod(43.+u*100.,100.)-50.,.05,-14.5)
+				n.position=Vector3(50.-fposmod(43.+u*100.,100.),.05,-14.5)
 			"fly":
 				var cycle:=fposmod(phase,16.)
 				var lift:=smoothstep(4.8,8.8,cycle)
 				var rolling:=clampf((cycle-1.4)/9.,0.,1.)
-				n.position=Vector3(-14.+72.*rolling*rolling,1.88*lift+7.82*lift*lift,17.11)
-				n.rotation.z=sin(lift*PI)*.21
-				if cycle>11.:n.position=Vector3(-54.+40.*smoothstep(11.,16.,cycle),0,17.11)
+				n.position=Vector3(14.-72.*rolling*rolling,1.88*lift+7.82*lift*lift,17.11)
+				n.rotation.z=-sin(lift*PI)*.21
+				if cycle>11.:n.position=Vector3(54.-40.*smoothstep(11.,16.,cycle),0,17.11)
 			"avenue":
 				n.rotation.y=-PI*.5
 				var gap:=n.position.x-p.x

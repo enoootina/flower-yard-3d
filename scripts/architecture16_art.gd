@@ -8,7 +8,7 @@ const GARDENS:=[9,10,12,17,32,34]
 const ACCENTS:=[TURQUOISE,BRINE,FIRE,SUN,SAGE,BRINE,BRINE,FIRE,NAVY,TERRA,TILES,FIRE,FIRE,NAVY,LILAC,TURQUOISE,NAVY,FIRE,TURQUOISE,BRINE,ROSE,NAVY,TURQUOISE,NAVY,SAGE,ROSE,LILAC]
 
 static func lit(n:int,grade:int)->bool:
-	return n in WINDOWS or grade>=3
+	return grade>=3
 
 static func details16(n:int,grade:int,dusk:=false)->Mesh:
 	var id:=n*20+grade+(10 if dusk else 0)
@@ -28,12 +28,35 @@ func style(n:int,grade:int)->void:
 		if grade>=3:
 			beacon(p,color)
 			threshold16(n,side,p,color)
-	if grade>=4:signature16(n,grade,color)
+		if grade>=4 and n in PREMISES:trellis(p,grade,side,color,n)
+	if grade>=4 and n not in PREMISES:signature16(n,grade,color)
+
+# Grade four adds side trellises on the parcel boundary. The last tier
+# trains coloured flowers over them. Neither needs a specific roof height.
+func trellis(p:Vector3,grade:int,side:int,tint:Color,n:int)->void:
+	var reach:=3.84 if n in GRAND else 3.55
+	var post:=p+Vector3(.095*side,0,-.55)
+	for i in 3:
+		var q:=post+Vector3.FORWARD*(reach*.5*i)
+		coin(q+Vector3.UP*.94,.078,1.88,NAVY)
+		coin(q+Vector3.UP*1.813,.13,.072,SUN)
+		cone(q+Vector3.UP*1.88,.17,.23,tint)
+	for y in [.34,1.71]:
+		block(post+Vector3(0,y,-.5*reach),.134,.136,reach+.18,WOOD)
+	for j in 8:
+		var q:=post+Vector3.FORWARD*(reach*j/8.)
+		rod(q+Vector3.UP*.38,q+Vector3(0,1.68,-reach/8.),.059,PALE)
+		rod(q+Vector3.UP*1.68,q+Vector3(0,.38,-reach/8.),.059,PALE)
+		if grade<5:continue
+		var sprig:=q+Vector3(0,1.82-.24*sin(j*2.7),0)
+		orb(sprig,.53,.45,.65,MOSS if j%2 else SAGE)
+		orb(sprig+Vector3(.17*side,.128,.085),.272,.279,.263,tint if j%2 else VANILLA)
+		orb(sprig+Vector3(.17*side,.172,.177),.113,.107,.116,SUN)
 
 func corner(n:int,side:int)->Vector3:
-	var w:=3.87 if n in GRAND else (3.53 if n in GARDENS else 3.09)
+	var w:=3.93 if n in GRAND else (3.56 if n in GARDENS else 3.17)
 	if n==33:w=3.63
-	return Vector3(w*side,.06,2.24 if n!=31 else 2.01)
+	return Vector3(w*side,.03,2.12 if n!=31 else 2.01)
 
 func planter(p:Vector3,tint:Color,n:int)->void:
 	coin(p+Vector3.UP*.31,.397,.578,tint)
@@ -63,22 +86,6 @@ func glass(n:int,grade:int)->void:
 				coin(Vector3(u,2.37,-3.04),.212,.492,DAWN)
 				if j!=2:coin(Vector3(u,2.37,3.16),.212,.492,DAWN)
 		if grade>=3:coin(corner(n,side)+Vector3.UP*2.727,.249,.555,DAWN)
-		if n in [13,19,23,27]:
-			panes(Vector3(side*1.877,1.47,2.196),1.31,1.294)
-		if n in [20,21,28,30,31]:
-			var floors:=3 if n==21 else (2 if n in GRAND else 1)
-			for j in floors:
-				for i in (2 if n in GRAND else 1):
-					var u:float=(1.68+1.482*i) if n in GRAND else 1.905
-					panes(Vector3(side*u,1.418+1.842*j,2.21),1.067,1.233)
-		if n==24:
-			for i in [1.5,2.5]:panes(Vector3(side*1.246*i,1.599,2.211),.731,1.541)
-	if n==29:
-		for i in 4:panes(Vector3(-2.861+i*1.44,.997,2.12),1.154,1.549)
-
-func panes(p:Vector3,w:float,h:float)->void:
-	for s in [-1,1]:
-		block(p+Vector3(w*.231*s,.074,0),w*.348,h*.639,.026,DAWN)
 
 # Facing trim doubles as the support for the awnings and winter gardens.
 func threshold16(n:int,side:int,p:Vector3,tint:Color)->void:
@@ -109,6 +116,8 @@ func threshold16(n:int,side:int,p:Vector3,tint:Color)->void:
 	else:
 		var width:=1.52 if n!=29 else 2.224
 		var b:=Vector3(x0-.332*side,high,2.316)
+		rod(p+Vector3.UP*(high-.32),b+Vector3(-.44*side,0.,0),.089,NAVY)
+		rod(p+Vector3.UP*high,b,.063,NAVY)
 		for i in 5:
 			var q:=b+Vector3((i-2)*width*.2,0,0)
 			var tone:=tint if i%2==0 else VANILLA

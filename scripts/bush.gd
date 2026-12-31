@@ -4,6 +4,8 @@ const District=preload("res://scripts/district_art.gd")
 const Models = preload("res://scripts/procedural_meshes.gd")
 const Farmer = preload("res://scripts/farmer.gd")
 const Library = preload("res://scripts/model_library.gd")
+const Corolla=preload("res://scripts/corolla27.gd")
+const Folio=preload("res://scripts/folio.gd")
 const REGROW := 9.0
 var kind := 0
 var age := REGROW
@@ -84,7 +86,9 @@ func regional_crop(r:int)->void:
 	leaves.free()
 	flowers.free()
 	leaves=Models.instance(self,District.mesh_for("crop_%d_%d_0"%[r,kind]))
-	flowers=Models.instance(self,District.mesh_for("crop_%d_%d_1"%[r,kind]))
+	flowers=Folio.place(self,14 if r==1 else 16,kind,1.52,Vector3(0,.134,0),.38-rotation.y+.245*sin(position.x*1.435+position.z))
+	flowers.rotation.x=-.26
+	leaves.position.y=-.09
 	grown_scale=Vector3.ONE
 	flowers.visible=age>=REGROW
 	buds.hide()
@@ -164,8 +168,9 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 		grown_scale=Vector3(.92,[1.,.61,.91][kind],.81)
 	grown_scale*=1.+.055*sin(position.x*2.+position.z)
 	leaves.scale=grown_scale
-	buds = Models.instance(self,closed)
-	Library.wind(buds)
+	var facing:=.316-rotation.y+.315*sin(position.x*3.48+position.z*2.7)
+	buds=Models.instance(self,Corolla.garden(kind,true))
+	buds.rotation.y=facing
 	if Library.imported(Library.FLOWERS[kind]):
 		flowers=Node3D.new()
 		add_child(flowers)
@@ -173,8 +178,9 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 			var a:=TAU*i/6.0+kind*.4
 			Library.place(flowers,Library.FLOWERS[kind],Vector3(cos(a)*.49,.72+.09*sin(2*a),sin(a)*.43),true)
 	else:
-		flowers=Models.instance(self,open)
-		Library.wind(flowers)
+		flowers=Models.instance(self,Corolla.garden(kind,false))
+		flowers.rotation.y=facing
+		flowers.set_surface_override_material(0,Folio.ink(8))
 	flowers.scale=Vector3(.79,.72,.79)
 	buds.visible = false
 
@@ -200,10 +206,11 @@ func sweep_cut(visitor:Farmer)->void:
 		if not sweep:
 			sweep=Models.instance(flowers.get_parent(),crown.mesh)
 			var ink:=ShaderMaterial.new()
-			ink.shader=preload("res://shaders/harvest_wave.gdshader")
+			ink=crown.get_active_material(0).duplicate()
+			ink.set_shader_parameter("sweep",1.)
 			sweep.material_override=ink
 		sweep.mesh=crown.mesh
-		sweep.scale=crown.scale
+		sweep.transform=crown.transform
 		var local:=to_local(visitor.global_position)
 		sweep.material_override.set_shader_parameter("approach",Vector2(local.x,local.z).normalized())
 		sweep.material_override.set_shader_parameter("phase",0.)

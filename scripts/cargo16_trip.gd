@@ -102,14 +102,13 @@ func animate_truck(game,t:Dictionary,from:int,to:int,elapsed:float)->void:
 	Fleet.spin(car,0,0.,0.,fraction*t.duration)
 	for j in boxes.size():
 		var box:MeshInstance3D=boxes[j]
-		box.visible=j<t.load
+		box.visible=at_bay and j<t.load
 		if not box.visible:continue
-		var stacked:=floorf(j*.25)*.414
-		var bed:=Vector3((j%2-.5)*.533,1.005+stacked,.622+.488*(int(j*.5)%2))
-		if at_bay:
-			# Take the highest crates from the pallet first.
-			var k:int=t.load-1-j
-			var pile:=Vector3(side*(2.18+.54*(k%2)),.197+floorf(k*.25)*.414,.50+.5*(int(k*.5)%2))
-			var lift:=smoothstep(.0,1.,clampf((arm*.98-.035)*1.32*(t.load+1.)*.5-j*.5,0.,1.))
-			box.position=pile.lerp(bed,lift)+Vector3.UP*(.79*sin(PI*lift))
-		else:box.position=bed
+		# Load through the rear door. Inside the enclosed box body the
+		# parcels are hidden until the opposite leg unloads them again.
+		var bed:=Vector3((j%2-.5)*.381,.83,.761)
+		var k:int=t.load-1-j
+		var pile:=Vector3(side*(2.18+.54*(k%2)),.197+floorf(k*.25)*.414,.50+.5*(int(k*.5)%2))
+		var lift:=smoothstep(.0,1.,clampf((arm*.98-.035)*1.32*(t.load+1.)*.5-j*.5,0.,1.))
+		box.position=pile.lerp(bed,lift)+Vector3.UP*(.79*sin(PI*lift))
+		box.visible=lift<1.

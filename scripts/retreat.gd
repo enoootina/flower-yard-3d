@@ -1,6 +1,7 @@
 extends Node3D
 ## A shared side garden. The three trading farms keep independent local coordinates.
 const Art=preload("res://scripts/hanami_art.gd")
+const Folio=preload("res://scripts/folio.gd")
 const Atlas=preload("res://scripts/pocket_map.gd")
 const Pages=preload("res://scripts/retreat_pages.gd")
 const FURNITURE:=["Клумба","Скамейка","Указатель","Каменный фонарь","Цветочная арка","Три фонарика","Дорожка","Штакетник","Дерево"]
@@ -377,10 +378,15 @@ func create_garden()->void:
 		if id in ["pond","bridge"]:pos.z=2.7
 		elif id=="torii":pos.z=4.63
 		Art.instance(garden,Art.asset(id),pos)
+	# Only the middle span is walkable. The east span closes the pond
+	# beyond the bamboo fence without changing the walking surface.
+	Folio.place(garden,18,4,3.54,Vector3(8.86,.015,2.7),-.29)
 	house=Art.instance(garden,Art.asset("home",data.home),HOME)
+	refresh_terrace()
 	for i in 12:
-		var tree:=Art.instance(garden,Art.asset("cherry",i%3),[Vector3(-4.78,0,-.1),Vector3(5.08,0,-.34),Vector3(-5.96,0,5.53),Vector3(6.7,0,6.53),Vector3(-4.07,0,-7.26),Vector3(4.05,0,-7.4),Vector3(7.5,0,-3.15),Vector3(-7.3,0,-3.29),Vector3(-8.1,0,2.1),Vector3(8.9,0,2.06),Vector3(-2.87,0,8.85),Vector3(2.94,0,9.3)][i])
-		tree.rotation.y=i*2.39
+		var canopy:=Folio.model(18,3,3.76) if i<2 else Art.asset("cherry",i%3)
+		var tree:=Art.instance(garden,canopy,[Vector3(-4.78,0,-.1),Vector3(5.08,0,-.34),Vector3(-5.96,0,5.53),Vector3(6.7,0,6.53),Vector3(-4.07,0,-7.26),Vector3(4.05,0,-7.4),Vector3(7.5,0,-3.15),Vector3(-7.3,0,-3.29),Vector3(-8.1,0,2.1),Vector3(8.9,0,2.06),Vector3(-2.87,0,8.85),Vector3(2.94,0,9.3)][i])
+		tree.rotation.y=(.29-.44*i) if i<2 else i*2.39
 		tree.scale=Vector3.ONE*(.83+.18*sin(i))
 		trees.append(tree)
 		if i<8:drifts.append(Art.instance(garden,Art.asset("petals"),tree.position))
@@ -457,6 +463,27 @@ func leave()->void:
 	m.refresh_status()
 	ui.refresh()
 	save()
+func refresh_terrace()->void:
+	var terrace:=house.get_node_or_null("Gallery")
+	if terrace:terrace.free()
+	if data.home<3:return
+	terrace=Node3D.new()
+	terrace.name="Gallery"
+	house.add_child(terrace)
+	for side in [-1,1]:
+		var pot:=Art.instance(terrace,Art.asset("planter"),Vector3(side*1.83,0,1.31))
+		pot.scale=Vector3.ONE*.61
+		var sprig:=Art.instance(pot,Art.asset("plant",4+side),Vector3.UP*.38)
+		sprig.scale=Vector3.ONE*.78
+		if data.home==5:
+			var hook:=Art.new()
+			var top:=Vector3(2.28*side,2.11,1.35)
+			hook.rod(Vector3(top.x,0,top.z),top,.061,Art.MULBERRY)
+			hook.rod(top,top-Vector3.RIGHT*(.48*side),.068,Art.MULBERRY)
+			Art.instance(terrace,hook.finish())
+			var lantern:=Folio.place(terrace,19,6,.49,top-Vector3.RIGHT*(.39*side))
+			lantern.position.y-=lantern.get_aabb().size.y
+
 func home_upgrade(expected:=-1)->void:
 	var stage:int=data.home
 	if expected>=0 and expected!=stage:return
@@ -464,6 +491,7 @@ func home_upgrade(expected:=-1)->void:
 	m.change_money(-HOME_COST[stage-1])
 	data.home+=1
 	house.mesh=Art.asset("home",data.home)
+	refresh_terrace()
 	terrace_time=0. if ui.modal.visible else 3.
 	if "growth" in m:m.growth.construction("home",house.global_position,house)
 	m.audio.cue("craft")

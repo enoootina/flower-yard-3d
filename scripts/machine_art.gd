@@ -1,12 +1,12 @@
 extends "res://scripts/heirloom.gd"
 # Small components are batched by rigid body. Only wheels, blades, moving
 # cargo and sprinkler heads need their own transforms at runtime.
-const ENAMEL:=Color("#1c9390")
-const RIM:=Color("#ffcd5e")
-const RUBBER:=Color("#37394a")
-const TREAD:=Color("#4f5161")
+const ENAMEL:=Color("#116b63")
+const RIM:=Color("#f5b04d")
+const RUBBER:=Color("#412d31")
+const TREAD:=Color("#543f3d")
 const IRON:=Color("#516172")
-const PISTON:=Color("#b2c7ca")
+const PISTON:=Color("#bf7634")
 const CHERRY:=Color("#de5541")
 const WATER:=Color("#89e6ee")
 const BED:=Color("#be7144")
@@ -45,7 +45,8 @@ func wheel_body()->void:
 			shape("box",p,Vector3(.199,.06,.114),TREAD if i%2 else RUBBER.lightened(.061),Vector3(theta,0,0))
 	axle(0,0,0,.645,.397,PALE)
 	axle(0,0,0,.532,.412,RIM)
-	axle(0,0,0,.205,.486,IRON)
+	axle(0,0,0,.342,.421,PISTON)
+	axle(0,0,0,.205,.486,RIM)
 	for i in 6:
 		var a:=i*TAU/6.
 		axle(0,cos(a)*.187,sin(a)*.187,.064,.43,IRON)
@@ -61,7 +62,8 @@ func tractor_body()->void:
 		shape("box",Vector3(-.237+i*.094,.807,1.213),Vector3(.026,.309,.023),PISTON)
 	soft(Vector3(0,.44,1.237),1.109,.145,.16,.053,PALE)
 	soft(Vector3(0,.44,1.326),.412,.123,.032,.012,CHERRY)
-	rosette(0,Vector3(0,1.028,1.176),.19)
+	rosette(0,Vector3(0,1.026,1.189),.26)
+	for i in 5:soft(Vector3(0,.651+.078*i,1.243),.537,.021,.036,.009,RIM)
 	# Seat, tow bar and hinged mudguards.
 	soft(Vector3(0,.876,-.54),.622,.523,.104,.047,DARK,Vector3(-.167,0,0))
 	soft(Vector3(0,.685,-.191),.72,.23,.69,.067,Color("#795242"))
@@ -105,6 +107,10 @@ func trailer_body()->void:
 		rod(Vector3(.503*side,.38,.54),Vector3(0,.412,1.13),.089,IRON)
 	soft(Vector3(0,.586,-.747),.424,.262,.064,.024,ENAMEL)
 	rosette(0,Vector3(0,.57,-.8),.22)
+	for side in [-1,1]:
+		soft(Vector3(.622*side,.811,0),.108,.06,1.464,.018,RIM)
+		for i in [-1,1]:
+			orb(Vector3(.683*side,.545,.643*i),.061,.066,.059,RIM)
 
 func mower_head()->void:
 	# Two drums behind a blunt, slotted comb and the walk-behind grips.
@@ -119,6 +125,11 @@ func mower_head()->void:
 		rod(Vector3(.414*side,.421,.601),Vector3(.307*side,.71,.276),.068,PISTON)
 		rod(Vector3(.21*side,.714,.276),Vector3(.372*side,.714,.276),.084,IRON)
 	soft(Vector3(0,.35,1.296),1.549,.091,.092,.029,RIM)
+	for side in [-1,1]:
+		soft(Vector3(side*.695,.47,.843),.13,.207,.773,.059,CHERRY)
+		rosette(0,Vector3(side*.695,.483,1.241),.205)
+	soft(Vector3(0,.672,.35),.549,.078,.099,.037,ENAMEL)
+	rosette(0,Vector3(0,.672,.419),.19)
 
 func mower_spokes()->void:
 	shape("post",Vector3.ZERO,Vector3(.45,.065,.45),DARK)
@@ -142,13 +153,14 @@ func spray()->void:
 			shape("petal",p,Vector3(.158,.083,.086),WATER if j%2==0 else PALE,Vector3(0,0,side*atan2(2.57-6.46*t,1.93)))
 
 func truck_rack()->void:
-	for s in [-1,1]:
-		for z in [-1.34,.182]:
-			rod(Vector3(.712*s,.948,z),Vector3(.712*s,1.372,z),.081,ENAMEL)
-		soft(Vector3(.712*s,1.286,-.579),.113,.159,1.718,.038,RIM)
-		for j in 5:shape("box",Vector3(.771*s,1.288,-1.23+.324*j),Vector3(.014,.116,.147),PALE,Vector3(.3,0,0))
-		soft(Vector3(.465*s,1.743,.814),.193,.125,.51,.053,ENAMEL)
-	soft(Vector3(0,.521,1.68),.655,.098,.108,.026,RIM)
+	# Two brass stanchions on the loading deck. Each additional freight
+	# rank installs one of the beacons at the ends of the top rail.
+	for z in [-.674,1.544]:
+		soft(Vector3(-.847,.796,z),.082,.854,.094,.021,ENAMEL)
+		soft(Vector3(-.847,1.173,z),.197,.097,.192,.029,RIM)
+		for y in [.523,.923]:
+			soft(Vector3(-.847,y,z),.121,.08,.113,.021,PALE)
+	soft(Vector3(-.89,.455,.435),.092,.106,2.238,.026,RIM)
 
 func boat_rack()->void:
 	for s in [-1,1]:

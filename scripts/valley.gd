@@ -6,6 +6,7 @@ const ORIGIN:=Vector3(187.,0,-161.)
 const START:=Vector3(0,0,8.5)
 const ZONES:=["Речная слобода","Пастбища","Мастерские","Фруктовая долина","Озёрный край","Торговый городок"]
 const PAGES:=["Смена на ферме","Знакомства","Долина","Хозяйство","Ателье","Встречи","Планировка","Фотокамера","Копии","Восстановление","Поручения","Местный рынок","Бригады","Перестановка","Окрестности","Гараж","Маршрут","Свои лавки","Аукцион","Караван","Прокат"]
+const Folio=preload("res://scripts/folio.gd")
 const Art=preload("res://scripts/riverside.gd")
 var g
 var e
@@ -124,7 +125,26 @@ func start(zone_id:int)->void:
 	e.say(ZONES[zone]+"  ·  "+["Ловите рыбу у реки","Подойдите к загону","Подойдите к мастерской","Соберите фрукты","Прогуляйтесь к пирсу","Откройте торговлю"][zone],3.)
 	update_ui()
 	e.save()
+# Carved map of the local area on the west side of the reserved entrance.
+# A small separate base lets the buildings and editable plots stay movable.
+func entrance_model()->void:
+	var at:=Vector3(-1.06,0,9.43)
+	var wood:=Art.new()
+	var glaze:Color=[Art.MINT,Art.RUBY,Art.BEAM,Art.MINT,Art.RUBY,Art.BEAM][zone]
+	wood.soft(Vector3.UP*.086,1.,.172,.84,.068,Art.BEAM)
+	wood.soft(Vector3.UP*.434,.781,.61,.639,.069,glaze)
+	for y in [.18,.665]:
+		wood.soft(Vector3.UP*y,.833,.068,.675,.028,Art.SAFFRON)
+	wood.soft(Vector3.UP*.791,1.103,.128,.85,.047,Art.BEAM)
+	wood.soft(Vector3.UP*.869,1.065,.047,.821,.021,Art.SAFFRON)
+	wood.rosette(zone%3,Vector3(0,.419,.336),.48)
+	var base:=Art.instance(landscape,wood.finish(),at)
+	base.rotation.y=.27
+	Folio.place(base,24,zone,1.27,Vector3.UP*.891)
+	Art.wall(landscape,at,.91,.72)
+
 func build()->void:
+	entrance_model()
 	var kind:int=c.region
 	if "climate" in g:kind=g.climate.index()
 	if zone>=3:

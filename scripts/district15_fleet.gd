@@ -1,24 +1,25 @@
 extends "res://scripts/district15_art.gd"
 # Static meshes are shared with the district background vehicles.
-const Wheels=preload("res://scripts/machine_art.gd")
+const PAINTS:=[0,4,5,6,1,2]
 static var fleet:={}
 
 static func part(key:String,n:=0)->Mesh:
+	match key:
+		"truck":return DistrictFolio.model(13,0,2.64)
+		"haul":return DistrictFolio.model(13,PAINTS[clampi(n,0,5)],2.64)
+		"boat":return DistrictFolio.model(21,1,3.54)
+		"ship":return DistrictFolio.model(22,4,7.44)
+		"barge":return DistrictFolio.model(22,8,5.51)
+		"express":return DistrictFolio.model(22,2,8.55)
+		"loader":return DistrictFolio.model(22,2,4.52)
+		"plane":return DistrictFolio.model(22,7,6.11)
+		"fly":return DistrictFolio.model(22,7,4.04)
 	var id:="%s-%d"%[key,n]
 	if not fleet.has(id):
 		var a=load("res://scripts/district15_fleet.gd").new()
 		match key:
-			"ship","barge":a.steamer(key=="ship")
-			"boat":a.launch_boat()
-			"express":a.locomotive(true)
-			"loader":a.locomotive(false)
-			"truck":a.pickup()
-			"haul":a.pickup(n)
-			"plane":a.aircraft(true)
-			"fly":a.aircraft(false)
 			"track":a.lane(n)
 			"box":a.parcel()
-			"prop":a.rotor()
 			"arm":a.block(Vector3.ZERO,1.,.112,.21,STEEL)
 			"fork":a.fork()
 		fleet[id]=a.finish()
@@ -28,28 +29,26 @@ static func build_car(parent:Node3D,n:int)->Node3D:
 	var chassis:=Node3D.new()
 	parent.add_child(chassis)
 	var body:=instance(chassis,part(["truck","boat","loader","fly"][n]))
-	if n:body.rotation.y=PI*.5
+	if n:body.rotation.y=-PI*.5 if n==2 else -.87
+	if n==1:body.position.y=.163
 	if n==0:
-		for side in [-1,1]:
-			for end in [-1,1]:
-				var wheel:=instance(chassis,Wheels.model("wheel"),Vector3(side*.729,.327,.87*end))
-				wheel.scale=Vector3.ONE*.645
+		# The painted nose points left, while the truck frame advances along -Z.
+		body.rotation.y=-PI*.5
+		body.scale=Vector3(1.,.72,1.31)
 	if n==2:
-		body.position.z=-1.52
+		body.position=Vector3(0,.122,-1.52)
 		instance(chassis,part("arm"),Vector3(0,.565,1.04))
 		instance(chassis,part("fork"),Vector3(0,.68,1.04))
-	if n==3:
-		instance(chassis,part("prop"),Vector3(0,.982,-1.772))
 	return chassis
 
 static func spin(car:Node3D,n:int,s:float,dt:float,t:float)->void:
 	var body:Node3D=car.get_child(0)
 	match n:
 		0:
-			body.position.y=.019*sin(21.*t)
-			for i in range(1,5):
-				var wheel:Node3D=car.get_child(i)
-				wheel.rotation=Vector3(-t*19.,-.038*s if wheel.position.z<0 else 0.,0.)
+			# Suspension and lean use the steering signal of the original rig.
+			body.position.y=.021+.019*sin(21.*t)
+			body.rotation.y=-PI*.5-.038*s
+			body.rotation.x=.021*s+.006*sin(13.*t)
 		1:body.rotation.z=.042*sin(t*4.4)
 		2:
 			# The train stays on the rails. Only its loading fork moves sideways.
@@ -57,7 +56,7 @@ static func spin(car:Node3D,n:int,s:float,dt:float,t:float)->void:
 			var arm:Node3D=car.get_child(1)
 			arm.scale.x=absf(car.position.x)+.31
 			arm.position.x=body.position.x*.5
-		3:car.get_child(1).rotate_z(dt*31.)
+		3:body.rotation.x=lerpf(body.rotation.x,-.075*minf(1.,car.position.y),minf(1.,dt*5.))
 
 func parcel()->void:
 	soft(Vector3.ZERO,.824,.66,.77,.081,GOLD)
@@ -69,46 +68,6 @@ func parcel()->void:
 		var a:=TAU*j/5.
 		orb(Vector3(.114*sin(a),.378,.114*cos(a)),.154,.124,.144,PALE)
 	coin(Vector3.UP*.431,.081,.082,FIRE)
-
-func pickup(paint:=0)->void:
-	var enamel:Color=[FIRE,TURQUOISE,SUN,LILAC,NAVY,ROSE][paint]
-	if paint>=1 and paint<=3:
-		# Commercial trucks carry a headboard and a pair of tall rack rails.
-		for s in [-1,1]:
-			for t in [.37,1.33]:
-				block(Vector3(.666*s,1.199,t),.087,.341,.096,IRON)
-			soft(Vector3(.666*s,1.36,.845),.138,.108,1.18,.047,WOOD)
-		block(Vector3(0,1.269,.278),1.35,.325,.093,enamel)
-		for j in paint:coin(Vector3((j-.5*(paint-1))*.25,1.637,-.707),.078,.086,SUN)
-	elif paint==4:
-		for s in [-1,1]:
-			block(Vector3(.214*s,.97,-1.167),.14,.026,.519,VANILLA)
-			block(Vector3(.214*s,1.622,-.344),.14,.026,1.032,enamel)
-	elif paint==5:
-		for s in [-1,1]:
-			soft(Vector3(.592*s,1.645,-.344),.107,.12,.868,.04,IRON)
-			block(Vector3(.69*s,.616,-1.534),.095,.35,.095,IRON)
-		for j in 4:orb(Vector3((j-1.5)*.24,1.678,-.619),.183,.178,.163,SUN)
-		soft(Vector3(0,.692,-1.567),1.477,.116,.111,.04,STEEL)
-	soft(Vector3(0,.435,0),1.46,.267,2.877,.114,IRON)
-	soft(Vector3(0,.746,-.548),1.51,.436,1.86,.177,enamel)
-	soft(Vector3(0,.723,-1.45),.804,.248,.111,.043,IRON)
-	soft(Vector3(0,.493,-1.471),1.565,.14,.163,.052,PALE)
-	soft(Vector3(0,1.188,-.344),1.366,.635,1.052,.168,BRINE)
-	soft(Vector3(0,1.536,-.344),1.496,.165,1.212,.079,PALE)
-	slab(Vector3(0,.713,.822),1.344,1.248,.19,.075,WOOD,DARK)
-	for side in [-1,1]:
-		for end in [-1,1]:
-			block(Vector3(side*.621,1.197,-.343+.45*end),.123,.56,.11,enamel)
-			soft(Vector3(side*.683,.705,end*.875),.377,.19,1.036,.084,enamel)
-		soft(Vector3(side*.673,.872,.865),.136,.398,1.195,.044,enamel)
-		soft(Vector3(side*.671,1.055,.851),.162,.097,1.215,.041,DAWN)
-		soft(Vector3(.813*side,1.2,-.714),.277,.174,.134,.052,enamel)
-		orb(Vector3(.529*side,.828,-1.448),.25,.25,.19,VANILLA)
-		emblem(Vector3(.528*side,.702,1.462),.099,.076,SUN)
-	soft(Vector3(0,.802,1.399),1.382,.407,.144,.044,enamel)
-	soft(Vector3(0,.524,1.466),1.566,.139,.161,.041,PALE)
-	block(Vector3(0,.759,1.48),.437,.14,.036,VANILLA)
 
 func steamer(passengers:bool)->void:
 	var length:=7.93 if passengers else 5.94

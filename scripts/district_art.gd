@@ -41,11 +41,19 @@ static func region_of(node:Node)->int:
 		node=node.get_parent()
 	return 0
 
+# One image and one physical scale per SKU throughout the supply chain.
+# A taller bundle is used only when carried in a basket or given to a buyer.
+const PRODUCT_WIDTH:=[.284,.261,.268,.325,.264,.307,.277,.267]
+static var product_meshes:={}
 static func goods(node:Node,k:int,stem:=false)->Mesh:
+	if k<0 or k>=8:return model("cargo%d"%k)
 	var region:=region_of(node)
-	if k in [4,5,6,7]:return load("res://scripts/heirloom.gd").piece("bottle",region,k)
-	if region==0 or k==8:return model(("sheaf%d" if stem and k<3 else "cargo%d")%k)
-	return mesh_for("unit_%d_%d"%[region,k])
+	var bundle:=stem and k<3
+	var code:=8*region+k+(24 if bundle else 0)
+	if not product_meshes.has(code):
+		var width:float=.385 if bundle else PRODUCT_WIDTH[k]
+		product_meshes[code]=preload("res://scripts/folio.gd").model(26,8*region+k,width)
+	return product_meshes[code]
 
 func leaf(at:Vector3,a:float,length:float,width:float,rise:float,tone:Color)->void:
 	var d:=Vector3(cos(a),0,sin(a))

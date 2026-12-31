@@ -76,7 +76,7 @@ jobs:
           "$tools/apksigner" verify --print-certs build/flower-yard-3d.apk > "$RUNNER_TEMP/release-cert.txt"
           diff <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/apk-cert.txt") <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/release-cert.txt")
           "$tools/aapt" dump badging build/flower-yard-3d.apk > "$RUNNER_TEMP/badging.txt"
-          grep "^package: name='com.enoootina.floweryard3d' versionCode='62' versionName='0.26.4'" "$RUNNER_TEMP/badging.txt"
+          grep "^package: name='com.enoootina.floweryard3d' versionCode='63' versionName='0.27.0'" "$RUNNER_TEMP/badging.txt"
           if grep -Fq application-debuggable "$RUNNER_TEMP/badging.txt"; then exit 1; fi
           sha256sum build/flower-yard-3d.apk
       - uses: actions/upload-artifact@v4
@@ -387,7 +387,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52874346883'
+      previous: '52879844566'
 
   gate-check:
     needs: export
@@ -395,7 +395,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52874346883'
+      previous: '52879844566'
       gate_test: true
 
   belt-check:
@@ -404,7 +404,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52874346883'
+      previous: '52879844566'
       belt_test: true
 
   pages-check:
@@ -432,13 +432,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ needs.recheck-inputs.outputs.previous || '52874346883' }}
+          run-id: ${{ needs.recheck-inputs.outputs.previous || '52879844566' }}
           name: flower-yard-3d-debug
           path: before
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ needs.recheck-inputs.outputs.previous || '52874346883' }}
+          run-id: ${{ needs.recheck-inputs.outputs.previous || '52879844566' }}
           name: flower-yard-3d-release
           path: before-release
       - name: Boot with 16 KiB pages and play the packaged build
@@ -507,7 +507,7 @@ jobs:
           wait_for_package_manager
           adb install before/flower-yard-3d-debug.apk
           adb shell dumpsys package "$PKG" | grep versionName | tee result/prior.txt
-          grep -F 'versionName=0.26.1' result/prior.txt
+          grep -F 'versionName=0.26.4' result/prior.txt
           # A deterministic previous-version fixture on a clean emulator.
           adb shell run-as "$PKG" mkdir -p files
           printf '[farm]\nmoney=437\nlayout_version=2\nreceipt_version=1\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
@@ -516,7 +516,7 @@ jobs:
           adb install -r before-release/flower-yard-3d.apk
           adb install -r release/flower-yard-3d.apk
           adb shell dumpsys package "$PKG" | grep versionName | tee result/version.txt
-          grep -F 'versionName=0.26.4' result/version.txt
+          grep -F 'versionName=0.27.0' result/version.txt
           python -m pip -q install Pillow
           cat >"$RUNNER_TEMP/yard-frame.py" <<'PY'
           from PIL import Image

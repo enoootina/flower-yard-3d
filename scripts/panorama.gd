@@ -84,12 +84,27 @@ func peel(shop:Dictionary,dt:float)->void:
 		var cutaway:=Ink.instance(facade.get_parent(),Room.asset_for(shop.key,false),facade.position)
 		cutaway.name="Interior"+str(shop.key)
 		shop.inside=cutaway
+		if shop.key>=6:shop.equipment=Room.furnish(cutaway,shop.key)
 		shop.outside_shader=slice_material(false)
 		shop.inside_shader=slice_material(true)
 	shop.phase=want if calm or tier==0 else move_toward(shop.phase,want,dt*2.85)
 	var body:MeshInstance3D=shop.inside
 	facade.visible=shop.phase<1.
 	body.visible=shop.phase>0.
+	if shop.has("equipment"):
+		var workbench:MeshInstance3D=shop.equipment
+		workbench.visible=shop.phase>.50
+		# Fade in with the descending roof line. Restore the shared surface
+		# once open so the stationary rooms do not own a duplicate material.
+		if workbench.visible and shop.phase<1.:
+			if not shop.has("reveal"):
+				var reveal:=ShaderMaterial.new()
+				reveal.shader=preload("res://shaders/district_folio_cut.gdshader")
+				reveal.set_shader_parameter("atlas",Room.WorkshopFolio.ink(25).get_shader_parameter("atlas"))
+				shop.reveal=reveal
+			shop.reveal.set_shader_parameter("cut",1.-smoothstep(.5,.91,shop.phase))
+			workbench.material_override=shop.reveal
+		else:workbench.material_override=null
 	if body.visible and facade.visible:
 		var seam:=lerpf(4.5,-.05,smoothstep(0.,1.,shop.phase))
 		facade.material_override=shop.outside_shader

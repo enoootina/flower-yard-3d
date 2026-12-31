@@ -114,6 +114,7 @@ func lock_gate()->void:
 func lever(r:int)->void:
 	soft(Vector3(0,.158,0),.762,.31,.582,.08,METAL)
 	soft(Vector3(0,.55,0),.286,1.13,.278,.043,WOOD)
+	if r==1:return
 	for i in 8:
 		var a:=i*PI*.25
 		var b:=(i+1)*PI*.25

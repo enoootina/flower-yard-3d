@@ -2,6 +2,7 @@ extends Node3D
 ## A shared suite. Inventory, unlocked finishes and awards are separate from
 ## outdoor decorations. Exiting any room first restores the garden position.
 const Art=preload("res://scripts/tea_room_art.gd")
+const Folio=preload("res://scripts/folio.gd")
 const ADDRESS:=Vector3(232.,0.,128.)
 const ROOMS:=["Чайная","Веранда","Цветочная галерея","Спальня","Мастерская"]
 const ITEMS:=["Чайный столик","Подушка для сидения","Бонсай","Шёлковый фонарь","Кровать с покрывалом","Комод для семян","Диван с подушками","Ваза с цветами","Стол для икебаны","Книжный шкаф"]
@@ -148,13 +149,21 @@ func update_shell()->void:
 	Art.instance(pieces,Art.part("interior",room.wall))
 	Art.instance(pieces,Art.part("floor",room.floor))
 	Art.instance(pieces,Art.part("shelf"))
+	for side in [-1,1]:
+		var lantern:=Folio.place(pieces,19,6,.52,Vector3(side*3.47,2.47,-3.03))
+		lantern.position.y-=lantern.get_aabb().size.y
 	for i in state.awards.size():
 		var id:int=state.awards[i]
 		Art.instance(pieces,Art.part("award",id),Vector3((i-1)*.73,1.369,-3.13))
+	# A carved miniature of the current room sits between two plants.
+	# Move it to the left windowsill once the display is used by trophies.
 	if state.awards.is_empty():
-		for i in 3:
-			var plant:=Art.instance(pieces,Art.asset("plant",i),Vector3((i-1)*.73,1.37,-3.13))
-			plant.scale=Vector3.ONE*.44
+		Folio.place(pieces,19,current,1.16,Vector3(0,1.369,-3.13))
+		for side in [-1,1]:
+			var plant:=Art.instance(pieces,Art.asset("plant",side+1),Vector3(side*.939,1.369,-3.13))
+			plant.scale=Vector3.ONE*.33
+	else:
+		Folio.place(pieces,19,current,.79,Vector3(-2.54,.80,-3.23))
 
 func items()->Array:return state.rooms[current].items
 

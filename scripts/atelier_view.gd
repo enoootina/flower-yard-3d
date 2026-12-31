@@ -1,6 +1,7 @@
 extends Node3D
 ## A visual companion only. Production is authoritative in Market. Movement and
 ## effects use the same progress as the recipe so a paused batch never advances.
+const Facades=preload("res://scripts/market_folio.gd")
 const Atelier=preload("res://scripts/atelier.gd")
 var kind:String
 var region:int
@@ -15,7 +16,7 @@ var right:MeshInstance3D
 var tier_view:MeshInstance3D
 var crates:Array[MeshInstance3D]=[]
 var progress:=.14
-static var glass_material:StandardMaterial3D
+var working_height:=1.0
 
 func model(id:String,pos:=Vector3.ZERO,stage:=0)->MeshInstance3D:
 	var part:=Atelier.instance(self,Atelier.new().bake(id,region,stage),pos)
@@ -28,11 +29,16 @@ func setup(parent:Node3D,id:String,biome:int,at:Vector3)->void:
 	name="Atelier"+id.capitalize()
 	parent.add_child(self)
 	position=at
-	model(kind)
+	if kind!="barn":
+		var machine:=Facades.workshop(self,kind,region)
+		working_height=machine.get_aabb().size.y
+	elif region>0:
+		Facades.seasonal_barn(self,region)
+	else:
+		model(kind)
+		model("roof").add_to_group("yard_roof")
 	match kind:
 		"barn":
-			var roof:=model("roof")
-			roof.add_to_group("yard_roof")
 			left=model("left",Vector3(-1.167,1.068,.829))
 			right=model("right",Vector3(1.167,1.068,.829))
 			var petal_light:=ShaderMaterial.new()
@@ -46,35 +52,28 @@ func setup(parent:Node3D,id:String,biome:int,at:Vector3)->void:
 				crates.append(crop)
 			open_doors(.14)
 		"mill":
-			wrapping=model("wrap",Vector3(-.16,1.144,.184))
+			wrapping=model("wrap",Vector3(-.059,.60,.448))
 		"jam":
-			spoon=model("wand",Vector3(0,1.311,0))
-			pin=Vector3(-.097,1.451,-.067)
+			pin=Vector3(-.126,working_height*.538,.313)
+			spoon=model("wand",pin)
+			spoon.scale=Vector3.ONE*.695
 		"kettle":
-			tap=Vector3(.745,1.099,.33)
+			tap=Vector3(.031,working_height*.421,.334)
 			drop=model("drop",tap)
 			drop.hide()
 		"perfume":
-			tap=Vector3(.298,1.70,-.04)
+			tap=Vector3(.49,working_height*.522,.349)
 			drop=model("drop",tap,1)
 			drop.hide()
-			if not glass_material:
-				glass_material=StandardMaterial3D.new()
-				glass_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-				glass_material.albedo_color=Color(.92,.836,.957,.25)
-				glass_material.metallic_specular=.9
-				glass_material.roughness=.094
-			var glass:=model("glass")
-			glass.material_override=glass_material
-			glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"coffee":
-			pin=Vector3(0,1.085,.211)
+			pin=Vector3(-.351,working_height*.585,.347)
 	if kind in ["jam","coffee"]:
 		for i in 3:
 			var cloud:=model("steam",pin)
 			cloud.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			cloud.hide()
 			clouds.append(cloud)
+	if id=="barn" and biome==0:preload("res://scripts/depot27.gd").dress(self)
 
 func expand(stage:int)->void:
 	if is_instance_valid(tier_view):tier_view.free()
@@ -109,10 +108,10 @@ func spin(phase:float,running:bool,calm:bool)->void:
 	if spoon:
 		if active:
 			var a:=phase*4.06
-			spoon.position=Vector3(.167*sin(a),1.308+.02*sin(a*2.),.143*cos(a))
+			spoon.position=pin+Vector3(.124*sin(a),-.021+.021*sin(a*2.),.068*cos(a))
 			spoon.rotation=Vector3(.145*sin(a),.557-.315*cos(a),.26*sin(a)-.088)
 		else:
-			spoon.position=Vector3(.098,1.308,0)
+			spoon.position=pin+Vector3(.062,-.059,-.11)
 			spoon.rotation=Vector3(.07,.59,-.19)
 	for i in clouds.size():
 		var cloud:=clouds[i]
@@ -123,6 +122,7 @@ func spin(phase:float,running:bool,calm:bool)->void:
 			cloud.scale=Vector3.ONE*(.037+sin(PI*t)*(.395 if kind=="coffee" else .814))
 	if wrapping:
 		var t:=clampf(phase*.5,0.,1.) if active else 1.
+		wrapping.visible=active
 		wrapping.rotation.x=-TAU*smoothstep(.15,.83,t)
-		wrapping.position.y=1.144+.101*sin(t*PI)
-		wrapping.scale=Vector3.ONE*(.734+.266*t)
+		wrapping.position.y=.685+.101*sin(t*PI)
+		wrapping.scale=Vector3.ONE*(.54+.231*t)

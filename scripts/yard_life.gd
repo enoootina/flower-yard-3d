@@ -208,6 +208,7 @@ func update_bins(id:String)->void:
 			kinds=[3,6 if market.daylife.state.spicy else 5];stock=[mini(1,market.daylife.amount(3)),mini(1,market.daylife.amount(kinds[1]))];out_kind=7;out_count=mini(6,c.available(7))
 	if not lines.has(id):
 		var line:=preload("res://scripts/packing_line.gd").new()
+		line.wrapping=id in ["mill","perfume"]
 		add_child(line)
 		line.position=market.workshop_location(id)+Vector3(0,0,-.365)
 		lines[id]=line

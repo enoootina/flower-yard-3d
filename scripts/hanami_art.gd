@@ -1,5 +1,6 @@
 extends "res://scripts/heirloom.gd"
 ## Miniatures for the spring garden, baked once per shape and colourway.
+const HanamiFolio=preload("res://scripts/folio.gd")
 const Teahouse26=preload("res://scripts/eaves26.gd")
 const LACQUER:=Color("#ce4033")
 const INDIGO:=Color("#264b58")
@@ -10,6 +11,11 @@ const BRASS:=Color("#ffb53b")
 const VARIETIES:=["#ff8eae","#9271ed","#ec384e","#d54e9a","#648acd","#ff9240","#ffe052"]
 static var library:={}
 static func asset(id:String,v:=0)->Mesh:
+	# The five improvements use three silhouettes, with wider verandas
+	# and a separate flower terrace at the gallery and final pavilion.
+	if id=="home":
+		return HanamiFolio.model(18,[0,1,1,2,2][v-1],[4.12,4.42,4.78,4.84,5.08][v-1])
+	if id=="furniture" and v==4:return HanamiFolio.model(18,5,2.24)
 	var key:=id+str(v)
 	if not library.has(key):
 		var a=load("res://scripts/hanami_art.gd").new()
@@ -19,7 +25,6 @@ static func asset(id:String,v:=0)->Mesh:
 			"garden":a.ground()
 			"pond":a.pond()
 			"bridge":a.bridge()
-			"home":a.home(v)
 			"plant":a.cluster(v)
 			"planter":a.planter()
 			"furniture":a.furniture(v)
@@ -27,7 +32,6 @@ static func asset(id:String,v:=0)->Mesh:
 			"lamp":a.lamp()
 			"petals":a.drift()
 		library[key]=a.finish()
-		if id=="home":Market26.glaze(library[key])
 	return library[key]
 
 func puff(p:Vector3,w:float,h:float,d:float,tone:Color,turn:=Vector3.ZERO)->void:
@@ -158,52 +162,6 @@ func koi(v:int)->void:
 	orb(Vector3(.11,.026,0),.15,.09,.195,Color("#ff4f26") if v%2 else PALE)
 	puff(Vector3(-.31,.003,.026),.27,.064,.186,col,Vector3(0,.45,0))
 	for s in [-1,1]:puff(Vector3(.18,.04,s*.059),.04,.04,.04,INDIGO)
-func home(level:int)->void:
-	var tim:=MULBERRY
-	soft(Vector3(0,.21,0),4.41,.4,2.93,.11,tim)
-	for i in range(-8,9):soft(Vector3(i*.257,.441,0),.248,.092,2.99,.028,WOOD)
-	soft(Vector3(0,1.22,-.3),3.76,1.57,1.91,.04,PALE)
-	for s in [-1,1]:
-		for z in [-1.25,.68,1.26]:
-			soft(Vector3(s*1.92,1.26,z),.18,1.83,.18,.04,tim)
-		soft(Vector3(s*1.03,1.28,.701),1.18,1.24,.088,.034,Color("#ffd598"))
-		for i in 5:soft(Vector3(s*(.55+i*.24),1.28,.758),.031,1.24,.039,.01,tim)
-		for i in 4:soft(Vector3(s*1.03,.684+.38*i,.76),1.19,.041,.045,.01,tim)
-	soft(Vector3(0,1.16,.779),.81,1.47,.1,.032,LACQUER)
-	for i in 6:soft(Vector3(-.35+i*.14,1.14,.851),.043,1.29,.047,.01,tim)
-	for i in 3:soft(Vector3(0,.34-i*.112,1.57+i*.19),1.69,.105,.48,.047,WOOD)
-	roof(Vector3(0,2.12,-.045),1.)
-	if level>=2:
-		for s in [-1,1]:
-			soft(Vector3(s*1.53,.73,1.39),1.24,.09,.08,.02,LACQUER)
-			for i in 5:soft(Vector3(s*(1.06+i*.22),.55,1.39),.057,.51,.06,.02,LACQUER)
-			orb(Vector3(s*1.8,1.74,1.24),.32,.51,.32,Color("#ff734c"))
-			shape("post",Vector3(s*1.8,1.99,1.24),Vector3(.2,.07,.2),INDIGO)
-	if level>=3:
-		for s in [-1,1]:
-			soft(Vector3(s*1.53,.31,1.78),1.02,.52,.52,.07,INDIGO)
-			for i in 3:rosette(i,Vector3(s*(1.24+i*.30),.64,1.78),.52,true)
-	if level>=4:
-		soft(Vector3(0,3.30,-.13),2.24,1.04,1.36,.06,PALE)
-		for i in range(-3,4):
-			soft(Vector3(i*.342,3.31,.58),.12,.96,.095,.023,tim)
-		roof(Vector3(0,3.78,-.13),.71)
-	if level>=5:
-		soft(Vector3(0,2.37,1.53),1.21,.46,.14,.04,INDIGO)
-		for j in [-1,0,1]:flower_mark(Vector3(j*.38,2.39,1.61),.106,BRASS)
-		for s in [-1,1]:
-			shape("post",Vector3(s*2.19,1.74,1.08),Vector3(.11,3.42,.11),MULBERRY)
-			soft(Vector3(s*2.19,2.59,1.15),.53,1.31,.065,.022,LACQUER)
-			flower_mark(Vector3(s*2.19,2.77,1.21),.151,PALE)
-			orb(Vector3(s*2.19,3.51,1.08),.21,.24,.21,BRASS)
-func roof(at:Vector3,f:float)->void:
-	Teahouse26.roof(self,at-Vector3.UP*.035*f,5.052*f,3.388*f,.629*f,INDIGO,false,.258*f)
-	for s in [-1,1]:
-		orb(at+Vector3(2.493*s,.974,0)*f,.192*f,.324*f,.192*f,BRASS)
-		var tip:=at+Vector3(s*2.348,.14,1.721)*f
-		rod(tip,tip-Vector3.UP*.187*f,.033*f,BRASS)
-		shape("petal",tip-Vector3.UP*.237*f,Vector3(.133,.178,.133)*f,LACQUER)
-
 func cluster(v:int)->void:
 	var color:=Color(VARIETIES[v])
 	for i in 7:

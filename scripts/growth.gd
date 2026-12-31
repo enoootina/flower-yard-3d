@@ -2,6 +2,7 @@ extends Node3D
 ## Durable state is written on purchase. Construction teams and moving boards
 ## are visual effects only, so a save during the build can safely reopen.
 const Art=preload("res://scripts/town_art.gd")
+const Facades=preload("res://scripts/market_folio.gd")
 const Builder=preload("res://scripts/character_visual.gd")
 const SITES:=["open0","open1","open2","open3","open4","open5","open6","open7","mill","jam","hive","kettle","perfume","coffee"]
 const SHOP_TITLES:=["Лоток","Прилавок","Киоск","Павильон","Магазин"]
@@ -169,7 +170,7 @@ func attach(id:String)->void:
 	var rank:=level(id)
 	if rank<2:return
 	if view.has(id) and view[id].get_meta("rank")==rank:return
-	var shell:=Art.new().part(id,m.campaign.region,rank)
+	var shell:=Facades.upgrade(id,m.campaign.region,rank)
 	if not view.has(id):
 		view[id]=Art.instance(root,shell)
 		view[id].name="Renovation"
@@ -179,11 +180,8 @@ func attach(id:String)->void:
 	view[id].set_meta("rank",rank)
 	if id in RETAIL:
 		var canopy:=root.get_child(0) as MeshInstance3D
-		canopy.mesh=Art.Kiosks.piece("roof",m.campaign.region,id.right(1).to_int())
-		var tag:=root.get_child(1) as Node3D
-		tag.scale=Vector3.ONE
-		tag.position.y=2.523+(.045*(rank-2))
-		tag.position.z=-.242
+		canopy.mesh=Facades.facade(m.campaign.region,id.right(1).to_int(),rank)
+		canopy.scale.y=3.012/maxf(.25,canopy.get_aabb().size.y)
 
 func build(id:String)->void:
 	var code:=id
@@ -251,6 +249,10 @@ func seam(job:Dictionary,prior:Mesh,canopy:MeshInstance3D=null)->void:
 		surface.global_transform=pose
 		var shader:=ShaderMaterial.new()
 		shader.shader=preload("res://shaders/upgrade_seam.gdshader")
+		var finish:=surface.mesh.surface_get_material(0) as ShaderMaterial
+		if finish and finish.shader==preload("res://shaders/folio.gdshader"):
+			shader.set_shader_parameter("illustrated",true)
+			shader.set_shader_parameter("atlas",finish.get_shader_parameter("atlas"))
 		shader.set_shader_parameter("old_skin",old)
 		shader.set_shader_parameter("edge",job.edge.x)
 		surface.material_override=shader

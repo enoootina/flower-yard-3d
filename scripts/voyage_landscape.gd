@@ -2,6 +2,7 @@ extends RefCounted
 ## Transient local scenery. Only the current farm has live scenery nodes.
 const Art=preload("res://scripts/voyage_tools.gd")
 const Ferry=preload("res://scripts/heirloom.gd")
+const Folio=preload("res://scripts/folio.gd")
 const Route=preload("res://scripts/route_art.gd")
 const UPPER:=Vector3(10.73,3.54,-4.88)
 const LOWER:=Vector3(2.81,4.2,-7.95)
@@ -11,6 +12,7 @@ const BEND:=2.04
 const STRAIGHT:=19.2
 const LAP:=2.*(STRAIGHT+PI*BEND)
 var flags:Array=[]
+var delivery:Array[MeshInstance3D]=[]
 var water:Array=[]
 var cattle:Array=[]
 var camels:Array=[]
@@ -22,6 +24,7 @@ var countdown:=0.
 var step:=0.
 var last:=0
 func clear()->void:
+	delivery.clear()
 	flags.clear()
 	water.clear()
 	cattle.clear()
@@ -38,12 +41,15 @@ func build(v)->void:
 	countdown=0.
 	step=0.
 	var desk:Vector3=v.dock()
-	if r!=1 and r!=3:
-		Route.instance(root,Route.get_piece("boat",r),desk+Vector3.BACK*1.04)
-	else:
+	var kiosk:=Route.instance(root,Route.get_piece("boat",r),desk+Vector3.BACK*1.04)
+	if r in [1,3]:
 		var left:float=-1. if r==1 else 1.
-		var kiosk:=Route.instance(root,Route.get_piece("boat",r),desk+Vector3(left*.882,0,1.08))
+		kiosk.position=desk+Vector3(left*.882,0,1.08)
 		kiosk.rotation.y=-left*.65
+	# These samples represent actual finished goods waiting at the dock.
+	var width:float=[.308,.406,.419,.308,.304][r]
+	for i in 3:
+		delivery.append(Folio.place(kiosk,27,5+r,width,Vector3([0.,-.43,.43][i],.905,0)))
 	for i in 3:
 		var flag:=Art.instance(root,Art.get_piece("pennant",r),v.WORK+Vector3(-3.55+.48*i,0,-1.47+.28*i))
 		flag.visible=v.state.tier>i
@@ -64,6 +70,9 @@ func build(v)->void:
 		1:
 			var at:Vector3=v.SLUICE+Vector3(-1.,0,-.72)
 			Art.instance(root,Art.get_piece("lever",r),at)
+			# The Dutch mill contains its own sails. Drive the brass wheel
+			# on the canal switch to indicate whether the flow is active.
+			v.rotor=Art.instance(root,Art.get_piece("wheel",r),at+Vector3(0,.844,.174))
 			motion=Art.instance(root,Art.get_piece("lock",r),Vector3(-13.7,.1,-4.95))
 			stock=Ferry.instance(root,Ferry.piece("boat"),BARGE)
 			stock.rotation.y=PI*.5
@@ -94,7 +103,7 @@ func build(v)->void:
 			stock=Art.instance(motion,Art.get_piece("milk",r),Vector3(0,-1.67,0))
 			Art.instance(root,Art.get_piece("milk",r),v.WORK+Vector3(2.58,0,-.56))
 		3:
-			Route.instance(root,Route.get_piece("jet",r),v.WELL)
+			Folio.place(root,27,3,3.54,v.WELL+Vector3(-.57,0,-1.23))
 			for j in 2:
 				var at:Vector3=v.CANALS[j]
 				var lever:=Art.instance(root,Art.get_piece("lever",r),at+Vector3(-.77,0,-.45))
@@ -147,6 +156,7 @@ func animate(v,dt:float)->void:
 	var calm:bool=v.c.profile.calm
 	var time:float=v.clock if not calm else 0.
 	for i in flags.size():flags[i].visible=i<s.tier
+	for i in delivery.size():delivery[i].visible=i<s.boxes
 	if s.trips!=last:
 		last=s.trips
 		step=1.6

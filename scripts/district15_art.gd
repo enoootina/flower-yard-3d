@@ -14,8 +14,32 @@ const SKY:=Color("#78c8d6")
 const STEEL:=Color("#627989")
 const MOSS:=Color("#558447")
 static var neighbourhood:={}
+const DistrictFolio=preload("res://scripts/folio.gd")
+# Catalogue references indexed by enterprise id. The speedboat is moored
+# behind its own lighthouse and the freight train runs on the north track.
+const PREMISES:={
+	8:[20,0],9:[20,1],10:[20,2],11:[20,3],22:[20,4],
+	12:[20,5],13:[20,6],17:[20,7],19:[20,8],
+	14:[21,0],20:[21,2],21:[21,3],16:[21,4],18:[21,5],30:[21,6],33:[21,7],
+	23:[22,0],24:[22,1],26:[22,3],27:[22,5],29:[22,6],
+	28:[23,0],31:[23,1],32:[23,2],34:[23,3]
+}
+
+static func premises(n:int,step:int,width:float)->Mesh:
+	if n==31 and step<2:return detail("manor",step)
+	if n==32 and step==0:return detail("field",0)
+	if n==33 and step==0:return detail("plot")
+	if not PREMISES.has(n):return detail("place",n)
+	var ref:Array=PREMISES[n]
+	# Preserve the stages of the estate, flower gardens and trading network.
+	if n==31:width*=.76+.06*(step-1)
+	if n in [32,33]:width*=.64+.12*step
+	if n in [12,17]:width*=.83
+	return DistrictFolio.model(ref[0],ref[1],width)
+
 
 static func detail(key:String,n:=0)->Mesh:
+	if key=="hybrid":return DistrictFolio.model(28,n,.79)
 	var tag:="%s-%d"%[key,n]
 	if not neighbourhood.has(tag):
 		var a=load("res://scripts/district15_art.gd").new()
@@ -27,7 +51,8 @@ static func detail(key:String,n:=0)->Mesh:
 			"pad":a.threshold(n)
 			"plot":a.construction()
 			"ring":a.ring()
-			"hybrid":a.hybrid(n)
+			"mast":a.mast()
+			"gate":a.gate()
 			"cog":a.gear_wheel()
 			"spray":a.rain_bar()
 			"fan":a.vent()
@@ -226,11 +251,29 @@ func rain_bar()->void:
 				var u:float=i/8.
 				var p:=Vector3((1.06+1.162*u)*side,.11+sin(PI*u)*.46-1.54*u,(j-1.5)*u*.71)
 				shape("petal",p,Vector3(.114,.129,.114),WIND.lightened(.185*(i%2)))
+func mast()->void:
+	coin(Vector3.UP*.096,.228,.192,NAVY)
+	coin(Vector3.UP*.781,.067,1.52,STEEL)
+	for h in [.219,1.374]:coin(Vector3.UP*h,.114,.092,SUN)
+	orb(Vector3.UP*1.52,.224,.24,.235,BRINE)
+
+# Sliding brass garden gates sit on their own threshold. Their height
+# stays independent of the storey count and the shape of the front door.
+func gate()->void:
+	block(Vector3(0,.073,0),3.49,.14,.31,DARK)
+	for side in [-1,1]:
+		var p:=Vector3(1.59*side,0,0)
+		coin(p+Vector3.UP*.57,.116,1.14,NAVY)
+		coin(p+Vector3.UP*1.107,.159,.119,SUN)
+		orb(p+Vector3.UP*1.267,.236,.253,.236,VANILLA)
+
 func door()->void:
-	soft(Vector3.ZERO,.836,1.925,.13,.042,DARK)
-	block(Vector3(0,.285,.075),.693,1.036,.051,BRINE)
-	for dy in [.169,.587]:block(Vector3(0,dy,.111),.705,.055,.055,PALE)
-	orb(Vector3(0,-.361,.115),.106,.108,.096,SUN)
+	for h in [-.27,.23]:block(Vector3.UP*h,.836,.062,.083,NAVY)
+	for i in 5:
+		var x:=(i-2)*.177
+		var h:=.66+.11*cos(x*7.)
+		coin(Vector3(x,0,0),.024,h,TURQUOISE)
+		orb(Vector3(x,h*.5,0),.084,.11,.084,SUN)
 
 func place(n:int)->void:
 	match n:
@@ -611,20 +654,3 @@ func stores(count:int)->void:
 		for j in 2:
 			orb(p+Vector3((j-.5)*.73,.659,2.006),.879,.614,.735,MOSS)
 			rosette(i,p+Vector3((j-.5)*.73,.886,2.137),.49)
-
-
-# A collectible cultivar displayed in matching planters outside the laboratory
-# and the palace. Pots sit inside existing beds, away from the door and path.
-func hybrid(i:int)->void:
-	var shade:Color=[Color("#ff8b38"),Color("#ffe5f8"),Color("#7e48c9"),SUN,Color("#f45054"),Color("#bdeaff")][i]
-	coin(Vector3.UP*.19,.28,.37,NAVY)
-	coin(Vector3.UP*.365,.32,.115,CARAMEL)
-	coin(Vector3.UP*.67,.041,.59,MOSS)
-	for sign_x in [-1,1]:
-		shape("petal",Vector3(.14*sign_x,.54,.04),Vector3(.38,.09,.19),SAGE,Vector3(0,0,.39*sign_x))
-	var petals:=5+i%3
-	for j in petals:
-		var theta:=TAU*j/petals
-		var point:=Vector3(sin(theta)*.188,1.+.117*cos(theta),.123*cos(theta))
-		shape("petal",point,Vector3(.255,.18,.28),shade.lightened(.14*(j%2)),Vector3(-.69,theta,0))
-	shape("petal",Vector3(0,1.08,.099),Vector3(.231,.171,.23),VANILLA if i%2==0 else SUN)

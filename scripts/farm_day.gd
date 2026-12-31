@@ -127,7 +127,10 @@ func fade_roof(r:MeshInstance3D,covered:bool)->void:
 			var base:Material=top if top else r.get_active_material(i)
 			var mat:=ShaderMaterial.new()
 			mat.shader=preload("res://shaders/roof_cutaway.gdshader")
-			if base is BaseMaterial3D:
+			if base is ShaderMaterial and base.shader==preload("res://shaders/folio.gdshader"):
+				mat.shader=preload("res://shaders/district_folio_cut.gdshader")
+				mat.set_shader_parameter("atlas",base.get_shader_parameter("atlas"))
+			elif base is BaseMaterial3D:
 				mat.set_shader_parameter("dye",base.albedo_color)
 				mat.set_shader_parameter("painted",base.vertex_color_use_as_albedo)
 				if base.albedo_texture:mat.set_shader_parameter("roof_print",base.albedo_texture)

@@ -5,6 +5,7 @@ const Builder=preload("res://scripts/atelier.gd")
 const Flora=preload("res://scripts/flora26.gd")
 const Library=preload("res://scripts/model_library.gd")
 const Wildlife=preload("res://scripts/wildlife.gd")
+const Folio=preload("res://scripts/folio.gd")
 const GLOW=Vector3(-2.365,1.57,-1.91)
 const PALE=Color("#fff6e2")
 const PEACH=Color("#ffb9a2")
@@ -126,13 +127,19 @@ func setup(g)->void:
 		return
 	build()
 	Builder.instance(self,rigid)
-	twigs=Builder.instance(self,orchard)
-	Library.wind(twigs)
+	twigs=Folio.place(self,9,1,3.98,Vector3(-3.11,.03,-1.69),.51)
+	twigs.scale.y=1.27
+	Folio.place(self,9,8,2.025,Vector3(-3.031,0,-1.35),.316)
+	Folio.place(self,9,8,2.046,Vector3(2.567,.021,-2.678),-.582)
+	Folio.place(self,9,5,1.267,Vector3(3.045,.027,-1.729),.08)
+	Folio.place(self,9,6,.86,Vector3(2.688,.03,-1.138),.44)
+	Folio.place(self,9,0,3.319,Vector3(.284,.0,-5.896),.05)
 	meadow=Builder.instance(self,turf)
 	Library.wind(meadow)
 	meadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var at:=GLOW-Vector3.UP*1.57
-	Builder.instance(self,Wildlife.model("post"),at)
+	var pole:=Folio.place(self,9,4,1.36,at,.1)
+	pole.scale.y=1.265
 	lamp=Builder.instance(self,Wildlife.model("lantern"),at)
 	halos=Builder.instance(self,g.climate.lighting26.halo_mesh,GLOW)
 	halos.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
