@@ -2228,11 +2228,7 @@ func build_annex()->void:
 			game.plant_bush(2,Vector3(5.6+(i%3)*.84,0,-6.73-floori(i/3.)*.92),2)
 			game.bushes.back().set_meta("annex",true)
 	if campaign.lots.has("ramp") and not fixtures.has("ramp"):
-		var deck:=Art.new()
-		for i in 11:
-			var pos:=life.RAMP_AT.lerp(FREIGHT,i/10.)
-			deck.slab(pos+Vector3.UP*.075,.90,.46,.075,.05,Art.HONEY,Art.WALNUT)
-		fixtures.ramp=Models.instance(self,deck.finish())
+		fixtures.ramp=Models.instance(self,Motor.footway(life.RAMP_AT,FREIGHT))
 		sign_at(life.RAMP_AT+Vector3.UP*.74,"Погрузка",.004)
 
 func buy_cart()->void:
@@ -2369,6 +2365,10 @@ func fit_manifest()->void:
 	var board:Sprite3D=truck_sign.get_meta("board")
 	var anchor:=FREIGHT+Vector3(.34,1.64,.35)
 	var cam:Camera3D=game.camera
+	# Billboard above the parked rig. Its vertical offset stays in the
+	# camera plane, even if the player rotates towards the back of the cab.
+	if campaign.region!=1:
+		anchor=Vector3(Motor.BERTH_X-2.36,1.96,game.land.TRUCK_Z)+cam.global_basis.y*.86
 	var screen:=cam.get_viewport().get_visible_rect().size
 	var center:=cam.unproject_position(anchor)
 	var edge:=Vector2(1.55,board.scale.y*.64)*screen.y/cam.size+Vector2(4,4)

@@ -84,6 +84,7 @@ func run()->void:
 	m.goods=[7,4,9,1,1,1,1,2]
 	g.player.position=m.DOCK
 	m.daylife.behind_shop()
+	check(not m.daylife.highlighting and not g.player.body.suit.material_overlay,"highlight cleared on exit")
 	m.room_art.inspect_stock(m.goods,m.LIMIT[m.storage_tier])
 	m.stock25.sync(m.goods,m.LIMIT[m.storage_tier])
 	g.wildlife.set_process(false)

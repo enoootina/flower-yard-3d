@@ -113,8 +113,8 @@ func _ready() -> void:
 	for side in [[farm.position.x,-1.7],[1.7,Countryside.Roads.GATES[1]-1.7],[Countryside.Roads.GATES[1]+1.7,farm.end.x]]:
 		boundary(Vector3((side[0]+side[1])*.5,.75,farm.end.y),Vector3(side[1]-side[0],1.5,.28))
 	for k in 3:
-		bud_meshes.append(Models.new().bush_crown(k,true))
-		bloom_meshes.append(Models.new().bush_crown(k,false))
+		bud_meshes.append(preload("res://scripts/corolla27.gd").garden(k,true))
+		bloom_meshes.append(preload("res://scripts/corolla27.gd").garden(k,false))
 		for row in 2:
 			for col in 3:
 				var at:=Vector3(-4.9+k*3.70+(col-1)*.98+row*.26,0,-.78-row*.76+.12*sin(k+col))

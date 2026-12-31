@@ -146,6 +146,24 @@ static func apron()->Mesh:
 		stock["berth"]=g.finish()
 	return stock["berth"]
 
+static func footway(start:Vector3,end:Vector3)->Mesh:
+	var g=new()
+	var delta:=end-start
+	var frame:=Basis(UP,atan2(delta.x,delta.z))
+	var count:=ceili(delta.length()/.205)
+	var step:float=delta.length()/count
+	# Flush boardwalk crosses the stone loading bay. No coplanar faces
+	# with the bay and no intersecting ends at the bend in the road.
+	g.panel((start+end)*.5+UP*.039,Vector3(.833,.051,delta.length()+step),Color("784130"),.017,TIMBER,frame)
+	for i in range(count+1):
+		var p:=start.lerp(end,float(i)/count)
+		var oak:=Color("cc8148").lerp(Color("f0b768"),.42+.4*cos(2.31*i))
+		g.panel(p+UP*.068,Vector3(.884,.042,step-.009),oak,.013,TIMBER,frame)
+		if absf(p.z-1.4)<.99:continue
+		for side in [-1,1]:
+			g.pin(p+frame.x*.348*side+UP*.089,UP,.015,.006,Color("825336"),METAL,7)
+	return g.finish()
+
 static func produce_box()->Mesh:
 	if not stock.has("freight"):
 		var g=new()

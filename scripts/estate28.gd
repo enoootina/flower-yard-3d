@@ -31,7 +31,7 @@ func glass_garden(exhibit:bool)->void:
 	# Two courses of glass with a fully open centre aisle. Curved ribs
 	# meet longitudinal mullions on both sides, including behind the door.
 	var r:=1.578
-	var length:=2.032 if not exhibit else 1.332
+	var length:=1.505 if not exhibit else 1.332
 	var edge:=GOLD if exhibit else JADE
 	soft(Vector3.UP*.131,Vector3(3.712,.263,length*2.087),IVORY,.083)
 	for i in 5:
