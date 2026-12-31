@@ -214,6 +214,27 @@ func inspect_cast()->void:
 			if page==4:
 				actor.distance_detail(true)
 				check(actor.face.mesh.surface_get_array_len(0)<300 and actor.face.mesh.get_aabb().size.y<.4,name+" distance silhouette")
+				var reduced:Mesh=actor.suit.mesh
+				var count:int=reduced.surface_get_array_len(0)
+				var bounds:=reduced.get_aabb()
+				check(reduced.get_surface_count()==1 and count>300 and count<=720,name+" simplified clothing budget")
+				check(bounds.end.y>1.65 and bounds.position.y<.025,name+" distant neck and feet")
+				check(bounds.end.x>.84 and bounds.position.x<-.84,name+" distant hands")
+				var arrays:=reduced.surface_get_arrays(0)
+				var ids:PackedInt32Array=arrays[Mesh.ARRAY_BONES]
+				var weights:PackedFloat32Array=arrays[Mesh.ARRAY_WEIGHTS]
+				var bound:={}
+				var stable:=true
+				for point in count:
+					var sum:=0.
+					for k in range(point*4,point*4+4):
+						if weights[k]>.05:bound[ids[k]]=true
+						sum+=weights[k]
+					stable=stable and absf(sum-1.)<.002
+				check(stable,name+" normalized distant weights")
+				var skeleton:Skeleton3D=actor.head_socket.get_parent()
+				for bone in ["chest","hips","hand.l","hand.r","upperarm.l","upperarm.r","lowerarm.l","lowerarm.r"]:
+					check(bound.has(skeleton.find_bone(bone)),name+" distant "+bone)
 				actor.distance_detail(false)
 				check(actor.face.mesh==head and actor.suit.mesh==outfit,name+" returns to full detail")
 			var sk:Skeleton3D=actor.head_socket.get_parent()

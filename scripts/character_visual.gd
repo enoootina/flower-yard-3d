@@ -337,20 +337,9 @@ func distance_detail(reduced:bool)->void:
 		if not garments.has(key):
 			var sk:Skeleton3D=head_socket.get_parent()
 			var a:=Tailor.new()
-			for side in [-1,1]:
-				var suffix:=".l" if side==1 else ".r"
-				var x:float=.171*side
-				a.shape("petal",Vector3(x,.413,0),Vector3(.36,.489,.38),DENIM)
-				a.bind_to(sk,"upperleg"+suffix)
-				a.shape("petal",Vector3(x,.216,.013),Vector3(.34,.339,.379),DENIM)
-				a.bind_to(sk,"lowerleg"+suffix)
-				a.shape("petal",Vector3(x,.092,.057),Vector3(.361,.235,.465),BOOTS)
-				a.bind_to(sk,"foot"+suffix)
-				a.shape("petal",Vector3(.376*side,1.092,0),Vector3(.49,.383,.364),shade)
-				a.bind_to(sk,"upperarm"+suffix)
-				a.shape("petal",Vector3(.667*side,1.108,.008),Vector3(.559,.245,.238),Couture.skin_color(sitter(),variant))
-				a.bind_to(sk,"lowerarm"+suffix)
-			a.form(Vector3.ZERO,[[.35,.388,.303],[.62,.354,.269],[.979,.368,.289],[1.23,.235,.203]],shade,8)
+			var skin:=Couture.skin_color(sitter(),variant)
+			preload("res://scripts/cast_distance.gd").outfit(a,sk,variant,skin)
+			a.form(Vector3.ZERO,[[1.163,.126,.133],[1.267,.101,.105],[1.384,.088,.097]],skin.darkened(.094),8)
 			a.bind_to(sk,"chest")
 			CastRig.fit(a)
 			garments[key]=a.posed()
@@ -413,16 +402,9 @@ func build_face()->Mesh:
 		Portrait.face(a,"joy" if mood=="portrait" else mood,blinking,true,mood=="portrait")
 		if not blinking and mood!="joy":upper_lashes(a)
 		return a.sewn()
-	var skin:=Couture.skin_color(sitter(),variant)
-	var hair:=Couture.hair_color(sitter(),variant)
 	if distant:
-		a.form(Vector3.ZERO,[[.005,.028,.034],[.057,.096,.112],[.138,.124,.134],[.211,.125,.129],[.301,.072,.077],[.32,.002,.002]],skin,12)
-		a.shape("petal",Vector3(0,.21,-.046),Vector3(.287,.26,.267),hair)
-		a.shape("petal",Vector3(0,.248,.041),Vector3(.269,.143,.206),hair)
-		for side in [-1,1]:
-			a.shape("petal",Vector3(.057*side,.15,.117),Vector3(.029,.032,.016),INK)
-		a.shape("petal",Vector3(0,.063,.12),Vector3(.052,.008,.01),Color("#a14337"))
-		return a.finish()
+		CastFace.distant(a,variant)
+		return a.sewn()
 	CastFace.build(a,sitter(),variant,mood,blinking)
 	Finish.finish(a,Finish.slot(sitter(),variant,0),Finish.LOCKS)
 	return a.sewn()

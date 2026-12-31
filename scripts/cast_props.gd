@@ -555,7 +555,8 @@ static func map_leaf(a:Workshop)->void:
 		for j in [1,4,8]:a.bead(route[j],.009,Color("#ad582e"))
 		for j in 2:a.line(Vector3(-.039,.137-j*.271,.004),Vector3(.039,.137-j*.271,.004),.003,WOOD)
 		a.sweep(first,Basis(Vector3.UP,.382 if page%2 else -.382),Vector3(.044+.089*page,0,0))
-	a.sweep(0,Basis(Vector3.BACK,-.24),Vector3(-.203,.053,0))
+	# Tilt the lower paper edge away from the driver's forearm.
+	a.sweep(0,Basis(Vector3.RIGHT,-.21)*Basis(Vector3.BACK,-.24),Vector3(-.203,.053,.001))
 
 static func preserves(a:Workshop)->void:
 	var jam:=Color("#6a112b")
@@ -638,7 +639,9 @@ static func perfume(a:Workshop)->void:
 static func shears(a:Workshop)->void:
 	var start:=a.verts.size()
 	for s in [-1,1]:
-		var points:=[Vector3(s*.05,-.094,0),Vector3(s*.029,-.021,0),Vector3(s*.024,.019,0),Vector3(.0,.078,0)]
+		# One handle rests behind the wrist, the other in the
+		# crook of the fingers. Both meet at the cutting pivot.
+		var points:=[Vector3(s*.045,-.083,-.070*s-.029),Vector3(s*.025,-.021,-.028*s-.011),Vector3(s*.014,.019,-.015*s-.004),Vector3(.0,.078,0)]
 		a.cord(points,.016,Color("#287c81"))
 		a.bead(points[0],.033,Color("#286771"))
 		var silver:=Color("#dedfda") if s<0 else Color("#8f9493")

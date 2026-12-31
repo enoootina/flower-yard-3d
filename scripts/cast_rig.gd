@@ -122,6 +122,28 @@ static func adapt(rig:Node3D,sk:Skeleton3D,role:String,variant:int)->void:
 	player.remove_animation_library(&"")
 	player.add_animation_library(&"",fitted_clips(sk,stride(role,variant)))
 
+# The shirt, neck and jaw occupy different local spaces. Let the nape
+# extend inside the skull and give the throat a softer recessed contour.
+# The hidden upper ring closes below the hairline, also when looking down.
+static func neck(a,id:String,skin:Color)->void:
+	var start:int=a.verts.size()
+	var broad:=id in ["porter","chef","sailor","jam","grandma","kettle"]
+	var jaw:=.087 if broad else .094
+	const N:=14
+	a.form(Vector3.ZERO,[[1.136,.129,.125],[1.212,.115,.118],[1.272,jaw,.095],[1.326,jaw*1.04,.10],[1.38,.074,.081]],skin,N)
+	for i in range(start,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var shadow:=smoothstep(1.206,1.336,p.y)
+		var front:=smoothstep(-.046,.075,p.z)
+		var warmth:=.09+.13*shadow+.042*front*shadow
+		a.colors[i]=skin.lerp(Color("#702e29"),warmth)
+		a.paint(i,Vector2.ZERO,0.,.61)
+		p.z-=.006*shadow
+		a.verts[i]=p
+	var top:int=a.verts.size()-N
+	for j in range(1,N-1):
+		a.indices.append_array(PackedInt32Array([top,top+j,top+j+1]))
+
 static func neckline(role:String,v:int)->float:
 	if role=="customer":
 		return [-.003,-.029,-.006,-.022,-.005,-.003,-.003,-.001,-.002,-.032,-.004,-.02][v]

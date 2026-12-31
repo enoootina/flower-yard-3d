@@ -193,7 +193,7 @@ const ELBOW:=[
 	[-0.3654,1.064,0.086,0.2214,0.972,0.041], # Orchard
 	[-0.3607,0.9537,0.164,0.2811,0.9968,0.033], # Porter
 	[-0.1597,0.9655,0.22,0.2152,0.8977,0.044], # Seller
-	[-0.383,1.0108,0.024,0.3388,0.9425,0.095], # Driver
+	[-0.383,1.0108,0.024,0.352,0.9425,0.028], # Driver
 	[-0.1006,0.9755,0.179,0.1943,0.8387,0.062], # Florist
 	[-0.1575,0.9095,0.242,0.2542,1.0143,0.079], # Preserves
 	[-0.3202,0.928,0.167,0.3677,0.9118,0.032], # Mead
@@ -344,7 +344,7 @@ func objects()->void:
 	if id==0:
 		var secateurs:=Props.extra(0)
 		base.add_child(secateurs)
-		secateurs.position=Vector3(0.3512,1.1761*tall,.228)
+		secateurs.position=Vector3(0.353,1.1761*tall,.246)
 
 func pos(n:String)->Vector3:
 	return sk.get_bone_global_pose(sk.find_bone(n)).origin
@@ -524,9 +524,9 @@ func hands()->void:
 			var pitch:=.57 if id in [8,17] else .46
 			hold(side,ridge,Vector3(-.08*side,-pitch,1.),Vector3(0,1.,pitch),1.97,.83 if id==19 else .28,item)
 			match id:
-				0:hold(1,Vector3(.363,1.179,.266)*height,Vector3(-.86,.49,.28),front,1.62,1.03)
-				8:hold(1,Vector3(.149,1.132,.218)*height,Vector3(-.25,.98,.14),front,.92,.62)
-				16:hold(-1,Vector3(-.272,.763,.106)*height,Vector3(-.17,-1.,.08),Vector3(-.83,.12,.43),.32,.08)
+				0:hold(1,Vector3(.357,1.181,.281)*height,Vector3(-.94,.31,.16),front,1.67,1.04)
+				8:hold(1,Vector3(.153,1.125,.244)*height,Vector3(-.39,.91,.08),front,1.04,.63)
+				16:hold(-1,Vector3(-.272,.763,.106)*height,Vector3(-.55,-.89,.022),Vector3(-.79,.11,.71),.35,.15)
 				17:hold(1,Vector3(.258,.803,.401)*height,Vector3(-.49,-.96,.17),Vector3(.22,.0,.98),.47,.38)
 				19:brim()
 		1:
@@ -537,10 +537,10 @@ func hands()->void:
 			hold(1,Vector3(.122,-.04,.039),Vector3(-.39,.67,.85),Vector3(.94,.21,.53),.97,.78,item)
 		3:
 			hold(-1,Vector3(-.167,.868,.172)*height,Vector3(.94,.22,.52),front,1.89,.81)
-			hold(1,Vector3(-.016,.005,.037),Vector3(-.55,.8,.39),front,.55,.69,item)
+			hold(1,Vector3(.018,.007,.029),Vector3(-.78,.71,.13),front,.66,.57,item)
 		4:
-			hold(-1,Vector3(-.13,.052,.109),Vector3(.62,.67,.45),Vector3(-.54,.0,.89),.48,.21,item)
-			hold(1,Vector3(.022,-.107,.018),Vector3(-.59,.18,.89),Vector3(.93,.05,.47),1.79,1.03,item)
+			hold(-1,Vector3(-.13,.052,.109),Vector3(.68,.57,.53),Vector3(-.54,.0,.89),.69,.39,item)
+			hold(1,Vector3(.022,-.107,.018),Vector3(-.57,.20,.89),Vector3(.93,.05,.47),1.68,.88,item)
 		5:
 			for side in [-1,1]:
 				hold(side,Vector3(.103*side,-.032,.092),Vector3(-.58*side,.23,.8),Vector3(side,.01,.77),.74,.38,item)
@@ -548,26 +548,26 @@ func hands()->void:
 			for side in [-1,1]:
 				hold(side,Vector3(.197*side,.013*side,.051),Vector3(-.72*side,.11,.67),Vector3(.65*side,.0,.7),.97,.79,item)
 		7:
-			hold(-1,Vector3(.125,1.083,.221)*height,Vector3(.41,.89,.1),front,.66,.42)
+			hold(-1,Vector3(.125,1.083,.221)*height,Vector3(.49,.85,.08),front,.73,.47)
 			hold(1,Vector3(.047,.013,.043),Vector3(.63,.91,.26),Vector3(.63,-.52,.83),1.11,.43,item)
 		9:
 			hold(-1,Vector3(.012,.008,.033),Vector3(.95,.11,.15),front,.48,.54,item)
 			brim()
 		10:
-			hold(-1,Vector3(.101,.899,.24)*height,Vector3(.75,-.67,.08),front,.48,.17)
-			hold(1,Vector3(.063,.862,.347)*height,Vector3(-.64,-.81,.13),front,.35,.19)
+			hold(-1,Vector3(.101,.899,.24)*height,Vector3(.71,-.68,.22),front,.52,.21)
+			hold(1,Vector3(.063,.862,.347)*height,Vector3(-.57,-.81,.13),front,.38,.28)
 		11:
 			hold(-1,Vector3(-.216,.949,.285)*height,Vector3(.98,-.21,.23),Vector3(-.48,.21,.94),1.51,.49)
 			hold(1,Vector3(-.055,-.023,.011),Vector3(.66,.09,.75),down,.11,.02,item)
 		12:
 			hold(-1,Vector3(.015,.002,.006),Vector3(.65,.21,.83),Vector3(-.51,.0,.94),.87,.69,item)
-			hold(1,Vector3(.219,.825,.087)*height,Vector3(-.23,-.88,-.43),Vector3(.69,.0,.84),.41,.2)
+			hold(1,Vector3(.225,.828,.104)*height,Vector3(-.21,-.97,-.15),Vector3(.63,.08,.91),.49,.38)
 		13:
 			hold(-1,Vector3(.0,.004,.038),Vector3(.97,.24,.28),front,1.9,.98,item)
-			hold(1,Vector3(.405,1.334,.148)*height,Vector3(.94,.26,.23),Vector3(.21,-.86,.31),.29,.06)
+			hold(1,Vector3(.405,1.334,.148)*height,Vector3(.93,.34,.23),Vector3(.28,-.85,.21),.34,.12)
 		14:
 			for side in [-1,1]:
-				hold(side,Vector3(.139*side,-.036,.036),Vector3(-.75*side,.39,.61),Vector3(.55*side,.13,1.),.86,.68,item)
+				hold(side,Vector3(.18*side,-.035,.033),Vector3(-.79*side,.36,.56),Vector3(.52*side,.08,1.),.71,.64,item)
 		15:
 			for side in [-1,1]:
 				hold(side,Vector3(.048*side,-.015,.034),Vector3(-.86*side,.0,.67),Vector3(.68*side,.0,.89),1.26,.74,item)
@@ -585,8 +585,8 @@ func hands()->void:
 			var sleeve:=Transform3D(roll,pivot-roll*pivot+Vector3(.01,.006,.009))
 			skin.set_bind_pose(sk.get_bone_count(),skin.get_bind_pose(sk.find_bone("upperarm.l"))*sleeve)
 		21:
-			grip(-1,item*Vector3(-.192,-.011,.043),Vector3(-1.19,-1.23,-.45),Vector3(.9,.2,.4),-.81)
-			grip(1,item*Vector3(.192,.01,.043),Vector3(1.19,-1.23,-.45),Vector3(-.9,.2,.4),.91)
+			grip(-1,item*Vector3(-.191,-.012,.050),Vector3(-1.19,-1.23,-.45),Vector3(.9,.2,.4),-.81)
+			grip(1,item*Vector3(.191,.01,.052),Vector3(1.19,-1.23,-.45),Vector3(-.9,.2,.4),.91)
 		22:
 			grip(-1,Vector3(-.108,.968,.083),Vector3(-1.19,-1.23,-.45),Vector3(.47,-.81,-.58),-.55)
 			grip(1,head+direction*Vector3(.224,.209,.112),Vector3(1.,-.61,.18),Vector3(-.9,.33,-.43),-.95)

@@ -129,6 +129,13 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 					p.y+=.179*shin
 				elif outfit==2:
 					p.x+=side*c*(.009+.004*sin(y*66.+2.*s))*smoothstep(.24,.34,y)*(1.-smoothstep(.63,.86,y))
+				if outfit>0 and y<.354:
+					# Gather the cloth inside the turned hem, including at the
+					# back of the calf where the seam tilts during a step.
+					var tuck:=1.-smoothstep(.306,.354,y)
+					var ease:=.234 if outfit==2 else .104
+					p.x=lerpf(p.x,.127*side,tuck*ease)
+					p.z=lerpf(p.z,-.013,tuck*ease)
 				var uv:=denim_uv(p,side,c*side,outfit)
 				var fade:=smoothstep(-.05,.82,s)
 				var hue:=tone.lightened(.045*c).darkened(.13*(1.-fade))
@@ -234,10 +241,20 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 		a.form(Vector3(.127*side,0,-.013),ROLL,Color("#edcda6"),20)
 		for i in range(first,a.verts.size()):
 			var p:Vector3=a.verts[i]
+			var row:=int((i-first)/20)
 			if outfit==3:p.y+=.177
 			if outfit==2:
-				p.y-=.009
-				p.x=lerpf(p.x,side*.127,.23)
+				p.y-=.006
+				p.x=lerpf(p.x,side*.127,.104)
+			if row==0 and outfit>0:
+				# Fold the underside back over the lining instead of
+				# ending in an open ring around the ankle.
+				var lip:=.74 if outfit==3 else .85
+				p.x=lerpf(.127*side,p.x,lip)
+				p.z=lerpf(-.013,p.z,lip)
+				p.y+=.003
+				a.normals[i]=Vector3.DOWN
+				a.colors[i]=a.colors[i].darkened(.32)
 			var u:float=(p.x-.127*side)/.087
 			var t:=clampf((.325-p.y)/.082,0.,1.)
 			p.y+=u*.005*side+.0035*sin(u*3.1+side*.4)
@@ -256,10 +273,15 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 				if ring_id in [0,1,7]:a.paint(i,uv,.22)
 		if outfit==3:
 			var shin:int=a.verts.size()
-			a.form(Vector3(.125*side,0.,-.012),[[.117,.033,.039],[.145,.037,.043],[.192,.034,.037],[.232,.034,.037],[.287,.039,.043],[.362,.045,.052],[.428,.053,.058],[.473,.051,.056],[.481,.05,.05]],Color("#ffb17e"),10)
+			a.form(Vector3(.125*side,0.,-.012),[[.126,.019,.021],[.157,.029,.031],[.192,.034,.037],[.232,.034,.037],[.287,.039,.043],[.362,.045,.052],[.428,.053,.058],[.473,.051,.056],[.481,.05,.05]],Color("#ffb17e"),10)
 			for k in range(shin,a.verts.size()):
-				a.colors[k]=Color("#ffb687").darkened(.22*smoothstep(.372,.45,a.verts[k].y))
-		a.bind_to(sk,"lowerleg.l" if side>0. else "lowerleg.r")
+				a.colors[k]=Color("#ffb687").darkened(.22*smoothstep(.372,.45,a.verts[k].y)+.22*(1.-smoothstep(.168,.198,a.verts[k].y)))
+				a.paint(k,Vector2.ZERO,0.,.51)
+		var lower:=".l" if side>0. else ".r"
+		a.bind_to(sk,"lowerleg"+lower)
+		if outfit==3:
+			for k in range(first+ROLL.size()*20,a.verts.size()):
+				influence(a,k,sk.find_bone("foot"+lower),1.-smoothstep(.115,.171,a.verts[k].y))
 
 # Offset clothing details follow the same cross-sections as the cloth below.
 static func surface(shape:Array,x:float,y:float)->float:
@@ -324,11 +346,11 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 		# crossing rather than leaving a high pink shirt between the folds.
 		for row in 9:
 			var f:=row/8.
-			var y:=lerpf(1.364,1.528,f)
+			var y:=lerpf(1.377,1.523,f)
 			for j in 9:
 				var u:float=(j-4)*.25
-				var x:=u*(.004+.073*f-.036*smoothstep(.845,1.,f))
-				var z:=surface(SHIRT,x,y)+.0023-.009*smoothstep(1.501,1.528,y)
+				var x:=u*(.003+.066*f-.035*smoothstep(.74,1.,f))
+				var z:=surface(SHIRT,x,y)+.0023-.021*smoothstep(1.491,1.523,y)
 				var shade:=.09*absf(u)+.14*smoothstep(.62,1.,f)
 				weave(a,Vector3(x,y,z),Color("#f8a77c").darkened(shade),Vector2.ZERO,0.)
 				var n:int=a.verts.size()-1
@@ -341,9 +363,10 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 				var y:=lerpf(1.527,1.205,t)
 				var x:float=side*lerpf(.078,-.105,t)
 				if y>1.49:x*=1.-.36*smoothstep(1.49,1.527,y)
-				if side<0 and t>.46:break
+				if side<0 and t>.425:break
 				for k in 5:
 					var u:=x+(k-2)*.0129
+					if side<0 and t>.36:u=lerpf(u,.017,smoothstep(.35,.461,t))
 					var z:float=surface(SHIRT,u,y)+.0085+.003*side+.0015*sin(k*PI*.25)
 					var trim:=Color("#aa5351") if k in [0,4] else (Color("#ffe6c4") if k<=2 else Color("#ed998d"))
 					var shade:=.09 if k in [1,3] else .0
@@ -469,8 +492,8 @@ static func shoulder_leather(a,side:int,over_silk:bool)->void:
 		# All samples must use the same path for both sides of their tangent.
 		path=[[.115,1.306,-.128],[.119,1.345,-.10],[.12,1.428,-.078],
 			[.118,1.496,-.065],[.115,1.511,-.029],[.111,1.518,.008],
-			[.105,1.512,.055],[.103,1.49,.087],[.101,1.44,.107],
-			[.102,1.39,.108],[.107,1.334,.099],[.121,1.289,.071],
+			[.105,1.514,.055],[.103,1.491,.088],[.101,1.44,.104],
+			[.102,1.39,.104],[.107,1.334,.096],[.121,1.289,.071],
 			[.138,1.26,-.013],[.136,1.232,-.075],[.111,1.223,-.168]]
 	var first:int=a.verts.size()
 	for i in path.size():
@@ -493,7 +516,7 @@ static func shoulder_leather(a,side:int,over_silk:bool)->void:
 
 static func neckwear(a,sk:Skeleton3D,red:Color,outfit:int)->void:
 	var start:int=a.verts.size()
-	a.form(Vector3.ZERO,[[1.449,.061,.057],[1.499,.052,.054],[1.531,.044,.047],[1.561,.043,.045],[1.598,.047,.048],[1.652,.05,.054]],Color("#ffb189"),20)
+	a.form(Vector3.ZERO,[[1.449,.061,.057],[1.499,.052,.054],[1.531,.044,.047],[1.561,.043,.045],[1.598,.047,.05],[1.65,.054,.058]],Color("#ffb189"),20)
 	a.bind_to(sk,"neck")
 	# Warm reflected colour from the scarf, falling off under the jaw.
 	for i in range(start,a.verts.size()):

@@ -24,12 +24,12 @@ static func hand(a,sk:Skeleton3D,side:int,skin:Color,id:String)->void:
 	var start:int=a.verts.size()
 	# The rounded heel of the palm extends into the forearm even on
 	# a fully flexed wrist. The cuff remains bound to the lower arm.
-	Finger.sleeve(a,side,[[.732,.001,.001],[.746,.038,.041],[.77,.05,.054],[.794,.053,.063],[.823,.047,.077],[.845,.039,.075],[.855,.029,.067],[.868,.001,.003]],skin)
+	Finger.sleeve(a,side,[[.727,.001,.001],[.741,.033,.036],[.759,.044,.047],[.781,.048,.057],[.804,.047,.067],[.824,.044,.076],[.844,.038,.074],[.857,.022,.063],[.867,.001,.003]],skin)
 	for i in range(start,a.verts.size()):
 		var p:Vector3=a.verts[i]
 		var q:=smoothstep(.774,.865,absf(p.x))
 		p.y-=.01*q
-		p.z+=.004
+		p.z+=.004*smoothstep(.767,.821,absf(p.x))
 		a.verts[i]=p
 		a.colors[i]=skin.darkened(.038+.068*q-.047*a.normals[i].y)
 	var digits:int=a.verts.size()
@@ -39,26 +39,32 @@ static func hand(a,sk:Skeleton3D,side:int,skin:Color,id:String)->void:
 		var root:int=a.verts.size()
 		var thumb:=j==4
 		var length:float=[.097,.105,.099,.085,.081][j]
-		var width:float=[.021,.0213,.0204,.0182,.025][j]
+		var width:float=[.0206,.021,.0201,.0177,.0242][j]
 		var rows:=[]
-		for sample in [[0.,1.16],[.208,1.063],[.462,1.01],[.55,.97],[.721,.976],[.8,.944],[.901,.84],[.976,.48],[1.,.04]]:
+		for sample in [[0.,1.11],[.182,1.07],[.385,.979],[.502,1.01],[.681,.922],[.789,.939],[.893,.809],[.97,.45],[1.,.04]]:
 			rows.append([sample[0]*length,width*sample[1],width*sample[1]*.964])
 		a.form(Vector3.ZERO,rows,skin,8)
 		for i in range(root,a.verts.size()):
 			var p:Vector3=a.verts[i]
 			var t:=p.y/length
-			var offset:=Vector3(.833*side,1.097-.0011*j,.0555-j*.037)
+			var offset:=Vector3(.831*side,1.097-.0011*j,.055-j*.0364)
 			offset.y-=(.013+.003*j)*t*t
-			offset.z+=.0022*(1.55-j)*t
+			offset.z+=.0031*(1.5-j)*t
 			var bend:=Basis(Vector3.BACK,-side*(.04+(.23+.065*j)*t))
 			if thumb:
-				offset=Vector3(.777*side,1.096-.053*t,.036+.051*sin(t*PI*.615))
+				offset=Vector3(.777*side,1.096-.057*t,.037+.046*sin(t*PI*.684))
 				bend=Basis(Vector3.UP,side*(t-.758))*Basis(Vector3.BACK,-side*(.49+.16*t))
 			a.verts[i]=offset+rotation*Vector3(0,p.y,0)+bend*rotation*Vector3(p.x,0,p.z)
 			a.normals[i]=bend*rotation*a.normals[i]
 			var tint:=.055+.132*(1.-smoothstep(.0,.32,t))+.095*smoothstep(.72,.96,t)
 			var nail:=smoothstep(.61,.78,t)*(1.-smoothstep(.92,.99,t))*smoothstep(.41,.96,a.normals[i].y)
 			a.colors[i]=skin.lerp(base,tint).lightened(nail*(.047 if glove else .18))
+	if not glove:
+		# Use the same soft skin response as the forearm. The leather
+		# of the fingerless cycling glove keeps its own woven finish.
+		for k in range(start,a.verts.size()):
+			if id!="biker" or absf(a.verts[k].x)>=.863:
+				a.paint(k,Vector2.ZERO,0.,.61)
 	if id=="biker":
 		for j in range(start,a.verts.size()):
 			if absf(a.verts[j].x)<.863:a.colors[j]=Color("#4c362c")
@@ -102,5 +108,6 @@ static func pose(sk:Skeleton3D,skin:Skin,side:int,rig:Transform3D,hand_basis:Bas
 	var tip:=at(centre+Vector3((MID-BASE)*side,-.015,0.),Basis(Vector3.BACK,-side*fold*.43))
 	skin.set_bind_pose(control,fixed*bend)
 	skin.set_bind_pose(control+1,fixed*bend*tip)
-	var thumb:=Basis(Vector3.RIGHT,-opposition*.54)*Basis(Vector3.BACK,-side*opposition*.805)
+	# The thumb rolls towards the index as the grip closes.
+	var thumb:=Basis(Vector3.RIGHT,-opposition*.37)*Basis(Vector3.UP,side*opposition*.36)*Basis(Vector3.BACK,-side*opposition*.54)
 	skin.set_bind_pose(control+2,fixed*at(centre+Vector3(0,-.013,.044),thumb))

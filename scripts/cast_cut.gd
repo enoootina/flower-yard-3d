@@ -224,13 +224,14 @@ static func drape(a,first:int,id:String)->void:
 # Weight the whole panel (including trim, pockets and embroidery) together.
 # The shorter pieces ride on the leading knee. A floor-length train must
 # follow the thigh gently instead of flipping up with a rising heel.
-static func motion(a,sk:Skeleton3D,first:int,id:String)->void:
+static func motion(a,sk:Skeleton3D,first:int,id:String,centre_count:=0)->void:
 	var coat:=id in ["chef","kettle","rain"]
 	var folded:=id in ["perfume","seller","summer","jam"]
 	var short:=id in ["gatherer","mill","girl"]
 	var left:=sk.find_bone("foot.l" if folded else "upperleg.l")
 	var right:=sk.find_bone("foot.r" if folded else "upperleg.r")
 	var chest:=sk.find_bone("chest")
+	var frame:=sk.find_bone("root")
 	for i in range(first,a.verts.size()):
 		var p:Vector3=a.verts[i]
 		var side:=smoothstep(-.184,.184,p.x)
@@ -246,15 +247,33 @@ static func motion(a,sk:Skeleton3D,first:int,id:String)->void:
 			amount=.399*(1.-smoothstep(.218,.58,p.y))
 		elif id=="queen":
 			amount*=.52
-		if not short and not coat and p.y<.319 and Vector2(p.x,p.z).length()<.09:
-			p=Vector3(0.,p.y+.071,0.)
+		# All vertices of the centre ring meet at one point. Keeping
+		# different heights here would open the pleats on a side view.
+		if not coat and i-first<(centre_count if centre_count else (48 if id=="grandma" else 32)):
+			p=Vector3(0.,a.verts[first].y+(.046 if i==first else 0.),0.)
+			side=.5
+			amount=.0
+		elif id=="girl":
+			# Tuck the high rear seam into the hem of the cardigan.
+			var tuck:=smoothstep(.692,.777,p.y)*(1.-smoothstep(-.183,.07,p.z))
+			p.z*=1.-.207*tuck
+			p.x*=1.-.125*tuck
 		a.verts[i]=p
-		var seam:=smoothstep(.497,.697,p.y) if coat else .0
-		amount*=1.-seam
+		# Anchor the apron high on the shirt. At the back of a skirt,
+		# follow the belt to keep the waist closed during a long stride.
+		var back:=1.-smoothstep(-.217,-.082,p.z)
+		if id=="mill":back*=.13
+		var seam:=smoothstep(.497,.697,p.y) if coat else smoothstep(.643,.733,p.y)*back
 		var k:=i*4
 		a.bone_ids[k+1]=left
 		a.bone_ids[k+2]=right
-		a.bone_ids[k+3]=chest
+		var anchor:=chest
+		if id=="queen" and p.y<.404:
+			# The full-length hem stays near the floor as she leans.
+			anchor=frame
+			seam=lerpf(.53,.718,smoothstep(-.19,.224,p.z))*(1.-smoothstep(.078,.404,p.y))
+		a.bone_ids[k+3]=anchor
+		amount*=1.-seam
 		a.weights[k]=1.-amount-seam
 		a.weights[k+1]=amount*side
 		a.weights[k+2]=amount*(1.-side)

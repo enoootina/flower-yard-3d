@@ -322,7 +322,7 @@ static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,sh
 					path.append(Vector3((.127+.048*(mid.y+.016))*side+edge*.029*(1.-2.*t),mid.x+.003*sin(PI*t)*edge,mid.y-.001+rise))
 				lace(a,path,cord,.0040)
 		var flap:Array=[]
-		flap.append(Vector3(.131*side+.043*edge,.089,.073))
+		flap.append(Vector3(.131*side+.043*edge,.088 if marine else .089,.072))
 		for q in points:flap.append(q+Vector3(.010*edge,.0,-.010))
 		flap.append(Vector3(.131*side+.036*edge,.23,.032))
 		lace(a,flap,shoe.darkened(.43),.0025)
@@ -336,6 +336,7 @@ static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,sh
 		a.shape("petal",tail[-1],Vector3(.008,.015,.008),brass)
 	a.shape("petal",Vector3(.131*side,.202,.064),Vector3(.017,.015,.013),cord)
 	# Seam between the cap toe and quarters follows the front of the vamp.
+	var toe_start:int=a.verts.size()
 	var toe:Array=[]
 	for i in 11:
 		var v:Vector3=a.verts[start+13*20+i]
@@ -345,12 +346,17 @@ static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,sh
 	a.bind_to(sk,"foot"+suffix)
 	var shin:=sk.find_bone("lowerleg"+suffix)
 	for k in range(start,a.verts.size()):
-		if marine and k>=start+20*LEATHER.size():
+		# The toe seam was sampled from the finished vamp. Compress
+		# only the eyelets, laces and side seams, once, with the upper.
+		if marine and k>=start+20*LEATHER.size() and k<toe_start:
 			var p:Vector3=a.verts[k]
-			p.z+=maxf(.0,(.204-p.y)*.65)
-			p.y=.098+.48*(p.y-.113)
+			p.y=.108+.401*(p.y-.108)
+			p.x=lerpf(p.x,.127*side,.092*smoothstep(.11,.155,p.y))
+			p.z+=.002
 			a.verts[k]=p
-		blend(a,k,shin,smoothstep(.121,.229,a.verts[k].y))
+		var h:float=a.verts[k].y
+		var flex:=smoothstep(.115,.171,h) if marine else smoothstep(.121,.229,h)
+		blend(a,k,shin,flex)
 
 static func lace(a,path:Array,tint:Color,radius:float)->void:
 	var start:int=a.verts.size()

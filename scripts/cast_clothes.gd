@@ -454,6 +454,16 @@ static func shoe(a,x:float,side:int,leather:Color,id:String)->int:
 				var mid:=l.lerp(h,.54)+Vector3(.0,.004,.015)
 				piping(a,[l,mid,h],Vector3(0,.0055,-.004),lace,Vector3(.0,.7,.7))
 				piping(a,[h,mid,l],Vector3(0,.0055,-.004),lace,Vector3(.0,.7,.7))
+	# Match the toe spring to the reach of each boot at push-off.
+	# In the walking clip the broad work boots roll over further.
+	var turn:=.0095
+	match id:
+		"post":turn=.0175 if side>0 else .0104
+		"driver":turn=.0141
+		"gatherer","gardener","botanist","sailor","biker","collector":turn=.0114
+		"porter":turn=.0023
+		"queen","perfume":turn=.0059
+		"rain","girl","grandma","summer","chef":turn=.0075
 	var pivot:=Vector3(x,0,-.012)
 	var toe_out:=Basis(Vector3.UP,side*(.157 if formal else .184))
 	for i in range(first,a.verts.size()):
@@ -475,6 +485,17 @@ static func shoe(a,x:float,side:int,leather:Color,id:String)->int:
 		if id in ["post","collector","sailor","chef","biker","porter","gardener"]:
 			p.y-=.031*smoothstep(.096,.183,p.y)
 		p.y+=.018*smoothstep(.159,.272,p.z)
+		# Compensate for the two tilted ankle rests without raising
+		# the leg or changing the fit at the shaft.
+		if id in ["post","perfume"]:
+			var heel:=1. if id=="perfume" else lerpf(.23,1.,smoothstep(-.156,-.023,p.z))
+			p.y+=.0094*heel*(1.-smoothstep(.032,.114,p.y))
+		var roll:=smoothstep(.176,.277,p.z)
+		p.z-=turn*roll
+		p.y+=.0027*roll+.0012*(1.-smoothstep(-.138,-.098,p.z))
+		# Keep a thin contact allowance on the outsole only.
+		if id not in ["post","queen","perfume"]:
+			p.y+=.0018*(1.-smoothstep(.028,.078,p.y))
 		if id=="biker" and i<upper:
 			a.colors[i]=Color("#f4e3c3") if p.y>.016 else Color("#44352c")
 		if id=="biker" and i>=upper and p.y<.125 and p.z<.181:
@@ -532,7 +553,7 @@ static func braces(a,id:String,side:int,shade:Color)->void:
 	var points:=[]
 	var back:=[.735,.785,.848,.923,.99,1.048,1.11,1.156] if leather else [.745,.82,.955,1.076,1.156]
 	for y in back:
-		var inset:=.03 if leather else .018
+		var inset:=.03 if leather else .039
 		var flare:=.479 if leather else .831
 		points.append(on_cloth(JACKET,(PI-lerpf(.369,flare,smoothstep(.745,1.156,y)))*side,y,inset))
 	if leather:
@@ -540,7 +561,8 @@ static func braces(a,id:String,side:int,shade:Color)->void:
 		points.append(Vector3(.143*side,1.203,-.132))
 		points.append(Vector3(.151*side,1.224,-.067))
 	else:
-		points.append(Vector3(.171*side,1.194,-.087))
+		points.append(Vector3(.175*side,1.168,-.147))
+		points.append(Vector3(.175*side,1.199,-.091))
 	if id=="summer":
 		points.append(Vector3(.167*side,1.216,.0))
 		points.append(Vector3(.163*side,1.209,.09))
@@ -685,32 +707,6 @@ static func sweater(a,shade:Color)->void:
 
 static func personal(a,id:String,shade:Color)->void:
 	match id:
-		"gatherer","seller","mill","jam","perfume":
-			# Ribbon tips divide below the knot. The tails follow hip
-			# movement, rather than crossing the dress as the body turns.
-			var ribbon:=APRON if id=="jam" else shade.lightened(.11)
-			var spread:=.145 if id=="jam" else .18
-			for s in [-1,1]:
-				var first:int=a.verts.size()
-				for row in 9:
-					var f:=row/8.
-					var angle:float=-2.91+.414*s*f
-					var at:=Vector3(.266*sin(angle),.695-spread*f,.303*cos(angle))
-					at.x-=.106+.088*f
-					at.z+=.066*(1.-f)-.048*f
-					if id=="gatherer":
-						at.x=absf(at.x)+.153*f
-						at.z+=.103*f
-					for j in 4:
-						var n:=Vector3(sin(angle),.12,cos(angle)).normalized()
-						var p:=at+Vector3(cos(angle),.0,-sin(angle))*(j-1.5)*.032
-						if row==8 and j in [1,2]:p.y+=.019
-						a.verts.append(p)
-						a.colors.append(ribbon.lightened(.2 if j in [0,3] else .0))
-						a.normals.append(n)
-						if j and row:
-							var k:int=first+4*row+j
-							a.indices.append_array(PackedInt32Array([k-5,k-1,k-4,k-4,k-1,k]))
 		"biker":
 			for s in [-1,1]:
 				side_band(a,shade.darkened(.21),[[.751,.43,.532],[.844,.815,.941],[.871,.932,.966]],s,.013,3,true)
@@ -926,6 +922,16 @@ static func trouser(a,sk:Skeleton3D,suffix:String,side:int,id:String,pants:Color
 
 const GUEST_IDS:=["post","chef","queen","grandma","gardener","rain","botanist","girl","summer","sailor","biker","collector"]
 
+# Close an open garment from the inside. The inner point is weighted
+# with the fabric so the lining follows the rim even during a high step.
+static func lining(a,rim:int,count:int,y:float,color:Color)->void:
+	var center:int=a.verts.size()
+	a.verts.append(Vector3(0.,y,0.))
+	a.normals.append(Vector3.DOWN)
+	a.colors.append(color.darkened(.44))
+	for j in count:
+		a.indices.append_array(PackedInt32Array([center,rim+(j+1)%count,rim+j]))
+
 static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,supervisor:bool)->void:
 	var sitter:="driver" if role=="porter" and supervisor else role
 	var id:String=GUEST_IDS[variant] if role=="customer" else sitter
@@ -978,6 +984,9 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 			a.bind_to(sk,"upperleg"+suffix)
 		if id=="mill":
 			a.form(Vector3(x,0,0),[[.075,.066,.077],[.16,.077,.081],[.29,.089,.092]],tone,12)
+		if id in ["grandma","queen","summer","seller","jam","mill"]:
+			var skin_start:int=a.bone_ids.size()/4
+			for i in range(skin_start,a.verts.size()):a.paint(i,Vector2.ZERO,.0,.61)
 		a.bind_to(sk,"lowerleg"+suffix)
 		var last:int=a.verts.size()
 		var motif:=shoe(a,x,side,boot,id)
@@ -1018,7 +1027,11 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		var forearm:int=a.verts.size()
 		# Rounded wrist end closes the inner forearm even when a palm is
 		# turned through a right angle to support a tray or a basket.
-		Atelier.sleeve(a,side,[[.349,.052,.059],[.403,.077,.081],[.461,.089,.087],[.533,.096,.097],[.596,.084,.089],[.67,.07,.07],[.757,.053,.054],[.791,.045,.045],[.809,.002,.003]],tone)
+		var arm_rows:=[[.349,.052,.059],[.403,.077,.081],[.461,.089,.087],[.533,.096,.097],[.596,.084,.089],[.67,.07,.07],[.73,.056,.059],[.762,.047,.048],[.783,.036,.038],[.797,.002,.003]]
+		# These elbow rings are buried under a thick closed sleeve.
+		if id in ["perfume","botanist","grandma"]:
+			arm_rows=arm_rows.slice(2)
+		Atelier.sleeve(a,side,arm_rows,tone)
 		if id in ["queen","kettle","biker"]:
 			for j in range(forearm+14*(5 if id=="queen" else 6),a.verts.size()):
 				a.colors[j]=APRON if id!="biker" else Color("#4c362c")
@@ -1026,6 +1039,10 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		if not long_sleeve or id=="sailor":
 			a.puff(Vector3(side*.4535,1.107,-.013),Vector3(.175,.173,.176),tone.darkened(.054))
 		var elbow_end:int=a.verts.size()
+		if id!="queen":
+			for j in range(forearm,elbow_end):
+				if id in ["kettle","biker"] and j>=forearm+14*6:continue
+				a.paint(j,Vector2.ZERO,0.,.61)
 		if id=="queen":
 			for j in range(forearm,a.verts.size()):a.colors[j]=APRON.darkened(.052)
 			Atelier.sleeve(a,side,[[.423,.089,.093],[.433,.103,.106],[.454,.106,.107],[.461,.089,.094]],HONEY)
@@ -1090,6 +1107,7 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 			band(a,raincoat,shirt.lightened(.16),[[.497,u-.171,u+.171],[.531,u-.193,u+.193],[.571,u-.214,u+.214],[.6,u-.192,u+.192]],.034,5)
 			stud(a,on_cloth(raincoat,u,.584,.048),BROWN,.035)
 	if id in ["rain","kettle","chef"]:
+		lining(a,apron_start,32 if id=="kettle" else 28,.466,APRON if id=="chef" else shirt)
 		# Keep the pockets and trim on the same moving panel as the hem.
 		a.bind_to(sk,"hips")
 		Cut.motion(a,sk,apron_start,id)
@@ -1142,8 +1160,16 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		Cut.drape(a,skirt_start,id)
 		Cut.motion(a,sk,skirt_start,id)
 		if id in ["seller","mill","jam","gatherer","perfume"]:
+			var knot:int=a.verts.size()
 			a.bow(Vector3(.194 if id=="gatherer" else -.194,.701,-.251),.71,APRON if id=="jam" else shade.lightened(.113))
-			personal(a,id,shade)
+			# The bow already has two shaped tails. Follow the curve of
+			# the skirt instead of drawing another flat ribbon through it.
+			for i in range(knot,a.verts.size()):
+				var p:Vector3=a.verts[i]
+				var hang:=1.-smoothstep(.525,.688,p.y)
+				var tail:=1.-smoothstep(.084,.269,absf(p.x))
+				p.z-=(.02+.078*hang)*tail
+				a.verts[i]=p
 	a.bind_to(sk,"hips")
 	var bodice:int=a.verts.size()
 	var torso:=JACKET.slice(4) if skirt else JACKET
@@ -1155,7 +1181,17 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		if id in ["chef","driver","porter","sailor"]:
 			a.dye[k].x=0.
 			a.colors[k]=shade.darkened(.07+.064*sin(7.*atan2(a.verts[k].x,a.verts[k].z)+a.verts[k].y*11.))
-	a.form(Vector3.ZERO,[[1.136,.129,.125],[1.212,.115,.118],[1.288,.096,.103],[1.368,.095,.102]],tone,14)
+	if not skirt and id not in ["kettle","rain","chef"]:
+		lining(a,bodice,24,.598,shade)
+	if id in ["chef","rain","kettle"]:
+		# Tuck the shirt tail under the apron when the chest twists.
+		for i in range(bodice,a.verts.size()):
+			var p:Vector3=a.verts[i]
+			var taper:=1.-.139*(1.-smoothstep(.59,.677,p.y))
+			p.z*=taper
+			p.x*=taper
+			a.verts[i]=p
+	preload("res://scripts/cast_rig.gd").neck(a,id,tone)
 	if id in ["seller","jam","mill","gatherer","summer","porter"]:neckline(a,id,shirt)
 	var hem_tone:=BOOTS if not skirt else (HONEY if id=="queen" else shade.darkened(.23))
 	if id=="chef":hem_tone=Color("#efcfb0")
@@ -1227,3 +1263,4 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 			a.verts[i]=p
 	Cut.shape_torso(a,id,torso_start)
 	a.bind_to(sk,"chest")
+

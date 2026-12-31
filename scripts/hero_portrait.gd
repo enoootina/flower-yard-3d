@@ -166,6 +166,11 @@ static func face(a,mood:String,blink:bool,with_bob:=true,open_eyes:=false)->void
 			var soft:=Vector3(p.x*.81,(p.y-.112)*.52,p.z+.022).normalized()
 			var weight:float=(1.-smoothstep(.028,.110,p.y))*smoothstep(-.032,.059,p.z)
 			a.normals[at]=along.cross(across).normalized().lerp(soft,.59*weight).normalized()
+	# Seal both tiny end rings of the skull. Reuse the boundary
+	# vertices and their normals so the chin is smooth from below.
+	var crown:=(PROFILE.size()-1)*N
+	for k in range(1,N-1):
+		a.indices.append_array(PackedInt32Array([ids[0],ids[k+1],ids[k],ids[crown],ids[crown+k],ids[crown+k+1]]))
 	# Counterclockwise from the right corner, through the upper lip first.
 	for r in range(CORNER,HI):rim.append(ids[r*N+LEFT])
 	for c in range(LEFT,RIGHT):rim.append(ids[HI*N+c])

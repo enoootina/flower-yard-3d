@@ -150,10 +150,12 @@ static func build(a,role:String,v:int,mood:String,blink:bool)->void:
 			var y:=base+arch*sin(PI*u)-.005*u*u+(.008 if mood=="sad" else -.004)*(1.-u)
 			if name in ["porter","post","kettle"]:y+=.007*u
 			if name in ["driver","collector"]:y+=.001*cos(PI*u*3.)
-			path.append(Vector3(x,y,Head.surface(x,y)+.00165))
+			# Join the tapered ends to the skin when viewed in profile.
+			var relief:=.0016-.0032*pow(absf(2.*u-1.),3.)
+			path.append(Vector3(x,y,Head.surface(x,y)+relief))
 			# Taper the ends into the brow instead of stopping at a
 			# squared cut across the inner third of the forehead.
-			radii.append(radius*sqrt(1.001-pow((u-.35)/.65,2.))*smoothstep(-.029,.254,u))
+			radii.append(radius*sqrt(1.001-pow((u-.35)/.65,2.))*smoothstep(-.029,.247,u))
 		stroke(a,path,radii,brow,6)
 		if not male and not closed:
 			for k in 2:
@@ -178,7 +180,7 @@ static func build(a,role:String,v:int,mood:String,blink:bool)->void:
 		glasses(a,GOLD if name=="perfume" else DARK)
 	if name in ["seller","perfume","mill","tiara","beret","rain","ribbon","rider"]:
 		for side in [-1,1]:
-			var p:=Vector3((.118 if name=="beret" else .113)*side,.088,.061)
+			var p:=Vector3((.118 if name=="beret" else .113)*side,.089,.059)
 			if name in ["seller","ribbon"]:
 				ring(a,p-Vector3.UP*.012,.013,.017,.0026,GOLD,14)
 			else:a.shape("petal",p,Vector3(.018,.019,.018),Color("#fff4d8") if name=="beret" else GOLD)
@@ -241,7 +243,7 @@ static func sculpt(a,surface_end:int,marks_end:int,skull:Vector4,smile:Vector4,n
 				var relief:=.069+.0073*pow(x/.0369,2.)-y
 				var enamel:=1.49 if name in ["porter","kettle","sailor","jam","gardener"] else 1.28
 				p.y-=clampf(relief,.0,.0066)*(enamel-smile.y)
-				a.colors[i]=a.colors[i].lightened(.15)
+				a.colors[i]=a.colors[i].lightened(.116)
 			if absf(a.dye[i].y-1.92)<.001:
 				a.colors[i]=a.colors[i].lightened(.13)
 		if closed and i<surface_end and a.dye[i].y>.60 and a.dye[i].y<.62 and y>.131 and y<.169 and ax<.094 and p.z>.083:
@@ -310,6 +312,8 @@ static func moustache(a,hair:Color,name:String,laughing:bool)->void:
 			var z:float=row[2]-.012*t*t+.009*(size.x-1.)
 			z-=.011*(1.-smoothstep(.0,.018,absf(x)))
 			if row[0]==.0:x=-.0028*s
+			# Narrow the shallow cleft under the philtrum.
+			x-=s*.0024*(1.-smoothstep(.0,.018,absf(x)))
 			path.append(Vector3(x,y,z))
 			radii.append(row[3]*size.y)
 		var colour:=hair.lightened(.11 if name in ["driver","collector"] else .04)
@@ -358,3 +362,131 @@ static func beard(a,hair:Color,name:String)->void:
 			if i and row:
 				var q:=base+row*count+i
 				a.indices.append_array(PackedInt32Array([q-count-1,q-1,q-count,q-count,q-1,q]))
+
+# The queue model occupies only a few pixels. Wrap the same eye study
+# around a closed cheek and build the smile into its front edge so neither
+# can drift off the surface in side views. The fixed budget is 299 vertices.
+static func distant(a,v:int)->void:
+	var name:String=GUEST[v]
+	var skin:=Cloth.skin_color("customer",v)
+	var hair:=Cloth.hair_color("customer",v)
+	var data:Array=SCULPTS[name]
+	var skull:Vector4=data[0]
+	var eyes:Vector4=data[1]
+	var whiskers:=name in ["scholar","sailor","collector","chef"]
+	var beard:=name in ["scholar","sailor"]
+	var curls:=name in ["beret","rider","ribbon","tiara","scholar","gardener"]
+	const N:=16
+	const ROWS:=[0,3,7,10,12,15,18,22]
+	var first:int=a.verts.size()
+	for j in ROWS.size():
+		var r:Array=Head.PROFILE[ROWS[j]]
+		var y:float=r[0]
+		for k in N:
+			var u:=PI*k/12. if k<=12 else PI+PI*(k-12)/4.
+			var x:float=r[1]*cos(u)
+			var z:float=lerpf(r[3],r[2],.5+.5*sin(u))
+			var front:=smoothstep(.1,.73,sin(u))
+			z+=front*Head.feature(x,y)
+			var focus:=Vector2(.989*x+.179*(z-.129),.15-y)
+			if y>.10 and y<.21 and absf(x)<.096:
+				focus.x+=(x-.057*signf(x))*(1./eyes.x-1.)
+				focus.y=clampf(focus.y/eyes.y,-.06,.051)
+			var pixel:=Vector2(831.,169.)+focus.rotated(.117)*438.
+			var width:=lerpf(skull.y,skull.x,smoothstep(.02,.11,y))
+			var at:=Vector3(x*width,y,z)
+			if name=="chef" and y>.21:
+				at.x*=.88
+				at.z*=.88
+			var fur:=beard and y<.044+.055*smoothstep(.04,.12,absf(x))
+			var scalp:bool=y>.208 or (z<.047 and y>.10)
+			var tint:=hair if fur or scalp else skin
+			if fur and name=="sailor":at.y-=.03
+			a.verts.append(at)
+			a.normals.append(at.normalized())
+			a.colors.append(tint)
+			var amount:=front*(1.-smoothstep(.083,.105,absf(x))) if y>.086 and y<.184 else .0
+			if y<.112:amount*=1.-smoothstep(.006,.036,absf(x))
+			a.paint(a.verts.size()-1,pixel,amount,.58)
+		if j:Head.join(a,first+(j-1)*N,N)
+	Head.polish(a,first,ROWS.size(),N)
+	var top:=first+(ROWS.size()-1)*N
+	for k in range(1,N-1):
+		a.indices.append_array(PackedInt32Array([first,first+k+1,first+k,top,top+k,top+k+1]))
+	# Round the nape, temples and crown together. The hidden upper scalp
+	# uses fewer rings to keep the entire distance portrait below 300 vertices.
+	var bulk:=1.10 if curls else 1.
+	var hat:=name in ["post","chef","sailor","collector","beret","child"]
+	var fringe:=.21 if name=="chef" else (.218 if hat else .226)
+	var base:int=a.verts.size()
+	const HAIR:=[[.055,.052,.054,-.074],[.085,.116,.093,-.064],[.14,.148,.137,-.043],[.205,.161,.156,-.024],[.269,.142,.144,-.016],[.31,.102,.107,-.017],[.33,.047,.046,-.019]]
+	const M:=12
+	for j in HAIR.size():
+		var r:Array=HAIR[j]
+		for k in M:
+			var u:=TAU*k/M+.045*sin(j*1.65)
+			var wave:=cos(4.*u-j*.85+.6*v)
+			var width:=bulk*(1.+wave*(.044 if curls else .021))
+			var y:float=r[0]+.052*maxf(0.,sin(u))*maxf(0.,1.-j*.26)
+			if hat:y=.16+(y-.16)*(.71 if name=="chef" else .85)
+			var at:=Vector3(cos(u)*r[1]*width,y,r[3]+sin(u)*r[2]*width)
+			var front:=smoothstep(.15,.83,sin(u))
+			if j==3:
+				at.z+=front*(.035 if curls else .039)
+				at.y=lerpf(at.y,fringe-.011*cos(u*3.),front)
+			if j==4:
+				at.z+=front*.022
+				at.y+=.004*front
+			if j==2:
+				at.y+=.031*front
+				at.z+=.029*front
+			a.verts.append(at)
+			a.normals.append(at.normalized())
+			a.colors.append(hair.lerp(hair.lightened(.21),(.5+.5*wave)*smoothstep(.06,.27,y)))
+			a.paint(a.verts.size()-1,Vector2.ZERO,0.,-1.)
+		if j:Head.join(a,base+(j-1)*M,M)
+	Head.polish(a,base,HAIR.size(),M)
+	var peak:=base+(HAIR.size()-1)*M
+	for k in range(1,M-1):
+		a.indices.append_array(PackedInt32Array([base,base+k+1,base+k,peak,peak+k,peak+k+1]))
+	if name in ["rain","rider","ribbon"]:
+		var tail:int=a.verts.size()
+		var fall:=.14 if name=="ribbon" else (.24 if name=="rain" else .28)
+		for j in 5:
+			var size:float=[.023,.067,.078,.073,.028][j]
+			for k in 6:
+				var u:=TAU*k/6.+.15*j
+				a.verts.append(Vector3(-.055-.022*cos(j*1.3)+size*cos(u),.285-fall*(1.-.25*j),-.184-.049*sin(.79*j)+size*sin(u)))
+				a.normals.append(Vector3.UP)
+				a.colors.append(hair.lightened(.035+.03*cos(2.*u)))
+				a.paint(a.verts.size()-1,Vector2.ZERO,0.,-1.)
+			if j:Head.join(a,tail+(j-1)*6,6)
+		Head.polish(a,tail,5,6)
+		for k in range(1,5):
+			a.indices.append_array(PackedInt32Array([tail,tail+k+1,tail+k,tail+24,tail+24+k,tail+25+k]))
+	for side in [-1,1]:
+		var s:float=side
+		a.shape("petal",Vector3(.118*skull.x*s,.116,.032),Vector3(.039,.068,.041),skin)
+		var arc:int=a.verts.size()
+		for q in [Vector2(.024,.188),Vector2(.053,.192),Vector2(.053,.201),Vector2(.088,.185)]:
+			var u:float=q.x if s>0. else .112-q.x
+			a.verts.append(Vector3(s*u*skull.x,q.y,.148-.038*pow(u/.092,2.)))
+			a.normals.append(Vector3(s*.31,.1,.92).normalized())
+			a.colors.append(Color(data[4]))
+		# Reverse the samples above so both eyebrows face the camera.
+		a.indices.append_array(PackedInt32Array([arc,arc+2,arc+1,arc+2,arc+3,arc+1]))
+		if whiskers:
+			a.shape("petal",Vector3(.036*s,.089,.143),Vector3(.099,.032,.037),hair,Vector3(.0,s*.19,s*.17))
+	var lip:int=a.verts.size()
+	for j in 9:
+		var t:=j*.25-1.
+		var x:=.041*t
+		var y:=.062+.009*t*t
+		var z:=.133-.007*t*t
+		for d in [-1.,1.]:
+			a.verts.append(Vector3(x*lerpf(skull.y,skull.x,.65),y+.0036*d*(1.15-t*t),z))
+			a.normals.append(Vector3(.29*t,0.,1.).normalized())
+			a.colors.append(Color("#862f2d"))
+		if j:
+			var i:=lip+2*j
+			a.indices.append_array(PackedInt32Array([i-2,i-1,i,i,i-1,i+1]))
