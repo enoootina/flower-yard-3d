@@ -77,6 +77,21 @@ func make_walk()->void:
 	await capture_play("playing")
 	ui.show_page("Настройки")
 	await settle()
+	for i in 3:
+		var camera:Button
+		for option in ui.body.find_children("*","Button",true,false):
+			if option.text.begins_with("Камера · "):camera=option
+		await visible_tap(camera)
+	await visible_tap(named("Вечер после дождя"))
+	ui.close()
+	for i in 42:await process_frame
+	check(absf(g.camera.size-9.)<.08 and c.light_time26()==184.,"Dusk and close camera")
+	check(g.controls.get_parent().visible and not c.porch_light and not g.controls.modal_open(),"Normal play with HUD")
+	await capture_play("nearby")
+	ui.show_page("Настройки")
+	await settle()
+	await visible_tap(named("Вечер после дождя"))
+	await settle()
 	var b:=named("Вечер у склада")
 	check(b!=null,"Walk button")
 	if b:b.pressed.emit()

@@ -184,10 +184,10 @@ jobs:
             method=mobile
           fi
           echo "Rendering $method"
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 610 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method "$method" --resolution 810x1440 --audio-driver Dummy --fixed-fps 30 --script res://tests/views26.gd 2>&1 | tee build/yard26-render.log
+          LP_NUM_THREADS=3 LIBGL_ALWAYS_SOFTWARE=1 timeout 610 xvfb-run -a -s '-screen 0 1920x1600x24' godot --disable-vsync --rendering-method "$method" --resolution 810x1440 --audio-driver Dummy --fixed-fps 30 --script res://tests/views26.gd 2>&1 | tee build/yard26-render.log
           grep -q '^PASS: live spring' build/yard26-render.log
           if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/yard26-render.log; then exit 1; fi
-          test "$(find build -name 'yard26-*.png' | wc -l)" -eq 6
+          test "$(find build -name 'yard26-*.png' | wc -l)" -eq 7
       - uses: actions/upload-artifact@v4
         if: always() && contains(github.event.head_commit.message, '[nursery]')
         with:
