@@ -124,7 +124,9 @@ void fragment() {
 		dyed*=mix(1.,occlusion,textile);
 		if (UV2.y<-.50 && UV2.y>-1.90) {
 			dyed*=.875;
-			softbox*=gardener?.85:1.12;
+			// The hat shields the upper part of the hair from the strip light.
+			float under_brim=smoothstep(.159,.238,local_point.y);
+			softbox*=gardener?mix(.85,.28,under_brim):1.12;
 		}
 	}
 	ALBEDO = dyed*(1.-fill*.88);

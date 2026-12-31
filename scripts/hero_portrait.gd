@@ -233,13 +233,14 @@ static func wave(a,path:Array,outward:Vector3,thickness:float,shade:float,steps:
 
 static func curls(a)->void:
 	var crown:int=a.verts.size()
+	const LINING_STEPS:=20
 	# Round occiput with a short, tapered nape. The lining is recessed
 	# within the curls, far enough forward to meet the neck in profile.
 	a.form(Vector3(0,0,-.025),[
 		[-.007,.036,.038],[.008,.080,.067],[.033,.112,.095],[.068,.130,.115],
 		[.106,.135,.124],[.148,.139,.135],[.189,.148,.150],[.225,.148,.152],
 		[.262,.139,.159],[.293,.110,.133],[.315,.083,.101],[.330,.051,.059],
-		[.336,.031,.034],[.338,.00006,.00006]],HAIR.darkened(.21),24)
+		[.336,.031,.034],[.338,.00006,.00006]],HAIR.darkened(.21),LINING_STEPS)
 	for i in range(crown,a.verts.size()):
 		var p:Vector3=a.verts[i]
 		var front:=smoothstep(-.044,.092,p.z)
@@ -251,7 +252,7 @@ static func curls(a)->void:
 		var stripe:=sin(27.*p.x+12.*p.z+1.6*u)
 		a.colors[i]=HAIR.lerp(Color("#73422c"),.21+.19*stripe).darkened(.14-.11*stripe)
 		a.paint(i,Vector2(238.+p.x*52.+stripe*4.,196.-u*28.),.39*u,-1.15+.48*sin(p.x*46.+p.z*14.))
-	polish(a,crown,14,24)
+	polish(a,crown,14,LINING_STEPS)
 	# The rear locks overlap diagonally and turn in towards the nape.
 	# Stagger the bends so the ends do not read as a horizontal shelf.
 	for i in 8:
@@ -263,14 +264,14 @@ static func curls(a)->void:
 		var drift:=.012*cos(phase)
 		var lift:=.006*sin(phase+.6)+.010*absf(d.x)
 		var path:=[]
-		for row in [[.250,.113,.015*swing,.038],[.187,.139,.014+drift,.045],
+		for row in [[.250,.113,.15*swing,.038],[.187,.139,.014+drift,.045],
 				[.133,.138,.005+swing,.042],[.090,.148,-.016+drift,.042],
 				[.052+lift,.146,-.006+drift,.038],[.022+lift,.126,.032+swing,.032],
 				[.009+lift,.104,.032,.024],[.021+lift,.088,.010,.008],
 				[.036+lift,.090,-.004,.001]]:
 			var p:Vector3=d*row[1]+tangent*row[2]
 			path.append(Vector4(p.x,row[0],p.z-.013,row[3]))
-		wave(a,path,d,.86,.14+.14*sin(phase),17)
+		wave(a,path,d,.86,.14+.14*sin(phase),16)
 	for side in [-1.,1.]:
 		var s:float=side
 		var raise:=.007 if s<0. else .0
@@ -301,6 +302,12 @@ static func curls(a)->void:
 			Vector4(.114*s,.163,.068,.015),Vector4(.108*s,.146,.069,.009),
 			Vector4(.104*s,.133,.068,.005),Vector4(.102*s,.127,.070,.001)],
 			Vector3(.56*s,0.,.83),.8,-.01,12)
+	# Bridge the high side of the part to the temple. This lock lies
+	# under the fringe and keeps the lining hidden during a head turn.
+	wave(a,[Vector4(-.036,.304,.094,.021),Vector4(-.075,.271,.126,.032),
+		Vector4(-.111,.247,.100,.035),Vector4(-.139,.220,.073,.032),
+		Vector4(-.144,.195,.041,.023),Vector4(-.129,.161,.025,.002)],
+		Vector3(-.69,.06,.72),.87,.14,14)
 	# The high part descends over the brow, billows above the ear and
 	# tapers into an upturned wisp. The smaller ridge follows its upper edge.
 	wave(a,[Vector4(.020,.291,.090,.042),Vector4(-.020,.276,.116,.039),
