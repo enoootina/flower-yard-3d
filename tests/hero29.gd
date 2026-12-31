@@ -24,7 +24,7 @@ func check_bob(mesh:Mesh)->void:
 	check(width>.17 and width<.21 and depth>.15 and depth<.205,"bob follows the head behind the ears")
 	check(tucked.x>=3 and tucked.y>=3,"inner curl below each ear")
 
-func mouth_gap(mesh:Mesh)->float:
+func mouth_gap(mesh:Mesh,resting:=false)->float:
 	var arrays:=mesh.surface_get_arrays(0)
 	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 	var ink:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV2]
@@ -34,6 +34,9 @@ func mouth_gap(mesh:Mesh)->float:
 	var front:=INF
 	var back:=INF
 	var teeth:=-INF
+	var tongue:=false
+	var left:=-INF
+	var right:=-INF
 	check(mesh.get_surface_count()==1 and points.size()<5700,"head stays within one surface and the vertex budget")
 	for i in points.size():
 		var p:=points[i]
@@ -42,14 +45,22 @@ func mouth_gap(mesh:Mesh)->float:
 		check(normals[i].is_finite() and ink[i].x<.001,"mouth uses its own shading without the painted smile")
 		if shadow>.98:back=minf(back,p.z)
 		if shadow>.70 and shadow<.74:teeth=maxf(teeth,p.z)
+		if shadow>.90 and shadow<.93:tongue=true
+		if shadow<.20:
+			if p.x<-.028:left=maxf(left,p.y)
+			if p.x>.028:right=maxf(right,p.y)
 		if shadow<.20 and absf(p.x)<.005:
 			high=maxf(high,p.y)
 			low=minf(low,p.y)
 			front=minf(front,p.z)
 	var gap:=high-low
 	check(is_finite(gap) and gap>0. and front-back>.025,"recess behind the lips")
-	if gap>.005:check(teeth>.11 and teeth<front-.002,"teeth behind the lip contour")
-	else:check(teeth==-INF,"closed expression hides the teeth")
+	if gap>.005:
+		check(teeth>.11 and teeth<front-.002 and tongue,"teeth and tongue recessed during cheer")
+	else:
+		check(teeth==-INF and not tongue,"no visible teeth or tongue with the lips together")
+	if resting:
+		check(minf(left,right)>high+.005 and absf(right-left)<.003,"both corners lift gently")
 	return gap
 
 func check_skin(v,rig:Skeleton3D)->void:
@@ -92,16 +103,17 @@ func inspect()->void:
 	var open:Mesh=actor.face.mesh
 	check_bob(open)
 	var rest:String=actor.mood
-	var gap:=mouth_gap(open)
-	check(gap>.010 and gap<.020,"relaxed smile")
+	var gap:=mouth_gap(open,true)
+	check(gap>.0005 and gap<.0025,"lips just touching at rest")
 	actor.blink(true)
 	check(actor.face.mesh!=open,"closed lids replace the open lashes")
 	check_bob(actor.face.mesh)
-	check(is_equal_approx(mouth_gap(actor.face.mesh),gap),"blinking preserves the smile")
+	check(is_equal_approx(mouth_gap(actor.face.mesh,true),gap),"blinking preserves the smile")
 	actor.blink(false)
 	check(actor.face.mesh==open,"open eye geometry is cached")
 	actor.expression("joy")
-	check(mouth_gap(actor.face.mesh)>gap+.006,"cheer opens the smile")
+	var cheer:=mouth_gap(actor.face.mesh)
+	check(cheer>.019 and cheer<.026,"open smile only during cheer")
 	actor.expression("sad")
 	check(mouth_gap(actor.face.mesh)<.004,"closed lips when sad")
 	actor.expression(rest)

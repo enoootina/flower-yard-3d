@@ -16,6 +16,18 @@ const FOLDS:=[
 	[.0022,.0027,.0020,-.0140,-.0130,"451721","76242f",1.],
 	[.0010,.0020,.0020,-.0250,-.0230,"39141f","511925",1.]]
 
+# Resting lips meet in a soft seam. The inner fold must turn back
+# before the opposite lip when the opening is this small.
+const REST:=[
+	[.0100,.0105,.0120,.0000,-.00045,"ef9f80","e99b7d",.0],
+	[.0056,.0078,.0095,.0006,.0001,"e68f78","e68e75",.0],
+	[.0029,.0056,.0070,.0019,.0020,"dd7661","ea8a75",.0],
+	[.0013,.0028,.0038,.0029,.0034,"b95347","eb7e6a",.0],
+	[.0000,.0000,.0000,.0020,.0021,"943f34","c4574c",.12],
+	[-.0004,-.0002,-.0002,.0000,.0000,"692924","89312c",.67],
+	[.0007,.0004,.0005,-.0052,-.0054,"4c1720","922f37",.94],
+	FOLDS[7],FOLDS[8]]
+
 static func point(a,p:Vector3,colour:Color,normal:Vector3,shade:float)->int:
 	var index:int=a.verts.size()
 	a.verts.append(p)
@@ -28,15 +40,17 @@ static func point(a,p:Vector3,colour:Color,normal:Vector3,shade:float)->int:
 static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Callable)->void:
 	var sad:=mood=="sad"
 	var joy:=mood=="joy"
-	var half:=.031 if sad else (.044 if joy else .037)
-	var corner:=.053 if sad else (.077 if joy else .074)
-	var high:=.062 if sad else (.070 if joy else .068)
-	var low:=.061 if sad else (.040 if joy else .052)
+	var resting:=not sad and not joy
+	var folds:=REST if resting else FOLDS
+	var half:=.031 if sad else (.041 if joy else .0315)
+	var corner:=.053 if sad else (.077 if joy else .072)
+	var high:=.062 if sad else (.069 if joy else .0634)
+	var low:=.061 if sad else (.046 if joy else .0623)
 	var n:=rim.size()
 	var base:int=a.verts.size()
 	var last:=rim
-	for layer in FOLDS.size():
-		var f:Array=FOLDS[layer]
+	for layer in folds.size():
+		var f:Array=folds[layer]
 		var outer:=Color(f[5])
 		var lower:=Color(f[6])
 		var next:=PackedInt32Array()
@@ -49,25 +63,37 @@ static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Calla
 			var bow:=exp(-pow((edge-.27)/.19,2.))
 			var x:float=u*(half+f[0])
 			var y:=lerpf(corner,high if upper else low,mid)
-			var thickness:=pow(mid,.56)
+			if resting:
+				# A flatter centre, a slight dip below the philtrum, and
+				# a small difference between the two corners.
+				var line:=lerpf((high+low)*.5,corner,pow(edge,2.18))
+				line+=.0008*u*edge-.00075*exp(-pow(u/.20,2.))+.00016*bow
+				var gap:=.5*(high-low)*pow(mid,1.3)
+				y=line+(gap if upper else -gap)
+			var thickness:=pow(mid,.68 if resting else .56)
 			if upper:
-				y+=(f[1]+.0015*bow*(1. if layer<4 else .35))*thickness
+				var peak:=.00125 if resting else .0015
+				if layer>=4:peak*=.0 if resting else .35
+				y+=(f[1]+peak*bow)*thickness
 			else:
 				y-=f[2]*thickness
 			var z:float=skin.call(x,y)
 			var relief:float=f[3] if upper else f[4]
 			var crease:=smoothstep(.72,1.,edge)
 			z+=relief*(.15+.85*thickness if relief>0. else 1.)
-			z-=crease*(.0015 if layer==0 else .0026)
+			z-=crease*(.0015 if layer==0 else .0026)*(.60 if resting else 1.)
 			var tint:=outer if upper else lower
 			# Carry the crease into the cheek instead of ending the
 			# colour of the lip with an outline.
+			if resting:
+				if layer in [2,3,4]:tint=tint.lerp(Color("#e89a7e"),crease*.45)
+				crease*=.80
 			if layer<2:
 				tint=tint.lerp(Color("#b55741"),crease*(.34 if layer==0 else .59))
 			if layer in [2,3,4]:
 				tint=tint.lerp(Color("#823738"),crease*.78)
 			if layer==3 and not upper:
-				tint=tint.lerp(Color("#ffd5b2"),.57*exp(-pow((u+.19)/.29,2.)))
+				tint=tint.lerp(Color("#ffd5b2"),(.48 if resting else .52)*exp(-pow((u+.19)/.33,2.)))
 			next.append(point(a,Vector3(x,y,z),tint,Vector3.BACK,f[7]))
 			# End the cheek's paint at its own texel. Crossing unrelated
 			# areas of the atlas during interpolation leaves dark streaks.
@@ -81,19 +107,19 @@ static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Calla
 	var back:=point(a,Vector3(0,(high+low)*.5,.092),Color("#35111c"),Vector3.BACK,1.)
 	for i in n:
 		a.indices.append_array(PackedInt32Array([last[i],back,last[(i+1)%n]]))
-	for r in FOLDS.size():
+	for r in folds.size():
 		for i in n:
 			var at:=base+r*n+i
 			var delta:Vector3=a.verts[base+r*n+(i+1)%n]-a.verts[base+r*n+(i+n-1)%n]
 			var prev:int=at-n if r else rim[i]
-			var after:int=at+n if r+1<FOLDS.size() else back
+			var after:int=at+n if r+1<folds.size() else back
 			var step:Vector3=a.verts[after]-a.verts[prev]
 			var normal:=delta.cross(step).normalized()
 			if normal.length_squared()<.1:normal=Vector3.BACK
 			var p:Vector3=a.verts[at]
 			var soft:=Vector3(p.x*11.,(p.y-.088)*4.,1.).normalized()
 			a.normals[at]=normal.lerp(soft,[.67,.43,.31,.25,.16,.08,.04,.0,.0][r]).normalized()
-	if not sad:
+	if joy:
 		arch(a,half,high,false)
 		arch(a,half,low,true)
 

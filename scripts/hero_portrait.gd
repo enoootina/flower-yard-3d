@@ -88,6 +88,7 @@ static func face(a,mood:String,blink:bool)->void:
 	const RIGHT:=20
 	const CORNER:=7
 	var closed:=blink or mood=="joy"
+	var smile:=.0 if mood=="sad" else (1. if mood=="joy" else .47)
 	var lattice:=PackedVector3Array()
 	var ids:=PackedInt32Array()
 	var rim:=PackedInt32Array()
@@ -105,9 +106,11 @@ static func face(a,mood:String,blink:bool)->void:
 			x*=1.-.104*jaw*(1.-smoothstep(.013,.071,z))
 			z+=front*feature(x,y)
 			# Raise the cheeks slightly with the corners of the smile.
-			var lift:=Vector2((absf(x)-.055)/.025,(y-.085)/.021)
-			if mood!="sad":z+=front*(.0038 if mood=="joy" else .0018)*exp(-lift.length_squared())
-			lattice.append(Vector3(x,y,z))
+			var lift:=Vector2((absf(x)-.061)/.031,(y-.100)/.025)
+			var cheek:=front*smile*exp(-lift.length_squared())
+			z+=.0036*cheek
+			var pos:=Vector3(x,y+.0052*cheek,z)
+			lattice.append(pos)
 			if row>LO and row<HI and k>LEFT and k<RIGHT:
 				ids.append(-1)
 				continue
@@ -143,7 +146,7 @@ static func face(a,mood:String,blink:bool)->void:
 			var temple:=smoothstep(.074,.118,ax)*(1.-smoothstep(.073,.128,z))
 			var line:=.232-.070*temple
 			var scalp:=smoothstep(line-.010,line+.008,y)
-			a.verts.append(Vector3(x,y,z))
+			a.verts.append(pos)
 			a.colors.append(col.lerp(HAIR,scalp))
 			a.normals.append(Vector3(cos(angle),0,sin(angle)))
 			a.paint(a.verts.size()-1,pixel,coverage*(1.-scalp),lerpf(.58,1.,front))
