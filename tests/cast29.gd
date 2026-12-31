@@ -126,6 +126,25 @@ static func strides(view,dir:String)->bool:
 					push_error("Missing stride view "+path)
 					return false
 				await tree.process_frame
+			if sheet==4:
+				# Exercise the reduced mesh used in the market queue and
+				# across the road. Keep the rig and phase for direct comparisons.
+				var target:=dir.trim_suffix("strides/")+"distance/"
+				if DirAccess.make_dir_recursive_absolute(target)!=OK:return false
+				actor.distance_detail(true)
+				for k in 3:
+					view.yaw=deg_to_rad([4.,-100.,149.][k])
+					view.pitch=deg_to_rad([6.,8.,17.][k])
+					view.zoom=1.02
+					view.centre_y=.012
+					view.frame_model()
+					actor.animator.seek(period*[.245,.718,.07][k],true)
+					await tree.process_frame
+					await RenderingServer.frame_post_draw
+					var far:Image=view.stage.get_texture().get_image()
+					var output:=target+"guest-%02d-%02d.webp"%[slot,k]
+					if not far or far.get_size()!=WALK_SIZE or far.save_webp(output,true,.96)!=OK:return false
+				actor.distance_detail(false)
 			print("Stride ",prefix," ",slot,"  ",period)
 	return true
 
