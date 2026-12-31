@@ -148,12 +148,14 @@ func behind_shop()->void:
 	var hero=g.player
 	var occluded:=false
 	if not g.estate.inside and not g.overview:
-		var head:Vector3=hero.global_position+Vector3.UP*.796
+		# Legs can disappear behind the sign while the farmer is still
+		# completely identifiable. Only mark an obstructed upper body.
+		var head:Vector3=hero.global_position+Vector3.UP*1.25
 		var ray:Vector3=g.camera.global_basis.z*6.
 		for awn in awnings:
 			if not is_instance_valid(awn) or not awn.is_visible_in_tree() or awn.global_position.distance_squared_to(head)>20.:continue
 			var bounds:AABB=awn.global_transform*awn.get_aabb()
-			if bounds.grow(.15).intersects_segment(head,head+ray)!=null:
+			if bounds.intersects_segment(head,head+ray)!=null:
 				occluded=true
 				break
 	if occluded==highlighting:return

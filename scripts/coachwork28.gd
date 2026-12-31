@@ -22,10 +22,12 @@ const WINDOW := 2
 const TIMBER := 3
 const LIGHT := 4
 const MATTE := 5
+const LENS := 6
 var v:=PackedVector3Array()
 var ns:=PackedVector3Array()
 var cs:=PackedColorArray()
 var ix:=PackedInt32Array()
+var glazing:=PackedVector2Array()
 static var coat:ShaderMaterial
 
 func finish()->ArrayMesh:
@@ -38,6 +40,9 @@ func finish()->ArrayMesh:
 	a[Mesh.ARRAY_NORMAL]=ns
 	a[Mesh.ARRAY_COLOR]=cs
 	a[Mesh.ARRAY_INDEX]=ix
+	if not glazing.is_empty():
+		glazing.resize(v.size())
+		a[Mesh.ARRAY_TEX_UV]=glazing
 	var m:=ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 	m.surface_set_material(0,coat)
@@ -49,6 +54,9 @@ func stamp(m:Mesh,p:=Vector3.ZERO,rot:=Basis.IDENTITY,scale_factor:=1.)->void:
 	v.append_array(Transform3D(rot.scaled(Vector3.ONE*scale_factor),p)*data[Mesh.ARRAY_VERTEX])
 	ns.append_array(Transform3D(rot,Vector3.ZERO)*data[Mesh.ARRAY_NORMAL])
 	cs.append_array(data[Mesh.ARRAY_COLOR])
+	if data[Mesh.ARRAY_TEX_UV] is PackedVector2Array:
+		glazing.resize(start)
+		glazing.append_array(data[Mesh.ARRAY_TEX_UV])
 	for i in data[Mesh.ARRAY_INDEX]:ix.append(i+start)
 
 func point(p:Vector3,n:Vector3,c:Color,kind:int)->void:

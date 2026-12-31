@@ -126,6 +126,8 @@ static func portrait(a,variant:int,skin:Color,hair:Color,mood:String,blink:bool,
 				a.shape("round",eye,Vector3(.099,.104,.033),Color("#573125"),Vector3(0,side*.365,0))
 				a.shape("petal",eye+Vector3(.002,.003,.018),Vector3(.063,.074,.021),INK)
 				a.shape("petal",eye+Vector3(-.011,.023,.032),Vector3(.022,.023,.015),IVORY)
+	if role=="customer" and variant==3 and mood!="sad":
+		guest_smile(a,smile)
 	if mood=="sad":line(a,Vector2(0,.162),.184,.05,.016,Color("#a73b37"),.015)
 	if farmer:
 		bob(a,hair)
@@ -136,6 +138,37 @@ static func portrait(a,variant:int,skin:Color,hair:Color,mood:String,blink:bool,
 		return
 	a.puff(Vector3(-.19,.71,.347),Vector3(.526,.223,.236),hair.lightened(.044),.388)
 	a.puff(Vector3(.211,.69,.339),Vector3(.433,.198,.25),hair,-.363)
+
+# The printed mouth on this small portrait has too few pixels for the
+# gallery zoom. Fit the lip, teeth and tongue directly to the cheek curve.
+static func guest_smile(a,joy:bool)->void:
+	var first:int=a.verts.size()
+	var bands:=[[-.125,"dc735a",.004],[-.061,"ef7862",.009],[.0,"b7443d",.009],
+		[.042,"642323",.007],[.123,"ab343d",.006],[.201,"ed6d66",.006],
+		[.247,"9b3341",.006],[.308,"431b22",.005],[.536,"391721",.005],
+		[.584,"401e21",.006],[.607,"fce5cc",.008],[.782,"fff9e8",.009],
+		[.867,"ffe6ce",.008],[.912,"742428",.008],[1.0,"a53d33",.007],[1.074,"e3785b",.004]]
+	var rows:=bands.size()
+	for i in 23:
+		var u:float=(i-11)/11.
+		var gap:=1.-.997*u*u
+		var x:=u*(.146 if joy else .131)
+		var upper:=.195-.024*gap
+		var opening:=gap*(.083 if joy else .063)
+		for j in rows:
+			var band=bands[j]
+			var y:float=upper+(band[0]-1.)*opening
+			var z:float=Couture.depth(x,y)+.006+band[2]*gap
+			var color:=Color(band[1])
+			if j in [10,11,12]:color=color.lerp(Color("#602324"),smoothstep(.616,.948,absf(u)))
+			elif j in [3,4,5,6]:color=color.lerp(Color("#46191d"),smoothstep(.331,.591,absf(u)))
+			a.verts.append(Vector3(x,y,z))
+			a.normals.append(Vector3(1.95*x,.15 if j<3 else -.06,1.).normalized())
+			a.colors.append(color)
+			a.paint(a.verts.size()-1,Vector2.ZERO,0.,.83)
+			if i and j:
+				var v:=first+i*rows+j
+				a.indices.append_array(PackedInt32Array([v,v-1,v-rows-1,v,v-rows-1,v-rows]))
 
 static func spectacles(a,tone:Color)->void:
 	for side in [-1,1]:

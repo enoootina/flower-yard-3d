@@ -154,19 +154,22 @@ func posy(x:float,z:float,region:int,size:float)->void:
 	var phase:=z*8.6+x
 	for j in 3:
 		var p:=Vector3(x+.059*sin(4.*j+phase)*size,.12*size,z+.265*(j-1)*size)
-		var green:=tone.lightened(.08+.059*sin(j+phase))
-		shape("petal",p,Vector3(.51,.39,.59)*size,green)
-		for k in 4:
-			var a:=k*PI*.5+phase+float(j)
-			var dir:=Vector3(cos(a),0,sin(a))
-			shape("petal",p+(dir*.17+Vector3.UP*.096)*size,Vector3(.30,.119,.153)*size,green.lightened(.034*(k+1)),Vector3(.1,-a,.45))
+		var green:=tone.darkened(.065+.074*sin(j+phase))
+		shape("petal",p,Vector3(.382,.249,.411)*size,green.darkened(.14))
+		# Two alternating rings of folded leaves around a darker core.
+		for k in 12:
+			var a:=k*2.39996+phase+float(j)
+			var upper:=k>6
+			var origin:=p+Vector3.UP*(.108 if upper else .015)*size
+			var length:float=(.217 if upper else .329)+.035*sin(k+phase)
+			var tint:=green.lerp(Color("#93b83d"),.2+.22*sin(k*.78+j+phase))
+			Flora26.leaf(self,origin,a,length*size,.081*size,(.053+.067*sin(4.2*a))*size,tint)
 		if region==2:shape("petal",p+Vector3.UP*.141*size,Vector3(.44,.22,.48)*size,CANVAS)
 		var bud:=p+Vector3(.088*cos(j*2.7+phase),.231+.057*cos(j*PI+phase),.024)*size
 		var petal:=blossom if j!=1 else CANVAS
-		for i in 5:
-			var a:=i*TAU/5.+phase
-			shape("petal",bud+Vector3(.081*cos(a),0,.081*sin(a))*size,Vector3(.134,.083,.119)*size,petal.lightened(.05*(i%3)))
-		shape("petal",bud+Vector3.UP*.021*size,Vector3.ONE*.091*size,Color("#ffc354"))
+		Flora26.daisy(self,bud,.158*size,petal)
+		Flora26.daisy(self,bud+Vector3(-.122*cos(phase),-.037,-.126)*size,.098*size,blossom.lightened(.21))
+		shape("petal",bud+Vector3.UP*.035*size,Vector3.ONE*.076*size,Color("#ffb735"))
 
 # Short, seeded grass follows the new verge at each expansion. Keep the
 # central queue aisles and the spot where the player stops entirely clear.
