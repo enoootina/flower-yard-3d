@@ -128,10 +128,7 @@ func fade_roof(r:MeshInstance3D,covered:bool)->void:
 			var base:Material=top if top else r.get_active_material(i)
 			var mat:=ShaderMaterial.new()
 			mat.shader=preload("res://shaders/roof_cutaway.gdshader")
-			if base is ShaderMaterial and base.shader==preload("res://shaders/folio.gdshader"):
-				mat.shader=preload("res://shaders/district_folio_cut.gdshader")
-				mat.set_shader_parameter("atlas",base.get_shader_parameter("atlas"))
-			elif base is BaseMaterial3D:
+			if base is BaseMaterial3D:
 				mat.set_shader_parameter("dye",base.albedo_color)
 				mat.set_shader_parameter("painted",base.vertex_color_use_as_albedo)
 				if base.albedo_texture:mat.set_shader_parameter("roof_print",base.albedo_texture)
@@ -141,9 +138,35 @@ func fade_roof(r:MeshInstance3D,covered:bool)->void:
 	for i in r.mesh.get_surface_count():r.get_surface_override_material(i).set_shader_parameter("cut",level)
 	r.set_meta("cut",level)
 
+var hidden_farmer:ShaderMaterial
+var highlighting:=false
+
+# Keep the jewellery, roof and all the wares opaque. If the camera ray
+# touches a shop, only the occluded pixels of the farmer get a highlight.
+func behind_shop()->void:
+	var g=m.game
+	var hero=g.player
+	var occluded:=false
+	if not g.estate.inside and not g.overview:
+		var head:Vector3=hero.global_position+Vector3.UP*.796
+		var ray:Vector3=g.camera.global_basis.z*6.
+		for awn in awnings:
+			if not is_instance_valid(awn) or not awn.is_visible_in_tree() or awn.global_position.distance_squared_to(head)>20.:continue
+			var bounds:AABB=awn.global_transform*awn.get_aabb()
+			if bounds.grow(.15).intersects_segment(head,head+ray)!=null:
+				occluded=true
+				break
+	if occluded==highlighting:return
+	highlighting=occluded
+	if occluded and not hidden_farmer:
+		hidden_farmer=ShaderMaterial.new()
+		hidden_farmer.shader=preload("res://shaders/through28.gdshader")
+	for item in [hero.body.suit,hero.body.cap,hero.body.face,hero.basket]:
+		if is_instance_valid(item):item.material_overlay=hidden_farmer if occluded else null
+
 func booth(view:Node3D,_k:int)->void:
 	var awn:MeshInstance3D=view.get_child(0)
-	if m and not roof_parts.has(awn):roof_parts.append(awn)
+	# A fixed canopy must stay solid when the player walks along the back.
 	awnings.append(awn)
 
 func near(p:Vector3,r:=1.8)->bool:return m.game.player.position.distance_squared_to(p)<r*r
@@ -942,7 +965,7 @@ func tick(dt:float)->void:
 		var center:Vector3=r.global_transform*r.get_aabb().get_center()
 		var covers:bool=m.game.camera.unproject_position(center).distance_to(screen)<m.game.get_viewport().get_visible_rect().size.y*.08 and center.distance_to(m.game.camera.global_position)<point.distance_to(m.game.camera.global_position)
 		fade_roof(r,covers)
-	for a in awnings:a.scale.z=lerpf(a.scale.z,1.34 if c.weather=="Дождь" else 1.,.2)
+	for a in awnings:a.scale.z=lerpf(a.scale.z,1.055 if c.weather=="Дождь" else 1.,.2)
 	if c.evening() and state.days%3==0 and state.silver_day!=state.days and not silver_patch:
 		for b in m.game.bushes:
 			if b.visible and b.kind==1 and not b.infested:

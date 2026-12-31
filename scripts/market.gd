@@ -1,5 +1,6 @@
 extends Node3D
 const SaveSlots=preload("res://scripts/start17_slots.gd")
+const Motor=preload("res://scripts/motor28.gd")
 const Facades=preload("res://scripts/market_folio.gd")
 const Kiosks=preload("res://scripts/heirloom.gd")
 const AtelierView=preload("res://scripts/atelier_view.gd")
@@ -473,10 +474,9 @@ func open_booth(k:int)->void:
 		game.player.position=desk(k)
 	var model:=Models.instance(self,Facades.checkout(campaign.region,k,shops[k].width),at)
 	model.scale=Vector3(.768+.055*(shops[k].width-1),.85,.78)
-	var canopy:=Models.instance(model,Facades.facade(campaign.region,k,1),Vector3(0,.153,-.496))
+	var canopy:=Models.instance(model,Facades.facade(campaign.region,k,1),Vector3.ZERO)
 	canopy.name="Shopfront"
 	canopy.scale.y=2.946/maxf(.25,canopy.get_aabb().size.y)
-	canopy.add_to_group("yard_roof")
 	var circle:=Models.new()
 	for j in 12:
 		var a:=TAU*j/12.
@@ -493,7 +493,7 @@ func open_booth(k:int)->void:
 	mark_queue(k)
 	var lamp:=Models.new()
 	lamp.shape("round",Vector3.ZERO,Vector3(.22,.31,.22),Color("#ffe3a2"))
-	var lantern:=Models.instance(self,lamp.finish(),at+Vector3(-.842,1.425,-.063))
+	var lantern:=Models.instance(self,lamp.finish(),at+Vector3(-.900,1.39,.293))
 	var mat:=StandardMaterial3D.new()
 	mat.albedo_color=Color("#ffdd8a")
 	mat.emission=Color("#ffb85b")
@@ -527,19 +527,14 @@ func mark_queue(k:int)->void:
 		marks.top_level=true
 		marks.global_transform=Transform3D(Basis.IDENTITY,stall(k))
 		marks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var painter:=Models.new()
+	var painter:=preload("res://scripts/hedge28.gd").new()
 	# A small sandstone forecourt grows with the open lanes.
 	var apron_width:float=1.48+1.15*(shops[k].width-1)
 	# One planted edge frames the queue. The other side is the exit aisle.
 	for i in LANE_CAPACITY:
 		var z:=1.65+LINE_GAP*i
 		var x:float=-apron_width*.5-.16-.22*pow(float(i)/(LANE_CAPACITY-1),2.)
-		painter.slab(Vector3(x,.21,z),.31,.86,.16,.07,Color("#b68656"),Color("#976d47"))
-		painter.slab(Vector3(x,.42,z),.37,.91,.22,.11,Color("#94bb64"),Color("#54824d"))
-		painter.slab(Vector3(x,.21,z+LINE_GAP*.35),.32,LINE_GAP*.72,.16,.07,Color("#a98155"),Color("#826244"))
-		painter.shape("round",Vector3(x,.35,z+.42),Vector3(.49,.31,.84),Color("#69985b"))
-		for j in 3:
-			painter.shape("round",Vector3(x+.045*sin(i+j),.44,z+(j-1)*.20),Vector3(.12,.085,.12),booth_tints[k].lightened(.28))
+		painter.section(x,z,LINE_GAP,i,booth_tints[k])
 	var slot_mesh:=Models.new()
 	slot_mesh.slab(Vector3(0,.084,0),.64,.63,.025,.13,Color("#d4c997"),Color("#caba90"))
 	for side in [-1,1]:slot_mesh.shape("round",Vector3(side*.11,.10,0),Vector3(.09,.014,.17),Color("#b9b08a"))
@@ -557,9 +552,8 @@ func mark_queue(k:int)->void:
 		layer.multimesh=positions
 		marks.add_child(layer)
 		positions.visible_instance_count=mini(LANE_CAPACITY,shops[k].lanes[lane].size())
-	if campaign.shelves.has(k):
-		painter.slab(Vector3(2.42,.06,Roads.exit_z(pitch(k))-stall(k).z),1.10,.82,.05,.15,Color("#d9caae"),Color("#a39476"))
-	marks.mesh=painter.finish()
+	var step:=Vector3(2.42,.06,Roads.exit_z(pitch(k))-stall(k).z)
+	marks.mesh=painter.row(step,campaign.shelves.has(k))
 	if pavement and pavement_sector==campaign.sector and pavement_region==campaign.region:lay_paths()
 
 func update_stock(k:int,customer:Node3D=null)->void:
@@ -1627,15 +1621,15 @@ var last_fair:=-2
 func dress_districts()->void:
 	if freight_open() and not fixtures.has("pier"):
 		if campaign.region!=1:Facades.delivery(game.truck)
-		fixtures["pier"]=Models.instance(self,District.mesh_for("pier" if campaign.region==1 else "dock"),Vector3(-11.74,0,2.1))
+		fixtures["pier"]=Models.instance(self,District.mesh_for("pier" if campaign.region==1 else "dock"),Vector3(-11.74,0,2.1) if campaign.region==1 else Motor.RAMP)
 		if campaign.region==1:
 			Models.instance(fixtures.pier,District.mesh_for("harbour"))
 			Models.instance(fixtures.pier,District.mesh_for("islandwalk"),Vector3(0,0,1.6))
 		for i in 8:
-			var crate:=Models.instance(self,District.mesh_for("crate"))
+			var crate:=Models.instance(self,District.mesh_for("crate") if campaign.region==1 else Motor.produce_box())
 			if campaign.region!=1:
-				var label:=Models.instance(crate,District.goods(self,0),Vector3(0,.026,.249))
-				label.scale=Vector3.ONE*.695
+				var label:=Models.instance(crate,District.goods(self,0),Vector3.UP*.152)
+				label.scale=Vector3.ONE*1.082
 			freight_crates.append(crate)
 	for id in ["hive","perfume","freight"]:
 		if (freight_open() if id=="freight" else workshop_built(id)) and not fixtures.has("path_"+id):
@@ -1696,6 +1690,11 @@ func district_tick()->void:
 	var manifest_slots:=[]
 	for k in freight_goal.size():
 		if freight_goal[k]>0:manifest_slots.append(k)
+	var hatch:=0.
+	if campaign.region!=1 and not freight_crates.is_empty():
+		var cargo:=loaded_crates()>0 if truck_pause<=0. else departing_crates>0
+		hatch=Motor.loading(cargo,truck_pause,boat_wait_span-truck_pause)
+		Motor.shutter(game.truck,hatch)
 	for i in freight_crates.size():
 		var box:=freight_crates[i]
 		var group:=i%2
@@ -1703,12 +1702,14 @@ func district_tick()->void:
 		if truck_pause<=0 and group<manifest_slots.size():
 			var sku:int=manifest_slots[group]
 			box.visible=floori(i/2.)<ceili(4.*loaded[sku]/float(freight_goal[sku]))
+		if campaign.region!=1 and hatch<=0.:box.hide()
 		if box.visible:
 			var base:Vector3=boat.position if campaign.region==1 else game.truck.position
 			if campaign.region==1:
 				box.position=base+Vector3(.48+(i%2)*.44,.56+floori(i/4.)*.32,(floori(i/2.)%2-.5)*.47)
 			else:
-				box.position=base+Vector3(-.372+(i%4)*.538,.45+floori(i/4.)*.32,.654)
+				box.scale=Vector3.ONE*Motor.CRATE_SCALE
+				box.position=base+Motor.crate_offset(i,hatch)
 				if truck_pause<=0 and group<manifest_slots.size() and box.get_meta("sku",-1)!=manifest_slots[group]:
 					box.set_meta("sku",manifest_slots[group])
 					box.get_child(0).mesh=District.goods(self,manifest_slots[group])
@@ -1835,7 +1836,9 @@ func world_tick(dt:float)->void:
 		# resumes the same crossing instead of teleporting the hull.
 		var elapsed:=maxf(0.,boat_wait_span-truck_pause)
 		away=smoothstep(0.,2.5,elapsed)
-	game.truck.position=Vector3(-9.72-12.*smoothstep(0.,1.,away),0,game.land.TRUCK_Z)
+	var truck_x:float=game.truck.position.x
+	game.truck.position=Vector3(Motor.BERTH_X-12.*smoothstep(0.,1.,away),0,game.land.TRUCK_Z)
+	if campaign.region!=1 and freight_open():Motor.drive(game.truck,truck_x)
 	if boat:
 		boat.visible=freight_open()
 		boat.position=Vector3(-13.65-12.*smoothstep(0.,1.,away),.12+.05*sin(campaign.day*2.),game.land.TRUCK_Z)
@@ -2262,6 +2265,9 @@ func plan_text(next:Array)->String:
 
 
 func build_landmark_path(id:String)->void:
+	if id=="freight" and campaign.region!=1:
+		fixtures["path_freight"]=Models.instance(self,Motor.apron(),Vector3(Motor.BERTH_X,0,game.land.TRUCK_Z))
+		return
 	var art:=Models.new()
 	var dest:=FREIGHT if id=="freight" else facility_at(id)
 	var bend:=Vector3(dest.x,0,.83)
@@ -2278,6 +2284,8 @@ func build_landmark_path(id:String)->void:
 				Models.Flora26.lavender(art,at+Vector3.RIGHT*.135)
 			elif i%2==0:
 				at+=Vector3.BACK*.48
+				# Keep the marker clear of the trailer and its opening rear doors.
+				if at.x<Motor.BERTH_X+2.644 and absf(at.z-game.land.TRUCK_Z)<1.17:continue
 				art.shape("post",at+Vector3.UP*.30,Vector3(.075,.6,.075),Color("#795a40"))
 				art.shape("round",at+Vector3.UP*.65,Vector3(.22,.25,.22),Color("#ffce64"))
 				art.shape("round",at+Vector3.UP*.80,Vector3(.29,.08,.29),Color("#816541"))
@@ -2324,7 +2332,8 @@ func missing_material(sku:=8)->Material:
 		if not ghost_product:
 			ghost_product=StandardMaterial3D.new()
 			ghost_product.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-			ghost_product.albedo_texture=Facades.Folio.ink(26).get_shader_parameter("atlas")
+			ghost_product.vertex_color_use_as_albedo=true
+			ghost_product.vertex_color_is_srgb=true
 			ghost_product.albedo_color=Color(1.,1.,1.,.51)
 			ghost_product.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		return ghost_product

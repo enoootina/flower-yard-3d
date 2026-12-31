@@ -9,7 +9,12 @@ const SIZES:=[1.92,1.66,1.56,1.85,1.87,1.43]
 static var fixtures:={}
 
 static func facade(region:int,k:int,level:int)->Mesh:
-	return Folio.model(RACKS[region],k,2.52 if level==1 else 2.67)
+	var key:=Vector3i(region,k,-mini(2,level))
+	if not fixtures.has(key):
+		var b:=preload("res://scripts/boutique28.gd").new()
+		b.casework(region,k)
+		fixtures[key]=b.crafted(.0,RACKS[region])
+	return fixtures[key]
 
 static func checkout(region:int,k:int,lanes:int)->Mesh:
 	var key:=Vector3i(region,k,lanes)
@@ -48,7 +53,7 @@ static func checkout(region:int,k:int,lanes:int)->Mesh:
 	for i in lanes:
 		Joinery.Market26.checkout(a,Vector3(.976,1.033,.505-i*.31))
 	if region==2:a.soft(Vector3(-.054,.956,.82),2.526,.072,.096,.031,Color("#edf7ff"))
-	fixtures[key]=a.finish()
+	fixtures[key]=preload("res://scripts/craft28.gd").paint(a.finish())
 	return fixtures[key]
 
 # Finished upgrades flank the artwork, without putting a second roof over it.
@@ -91,7 +96,7 @@ static func workshop(container:Node3D,id:String,region:int)->MeshInstance3D:
 	var plate:int=11 if i==5 or not region else [11,14,16][region]
 	var scale_width:float=SIZES[i]+(.042*region if i==5 else 0.)
 	var slot:=i if plate==11 else i+4
-	var art:=Folio.place(container,plate,slot,scale_width)
+	var art:=Folio.place(container,plate,slot,scale_width,Vector3.ZERO,0.,region)
 	art.name=id.capitalize()
 	# Leave working room for the line, its drawers and the artisan's wrists.
 	var bounds:=art.get_aabb()
@@ -99,50 +104,5 @@ static func workshop(container:Node3D,id:String,region:int)->MeshInstance3D:
 	art.position.y=.044-bounds.position.y
 	return art
 
-static func seasonal_barn(view:Node3D,region:int)->void:
-	var art:=Folio.place(view,14 if region==1 else 16,3,4.14)
-	art.name="Barn"
-	art.position=Vector3(.146,.022,.256-art.get_aabb().end.z)
-	art.add_to_group("yard_roof")
-	var a:=Joinery.new()
-	var timber:=Color("#b7753c") if region==1 else Color("#965238")
-	# Outside delivery bay. Its five products, two open crates and three
-	# nursery bins retain their original bounds and visibility controls.
-	a.soft(Vector3(.203,.141,.428),3.397,.24,1.198,.064,Joinery.DARK)
-	for step in 2:
-		a.soft(Vector3(0,.207-step*.091,1.169+step*.216),1.77,.141,.275,.022,timber)
-	for x in [-1.17,1.17]:
-		a.soft(Vector3(x,1.067,.659),.12,1.636,.279,.032,timber)
-		for y in [.315,1.725]:
-			a.soft(Vector3(x,y,.662),.142,.092,.294,.021,Joinery.GOLD)
-	a.soft(Vector3(0,1.146,.372),2.345,.12,.497,.026,timber)
-	for s in [-1,1]:
-		var p:=Vector3(.589*s,.458,.632)
-		a.soft(p,.809,.412,.603,.037,timber.darkened(.22))
-		for i in 3:
-			a.soft(p+Vector3(0,.092+.127*i,.301),.86,.119,.067,.017,timber.lightened(.049*i))
-		for side in [-1,1]:a.soft(p+Vector3(.381*side,.193,.342),.072,.431,.046,.016,Joinery.WOOD)
-	a.soft(Vector3(1.805,.503,0),.528,.162,1.674,.031,timber)
-	for z in [-.624,.63]:
-		a.soft(Vector3(1.805,.237,z),.352,.442,.17,.021,Joinery.DARK)
-	if region==2:a.soft(Vector3(0,1.842,.648),2.513,.091,.399,.036,Color("#e5f8ff"))
-	var shelf:=Joinery.instance(view,a.finish())
-	shelf.name="LoadingBay"
-
-# The anchor is shared with the dispatch animation. Its +Z axis points
-# along the road, so undo that yaw for the left-facing side of the lorry.
 static func delivery(vessel:Node3D)->void:
-	var body:=vessel.get_child(0) as MeshInstance3D
-	if not body:return
-	body.mesh=Folio.model(13,7,3.10)
-	body.set_surface_override_material(0,null)
-	body.transform=Transform3D(Basis(Vector3.UP,-PI*.5).scaled(Vector3(1.,.763,1.14)),Vector3.UP*.021)
-	var a:=Joinery.new()
-	# Drop-side loading deck. The illustrated van has a closed rear wall,
-	# so both rows travel beside it and the manifest remains readable.
-	a.soft(Vector3(-.562,.361,.435),.625,.118,2.246,.041,Joinery.DARK)
-	for i in 8:
-		a.soft(Vector3(-.654,.428,-.506+i*.269),.52,.045,.264,.015,Joinery.WOOD)
-	for z in [-.648,1.52]:
-		a.soft(Vector3(-.662,.461,z),.526,.154,.059,.013,Joinery.GOLD)
-	Joinery.instance(vessel,a.finish()).name="LoadingDeck"
+	preload("res://scripts/motor28.gd").delivery(vessel)

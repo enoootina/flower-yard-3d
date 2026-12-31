@@ -46,8 +46,7 @@ func build(heavy:=false)->void:
 # The same visible cargo nodes remain on the bed after it is set down.
 func park(idle:bool)->void:
 	if idle and not resting:
-		resting=preload("res://scripts/folio.gd").place(self,12,2,1.228,Vector3.ZERO,-.163)
-		resting.material_override=A.equipment_paint(true)
+		resting=A.instance(self,preload("res://scripts/motor28.gd").part(12,7))
 	if resting:resting.visible=idle
 	body.visible=not idle
 	for wheel in wheels:wheel.visible=not idle

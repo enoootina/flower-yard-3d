@@ -140,7 +140,7 @@ func dress(job:String,outfit:=-1)->void:
 	var rig:Node3D=CIVILIAN.instantiate()
 	for piece in rig.find_children("*","MeshInstance3D",true,false):piece.free()
 	add_child(rig)
-	rig.scale=Vector3(.617,.996,.639) if role=="farmer" else Vector3(.628,.884,.648)
+	rig.scale=Vector3(.633,.992,.654) if role=="farmer" else Vector3(.628,.884,.648)
 	if role=="customer":
 		variant=posmod(outfit,CUSTOMER_COLORS.size())
 		shade=Color(CUSTOMER_COLORS[variant])
@@ -183,9 +183,10 @@ func dress(job:String,outfit:=-1)->void:
 	apply_cloth()
 	# Lift the chin towards the elevated camera; tilt the brim a little
 	# further so the farmer's eyes stay visible when facing the player.
-	tilt_headpiece(face,.299 if role=="farmer" else .241)
-	tilt_headpiece(cap,.386 if role=="farmer" else .327)
+	tilt_headpiece(face,.207 if role=="farmer" else .196)
+	tilt_headpiece(cap,.335 if role=="farmer" else .306)
 	animator=rig.find_children("*","AnimationPlayer",true,false)[0]
+	if role=="farmer":relax_stance()
 	for clip in [&"Idle",&"Running_A",&"Interact",&"Cheer"]:
 		var animation:=animator.get_animation(clip)
 		animation.loop_mode=Animation.LOOP_LINEAR if clip in [&"Idle",&"Running_A"] else Animation.LOOP_NONE
@@ -257,11 +258,42 @@ func tilt_headpiece(node:Node3D,angle:float)->void:
 	node.scale=Vector3.ONE*factor
 	node.scale.y*=.802 if role!="farmer" else 1.
 	if role=="farmer":
-		node.scale*=Vector3(1.023,.748,1.055)
+		node.scale*=Vector3(.967,.728,1.038)
 		node.rotation.z=-.064
 	var pivot:=Vector3.UP*(-.074 if role=="farmer" else -.067)
 	node.rotation.x=-angle
-	node.position=pivot-node.basis*pivot
+	node.position=pivot-node.basis*pivot-Vector3.UP*(.023 if role=="farmer" else .014)
+
+# Keep one local copy of Idle. All other clips retain the original arm
+# reaches, which are also used by the shop and picking hand targets.
+static var rest_library:AnimationLibrary
+func relax_stance()->void:
+	if rest_library==null:
+		var library:=animator.get_animation_library(&"")
+		rest_library=AnimationLibrary.new()
+		for name_key in library.get_animation_list():
+			var source:=library.get_animation(name_key)
+			if name_key!=&"Idle":
+				rest_library.add_animation(name_key,source)
+				continue
+			var clip:=source.duplicate(true) as Animation
+			for i in clip.get_track_count():
+				if clip.track_get_type(i)!=Animation.TYPE_ROTATION_3D:continue
+				var path:=clip.track_get_path(i)
+				if path.get_subname_count()!=1:continue
+				var joint:=String(path.get_subname(0))
+				var side:=1. if joint.ends_with(".r") else -1.
+				var relax:=.0
+				if joint.begins_with("upperarm."):relax=.19 if side>0. else .161
+				if joint.begins_with("upperleg."):relax=.079
+				if relax==0.:continue
+				var roll:=Quaternion(Vector3.BACK,relax*side)
+				for k in clip.track_get_key_count(i):
+					var rotation:Quaternion=clip.track_get_key_value(i,k)
+					clip.track_set_key_value(i,k,(roll*rotation).normalized())
+			rest_library.add_animation(name_key,clip)
+	animator.remove_animation_library(&"")
+	animator.add_animation_library(&"",rest_library)
 
 # Reuse one baked walk cycle for the whole queue. Smaller arm swings and
 # a steadier torso distinguish a stroll with a package from a running worker.
@@ -311,7 +343,7 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	var tone:=Couture.skin_color(sitter(),variant)
 	var skirt:=role in ["seller","gatherer","jam","perfume","mill"] or role=="customer" and variant in [2,3,7,8]
 	var shirt:=shade if role=="customer" or role in ["porter","driver","kettle","perfume"] else Color("#ffdfb6")
-	if role=="customer" and variant in [3,8]:shirt=IVORY
+	if role=="customer" and variant in [3,8]:shirt=Color("#efc699") if variant==3 else IVORY
 	if role=="farmer":
 		shirt=Color(["#f5ddc1","#e7898f","#ffdfaf","#fff3de"][outfit_index])
 	if custom[1]>=0:shirt=Color(["#ffeab6","#a4d5ed","#db7d46","#99deb6"][custom[1]])
@@ -338,30 +370,34 @@ func build_suit(sk:Skeleton3D)->Mesh:
 		a.form(Vector3(x,0,0),[[.157,.143,.152],[.166,.152,.158],[.204,.151,.158],[.217,.143,.153]],Color("#e3b989") if role!="customer" or variant in [4,5,10] else pants.lightened(.13),14)
 		a.bind_to(sk,"lowerleg"+suffix)
 		a.form(Vector3(x,0,.048),[[.0,.121,.189],[.011,.141,.206],[.044,.144,.208],[.052,.137,.198]],boot.darkened(.47),14)
-		a.form(Vector3(x,0,.043),[[.047,.138,.2],[.071,.137,.201],[.115,.128,.184],[.137,.104,.129],[.161,.094,.084]],boot,14)
-		a.form(Vector3(x,0,-.013),[[.075,.122,.128],[.124,.116,.127],[.184,.126,.129]],boot,14)
+		a.form(Vector3(x,0,.043),[[.043,.133,.195],[.05,.142,.206],[.059,.143,.206],[.076,.137,.201],[.115,.128,.184],[.137,.104,.129],[.161,.094,.084]],boot,14)
+		a.form(Vector3(x,0,-.013),[[.075,.122,.128],[.124,.116,.127],[.148,.124,.131],[.186,.117,.127]],boot,14)
+		var wax:=boot.lerp(Color("#ffe3a3"),.51)
 		for j in 3:
-			a.shape("box",Vector3(x,.112+j*.021,.195-j*.034),Vector3(.098,.011,.014),Color("#dca056"),Vector3(-.2,.26*side*(j%2-.5),0))
+			a.shape("box",Vector3(x,.114+j*.018,.214-j*.034),Vector3(.106,.011,.014),wax,Vector3(-.2,.32*side*(j%2-.5),0))
 		a.bind_to(sk,"foot"+suffix)
-		Atelier.sleeve(a,side,[[.168,.065,.063],[.247,.137,.136],[.32,.161,.154],[.38,.157,.157],[.45,.138,.145],[.477,.123,.118]],shirt)
-		Atelier.sleeve(a,side,[[.428,.128,.131],[.444,.145,.151],[.496,.139,.138],[.511,.114,.117]],shirt.lightened(.21))
+		var long_sleeve:=role in ["kettle","perfume"] or (role=="customer" and variant in [0,3,5,7,9,10,11])
+		if long_sleeve:
+			Atelier.sleeve(a,side,[[.114,.042,.049],[.153,.093,.092],[.21,.113,.124],[.266,.129,.126],[.316,.133,.137],[.377,.119,.122],[.443,.108,.107],[.474,.084,.093]],shirt)
+		else:Atelier.blouse(a,side,shirt,shirt.lightened(.238))
 		a.bind_to(sk,"upperarm"+suffix)
-		Atelier.sleeve(a,side,[[.408,.058,.06],[.469,.101,.102],[.524,.105,.106],[.724,.078,.079],[.813,.071,.069]],tone)
-		if role in ["kettle","perfume"] or (role=="customer" and variant in [0,3,5,7,9,10,11]):
-			Atelier.sleeve(a,side,[[.42,.093,.092],[.485,.122,.126],[.583,.121,.117],[.702,.102,.107],[.737,.084,.085]],shirt)
+		var forearm:int=a.verts.size()
+		Atelier.sleeve(a,side,[[.408,.056,.07],[.453,.085,.086],[.488,.089,.092],[.537,.092,.095],[.6,.083,.086],[.68,.067,.067],[.742,.051,.054],[.775,.049,.048]],tone)
+		if long_sleeve:
+			Atelier.sleeve(a,side,[[.381,.07,.07],[.418,.099,.107],[.461,.111,.115],[.508,.106,.111],[.583,.104,.104],[.679,.086,.086],[.701,.092,.093],[.709,.081,.083]],shirt)
+			Atelier.sleeve(a,side,[[.674,.082,.081],[.68,.095,.096],[.689,.096,.097],[.728,.088,.089],[.735,.081,.087],[.736,.052,.051]],shirt.lightened(.105))
 		a.bind_to(sk,"lowerarm"+suffix)
-		# Thumb and individual knuckles share the hand joint, so the fingers
-		# remain with the IK grip during a turn, a harvest or a hand-off.
-		a.puff(Vector3(.786*side,1.105,0),Vector3(.21,.158,.18),tone)
-		for j in 4:
-			var size:float=[.118,.133,.122,.103][j]
-			var finger:=Vector3((.854+size*.24)*side,1.093,.079-.053*j)
-			a.puff(finger,Vector3(size,.093,.063),tone.lightened(.025*(j%2)),side*(-.356+.061*j))
-		a.puff(Vector3(.803*side,1.035,.088),Vector3(.151,.114,.098),tone.lightened(.038),side*.311)
+		Atelier.joint(a,sk,forearm,"upperarm"+suffix,.414,.52)
+		var palm:int=a.verts.size()
+		Atelier.hand_form(a,side,tone)
 		a.bind_to(sk,"hand"+suffix)
-	a.form(Vector3.ZERO,[[.418,.03,.029],[.453,.218,.14],[.514,.31,.204],[.622,.313,.229],[.697,.273,.211]],pants,22)
+		Atelier.joint(a,sk,palm,"lowerarm"+suffix,.736,.801)
+	var seat:=pants
+	if role=="customer" and variant==10:seat=Color("#dcb689")
+	if role=="customer" and variant==1:seat=Color("#685249")
+	a.form(Vector3.ZERO,[[.462,.02,.031],[.476,.127,.085],[.509,.235,.159],[.578,.304,.194],[.626,.316,.218],[.697,.273,.211]],seat,22)
 	if skirt:
-		var long_dress:=role in ["jam","perfume","seller"] or (role=="customer" and variant in [2,8])
+		var long_dress:=role in ["jam","perfume","seller"] or (role=="customer" and variant in [2,3,8])
 		var hem:=.118 if long_dress else .309
 		var bottom:=shade
 		if role=="customer" and variant==7:bottom=Color("#506080")
@@ -371,28 +407,41 @@ func build_suit(sk:Skeleton3D)->Mesh:
 		if role in ["seller","mill","jam"]:a.bow(Vector3(0,.709,-.273),.8,shade.lightened(.125))
 	a.bind_to(sk,"hips")
 	var bodice:int=a.verts.size()
-	a.form(Vector3.ZERO,[[.588,.328,.247],[.641,.321,.25],[.719,.291,.229],[.784,.272,.211],[.882,.281,.217],[.976,.301,.236],[1.054,.302,.232],[1.128,.278,.219],[1.179,.205,.168],[1.217,.117,.11]],shade,24)
+	a.form(Vector3.ZERO,[[.572,.292,.202],[.588,.328,.239],[.599,.331,.247],[.641,.321,.25],[.719,.291,.229],[.784,.272,.211],[.882,.281,.217],[.976,.301,.236],[1.054,.302,.232],[1.128,.278,.219],[1.179,.205,.168],[1.217,.117,.11]],shade,24)
 	Couture.jacket(a,bodice,sitter(),variant)
-	a.form(Vector3.ZERO,[[1.136,.129,.125],[1.212,.126,.124],[1.288,.114,.111],[1.368,.113,.113]],tone,14)
+	a.form(Vector3.ZERO,[[1.136,.129,.125],[1.212,.118,.12],[1.288,.108,.107],[1.368,.107,.109]],tone,14)
+	if role in ["seller","jam","mill","gatherer"] or role=="customer" and variant in [2,8]:
+		a.form(Vector3.ZERO,[[1.126,.238,.21],[1.14,.263,.224],[1.171,.221,.199],[1.202,.13,.137]],shirt,20)
 	var hem_tone:=BOOTS if not skirt else shade.darkened(.23)
 	a.form(Vector3.ZERO,[[.684,.306,.242],[.693,.313,.251],[.731,.306,.246],[.741,.292,.232]],hem_tone,22)
 	if role!="customer":
 		for s in [-1,1]:
 			var braces:=Color("#724125") if role=="porter" else shade.darkened(.08)
-			a.shape("box",Vector3(s*.191,1.076,.153),Vector3(.067,.23,.046),braces,Vector3(-.4,.15*s,-.112*s))
-			a.puff(Vector3(s*.187,.988,.199),Vector3(.064,.061,.045),GOLD)
-			a.shape("box",Vector3(.17*s,.958,-.173),Vector3(.066,.433,.059),braces,Vector3(.18,0,-.13*s))
+			Atelier.braces(a,s,braces,true)
+			a.puff(Vector3(s*.177,.993,.23),Vector3(.064,.061,.045),GOLD)
 		if sitter()=="driver":
 			a.form(Vector3.ZERO,[[1.133,.176,.152],[1.171,.214,.185],[1.213,.146,.138]],TOMATO,18)
 			a.puff(Vector3(.028,1.107,.197),Vector3(.084,.204,.062),TOMATO,.371)
 			a.puff(Vector3(.089,1.133,.182),Vector3(.073,.197,.064),TOMATO,.841)
 			a.puff(Vector3(-.121,1.033,.216),Vector3(.097,.098,.05),GOLD)
+		if role=="perfume":
+			a.puff(Vector3(0,1.128,.223),Vector3(.128,.129,.054),GOLD)
+			a.puff(Vector3(0,1.13,.24),Vector3(.079,.086,.049),Color("#672973"))
+			a.shape("petal",Vector3(-.011,1.146,.262),Vector3(.029,.03,.021),IVORY)
 		if role in ["jam","kettle","perfume"]:
 			a.form(Vector3.ZERO,[[1.145,.162,.141],[1.169,.213,.184],[1.216,.164,.149]],IVORY,18)
 	elif variant in [1,3,5,6,11]:
 		var neck:Color=[TOMATO,Color("#9a3751"),Color("#546998"),Color("#526637"),Color("#903145")][[1,3,5,6,11].find(variant)]
 		a.form(Vector3.ZERO,[[1.128,.212,.176],[1.163,.226,.194],[1.192,.183,.163],[1.204,.131,.126]],neck,18)
-		a.bow(Vector3(.036,1.14,.186),.44,neck)
+		if variant==3:
+			a.form(Vector3.ZERO,[[1.068,.219,.209],[1.118,.301,.238],[1.178,.248,.197],[1.203,.159,.139]],neck,24)
+			a.puff(Vector3(-.052,1.015,.247),Vector3(.104,.234,.05),neck,-.289)
+			a.puff(Vector3(.061,1.038,.246),Vector3(.104,.214,.053),neck,.322)
+			for j in 6:
+				var ang:=TAU*j/6.
+				a.shape("petal",Vector3(.041*cos(ang),1.106+.041*sin(ang),.253),Vector3(.056,.067,.041),Color("#fda8a8"))
+			a.puff(Vector3(0,1.106,.266),Vector3(.067,.064,.043),GOLD)
+		else:a.bow(Vector3(.036,1.14,.186),.44,neck)
 	if not skirt:
 		a.shape("box",Vector3(0,.706,.254),Vector3(.112,.069,.032),GOLD)
 		a.shape("box",Vector3(0,.706,.276),Vector3(.078,.039,.014),BOOTS)
@@ -607,9 +656,25 @@ func headwear()->Mesh:
 
 func braids(a:Tailor,hair:Color,bow:Color)->void:
 	for side in [-1,1]:
-		for i in 6:
-			var size:=.213-i*.011
-			a.puff(Vector3(side*(.458+.027*(i%2)),.49-.107*i,.102+.028*i),Vector3(size,.249,size),hair.lightened(.037*(i%2)),side*(-.54+1.08*(i%2)))
+		# Three interwoven locks follow the cheek and taper to a bow.
+		for strand in 3:
+			var first:int=a.verts.size()
+			for i in 23:
+				var t:=i/22.
+				var wave:=TAU*(strand/3.+t*1.632)
+				var width:=.069-.024*t
+				var center:=Vector3(.459*side+width*sin(wave),.563-.682*t,.117+.15*t+.49*width*cos(wave*2.))
+				for k in 6:
+					var theta:float=k*TAU/6.
+					var normal:=Vector3(cos(theta),0.,sin(theta))
+					a.verts.append(center+width*normal)
+					a.normals.append(normal)
+					a.colors.append(hair.lightened(.05+.044*sin(wave*2.+theta)))
+					a.paint(a.verts.size()-1,Vector2.ZERO,0.,-1.-.41*cos(theta))
+					if i:
+						var j:=first+6*(i-1)+k
+						var m:=first+6*(i-1)+(k+1)%6
+						a.indices.append_array(PackedInt32Array([j,j+6,m,m,j+6,m+6]))
 		a.bow(Vector3(side*.457,-.079,.268),.369,bow)
 
 func chef_cap(a:Tailor)->void:
@@ -716,8 +781,8 @@ static func basket_model(crate:=false)->Mesh:
 	var a:=Tailor.new()
 	var oak:=Color("#985324")
 	var amber:=Color("#e99d49")
-	a.slab(Vector3.UP*.099,1.015 if crate else .897,.643 if crate else .548,.118,.098,oak,oak.darkened(.21))
 	if crate:
+		a.slab(Vector3.UP*.099,1.015,.643,.118,.098,oak,oak.darkened(.21))
 		for s in [-1,1]:
 			for i in 3:
 				var col:=amber.darkened(.13 if i==1 else .05)

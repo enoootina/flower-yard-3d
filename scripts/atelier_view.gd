@@ -17,6 +17,9 @@ var tier_view:MeshInstance3D
 var crates:Array[MeshInstance3D]=[]
 var progress:=.14
 var working_height:=1.0
+var rig:=Transform3D.IDENTITY
+var unit:=1.
+static var glass_material:StandardMaterial3D
 
 func model(id:String,pos:=Vector3.ZERO,stage:=0)->MeshInstance3D:
 	var part:=Atelier.instance(self,Atelier.new().bake(id,region,stage),pos)
@@ -32,8 +35,8 @@ func setup(parent:Node3D,id:String,biome:int,at:Vector3)->void:
 	if kind!="barn":
 		var machine:=Facades.workshop(self,kind,region)
 		working_height=machine.get_aabb().size.y
-	elif region>0:
-		Facades.seasonal_barn(self,region)
+		rig=machine.transform*machine.mesh.get_meta("rig",Transform3D.IDENTITY)
+		unit=rig.basis.x.length()
 	else:
 		model(kind)
 		model("roof").add_to_group("yard_roof")
@@ -52,21 +55,32 @@ func setup(parent:Node3D,id:String,biome:int,at:Vector3)->void:
 				crates.append(crop)
 			open_doors(.14)
 		"mill":
-			wrapping=model("wrap",Vector3(-.059,.60,.448))
+			pin=rig*Vector3(-.16,1.144,.184)
+			wrapping=model("wrap",pin)
 		"jam":
-			pin=Vector3(-.126,working_height*.538,.313)
+			pin=rig*Vector3(-.097,1.451,-.067)
 			spoon=model("wand",pin)
-			spoon.scale=Vector3.ONE*.695
+			spoon.scale=Vector3.ONE*unit
 		"kettle":
-			tap=Vector3(.031,working_height*.421,.334)
+			tap=rig*Vector3(.745,1.099,.33)
 			drop=model("drop",tap)
 			drop.hide()
 		"perfume":
-			tap=Vector3(.49,working_height*.522,.349)
+			tap=rig*Vector3(.298,1.70,-.04)
 			drop=model("drop",tap,1)
 			drop.hide()
+			if not glass_material:
+				glass_material=StandardMaterial3D.new()
+				glass_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+				glass_material.albedo_color=Color(.92,.836,.957,.25)
+				glass_material.metallic_specular=.9
+				glass_material.roughness=.094
+			var glass:=model("glass")
+			glass.transform=rig
+			glass.material_override=glass_material
+			glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"coffee":
-			pin=Vector3(-.351,working_height*.585,.347)
+			pin=rig*Vector3(0,1.085,.211)
 	if kind in ["jam","coffee"]:
 		for i in 3:
 			var cloud:=model("steam",pin)
@@ -103,7 +117,7 @@ func spin(phase:float,running:bool,calm:bool)->void:
 		drop.visible=active
 		if active:
 			var t:=fposmod(phase*1.88,1.)
-			drop.position=tap+Vector3.DOWN*(.331 if kind=="perfume" else .292)*t*t
+			drop.position=tap+Vector3.DOWN*unit*(.331 if kind=="perfume" else .292)*t*t
 			drop.scale=Vector3.ONE*(.52+.48*sin(t*PI))
 	if spoon:
 		if active:
@@ -124,5 +138,5 @@ func spin(phase:float,running:bool,calm:bool)->void:
 		var t:=clampf(phase*.5,0.,1.) if active else 1.
 		wrapping.visible=active
 		wrapping.rotation.x=-TAU*smoothstep(.15,.83,t)
-		wrapping.position.y=.685+.101*sin(t*PI)
-		wrapping.scale=Vector3.ONE*(.54+.231*t)
+		wrapping.position.y=pin.y+.101*unit*sin(t*PI)
+		wrapping.scale=Vector3.ONE*unit*(.54+.231*t)

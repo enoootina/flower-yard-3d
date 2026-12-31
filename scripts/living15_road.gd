@@ -3,6 +3,7 @@ extends Node3D
 ## collider, a navigation obstacle, a job or a place in a checkout queue.
 const Art=preload("res://scripts/lakeside_art.gd")
 const Human=preload("res://scripts/character_visual.gd")
+const Motor=preload("res://scripts/motor28.gd")
 const Ride=preload("res://scripts/living15_ride.gd")
 const EARTH:=Color("#ce9966")
 const CLAY:=Color("#ecbc7e")
@@ -38,18 +39,7 @@ func build(region:int)->void:
 	floor_mesh=Art.instance(self,ground.finish())
 	floor_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 2:
-		var a:=Art.new()
-		a.vehicle(i,1 if i else 0,false)
-		if i==0:
-			# Hand-tied flower crates strapped to a delivery car.
-			a.soft(Vector3(0,1.763,-.24),1.155,.268,1.192,.053,Art.WOOD)
-			for k in 6:
-				var p:=Vector3(.344*(k%3-1),1.954,-.521+.51*floorf(k/3.))
-				a.orb(p,.499,.342,.478,Art.LEAF)
-				a.rosette(k%3,p+Vector3.UP*.154,.416,true)
-			for s in [-1,1]:
-				a.soft(Vector3(s*.341,1.751,-.24),.108,.344,1.214,.019,Art.DARK)
-		var body:=Art.instance(self,a.finish())
+		var body:=Art.instance(self,Motor.road(i,1 if i else 3,false))
 		body.rotation.y=(.5-i)*PI
 		body.scale=Vector3.ONE*.726
 		var ride:=Ride.new()
@@ -71,17 +61,9 @@ func bicycle()->void:
 	bike=Node3D.new()
 	bike.name="FlowerCourier"
 	add_child(bike)
-	# The frame and wicker basket have one silhouette. Keep genuine contact
-	# points for both hands and the driven crank; slim spokes rotate with it.
-	var frame:=preload("res://scripts/folio.gd").place(bike,13,3,1.77,Vector3.ZERO,PI*.5)
-	frame.scale=Vector3(1.,.693,.26)
-	var a:=Art.new()
+	# The bicycle frame and basket share the courier's hand and pedal pivots.
 	var stem:=Vector3(0,1.144,.415)
-	for side in [-1,1]:
-		var grip:=stem+Vector3(.242*side,.047,-.093)
-		a.rod(stem,grip,.046,Art.PALE)
-		a.rod(grip-Vector3.RIGHT*.054,grip+Vector3.RIGHT*.054,.073,Art.DARK)
-	Art.instance(bike,a.finish())
+	Art.instance(bike,Motor.part(13,3,false))
 	var rim:=Art.new()
 	for i in 10:
 		var spoke:=Vector3(0,0,.261).rotated(Vector3.RIGHT,TAU*i/10.)
@@ -150,7 +132,7 @@ func update(dt:float,g,detail:int,dark:bool,calm:bool)->void:
 
 func pedal(time:float)->void:
 	bike.rotation.z=.049*sin(time*7.2)
-	for rim in rims:rim.rotation.x=fposmod(time*5.41/.333,TAU)
+	for rim in rims:rim.rotation.x=fposmod(time*5.41/.307,TAU)
 	for i in 2:
 		var phase:=time*7.2+i*PI
 		pedals[i].position=Vector3(.173*(2*i-1),.491+.141*cos(phase),.141*sin(phase))

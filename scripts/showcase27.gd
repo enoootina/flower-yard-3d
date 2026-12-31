@@ -63,20 +63,23 @@ static func build(parent:Node3D,sheet:int,slot:int)->Node3D:
 		# three-quarter pose shows the brim, hair and silhouette of the load.
 		root.rotation.y=deg_to_rad(17. if sheet<=2 or role=="gatherer" else 10.)
 		root.scale=Vector3.ONE*(.976 if sheet<=2 else 1.061)
-	elif sheet==7:
+	elif Folio.mobile(sheet,slot):
+		preload("res://scripts/motor28.gd").display(root,sheet,slot)
+	elif sheet==7 or (sheet in [14,16] and slot==3):
 		var house:=Barn.new()
-		house.setup(root,"barn",0,Vector3(-.25,0,-.196))
+		house.setup(root,"barn",0 if sheet==7 else (1 if sheet==14 else 2),Vector3(-.25,0,-.196))
 		house.open_doors(1.)
 		house.inspect_stock([4,3,7,0,0,0,0,0],10)
 		var fixture=preload("res://scripts/stock25.gd").new()
 		house.add_child(fixture)
-		fixture.install_lights(false)
+		fixture.install_lights(sheet!=7)
 		var shelf=Models.instance(house,preload("res://scripts/stock25.gd").kraft_set(),Vector3.UP*1.206)
 		shelf.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.scale=Vector3.ONE*.481
 	else:
 		var art:=Folio.place(root,sheet,slot,1.,Vector3.ZERO)
 		if sheet==9 and slot==7:art.rotation.x=.87
+		elif sheet in [9,10,11,15,17,18,19,20,21,22,23,24,25,26,27]:root.rotation.y=-.328
 		var b:=art.transform*art.get_aabb()
 		var s:=1.957/maxf(b.size.y,maxf(b.size.x,b.size.z))
 		art.scale=Vector3.ONE*s

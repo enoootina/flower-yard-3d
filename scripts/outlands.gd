@@ -2,6 +2,7 @@ extends Node3D
 ## The three districts share a ledger, never a scene. Time only advances
 ## through Valley.passive. A road crossing or a cast is never saved mid-action.
 const Art=preload("res://scripts/lakeside_art.gd")
+const Motor=preload("res://scripts/motor28.gd")
 const Person=preload("res://scripts/character_visual.gd")
 const GOODS:=["Яблоки","Груши","Вишни","Сок","Орхидеи"]
 const BASE:=[8,9,10,46,74]
@@ -144,6 +145,13 @@ func orchard()->void:
 	sprout("",stall,Vector3(0,0,3.8))
 	Art.wall(self,Vector3(0,0,3.8),2.52,2.43)
 	guest(mill+Vector3(1.37,.19,.41),5)
+func hull(motor:bool)->Mesh:
+	# The lake controller measures course from +X, unlike the +Z garage.
+	if motor:return Motor.fitted(Motor.part(21,1),3.49,PI*.5)
+	var hull_art:=Art.new()
+	hull_art.launch_boat()
+	return hull_art.finish()
+
 func lake()->void:
 	points={"pier":SHORE,"fish":Vector3(-11,0,6.6)}
 	signs={"pier":"Лодочный причал","fish":"Рыбалка"}
@@ -159,11 +167,10 @@ func lake()->void:
 	var a:=Art.new()
 	a.jetty_sign()
 	sprout("",a,Vector3(-12.61,0,6.17))
-	a=Art.new()
-	if d.get("boat",false):a.speedboat()
-	else:a.launch_boat()
-	var boat:=sprout("boat",a,MOOR)
-	boat.set_meta("motor",d.get("boat",false))
+	var motor:bool=d.get("boat",false)
+	var boat:=Art.instance(self,hull(motor),MOOR)
+	moving.boat=boat
+	boat.set_meta("motor",motor)
 	boat.rotation.y=PI*.5
 	vehicle_yaw=PI*.5
 	a=Art.new()
@@ -216,10 +223,9 @@ func display_car()->void:
 	if moving.has("vehicle"):
 		moving.vehicle.hide()
 		moving.vehicle.queue_free()
-	var a:=Art.new()
 	var kind:=maxi(0,d.vehicle)
-	a.vehicle(kind,d.color[kind])
-	sprout("vehicle",a,Vector3(12.65,.161,-8.39)).rotation.y=-.578
+	moving.vehicle=Art.instance(self,Motor.road(kind,d.color[kind],true),Vector3(12.65,.161,-8.39))
+	moving.vehicle.rotation.y=-.578
 func update_props()->void:
 	if moving.is_empty() or riding:return
 	if v.zone==3:
@@ -255,10 +261,7 @@ func animate(dt:float)->void:
 	elif v.zone==4:
 		var motor:bool=d.get("boat",false)
 		if moving.boat.get_meta("motor",false)!=motor:
-			var hull:=Art.new()
-			if motor:hull.speedboat()
-			else:hull.launch_boat()
-			moving.boat.mesh=hull.finish()
+			moving.boat.mesh=hull(motor)
 			moving.boat.set_meta("motor",motor)
 		var at:Vector3=v.local() if afloat else MOOR
 		if afloat and p.velocity.length()>.05:vehicle_yaw=atan2(-p.velocity.z,p.velocity.x)
@@ -597,9 +600,8 @@ func go(dest:int)->void:
 	var road:=Art.new()
 	road.avenue()
 	sprout("",road,Vector3.ZERO)
-	var motorcar:=Art.new()
-	motorcar.vehicle(d.vehicle,d.color[d.vehicle],false)
-	sprout("vehicle",motorcar,Vector3(0,.067,0)).rotation.y=PI
+	moving.vehicle=Art.instance(self,Motor.road(d.vehicle,d.color[d.vehicle],false,false),Vector3(0,.067,0))
+	moving.vehicle.rotation.y=PI
 	suspension.attach(moving.vehicle,d.vehicle)
 	for j in 5:
 		var a:=Art.new()
@@ -636,7 +638,7 @@ func motor(dt:float)->void:
 		if absf(item.position.x-x)<1.32:
 			item.reparent(moving.vehicle,false)
 			item.scale=Vector3.ONE*.398
-			item.position=Vector3((bonus%3-(1. if bonus<3 else .5))*.443,.946+.267*(bonus/3),-1.23)
+			item.position=Vector3((bonus%3-(1. if bonus<3 else .5))*.429,.901+.267*(bonus/3),-1.05) if d.vehicle else Vector3((bonus%3-(1. if bonus<3 else .5))*.429,1.219,-1.084+.428*(bonus/3))
 			bonus+=1
 			m.audio.cue("coin")
 		last_bag+=1

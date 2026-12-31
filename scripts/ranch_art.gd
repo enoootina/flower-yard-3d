@@ -39,28 +39,94 @@ static func asset(key:String,k:=0,lv:=0)->Mesh:
 		if key in ["awning","counter"]:Market26.glaze(ranch_meshes[id])
 	return ranch_meshes[id]
 
+# Continuous markings live on the hide. A calf can nod and a shepherd
+# can walk around the pen without seeing a second shell cut the body.
+func hide_oval(p:Vector3,size:Vector3,hue:Color,species:int,face:=false)->void:
+	var radius:=size*.5
+	var first:=verts.size()
+	var sides:=28 if species==0 else 20
+	var rows:=16 if species==0 else 12
+	for i in range(rows+1):
+		var angle:=lerpf(-1.568,1.568,float(i)/rows)
+		var arc:=cos(angle)
+		for j in sides:
+			var t:=TAU*j/sides
+			var n:=Vector3(cos(t)*arc,sin(angle),sin(t)*arc)
+			var c:=hue
+			var x:=absf(n.x)
+			if species==0:
+				if face:
+					var d:=Vector2((x-.48)/.34,(n.y-.233)/.5)
+					var m:=d.length()+.123*sin(14.*n.y)+.076*sin(19.*n.x)
+					c=c.lerp(INK,(1.-smoothstep(.85,1.19,m))*smoothstep(.21,.56,n.z))
+				else:
+					var a:=Vector2((n.z+.53)/.372,(n.y-.29)/.734)
+					var b:=Vector2((n.z-.292)/.302,(n.y-.481)/.699)
+					var m:=minf(a.length(),b.length())+.108*sin(14.*n.z)+.094*sin(11.*n.y)
+					c=c.lerp(INK,1.-smoothstep(.889,1.18,m))
+			elif species==3:
+				var clear:=smoothstep(.162,.239,-n.y+.102*cos(n.z*5.)) if not face else 1.-smoothstep(.068,.234,x)
+				c=c.lerp(FUR,.85*clear)
+			elif species==4:
+				var clear:=1.-smoothstep(.11,.442,x) if face else smoothstep(.267,.537,n.z)
+				c=c.lerp(FUR,.806*clear)
+			verts.append(p+n*radius)
+			normals.append((n/radius).normalized())
+			colors.append(c.darkened(.097*(1.-n.y)))
+		if i:join_hide(first+(i-1)*sides,sides)
+
+func join_hide(first:int,sides:int)->void:
+	for j in sides:
+		var a:=first+j
+		var b:=first+(j+1)%sides
+		indices.append_array(PackedInt32Array([a,b,a+sides,b,b+sides,a+sides]))
+
+func antler(at:Vector3,side:float,goat:bool)->void:
+	var first:=verts.size()
+	for i in 12:
+		var t:=i/11.
+		var arc:=t*(1.9 if goat else 1.28)
+		var p:=Vector3(.269*side*(1.-cos(arc)),.211*sin(arc),-.14*t)
+		if not goat:p=Vector3(.113*side*sin(arc),.196*t,-.053*t)
+		var d:=Vector3(.269*side*1.9*sin(arc),.211*1.9*cos(arc),-.14).normalized() if goat else Vector3(.116*side*cos(arc),.196,-.053).normalized()
+		var right:=d.cross(Vector3.BACK).normalized()
+		var along:=right.cross(d)
+		var width:float=(.068 if goat else .07)*(1.-.973*pow(t,1.483))
+		for j in 9:
+			var a:=j*TAU/9.
+			var n:=right*cos(a)+along*sin(a)
+			verts.append(at+p+n*width)
+			normals.append((n+d*t*.267).normalized())
+			var shade:Color=DARK.lerp(INK,t) if goat else WOOD.lerp(FUR,.26+.74*t)
+			colors.append(shade.darkened(.105 if i%2==1 else .018))
+		if i:join_hide(first+(i-1)*9,9)
+
 func animal_body(k:int,shade:=Color.WHITE,young:=false)->void:
 	var coat:=shade if young else Color(COAT[k])
 	var size:Vector3=[Vector3(.88,.81,1.31),Vector3(.54,.51,.64),Vector3(.91,.82,1.16),Vector3(.67,.67,1.03),Vector3(.57,.53,.79)][k]
 	var p:Vector3=Vector3.UP*(HIPS[k]+.18)
-	orb(p,size.x,size.y,size.z,coat)
+	hide_oval(p,size,coat,k)
 	match k:
 		0:
-			orb(p+Vector3(.045,.072,-.28),.825,.713,.62,INK)
-			orb(p+Vector3(-.052,.08,.24),.813,.68,.39,INK,Vector3(.24,.18,.18))
 			if not young:orb(p+Vector3(0,-.331,-.23),.44,.22,.46,PEACH)
 			rod(p+Vector3(0,.14,-.57),p+Vector3(.11,-.23,-.68),.065,coat)
 			orb(p+Vector3(.1,-.28,-.68),.13,.22,.12,INK)
 		1:
 			for i in 3:
 				orb(p+Vector3(.106*(i-1),.115,-.25),.15,.42,.13,Color("#bf663b") if i!=1 else INK,Vector3(-.66,0,(1-i)*.32))
-			for side in [-1,1]:orb(p+Vector3(.237*side,.026,0),.14,.28,.435,Color("#f4bc6e"),Vector3(.36,0,0))
+			for s in [-1,1]:
+				orb(p+Vector3(.237*s,.026,0),.14,.28,.435,Color("#f4bc6e"),Vector3(.36,0,0))
+				for i in 5:
+					orb(Vector3(.248*s,.432+.022*i,.087-.071*i),.111,.176,.283,STRAW.lerp(coat,.156*i),Vector3(.517,0,0))
+					orb(Vector3(.257*s,.503+.026*i,.072-.064*i),.118,.133,.188,WOOD,Vector3(.418,0,0))
 		2:
 			for i in 8:
 				var a:=i*TAU/8.
 				for j in 3:
 					var f:=Vector3(.33*cos(a),.281*sin(a),.31*(j-1))
-					orb(p+f,.41,.41,.38,(coat if young else FUR).darkened(.04*(j%2)))
+					orb(p+f,.41,.41,.38,(coat if young else FUR).darkened(.06*(j%2)))
+					var tuft:=p+f+Vector3(.117*cos(a+.291),.114*sin(a+.291),.045)
+					orb(tuft,.222,.242,.212,coat if young else FUR)
 			orb(p+Vector3(0,.04,-.58),.24,.24,.24,FUR)
 		3:
 			orb(p+Vector3(.0,.11,.21),.55,.65,.59,coat)
@@ -78,22 +144,41 @@ func feet(k:int,pair:int)->void:
 		if k==1 and sign_x!=(1. if pair==0 else -1.):continue
 		var front:float=sign_x if pair==0 else -sign_x
 		var p:=Vector3(sign_x*[.226,.114,.216,.16,.133][k],0,front*[.37,0,.276,.29,.186][k])
-		rod(p,p-Vector3.UP*h,w,GOLD if k==1 else fur)
-		orb(p+Vector3(0,-h,.028),w*1.22,.13 if k!=1 else .074,w*1.33 if k<4 and k!=1 else .238,FUR if k==4 else GOLD if k==1 else INK)
+		var first:=verts.size()
+		var rows:=[[-1.058,.389],[-.91,.411],[-.755,.48],[-.59,.439],[-.323,.591],[-.151,.648],[.039,.693],[.28,.573],[.367,.176]]
+		for i in rows.size():
+			var row=rows[i]
+			for j in 10:
+				var a:=TAU*j/10.
+				var n:=Vector3(cos(a),0,sin(a))
+				var bend:float=h*(.042 if front<0 else -.029)*sin(row[0]*PI)
+				verts.append(p+Vector3(0,h*row[0],bend)+n*w*row[1])
+				normals.append((n+Vector3.UP*(.189 if i>5 else -.116)).normalized())
+				var tone:Color=GOLD if k==1 else (fur.lerp(FUR,smoothstep(.35,.839,-row[0])) if k in [3,4] else fur)
+				colors.append(tone.darkened(.114-.067*n.z))
+			if i:join_hide(first+(i-1)*10,10)
+		var base:=p+Vector3(0,-h,.028)
+		if k==4:
+			orb(base,.16,.128,.241,FUR)
+			for j in 3:orb(base+Vector3((j-1)*.041,-.015,.082),.058,.082,.101,FUR)
+		elif k==1:
+			orb(base,.082,.071,.11,GOLD)
+			for j in 3:orb(base+Vector3(.034*(j-1),-.013,.054),.031,.034,.125,GOLD,Vector3(0,.41*(j-1),0))
+		else:
+			orb(base,w*1.205,.133,w*1.337,INK)
+			for s in [-1,1]:
+				orb(base+Vector3(.224*s*w,-.016,.364*w),w*.664,.099,w*.792,INK.lightened(.084))
 
 func animal_head(k:int,shade:=Color.WHITE,young:=false)->void:
 	var coat:=shade if young else Color(COAT[k])
 	var size:float=[.763,.393,.543,.499,.538][k]
 	var at:=Vector3(0,size*.28,size*.25)
-	orb(at,size,size*.91,size*.887,Color("#e4baa1") if k==2 else coat)
+	hide_oval(at,Vector3(size,size*.91,size*.887),Color("#e4baa1") if k==2 else coat,k,true)
 	if k==2:
 		for j in 12:
 			var angle:=j*TAU/12.
 			var p:=at+Vector3(cos(angle)*.237,sin(angle)*.201,.047)
 			orb(p,.167,.168,.192,FUR.darkened(.055*(j%3)))
-	if k==0:
-		orb(at+Vector3(-.145,.094,.145),.372,.369,.275,INK)
-		orb(at+Vector3(.147,.098,.149),.307,.347,.223,INK)
 	if k==3:
 		orb(at+Vector3(0,-.11,-.15),.425,.56,.47,coat,Vector3(.41,0,0))
 		orb(at+Vector3(0,-.21,.17),.148,.278,.159,FUR)
@@ -103,9 +188,12 @@ func animal_head(k:int,shade:=Color.WHITE,young:=false)->void:
 			orb(at+Vector3(.146*s,-.144,.558)*size,.105*size,.077*size,.05*size,INK)
 		if k==2:
 			for i in 3:orb(at+Vector3(.143*(i-1),.205,.014),.219,.205,.28,FUR)
-		var cord:=Vector3(0,-size*.294,-size*.235)
-		orb(cord,size*.831,.093,size*.73,BERRY if k==0 else MARINE)
-		var chime:=Vector3(0,-size*.279,size*.381)
+		for j in 5:
+			var u:float=(j-2.)*.065
+			orb(at+Vector3(u,.41,.159)*size,(.119+.007*j)*size,size*.228,size*.222,FUR.darkened(.062*(j%2)),Vector3(.26,.17,-.417+j*.149))
+		var cord:=Vector3(0,-size*.074,.0)
+		orb(cord,size*.854,.095,size*.781,BERRY if k==0 else MARINE)
+		var chime:=Vector3(0,-size*.312,size*.536)
 		rod(cord+Vector3.BACK*size*.225,chime,.045,DARK)
 		rod(at+Vector3(0,-.183*size,.084*size),chime+Vector3.UP*.021,.065,BERRY if k==0 else MARINE)
 		orb(chime,.155,.145,.136,GOLD)
@@ -125,21 +213,22 @@ func animal_head(k:int,shade:=Color.WHITE,young:=false)->void:
 			var turn:=Vector3(0,0,-.25*side)
 			if k==4:
 				ear=Vector3(.11*side,.343,0)
-				orb(at+ear,.145,.57,.122,coat,turn)
-				orb(at+ear+Vector3.BACK*.024,.107,.48,.099,PEACH,turn)
+				if not young:
+					turn.z=2.752*side
+					ear=Vector3(.275*side,.046,-.016)
+				orb(at+ear,.158,.57,.154,coat,turn)
+				orb(at+ear+Vector3.BACK*.035,.124,.48,.113,PEACH,turn)
 			else:
 				orb(at+ear,.43*size,.213*size,.22*size,INK if k<3 else coat,turn)
 				orb(at+ear+Vector3.BACK*.055,.28*size,.132*size,.114*size,PEACH,turn)
-		var eye:=at+Vector3(.216*side,.114,.407)*size
+		var eye:=at+Vector3(.201*side,.105,.369)*size
 		orb(eye,.169*size,.20*size,.117*size,Color("#fff9eb"))
 		orb(eye+Vector3(-.012*side,.011,.029)*size,.144*size,.18*size,.104*size,Color("#412128"))
 		orb(eye+Vector3(-.019*side,.011,.058)*size,.104*size,.14*size,.076*size,Color("#221729"))
 		orb(eye+Vector3(.008,.043,.095)*size,.045*size,.051*size,.033*size,FUR)
+		orb(eye+Vector3(.013*side,.126,-.045)*size,size*.123,size*.028,size*.052,INK,Vector3(.0,side*.466,-.218*side))
 		if k in [0,3] and not young:
-			var horn:=at+Vector3(.277*side,.321,-.084)*size
-			var mid:=horn+Vector3(.072*side,.146,-.045)
-			rod(horn,mid,.102,DARK if k==3 else WOOD)
-			rod(mid,mid+Vector3(.038*side,.095,-.135 if k==3 else .01),.067,FUR if k==0 else INK)
+			antler(at+Vector3(.277*side,.321,-.084)*size,side,k==3)
 
 func pasture(k:int)->void:
 	var tint:=Color(COLORS[k])

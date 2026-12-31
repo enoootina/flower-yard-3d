@@ -357,6 +357,7 @@ func position_camera() -> void:
 	camera.position=focus+boom
 	camera.look_at(focus)
 	book.apply()
+	if market and market.daylife.m and not market.daylife.awnings.is_empty():market.daylife.behind_shop()
 	# Limit orthographic depth to the portion of the ground that can be seen.
 	# Keep stable bands during pinch zoom so shadow texels do not crawl.
 	var depth:=radius+camera.size*.5+12.

@@ -1,11 +1,9 @@
 extends Node3D
-const District=preload("res://scripts/district_art.gd")
 ## Mature at 9 seconds. The 1.15 / 3 normalized bud threshold follows the reference.
 const Models = preload("res://scripts/procedural_meshes.gd")
 const Farmer = preload("res://scripts/farmer.gd")
 const Library = preload("res://scripts/model_library.gd")
 const Corolla=preload("res://scripts/corolla27.gd")
-const Folio=preload("res://scripts/folio.gd")
 const REGROW := 9.0
 var kind := 0
 var age := REGROW
@@ -31,9 +29,6 @@ var pest_pin:Sprite3D
 var pest_time:=0.
 static var pin_texture:ImageTexture
 static var beetle_mesh:Mesh
-static var bed_mesh:Mesh
-static var garden_rosette:Mesh
-static var shrub_mesh:Mesh
 var bed:MeshInstance3D
 
 func infest() -> void:
@@ -74,7 +69,6 @@ var crop_region:=0
 func regional_crop(r:int)->void:
 	if r==0 or r==crop_region:return
 	crop_region=r
-	if bed:bed.mesh=bed_mesh
 	if r==2:
 		var soil:=Models.new()
 		soil.shape("round",Vector3.UP*.034,Vector3(1.7,.065,1.42),Color("#678978"))
@@ -85,10 +79,8 @@ func regional_crop(r:int)->void:
 		thaw.visible=watered
 	leaves.free()
 	flowers.free()
-	leaves=Models.instance(self,District.mesh_for("crop_%d_%d_0"%[r,kind]))
-	flowers=Folio.place(self,14 if r==1 else 16,kind,1.52,Vector3(0,.134,0),.38-rotation.y+.245*sin(position.x*1.435+position.z))
-	flowers.rotation.x=-.26
-	leaves.position.y=-.09
+	leaves=Models.instance(self,Corolla.region(r,kind,false))
+	flowers=Models.instance(self,Corolla.region(r,kind,true))
 	grown_scale=Vector3.ONE
 	flowers.visible=age>=REGROW
 	buds.hide()
@@ -113,7 +105,7 @@ func unfold(opening:float)->void:
 		crown.scale=Vector3(.79,.72,.79)
 		return
 	if not unfolding.has(step):
-		var ink:=crown.get_surface_override_material(0).duplicate() as ShaderMaterial
+		var ink:=crown.mesh.surface_get_material(0).duplicate() as ShaderMaterial
 		ink.set_shader_parameter("unfolding",step*.05)
 		unfolding[step]=ink
 	crown.material_override=unfolding[step]
@@ -139,38 +131,20 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 		cut_stems=cuttings.finish()
 	stubble=Models.instance(self,cut_stems)
 	stubble.hide()
-	if not bed_mesh:
-		var soil:=Models.new()
-		for i in 23:
-			var a:=i*2.39996
-			var side:=Vector3(-sin(a),0,cos(a))*.085
-			var dir:=Vector3(cos(a),0,sin(a))
-			var stem:=dir*(.18+.08*(i%4))+Vector3.UP*.13
-			var rib:=dir*(.48+.07*(i%3))+Vector3.UP*.24
-			var tip:=dir*(.83+.09*(i%4))+Vector3.UP*(.20+.075*sin(a))
-			soil.triangle(stem,rib+side,tip,Color("#4e854a"))
-			soil.triangle(stem,tip,rib-side,Color("#629650"))
-		bed_mesh=soil.finish()
-	# The ground rosette stays low after picking. The two higher whorls
-	# grow with the stems. Honour explicitly registered replacement models.
-	if not garden_rosette:garden_rosette=Models.new().foliage(-1)
-	bed=Models.instance(self,garden_rosette)
-	Library.wind(bed)
+	# The rosette stays low after picking. The two higher whorls renew
+	# with the stems and buds without depending on the camera angle.
+	bed=Models.instance(self,Corolla.leaves(kind,true))
 	bed.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var base:=Library.imported("bush_base")
 	if base and base.resource_path!=Library.DIR+"bush_base.glb":
 		leaves=Library.place(self,"bush_base",Vector3.ZERO,true)
 		grown_scale=Vector3(.96,[.55,.29,.48][kind],.82)
 	else:
-		if not shrub_mesh:shrub_mesh=Models.new().foliage(0)
-		leaves=Models.instance(self,shrub_mesh)
-		Library.wind(leaves)
+		leaves=Models.instance(self,Corolla.leaves(kind,false))
 		grown_scale=Vector3(.92,[1.,.61,.91][kind],.81)
 	grown_scale*=1.+.055*sin(position.x*2.+position.z)
 	leaves.scale=grown_scale
-	var facing:=.316-rotation.y+.315*sin(position.x*3.48+position.z*2.7)
 	buds=Models.instance(self,Corolla.garden(kind,true))
-	buds.rotation.y=facing
 	if Library.imported(Library.FLOWERS[kind]):
 		flowers=Node3D.new()
 		add_child(flowers)
@@ -179,8 +153,6 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 			Library.place(flowers,Library.FLOWERS[kind],Vector3(cos(a)*.49,.72+.09*sin(2*a),sin(a)*.43),true)
 	else:
 		flowers=Models.instance(self,Corolla.garden(kind,false))
-		flowers.rotation.y=facing
-		flowers.set_surface_override_material(0,Folio.ink(8))
 	flowers.scale=Vector3(.79,.72,.79)
 	buds.visible = false
 
@@ -246,7 +218,7 @@ func advance(dt: float, visitor: Farmer, can_pick:=true) -> void:
 	if age>=REGROW-.85:
 		var opening:=smoothstep(REGROW-.85,REGROW,age)
 		if crop_region==0:unfold(opening)
-		else:flowers.scale=Vector3.ONE*lerpf(.43,1.,opening)
+		else:flowers.scale=Vector3.ONE*lerpf(.87,1.,opening)
 	leaves.scale=grown_scale*Vector3(.35+.65*grown,(.15+.85*grown)*(.78 if hot and not watered else 1.),.35+.65*grown)
 	buds.visible = crop_region==0 and age>=3.45 and age<REGROW
 	flowers.visible = age>=REGROW-.85

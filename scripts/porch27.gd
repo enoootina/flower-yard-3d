@@ -133,7 +133,7 @@ func setup(g)->void:
 	garden_border=Builder.instance(self,orchard)
 	Library.wind(garden_border)
 	twigs=Folio.place(self,9,1,3.98,Vector3(-3.11,.03,-1.69),.51)
-	twigs.scale.y=1.27
+	twigs.scale.y=1.08
 	Folio.place(self,9,8,2.025,Vector3(-3.031,0,-1.35),.316)
 	Folio.place(self,9,8,2.046,Vector3(2.567,.021,-2.678),-.582)
 	Folio.place(self,9,5,1.267,Vector3(3.045,.027,-1.729),.08)
@@ -143,8 +143,8 @@ func setup(g)->void:
 	Library.wind(meadow)
 	meadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var at:=GLOW-Vector3.UP*1.57
-	var pole:=Folio.place(self,9,4,1.36,at,.1)
-	pole.scale.y=1.265
+	var pole:=Folio.place(self,9,4,.923,at-Vector3(.285,0,0),.1)
+	pole.scale.y=1.57/(1.724*.923/1.113)
 	lamp=Builder.instance(self,Wildlife.model("lantern"),at)
 	halos=Builder.instance(self,g.climate.lighting26.halo_mesh,GLOW)
 	halos.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
