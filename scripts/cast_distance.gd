@@ -17,7 +17,7 @@ static func outfit(a,sk:Skeleton3D,v:int,skin:Color)->void:
 	var skirt:=v in [2,3,7,8]
 	for side:int in [-1,1]:
 		var suffix:=".l" if side==1 else ".r"
-		if v!=2:leg(a,sk,side,suffix,v,lower,Color(SHOES[v]),skin)
+		leg(a,sk,side,suffix,v,lower,Color(SHOES[v]),skin)
 		arm(a,sk,side,suffix,id,shirt,skin)
 	var first:int=a.verts.size()
 	var edge:=-1
@@ -40,6 +40,16 @@ static func outfit(a,sk:Skeleton3D,v:int,skin:Color)->void:
 				a.verts[j]=p.lerp(Vector3(p.x*s.x,p.y,p.z*s.y+maxf(0,p.z)*s.z*4.),factor)
 		a.bind_to(sk,"hips")
 		Cut.motion(a,sk,first,id,12)
+		if v==2:
+			# A rigid, low ring supports the long gown in the queue.
+			# Its upper folds still turn and lift with her legs.
+			var root:=sk.find_bone("root")
+			for k in range(first,a.verts.size()):
+				var lift:=1.-smoothstep(.068,.34,a.verts[k].y)
+				a.verts[k].y-=.011*lift
+				a.bone_ids[k*4+3]=root
+				for w in 4:a.weights[k*4+w]*=1.-lift
+				a.weights[k*4+3]+=lift
 		edge=a.verts.size()-12
 	else:
 		a.form(Vector3.ZERO,[[.492,.053,.065],[.544,.251,.161],[.625,.267,.192],[.693,.272,.199]],lower,10)
@@ -122,8 +132,8 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,id:String,tint:Color,skin
 static func leg(a,sk:Skeleton3D,side:int,suffix:String,v:int,pants:Color,boot:Color,skin:Color)->void:
 	var first:int=a.verts.size()
 	var x:=.161*side
-	var narrow:=v in [3,7,8]
-	var tint:=skin if v in [3,8] else (Color("503b36") if v==7 else pants)
+	var narrow:=v in [2,3,7,8]
+	var tint:=skin if v in [2,3,8] else (Color("503b36") if v==7 else pants)
 	var rows:=[[.077,.074,.081],[.153,.11,.115],[.236,.118,.123],[.325,.109,.115],[.42,.13,.142],[.55,.128,.145],[.617,.064,.071]]
 	if narrow:rows=[[.075,.061,.064],[.156,.069,.069],[.281,.084,.088],[.386,.079,.089],[.526,.094,.1]]
 	a.form(Vector3(x,0,0),rows,tint,8)
@@ -136,7 +146,10 @@ static func leg(a,sk:Skeleton3D,side:int,suffix:String,v:int,pants:Color,boot:Co
 		var p:Vector3=a.verts[j]
 		if j>=ankle:
 			p.z-=.055*smoothstep(.072,.138,p.y)
-			p.y+=.003*(1.-smoothstep(.02,.076,p.y))
+			# Keep the outsole planted and curve the last third of the
+			# toe upward as it rolls off the paving.
+			p.y+=(.022*smoothstep(.143,.247,p.z)-.002)*(1.-smoothstep(.039,.084,p.y))
+			p.z-=.012*smoothstep(.166,.25,p.z)
 			if p.y<.03:a.colors[j]=CREAM if v in [5,7,10] else Color("472821")
 		elif v in [1,5] and p.y>.32:
 			var taper:=1.-.44*smoothstep(.32,.54,p.y)

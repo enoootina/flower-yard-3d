@@ -275,6 +275,42 @@ func check_grip(actor,sk:Skeleton3D,shared:Skin,label:String)->void:
 		check(shared.get_bind_pose(j)==shared.get_bind_pose(hand),label+" relaxed walking hand")
 		check(not posed.get_bind_pose(j).is_equal_approx(posed.get_bind_pose(hand)),label+" finger articulation")
 
+# Check the rendered sole and hem rather than the ankle joint, which
+# can be well above the paving while the toe has already gone through.
+func check_floor(actor,label:String,tags:Array)->void:
+	var suit:MeshInstance3D=actor.suit
+	var sk:Skeleton3D=actor.head_socket.get_parent()
+	var surface:=suit.mesh.surface_get_arrays(0)
+	var points:PackedVector3Array=surface[Mesh.ARRAY_VERTEX]
+	var ids:PackedInt32Array=surface[Mesh.ARRAY_BONES]
+	var weights:PackedFloat32Array=surface[Mesh.ARRAY_WEIGHTS]
+	var low:=PackedInt32Array()
+	for i in points.size():
+		if points[i].y<.075:low.append(i)
+	var player:AnimationPlayer=actor.animator
+	var transforms:Array[Transform3D]=[]
+	transforms.resize(suit.skin.get_bind_count())
+	for tag in tags:
+		player.play(tag,0.)
+		var nearest:=INF
+		var highest:=-INF
+		for sample in 32:
+			player.seek(player.current_animation_length*sample/32.,true)
+			player.pause()
+			sk.force_update_all_bone_transforms()
+			for k in transforms.size():
+				transforms[k]=suit.global_transform*sk.get_bone_global_pose(suit.skin.get_bind_bone(k))*suit.skin.get_bind_pose(k)
+			var floor_y:=INF
+			for i in low:
+				var y:=0.
+				for k in range(i*4,i*4+4):
+					if weights[k]>0.:y+=(transforms[ids[k]]*points[i]).y*weights[k]
+				floor_y=minf(y,floor_y)
+			nearest=minf(nearest,floor_y)
+			highest=maxf(highest,floor_y)
+		check(nearest>=-.0001 and nearest<.012,label+" "+tag+" sole contact "+str(nearest))
+		if tag!="Running_A":check(highest<.032,label+" "+tag+" grounded "+str(highest))
+
 func inspect_stand()->void:
 	var holder:=Node3D.new()
 	root.add_child(holder)
@@ -310,6 +346,16 @@ func inspect_stand()->void:
 			for suffix in [".l",".r"]:
 				var ankle:=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("foot"+suffix)).origin
 				check(ankle.y>.005 and ankle.y<.34,label+" ankle height")
+			var tags:=["Idle","Interact","Cheer","market/Walk" if page==4 else "Running_A"]
+			if page==4:tags.append_array(["market/Carry","market/Hold"])
+			if page==2:tags.append("market/Walk")
+			check_floor(walker,label,tags)
+			if page==4:
+				walker.distance_detail(true)
+				check_floor(walker,label+" distant",tags)
+			elif page==2 and slot==0:
+				walker.change_outfit(0)
+				check_floor(walker,"Default farmer",tags)
 			live.free()
 			model.free()
 	holder.free()

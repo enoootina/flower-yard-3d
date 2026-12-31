@@ -257,6 +257,9 @@ static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,sh
 			var x:float=row[3]*u*(1.+.136*v*(1.-smoothstep(.096,.153,row[0])))
 			var y:float=row[0]
 			if j<=2:
+				# The rear edge is the first point to meet the paving on
+				# a long running stride. Blend it into the stacked heel.
+				y+=.0034*(1.-smoothstep(-.082,-.034,z))
 				# The arch rises between the heel and the ball of the foot.
 				y+=.013*smoothstep(-.044,-.026,z)*(1.-smoothstep(.002,.050,z))
 			elif j>=10 and j<14:

@@ -18,13 +18,13 @@ static func bindings(sk:Skeleton3D)->Skin:
 static func first(sk:Skeleton3D,side:int)->int:
 	return sk.get_bone_count()+(0 if side==-1 else 3)
 
-static func hand(a,sk:Skeleton3D,side:int,skin:Color,id:String)->void:
+static func hand(a,sk:Skeleton3D,side:int,skin:Color,id:String,rim:int)->void:
 	var glove:=id in ["kettle","queen"]
 	var suffix:=".r" if side<0 else ".l"
 	var start:int=a.verts.size()
-	# The rounded heel of the palm extends into the forearm even on
-	# a fully flexed wrist. The cuff remains bound to the lower arm.
-	Finger.sleeve(a,side,[[.727,.001,.001],[.741,.033,.036],[.759,.044,.047],[.781,.048,.057],[.804,.047,.067],[.824,.044,.076],[.844,.038,.074],[.857,.022,.063],[.867,.001,.003]],skin)
+	# Share the last ring of the forearm. The cuff is a separate layer,
+	# so it can fold back without cutting off the hand.
+	Finger.sleeve(a,side,[[.728,.055,.057],[.749,.053,.054],[.768,.052,.054],[.783,.051,.058],[.804,.047,.067],[.824,.044,.076],[.844,.038,.074],[.857,.022,.063],[.867,.001,.003]],skin)
 	for i in range(start,a.verts.size()):
 		var p:Vector3=a.verts[i]
 		var q:=smoothstep(.774,.865,absf(p.x))
@@ -71,6 +71,20 @@ static func hand(a,sk:Skeleton3D,side:int,skin:Color,id:String)->void:
 		Finger.sleeve(a,side,[[.727,.002,.003],[.729,.065,.061],[.738,.073,.068],[.76,.075,.071],[.775,.068,.07],[.781,.048,.047]],Color("#503e34"))
 	Cut.shape_hand(a,id,start,side)
 	a.bind_to(sk,"hand"+suffix)
+	var forearm:=sk.find_bone("lowerarm"+suffix)
+	var wrist:=sk.find_bone("wrist"+suffix)
+	var palm:=sk.find_bone("hand"+suffix)
+	for n in 14:
+		var b:=(n+1)%14
+		a.indices.append_array(PackedInt32Array([rim+n,rim+b,start+n,rim+b,start+b,start+n]))
+	for i in range(start,digits):
+		var x:=absf(a.verts[i].x)
+		var k:=i*4
+		var t:=smoothstep(.707,.769,x) if x<=.769 else smoothstep(.769,.815,x)
+		a.bone_ids[k]=forearm if x<=.769 else wrist
+		a.bone_ids[k+1]=wrist if x<=.769 else palm
+		a.weights[k]=1.-t
+		a.weights[k+1]=t
 	var controls:=first(sk,side)
 	# Blend across each hinge instead of pinching an entire finger onto
 	# a single hinge. The thumb opposes the other four digits.
@@ -104,6 +118,19 @@ static func pose(sk:Skeleton3D,skin:Skin,side:int,rig:Transform3D,hand_basis:Bas
 	var control:=first(sk,side)
 	var fixed:=skin.get_bind_pose(j)*at(centre,hand_basis.inverse()*rig.basis.inverse()*local.scaled(Vector3.ONE*span))
 	skin.set_bind_pose(j,fixed)
+	# Roll the existing wrist joint halfway to the posed palm, around
+	# their common pivot. Interpolating directly across a half turn would
+	# collapse the ring of vertices at the base of a raised hand.
+	var forearm:=sk.find_bone("lowerarm"+suffix)
+	var wrist:=sk.find_bone("wrist"+suffix)
+	var lower:=sk.get_bone_global_pose(forearm)*skin.get_bind_pose(forearm)
+	var palm:=sk.get_bone_global_pose(j)*fixed
+	var a:=lower.basis.get_rotation_quaternion()
+	var b:=palm.basis.get_rotation_quaternion()
+	var size:=lower.basis.get_scale().lerp(palm.basis.get_scale(),.5)
+	var roll:=Basis(a.slerp(b,.5))*Basis.from_scale(size*Vector3(1.,1.055,1.055))
+	var bridge:=Transform3D(roll,palm*centre-roll*centre)
+	skin.set_bind_pose(wrist,sk.get_bone_global_pose(wrist).affine_inverse()*bridge)
 	var bend:=at(centre+Vector3((FOLD-BASE)*side,-.012,0.),Basis(Vector3.BACK,-side*fold*.57))
 	var tip:=at(centre+Vector3((MID-BASE)*side,-.015,0.),Basis(Vector3.BACK,-side*fold*.43))
 	skin.set_bind_pose(control,fixed*bend)

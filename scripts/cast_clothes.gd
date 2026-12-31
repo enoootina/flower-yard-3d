@@ -266,8 +266,18 @@ static func borders(a,rows:Array,id:String,hem:float,shade:Color)->void:
 		var path:=[]
 		for t in [[.193,894,.085],[.204,892,.349],[.237,877,.612],[.283,858,.715],[.359,823,.726],[.411,802,.721],[.478,791,.706],[.559,773,.681],[.627,745,.672],[.688,737,.654]]:
 			path.append([t[0],-t[2],t[2],1321,1391,t[1]])
+		var applique:int=a.verts.size()
 		embroidery(a,rows,path,.026,shade,15,.918)
+		# Stitch the outer edge into the dress. Raised embroidery must
+		# not look like a detached sheet when seen over the shoulder.
+		for i in range(applique,a.verts.size()):
+			var col:=(i-applique)%16
+			if col in [0,15] or i<applique+16 or i>=a.verts.size()-16:
+				a.verts[i].x*=.907
+				a.verts[i].z*=.89
+		var rim:int=a.verts.size()
 		a.form(Vector3.ZERO,[[hem-.027,.429,.354],[hem-.023,.457,.372],[hem+.006,.458,.368],[hem+.009,.44,.331]],IVORY,32)
+		lining(a,rim,32,hem+.01,shade)
 	elif id=="queen":
 		# Gold piping on the opening, with blossoms climbing the train.
 		for side in [-1,1]:
@@ -1025,13 +1035,13 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		a.bind_to(sk,"upperarm"+suffix)
 		Atelier.joint(a,sk,sleeve_start,"chest",.123,.299)
 		var forearm:int=a.verts.size()
-		# Rounded wrist end closes the inner forearm even when a palm is
-		# turned through a right angle to support a tray or a basket.
-		var arm_rows:=[[.349,.052,.059],[.403,.077,.081],[.461,.089,.087],[.533,.096,.097],[.596,.084,.089],[.67,.07,.07],[.73,.056,.059],[.762,.047,.048],[.783,.036,.038],[.797,.002,.003]]
+		# Keep the edge for the continuous wrist below the cuff.
+		var arm_rows:=[[.349,.052,.059],[.403,.077,.081],[.461,.089,.087],[.533,.096,.097],[.596,.084,.089],[.67,.07,.07],[.708,.059,.062]]
 		# These elbow rings are buried under a thick closed sleeve.
 		if id in ["perfume","botanist","grandma"]:
 			arm_rows=arm_rows.slice(2)
 		Atelier.sleeve(a,side,arm_rows,tone)
+		var rim:int=a.verts.size()-14
 		if id in ["queen","kettle","biker"]:
 			for j in range(forearm+14*(5 if id=="queen" else 6),a.verts.size()):
 				a.colors[j]=APRON if id!="biker" else Color("#4c362c")
@@ -1060,7 +1070,7 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 				a.weights[4*j+1]=.72
 		var palm:int=a.verts.size()
 		Cut.shape_arm(a,id,sleeve_start,forearm,palm)
-		preload("res://scripts/cast_grip.gd").hand(a,sk,side,APRON if id in ["queen","kettle"] else tone,id)
+		preload("res://scripts/cast_grip.gd").hand(a,sk,side,APRON if id in ["queen","kettle"] else tone,id,rim)
 	var torso_start:int=a.verts.size()
 	if not skirt:
 		var seat:int=a.verts.size()
