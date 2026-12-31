@@ -381,6 +381,7 @@ func create_garden()->void:
 	# Only the middle span is walkable. The east span closes the pond
 	# beyond the bamboo fence without changing the walking surface.
 	Folio.place(garden,18,4,3.54,Vector3(8.86,.015,2.7),-.29)
+	Folio.place(garden,18,5,2.68,Vector3(-8.27,0,-5.75),.43)
 	house=Art.instance(garden,Art.asset("home",data.home),HOME)
 	refresh_terrace()
 	for i in 12:

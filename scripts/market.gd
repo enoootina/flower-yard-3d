@@ -2309,15 +2309,25 @@ func station_readout(id:String)->void:
 			ghost.name="Hint%d"%i
 			ghost.position=Vector3(-.885+.221*i,.552,.07)
 			ghost.scale=Vector3.ONE*.57
-			ghost.material_override=missing_material()
+			ghost.material_override=missing_material(sku)
 			ghost.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if ghost.get_meta("sku",-1)!=sku:
 			ghost.mesh=District.goods(self,sku)
+			ghost.material_override=missing_material(sku)
 			ghost.set_meta("sku",sku)
 		ghost.show()
 
 var ghost_ink:StandardMaterial3D
-func missing_material()->Material:
+var ghost_product:StandardMaterial3D
+func missing_material(sku:=8)->Material:
+	if sku<8:
+		if not ghost_product:
+			ghost_product=StandardMaterial3D.new()
+			ghost_product.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+			ghost_product.albedo_texture=Facades.Folio.ink(26).get_shader_parameter("atlas")
+			ghost_product.albedo_color=Color(1.,1.,1.,.51)
+			ghost_product.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		return ghost_product
 	if not ghost_ink:
 		ghost_ink=StandardMaterial3D.new()
 		ghost_ink.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA

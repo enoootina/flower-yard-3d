@@ -29,7 +29,20 @@ static func checkout(region:int,k:int,lanes:int)->Mesh:
 		var x:float=-.054+1.179*sign_x
 		a.soft(Vector3(x,.449,.807),.111,.71,.075,.033,oak.lightened(.173))
 		for y in [.197,.685]:a.orb(Vector3(x,y,.853),.053,.052,.025,trim)
+	# A gilded flower clasp and curved double ribbons echo the awning.
+	var clasp:=Vector3(-.054,.443,.824)
+	for side in [-1,1]:
+		var start:=clasp+Vector3(.171*side,.026,0)
+		for j in 6:
+			var end:=clasp+Vector3(side*(.171+.145*(j+1)),.131-.173*sin(.28+.444*j),0)
+			a.rod(start,end,.028,trim)
+			if j%2==1:a.orb(end,.071,.071,.039,Joinery.PALE)
+			start=end
+	a.orb(clasp,.594,.493,.084,trim)
+	a.orb(clasp+Vector3.BACK*.029,.525,.424,.075,hue.darkened(.287))
+	a.rosette(posmod(k,3),clasp+Vector3.BACK*.079,.348)
 	a.soft(Vector3(-.054,.906,.386),2.57,.219,.898,.048,oak.lightened(.14))
+	a.soft(Vector3(-.054,.959,.842),2.49,.044,.024,.01,trim)
 	a.soft(Vector3(-.279,1.034,.555),1.811,.049,.43,.018,oak)
 	a.soft(Vector3(-.279,1.096,.226),1.811,.157,.266,.026,oak)
 	for i in lanes:

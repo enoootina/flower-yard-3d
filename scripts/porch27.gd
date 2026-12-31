@@ -14,6 +14,9 @@ const BARK=Color("#733c2c")
 const DARK=Color("#274d32")
 static var rigid:Mesh
 static var orchard:Mesh
+static var winter:Mesh
+var bare:MeshInstance3D
+var garden_border:MeshInstance3D
 static var turf:Mesh
 var twigs:MeshInstance3D
 var meadow:MeshInstance3D
@@ -56,25 +59,24 @@ static func build()->void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=895402
 	planter(a,f,Vector3(-1.029,0,.057),.693,PEACH)
-	# April blossom on an old, bent tree just behind the left-hand bench.
+	# In snow the bare boughs take the place of the sculpted apple crown.
+	# Keep them out of the summer canopy and off the fence batch.
+	var bark:=Builder.new()
 	var root:=Vector3(-3.08,0,-1.55)
 	var elbow:=root+Vector3(.22,1.56,-.11)
 	var fork:=elbow+Vector3(-.192,1.01,.26)
-	a.bar(root,elbow,.363,BARK)
-	a.bar(elbow-Vector3.UP*.11,fork,.289,BARK)
+	bark.bar(root,elbow,.363,BARK)
+	bark.bar(elbow-Vector3.UP*.11,fork,.289,BARK)
 	for n in 4:
 		var b:=fork+Vector3(.62*n-.65,1.11+.28*sin(n*3.1),-.492+.42*cos(n*4.2))
 		var knee:=fork.lerp(b,.55)+Vector3(-.09,-.06,.124)
-		a.bar(fork,knee,.17,BARK)
-		a.bar(knee,b,.087,BARK)
+		bark.bar(fork,knee,.17,BARK)
+		bark.bar(knee,b,.087,BARK)
 		for j in 8:
 			var p:=b+Vector3(rng.randf_range(-.47,.5),rng.randf_range(-.385,.37),rng.randf_range(-.54,.56))
-			a.bar(b,p,.032,BARK)
-			for k in 9:
-				var angle:=j*1.6+k*2.39996
-				var tint:=DARK.lerp(Color("#93bc3a"),rng.randf_range(.04,.77))
-				Flora.garden_leaf(f,p,angle,rng.randf_range(.213,.425),.104,rng.randf_range(-.229,.128),tint)
-			spray(f,p+Vector3(.11,-.113,.268),.123,Color("#f5b5c5"),.43*j)
+			bark.bar(b,p,.032,BARK)
+			bark.bar(p,p+Vector3(.113*cos(j),.105,.075*sin(j)),.016,BARK)
+	winter=bark.finish()
 	# Staggered backyard pickets, posts and rails. A single shallow curve
 	# follows the existing paving on the far side of the barn.
 	for i in 25:
@@ -127,6 +129,9 @@ func setup(g)->void:
 		return
 	build()
 	Builder.instance(self,rigid)
+	bare=Builder.instance(self,winter)
+	garden_border=Builder.instance(self,orchard)
+	Library.wind(garden_border)
 	twigs=Folio.place(self,9,1,3.98,Vector3(-3.11,.03,-1.69),.51)
 	twigs.scale.y=1.27
 	Folio.place(self,9,8,2.025,Vector3(-3.031,0,-1.35),.316)
@@ -156,6 +161,8 @@ func refresh(g,q:int,dusk:float)->void:
 	var green:bool=g.market.campaign.region==0 and g.climate.index()!=3
 	visible=g.market.campaign.region==0
 	twigs.visible=green
+	bare.visible=not green
+	garden_border.visible=green and near and q>=1
 	meadow.visible=green and near and (q>=1 or close_walk)
 	lamp.visible=dusk>.08
 	halos.visible=lamp.visible and (q>0 or close_walk)

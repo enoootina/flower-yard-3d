@@ -76,6 +76,10 @@ static func face(a,role:String,variant:int,skin:Color,mood:String,blink:bool)->v
 	var mid:=Vector2((eyes.x+eyes.z)*.5,(eyes.y+eyes.w)*.5)
 	var axis:=Vector2(eyes.z-eyes.x,eyes.w-eyes.y)
 	var down:=Vector2(-axis.y,axis.x)
+	var scale_y:=3.22
+	if role=="customer":
+		scale_y=[4.58,4.87,3.98,3.53,3.93,4.28,4.62,3.59,3.61,4.46,3.89,4.17][variant]
+	elif not farmer:scale_y=[3.78,4.03,3.55,3.87,3.24,3.57,3.59,3.27][CREW.get(role,0)]
 	var count:=56 if farmer else 36
 	var closed:=blink or mood=="joy"
 	var sad:=mood=="sad"
@@ -87,17 +91,23 @@ static func face(a,role:String,variant:int,skin:Color,mood:String,blink:bool)->v
 		var y:=p.y
 		var front:=smoothstep(.097,.254,p.z)
 		var px:=p.x/.392
-		var py:=(.385-y)*(3.22 if farmer else 2.58)
+		var py:=(.385-y)*(scale_y if y<.385 else minf(scale_y,3.42))
+		if not farmer:px+=.092*signf(-axis.y)*smoothstep(.0,.79,py)
 		var fade:=front*(1.-smoothstep(.327,.412,x))*(1.-smoothstep(.546,.649,y))*smoothstep(.036,.104,y)
 		if not farmer:
 			# The other sittings are three-quarter views. Ease in the far cheek.
 			var far:=p.x*(1. if axis.y<0. else -1.)
-			fade*=1.-smoothstep(.241,.372,far)
+			fade*=1.-smoothstep(.246,.357,far)
 		var flush:=Vector2((x-.278)/.138,(y-.269)/.09)
 		var dye:=skin.lerp(Color("#ed6550"),front*.38*exp(-flush.length_squared()))
+		# Fade only the eye or mouth patch. Preserve brows, nose and cheek
+		# colour as the eyelids close or the corners of the smile drop.
 		if closed:
-			fade*=smoothstep(.096,.14,absf(y-.385))
-		if sad:fade*=smoothstep(.043,.106,y-.194)
+			var lid:=Vector2((x-.193)/.155,(y-.389)/.11)
+			fade*=smoothstep(.87,1.31,lid.length())
+		if sad:
+			var lip:=Vector2(x/.193,(y-.153)/.108)
+			fade*=smoothstep(.91,1.36,lip.length())
 		if p.z>0.:
 			p.z+=offset(p.x,y)*front
 			if front>.63 and y>.117 and y<.647:
@@ -107,4 +117,48 @@ static func face(a,role:String,variant:int,skin:Color,mood:String,blink:bool)->v
 		p.z+=chin(y)
 		a.verts[i]=p
 		a.colors[i]=dye.darkened(.13*clampf(.46-y,0.,1.))
-		a.paint(i,mid+axis*clampf(px,-1.,1.)+down*clampf(py,-.984,1.08),fade,front)
+		a.paint(i,mid+axis*clampf(px,-1.,1.)+down*clampf(py,-.984,1.26),fade,front)
+
+# Each rectangle contains just the stitched cloth. Sampling tapers around
+# the side seams, keeping skin, carried goods and the backdrop off the model.
+const STAFF_TOP:=[
+	Vector4(209,171,262,229),Vector4(567,120,670,178),Vector4(945,155,993,219),Vector4(1271,130,1356,232),
+	Vector4(203,646,224,676),Vector4(581,644,619,690),Vector4(933,629,973,697),Vector4(1332,632,1368,673)]
+const GUEST_TOP:=[
+	Vector4(371,115,436,200),Vector4(866,149,963,230),Vector4(634,141,687,211),Vector4(153,169,208,201),
+	Vector4(1160,123,1216,223),Vector4(1381,246,1427,315),Vector4(92,611,160,658),Vector4(346,683,376,722),
+	Vector4(588,633,632,691),Vector4(874,615,964,716),Vector4(1110,611,1181,713),Vector4(1360,613,1436,736)]
+const STAFF_SKIRT:=[
+	Vector4(220,267,284,360),Vector4.ZERO,Vector4(905,272,999,410),Vector4.ZERO,
+	Vector4(152,754,245,888),Vector4(544,766,662,889),Vector4.ZERO,Vector4(1303,757,1373,888)]
+const GUEST_SKIRT:={2:Vector4(586,253,689,460),3:Vector4(168,313,232,409),7:Vector4(347,800,430,851),8:Vector4(532,752,606,914)}
+const STAFF_LEGS:=[
+	Vector4(205,375,243,412),Vector4(520,329,575,405),Vector4.ZERO,Vector4(1259,350,1299,422),
+	Vector4(157,906,187,941),Vector4.ZERO,Vector4(902,858,946,915),Vector4.ZERO]
+const GUEST_LEGS:=[
+	Vector4(407,290,430,396),Vector4(841,354,884,427),Vector4.ZERO,Vector4.ZERO,
+	Vector4(1170,283,1203,391),Vector4(1417,345,1437,385),Vector4(151,766,188,889),Vector4(387,862,405,899),
+	Vector4.ZERO,Vector4(938,758,973,874),Vector4(1147,762,1178,900),Vector4(1409,764,1438,910)]
+
+static func sample_region(a,first:int,rect:Vector4,center:float,width:float,top:float,bottom:float,strength:float,front:=true)->void:
+	if rect==Vector4.ZERO:return
+	for i in range(first,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var u:=clampf(.5+.5*(p.x-center)/width,0.,1.)
+		var v:=clampf((p.y-top)/(bottom-top),0.,1.)
+		var fade:=smoothstep(.032,.169,p.z) if front else 1.
+		if top>1.:fade*=smoothstep(.64,.713,p.y)
+		var px:=Vector2(lerpf(rect.x,rect.z,u),lerpf(rect.y,rect.w,v))
+		a.paint(i,px,strength*fade)
+
+static func calf(a,first:int,x:float,role:String,variant:int)->void:
+	var rect:Vector4=GUEST_LEGS[variant] if role=="customer" else STAFF_LEGS[CREW.get(role,0)]
+	sample_region(a,first,rect,x,.157,.528,.208,.71,false)
+
+static func jacket(a,first:int,role:String,variant:int)->void:
+	var rect:Vector4=GUEST_TOP[variant] if role=="customer" else STAFF_TOP[CREW.get(role,0)]
+	sample_region(a,first,rect,0.,.26,1.174,.707,.915 if role=="customer" else .82)
+
+static func skirting(a,first:int,hem:float,role:String,variant:int)->void:
+	var rect:Vector4=GUEST_SKIRT.get(variant,Vector4.ZERO) if role=="customer" else STAFF_SKIRT[CREW.get(role,0)]
+	sample_region(a,first,rect,0.,.32,.702,hem+.018,.954)

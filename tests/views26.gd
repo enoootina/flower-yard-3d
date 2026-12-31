@@ -75,6 +75,9 @@ func make_walk()->void:
 	for i in 12:await process_frame
 	check(not g.has_meta("filming") and g.controls.get_parent().visible,"Normal gameplay")
 	await capture_play("playing")
+	# Skip off-screen rasterisation while running each intermediate input
+	# and physics frame. Restore the normal renderer for the final capture.
+	RenderingServer.render_loop_enabled=false
 	ui.show_page("Настройки")
 	await settle()
 	var b:=named("Вечер у склада")
@@ -86,6 +89,8 @@ func make_walk()->void:
 	check(g.book.porch_arrived,"Arrive at doorstep")
 	for i in 330:await physics_frame
 	check(c.porch_light and not g.controls.get_parent().visible,"Live full-screen walk")
+	RenderingServer.render_loop_enabled=true
+	await settle()
 	await capture_play("walk")
 	g.pause_menu.back()
 	await settle()
@@ -104,5 +109,10 @@ func run()->void:
 	await shoot("bloom",Vector3(-6.48,0,.23),Vector3(-5.65,.65,-.64),7.4,68.,0.)
 	await cleanup()
 	await make_walk()
+	# Retire the last readback and all queued mesh destructions before
+	# tearing down the Vulkan window on a software-rendered CI host.
+	if DisplayServer.get_name()!="headless":
+		for i in 6:await RenderingServer.frame_post_draw
+		await process_frame
 	if bad==0:print("PASS: live spring, wet dusk, shops, workstations and flowers")
 	quit(1 if bad else 0)

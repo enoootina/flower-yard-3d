@@ -11,6 +11,7 @@ const AMBER:=Color("#ffd35d")
 const ASH:=Color("#414252")
 const WALLS:=[Color("#f8dea0"),Color("#ffe0d9"),Color("#bddecd"),Color("#f7d8af")]
 const LACQUERS:=[Color("#813f2e"),Color("#7e3e52"),Color("#265b5b"),Color("#5e514e")]
+const Pelt27=preload("res://scripts/pelt27.gd")
 const COATS:=[Color("#ed9758"),Color("#905236")]
 static var room_pieces:={}
 const INLAYS:={0:[8,1.51],1:[9,.91],2:[5,1.08],5:[7,1.26]}
@@ -33,6 +34,7 @@ static func part(key:String,n:=0)->Mesh:
 			"tail":a.tail_mesh(n)
 			"heart":a.heart()
 		room_pieces[code]=a.finish()
+		if key in ["pet","tail","leg"]:Pelt27.outfit(room_pieces[code],-1-n,0 if key=="pet" else 1)
 	return room_pieces[code]
 
 func courtyard()->void:
@@ -284,19 +286,7 @@ func companion(n:int)->void:
 	orb(Vector3(0,.31,-.02),.443,.446,.681,fur)
 	orb(Vector3(0,.273,.101),.404,.339,.505,PALE)
 	shape("post",Vector3(0,.422,.206),Vector3(.456,.092,.454),MARINE)
-	var p:=Vector3(0,.611,.247)
-	orb(p,.62,.537,.538,fur)
-	orb(p+Vector3(0,-.077,.059),.572,.363,.455,PALE)
-	for sign_x in [-1,1]:
-		orb(p+Vector3(sign_x*.245,.021,.01),.207,.428,.278,CHESTNUT,Vector3(0,0,.316*sign_x))
-		orb(p+Vector3(sign_x*.117,.106,.207),.094,.04,.055,PALE)
-		var eye:=p+Vector3(sign_x*.118,.028,.235)
-		orb(eye,.085,.11,.067,Color("#4b3022"))
-		orb(eye+Vector3(-.011,.023,.032),.029,.032,.018,Color.WHITE)
-		orb(p+Vector3(sign_x*.055,-.068,.235),.16,.135,.149,PALE)
-		orb(p+Vector3(sign_x*.037,-.115,.281),.077,.021,.032,ASH,Vector3(0,0,.31*sign_x))
-	orb(p+Vector3(0,-.132,.272),.073,.089,.056,CARMINE)
-	orb(p+Vector3(0,-.04,.308),.079,.057,.058,ASH)
+	Pelt27.face(self,true)
 	orb(Vector3(0,.357,.413),.1,.105,.094,AMBER)
 	orb(Vector3(.011,.374,.453),.041,.039,.028,SILK)
 	orb(Vector3(0,.334,.454),.024,.029,.017,CHESTNUT)
@@ -375,45 +365,7 @@ func tabby()->void:
 	orb(Vector3(0,.357,.413),.1,.105,.094,AMBER)
 	orb(Vector3(.011,.374,.453),.041,.039,.028,SILK)
 	orb(Vector3(0,.334,.454),.024,.029,.017,CHESTNUT)
-	var first:=verts.size()
-	cat_coat(true)
-	for s in [-1,1]:
-		# Tapered ears with a rolled edge and a recessed rose lining.
-		for i in 10:
-			var f:=i/9.
-			var r:=pow(1.-f,.752)*(.42 if i==0 else 1.)
-			for k in 18:
-				var u:=cos(TAU*k/18.)
-				var v:=sin(TAU*k/18.)
-				var inward:=smoothstep(.63,.91,v)*(1.-smoothstep(.69,.92,f))*smoothstep(.23,.397,f)
-				verts.append(Vector3(s*(.143+.081*f)+u*.106*r,.052+.253*f,.015-.072*f+v*.097*r-.023*inward))
-				normals.append(Vector3(u,.41-.192*u*s,v+.15).normalized())
-				colors.append(GINGER.lerp(Color("#dd6f55"),inward).lightened(.098*f))
-			if i:cat_ring(verts.size()-36,18)
-		# Closed smiling eyes, curved along the same surface as the cheek.
-		for i in 13:
-			var f:float=(i-6)/6.
-			var x:float=.107*s+.059*f
-			var y:=.021+.031*(1.-f*f)
-			var r:=.014*sqrt(1.038-f*f)
-			for j in 6:
-				var t:=TAU*j/6.
-				var h:=y+sin(t)*r
-				var z:=.225*sqrt(1.-pow(x/.269,2)-pow(h/.217,2))
-				verts.append(Vector3(x,h,z+.006+cos(t)*r))
-				normals.append(Vector3(x,sin(t),cos(t)).normalized())
-				colors.append(WALNUT_EYE)
-			if i:cat_ring(verts.size()-12,6)
-		shape("round",Vector3(s*.056,-.061,.193),Vector3(.139,.102,.107),MILK)
-		for k in 2:
-			rod(Vector3(s*.081,-.06,.233),Vector3(s*.313,-.101+.074*k,.185),.007,MILK)
-		shape("round",Vector3(s*.028,-.081,.241),Vector3(.071,.014,.017),WALNUT_EYE,Vector3(0,0,.298*s))
-	shape("round",Vector3(0,-.091,.221),Vector3(.061,.047,.042),Color("#e87168"))
-	shape("round",Vector3(0,-.037,.241),Vector3(.069,.048,.048),Color("#9a3e38"))
-	var lift:=Basis(Vector3.RIGHT,-.297)
-	for i in range(first,verts.size()):
-		verts[i]=Vector3(0,.608,.261)+lift*verts[i]
-		normals[i]=lift*normals[i]
+	Pelt27.face(self,false)
 
 func tabby_tail()->void:
 	for i in 31:

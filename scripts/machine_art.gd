@@ -11,6 +11,16 @@ const CHERRY:=Color("#de5541")
 const WATER:=Color("#89e6ee")
 const BED:=Color("#be7144")
 static var parts:={}
+static var paints:={}
+
+static func equipment_paint(cart:bool)->ShaderMaterial:
+	if not paints.has(cart):
+		var paint:=ShaderMaterial.new()
+		paint.shader=preload("res://shaders/equipment.gdshader")
+		paint.set_shader_parameter("atlas",preload("res://scripts/folio.gd").ink(12).get_shader_parameter("atlas"))
+		paint.set_shader_parameter("cart",cart)
+		paints[cart]=paint
+	return paints[cart]
 
 static func model(id:String)->Mesh:
 	if not parts.has(id):

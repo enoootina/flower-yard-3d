@@ -33,6 +33,5 @@ func follow(fraction:float,raw:int,finished:int) -> void:
 	if mesh_key!=kind:
 		mesh_key=kind
 		load_view.mesh=District.goods(self,kind)
-	var path:=1.-t if wrapping else t
-	load_view.position=Vector3(lerpf(-.734,.699,path),(.41 if wrapping else .584)+.062*path,.282)
+	load_view.position=Vector3(lerpf(-.734,.699,t),(.41 if wrapping else .584)+.062*t,.282)
 	load_view.scale=Vector3(1./scale.x,1./scale.y,1./scale.z)*(.71+.125*smoothstep(.45,.70,t))

@@ -515,14 +515,6 @@ func animate_belts(dt:float)->void:
 		node.rotation.y=lerpf(yaw[j-1],yaw[j],t)
 		node.visible=true
 
-static var sprinkler_paint:ShaderMaterial
-static func irrigator()->ShaderMaterial:
-	if not sprinkler_paint:
-		sprinkler_paint=ShaderMaterial.new()
-		sprinkler_paint.shader=preload("res://shaders/irrigator.gdshader")
-		sprinkler_paint.set_shader_parameter("atlas",Folio.ink(12).get_shader_parameter("atlas"))
-	return sprinkler_paint
-
 func irrigate()->void:
 	for bed in game.bushes:
 		if not bed.visible:continue
@@ -538,7 +530,7 @@ func irrigate()->void:
 				break
 		if near:continue
 		var stand:=Folio.place(self,12,3,1.018,bed.position+Vector3(.51,0,.446))
-		stand.material_override=irrigator()
+		stand.material_override=Art.equipment_paint(false)
 		var nozzle:=Art.instance(stand,Art.model("water"),Vector3.UP*.569)
 		sprayers.append({"stand":stand,"nozzle":nozzle})
 	spray_time=.92

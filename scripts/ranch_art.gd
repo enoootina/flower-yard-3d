@@ -1,6 +1,7 @@
 extends "res://scripts/heirloom.gd"
 ## Fixed scenery is baked once per species or recipe. Animals hinge their heads
 ## at the base of the neck and rotate opposite pairs of feet independently.
+const Pelt27=preload("res://scripts/pelt27.gd")
 const Eaves26=preload("res://scripts/eaves26.gd")
 const INK:=Color("#453432")
 const FUR:=Color("#fff5db")
@@ -10,7 +11,7 @@ const BRICK:=Color("#ca6347")
 const ZINC:=Color("#85bfbf")
 const LAWN:=Color("#a3c957")
 const COLORS:=["#ca5743","#238d7e","#df86a3","#eb9a3e","#6ca75a","#5796bd"]
-const COAT:=["#fff6dd","#fff9e7","#f7dfb0","#bd7845","#d9a88b"]
+const COAT:=["#fff6dd","#bb5025","#fbdfb3","#b66b36","#ae8874"]
 const HIPS:=[.48,.29,.41,.42,.24]
 const NECK:=[Vector3(0,.71,.43),Vector3(0,.53,.21),Vector3(0,.59,.37),Vector3(0,.69,.34),Vector3(0,.37,.22)]
 static var ranch_meshes:={}
@@ -34,6 +35,7 @@ static func asset(key:String,k:=0,lv:=0)->Mesh:
 			"feed":a.feed()
 			"heart":a.heart()
 		ranch_meshes[id]=a.finish()
+		if key in ["body","head","feet"]:Pelt27.outfit(ranch_meshes[id],k,0 if key=="body" else 1)
 		if key in ["awning","counter"]:Market26.glaze(ranch_meshes[id])
 	return ranch_meshes[id]
 
@@ -83,12 +85,20 @@ func animal_head(k:int,shade:=Color.WHITE,young:=false)->void:
 	var coat:=shade if young else Color(COAT[k])
 	var size:float=[.763,.393,.543,.499,.538][k]
 	var at:=Vector3(0,size*.28,size*.25)
-	orb(at,size,size*.89,size*.86,INK if k==2 else coat)
+	orb(at,size,size*.91,size*.887,Color("#e4baa1") if k==2 else coat)
+	if k==2:
+		for j in 12:
+			var angle:=j*TAU/12.
+			var p:=at+Vector3(cos(angle)*.237,sin(angle)*.201,.047)
+			orb(p,.167,.168,.192,FUR.darkened(.055*(j%3)))
+	if k==0:
+		orb(at+Vector3(-.145,.094,.145),.372,.369,.275,INK)
+		orb(at+Vector3(.147,.098,.149),.307,.347,.223,INK)
 	if k==3:
 		orb(at+Vector3(0,-.11,-.15),.425,.56,.47,coat,Vector3(.41,0,0))
 		orb(at+Vector3(0,-.21,.17),.148,.278,.159,FUR)
 	if k in [0,2,3]:
-		orb(at+Vector3(0,-.16*size,.36*size),size*.733,size*.41,size*.456,PEACH if k==0 else FUR if k==3 else DARK)
+		orb(at+Vector3(0,-.16*size,.36*size),size*.733,size*.41,size*.456,PEACH if k==0 else FUR if k==3 else Color('#d4a08b'))
 		for s in [-1,1]:
 			orb(at+Vector3(.146*s,-.144,.558)*size,.105*size,.077*size,.05*size,INK)
 		if k==2:
@@ -120,9 +130,11 @@ func animal_head(k:int,shade:=Color.WHITE,young:=false)->void:
 			else:
 				orb(at+ear,.43*size,.213*size,.22*size,INK if k<3 else coat,turn)
 				orb(at+ear+Vector3.BACK*.055,.28*size,.132*size,.114*size,PEACH,turn)
-		var eye:=at+Vector3(.237*side,.092,.379)*size
-		orb(eye,.13*size,.168*size,.094*size,Color("#291d22"))
-		orb(eye+Vector3(.008,.025,.038)*size,.045*size,.051*size,.033*size,FUR)
+		var eye:=at+Vector3(.216*side,.114,.407)*size
+		orb(eye,.169*size,.20*size,.117*size,Color("#fff9eb"))
+		orb(eye+Vector3(-.012*side,.011,.029)*size,.144*size,.18*size,.104*size,Color("#412128"))
+		orb(eye+Vector3(-.019*side,.011,.058)*size,.104*size,.14*size,.076*size,Color("#221729"))
+		orb(eye+Vector3(.008,.043,.095)*size,.045*size,.051*size,.033*size,FUR)
 		if k in [0,3] and not young:
 			var horn:=at+Vector3(.277*side,.321,-.084)*size
 			var mid:=horn+Vector3(.072*side,.146,-.045)

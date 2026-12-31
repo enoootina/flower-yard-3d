@@ -65,7 +65,6 @@ static func portrait(a,variant:int,skin:Color,hair:Color,mood:String,blink:bool,
 		a.shape("petal",Vector3(s*.449,.332,.109),Vector3(.09,.112,.062),skin.lerp(RED,.42))
 		if blink or smile:
 			line(a,Vector2(.192*s,.374),.197,.039 if smile else -.014,.016,INK,.013,.008*s)
-			line(a,Vector2(.193*s,.507),.165,.027,.014,hair,.014,-.012*s)
 		if farmer:continue
 		if waves:
 			for n in 3:
@@ -76,6 +75,22 @@ static func portrait(a,variant:int,skin:Color,hair:Color,mood:String,blink:bool,
 			lock(a,Vector3(.355*s,.585,.247),Vector3(.544*s,.048,.224),.076,.048*s,.091,hair.lightened(.041))
 		else:
 			a.puff(Vector3(.416*s,.509,.161),Vector3(.17,.359,.245),hair,-.2*s)
+	if role=="driver" or role=="customer" and variant in [1,11]:
+		var silver:=(role=="driver" or variant==11)
+		var wax:=Color("#e9c2a8") if silver else Color("#42221a")
+		for side in [-1,1]:
+			var first:int=a.verts.size()
+			a.puff(Vector3(.113*side,.211,.395),Vector3(.287,.085,.097),wax,.165*side)
+			for i in range(first,a.verts.size()):
+				var p:Vector3=a.verts[i]
+				var q:=absf(p.x)
+				p.z-=.78*q*q
+				p.y+=.028*smoothstep(.18,.26,q)
+				a.verts[i]=p
+				var tex:=Vector2(1300.+p.x*102.,82.-(p.y-.211)*54.-p.x*21.)
+				if role=="customer":
+					tex=Vector2(892.+p.x*74.,97.-(p.y-.211)*79.-p.x*14.) if variant==1 else Vector2(1382.+p.x*74.,576.-(p.y-.211)*56.-p.x*21.)
+				a.paint(i,tex,.67,.34)
 	if mood=="sad":line(a,Vector2(0,.162),.184,.05,.016,Color("#a73b37"),.015)
 	if farmer:
 		bob(a,hair)
@@ -88,7 +103,7 @@ static func portrait(a,variant:int,skin:Color,hair:Color,mood:String,blink:bool,
 
 # Curved straw brim in concentric woven rows. The ribbon and piping use
 # the same profile to avoid an extra material or transparent layer.
-static func straw(a)->void:
+static func straw(a,style:="classic")->void:
 	var rows:=[
 		[.694,.02,.02],[.68,.521,.477],[.651,.845,.759],[.661,.889,.807],
 		[.694,.889,.807],[.701,.84,.772],[.714,.805,.725],[.727,.766,.69],
@@ -114,13 +129,38 @@ static func straw(a)->void:
 			if row in [13,14]:col=Color("#e14837") if row==14 else Color("#c22b29")
 			var thread:=.028 if (k+row)%2==0 else 0.
 			a.colors[idx]=col.lightened(thread)
-			var tex:=Vector2(820+p.x*49.,55.+13.*p.z+3.*sin(angle*9.))
+			var tex:=Vector2(820+p.x*29.,60.+6.*p.z+4.*sin(angle*9.))
 			if row in [12,13,14,15]:
 				tex=Vector2(820+p.x*54.,88.-(p.y-.796)*72.)
 			elif row>=16:tex.y=72.-(p.y-.941)*94.
-			elif row<4:tex=Vector2(810+p.x*26.,53.+p.z*8.)
-			a.paint(idx,tex,.19 if row<5 else .77)
+			elif row<4:tex=Vector2(818+p.x*18.,58.+p.z*5.)
+			var strength:=.19 if row<5 else .77
+			var ribbon:=row in [12,13,14,15]
+			match style:
+				"blossom":
+					tex=Vector2(350.+38.*p.x,39.-(p.y-1.024)*45.)
+					if ribbon:tex=Vector2(338.+58.*p.x,70.+p.x*16.)
+					a.colors[idx]=Color("#d54a64") if ribbon else col
+				"marine":
+					tex=Vector2(1210.+41.*p.x,43.-(p.y-1.024)*34.-p.x*12.)
+					if ribbon:tex=Vector2(1227.+51.*p.x,64.-p.x*14.)
+					a.colors[idx]=Color("#2f4274") if ribbon else col
+				"honey":
+					tex=Vector2(779.+22.*p.x,38.-(p.y-1.024)*35.)
+					a.colors[idx]=Color("#ffb22d")
+				"apiary":
+					tex=Vector2(903.+11.*p.x,525.-(p.y-1.)*7.)
+					a.colors[idx]=Color("#ffb22d")
+				"olive":
+					tex=Vector2(276.+30.*p.x,28.-(p.y-1.)*23.)
+					a.colors[idx]=Color("#586329") if row<3 or ribbon else Color("#abb546")
+				"summer":
+					tex=Vector2(362.+23.*p.x,575.-(p.y-1.)*23.-p.x*9.)
+					if ribbon:strength=.0
+			a.paint(idx,tex,strength)
+	if style in ["honey","blossom","apiary"]:return
 	var flower:=Vector3(.352,.926,.411)
+	if style in ["olive","marine","summer"]:flower.x*=-1.
 	for i in 8:
 		var t:=TAU*i/8.
 		var at:=flower+(Vector3(-.25,.84,-.39)*sin(t)+Vector3(.8,0,-.55)*cos(t))*.124
@@ -238,7 +278,7 @@ static func workwear(a,sk:Skeleton3D,denim:Color,linen:Color,shoe:Color,red:Colo
 			var p:Vector3=a.verts[i]
 			var u:float=(p.x-x)/.136
 			var v:float=clampf((.19-p.y)/.15,.0,1.)
-			var px:=Vector2(754.+23.*u,804.+87.*v)
+			var px:=Vector2((757. if side<0 else 866.)+19.*u,806.+87.*v)
 			if outfit in [1,2]:px=Vector2(694.+21.*u-10.*v,840.+85.*v)
 			if outfit==3:px=Vector2(1291.+33.*u,895.+37.*v)
 			a.paint(i,px,boot_mix*smoothstep(-.032,.098,p.z))
@@ -247,12 +287,14 @@ static func workwear(a,sk:Skeleton3D,denim:Color,linen:Color,shoe:Color,red:Colo
 		a.bind_to(sk,"foot"+suffix)
 		var arm:int=a.verts.size()
 		sleeve(a,side,[[.158,.048,.045],[.242,.119,.118],[.309,.149,.143],[.371,.148,.144],[.411,.136,.129],[.45,.105,.1],[.462,.092,.084]],linen)
-		sleeve(a,side,[[.42,.101,.1],[.428,.127,.123],[.473,.116,.114],[.488,.112,.108],[.49,.088,.084]],linen.darkened(.089))
+		sleeve(a,side,[[.419,.121,.121],[.426,.137,.137],[.477,.123,.119],[.496,.113,.11],[.501,.086,.084]],linen.darkened(.069))
 		for i in range(arm,a.verts.size()):
 			var p:Vector3=a.verts[i]
 			var v:float=clampf((absf(p.x)-.24)/.222,0.,1.)
 			var u:=clampf((p.y-1.107)/.145,-1.,1.)
 			var px:Vector2=[Vector2(749.+u*12.-v*10.,293.+v*78.),Vector2(203.+u*14.-v*18.,294.+v*64.),Vector2(722.+u*18.-v*26.,287.+v*80.),Vector2(1221.+u*21.-v*46.,282.+v*76.+u*6.)][outfit]
+			if i>=arm+98:
+				px=Vector2(743.+u*14.,359.+(v-.716)*39.+u*3.) if outfit==0 else Vector2(1181.+u*14.,356.+(v-.72)*29.+u*3.)
 			a.paint(i,px,shirt_mix if outfit!=3 else minf(1.,shirt_mix*1.52))
 		a.bind_to(sk,"upperarm"+suffix)
 		if outfit==2:
@@ -282,10 +324,10 @@ static func workwear(a,sk:Skeleton3D,denim:Color,linen:Color,shoe:Color,red:Colo
 	a.form(Vector3.ZERO,[[.524,.299,.189],[.59,.316,.212],[.644,.291,.21],[.729,.252,.189],[.759,.249,.179]],pants,22)
 	hip_seams(a,waist,outfit,denim_mix)
 	var belt:int=a.verts.size()
-	a.form(Vector3.ZERO,[[.715,.256,.192],[.724,.26,.196],[.751,.256,.192],[.758,.245,.178]],Color("#704126") if outfit==2 else denim.darkened(.136),22)
+	a.form(Vector3.ZERO,[[.692,.284,.228],[.699,.287,.232],[.746,.276,.218],[.753,.264,.198]],Color("#704126") if outfit==2 else denim.darkened(.136),22)
 	for i in range(belt,a.verts.size()):
 		var p:Vector3=a.verts[i]
-		var px:Vector2=[Vector2(817.+p.x*163.,390.+(.756-p.y)*390.),Vector2(276.+p.x*120.,376.+(.756-p.y)*395.),Vector2(818.+p.x*153.,425.+(.756-p.y)*682.),Vector2(1318.+p.x*137.,413.+(.756-p.y)*360.)][outfit]
+		var px:Vector2=[Vector2(817.+p.x*160.,390.+(.753-p.y)*261.),Vector2(276.+p.x*120.,376.+(.756-p.y)*395.),Vector2(818.+p.x*153.,425.+(.756-p.y)*682.),Vector2(1318.+p.x*137.,413.+(.756-p.y)*360.)][outfit]
 		a.paint(i,px,denim_mix)
 	if outfit==1:
 		kimono(a,linen,red,shirt_mix)
@@ -299,33 +341,37 @@ static func workwear(a,sk:Skeleton3D,denim:Color,linen:Color,shoe:Color,red:Colo
 			var t:=j/6.
 			for i in 13:
 				var u:float=(i-6)/6.
-				var y:=.703+t*.295
+				var y:=.729+t*.292
 				var x:=u*(.202-.035*t)
 				if pocket:
 					y=.767+.139*t+.036*absf(u)*(1.-t)
-					x=u*.109
-				var z:=.186+.044*smoothstep(.777,.99,y)-1.06*x*x+(.017 if pocket else 0.)
+					x=u*.104
+				var z:=.199+.036*smoothstep(.777,.99,y)-1.06*x*x+(.017 if pocket else 0.)
 				a.verts.append(Vector3(x,y,z))
 				a.normals.append(Vector3(2.12*x,-.128,1.).normalized())
 				a.colors.append(seam if j==6 or i in [0,12] else (denim.lightened(.085) if pocket else denim))
-				var px:=Vector2(817.+u*36.,390.-t*89.)
-				if pocket:px=Vector2(817.+u*27.,370.-t*50.-10.*absf(u)*(1.-t))
+				var px:=Vector2(817.+u*38.,388.-t*86.)
+				if pocket:px=Vector2(817.+u*25.,368.-t*44.-10.*absf(u)*(1.-t))
 				if outfit==2:
 					px=Vector2(801.+u*35.,368.-t*69.)
 					if pocket:px=Vector2(811.+u*26.,371.-t*61.)
 				elif outfit==3:
 					px=Vector2(1327.+u*28.,406.-t*82.)
 					if pocket:px=Vector2(1333.+u*26.,400.-t*67.)
-				a.paint(a.verts.size()-1,px,minf(denim_mix*1.24,1.))
+				if not pocket:
+					if outfit==0:px=Vector2(786.+u*2.,381.-t*59.)
+					if outfit==2:px=Vector2(774.+u*3.,362.-t*47.)
+					if outfit==3:px=Vector2(1299.+u*3.,391.-t*48.)
+				a.paint(a.verts.size()-1,px,minf(denim_mix*1.24,1.) if pocket else denim_mix*.76)
 				if i and j:
 					var v:=first+j*13+i
 					a.indices.append_array(PackedInt32Array([v,v-14,v-1,v,v-13,v-14]))
 	for pin in [-1,1]:
 		var strap:=denim if outfit!=2 else Color("#8a4827")
-		a.shape("box",Vector3(.155*pin,1.08,.152),Vector3(.082,.27,.055),strap,Vector3(-.424,0,-.22*pin))
+		a.shape("box",Vector3(.155*pin,1.08,.166),Vector3(.082,.27,.055),strap,Vector3(-.424,0,-.22*pin))
 		a.shape("box",Vector3(.158*pin,.956,-.157),Vector3(.084,.473,.06),strap,Vector3(.091,0,-.183*pin))
-		a.puff(Vector3(.15*pin,.975,.218),Vector3(.078,.08,.037),copper)
-		a.shape("petal",Vector3(.15*pin,.981,.235),Vector3(.038,.039,.018),Color("#ffeaa8"))
+		a.puff(Vector3(.15*pin,1.003,.222),Vector3(.078,.08,.037),copper)
+		a.shape("petal",Vector3(.15*pin,1.012,.238),Vector3(.038,.039,.018),Color("#ffeaa8"))
 		a.shape("petal",Vector3(.21*pin,.738,.117),Vector3(.04,.04,.031),copper)
 	var cord:int=a.verts.size()
 	a.form(Vector3.ZERO,[[1.136,.122,.123],[1.175,.128,.129],[1.264,.122,.128],[1.335,.108,.115]],skin,16)
@@ -345,9 +391,9 @@ static func trouser(a,first:int,x:float,outfit:int,strength:float,upper:bool)->v
 		var p:Vector3=a.verts[i]
 		var u:float=(p.x-x)/.152
 		var v:float=clampf((.575-p.y)/.365,0.,1.)
-		var px:=Vector2(776.+u*30.-v*16.,470.+v*298.)
-		if x>0.:px=Vector2(858.+u*30.+v*3.,470.+v*298.)
-		if outfit==1:px=Vector2(332.+u*23.-v*84.,553.+v*217.)
+		var px:=Vector2(777.+u*27.-v*13.,482.+v*280.)
+		if x>0.:px=Vector2(859.+u*28.+v*2.,482.+v*280.)
+		if outfit==1:px=Vector2(322.+u*18.-v*76.,565.+v*192.)
 		elif outfit==2:px=Vector2(744.+u*32.-v*41.,502.+v*302.)
 		elif outfit==3:px=Vector2(1325.+u*26.-v*96.,479.+v*242.)
 		a.paint(i,px,strength)
@@ -359,8 +405,8 @@ static func hip_seams(a,first:int,outfit:int,strength:float)->void:
 	for i in range(first,a.verts.size()):
 		var p:Vector3=a.verts[i]
 		var v:=clampf((.722-p.y)/.22,0.,1.)
-		var px:Vector2=[Vector2(816.+p.x*196.,408.+90.*v),Vector2(320.+p.x*69.,547.+32.*v),Vector2(794.+p.x*178.,459.+74.*v),Vector2(1311.+p.x*152.,435.+70.*v)][outfit]
-		if p.z<0. and outfit==0:px=Vector2(1256.+p.x*184.,440.+v*58.)
+		var px:Vector2=[Vector2(816.+p.x*196.,408.+75.*v),Vector2(320.+p.x*69.,547.+32.*v),Vector2(794.+p.x*178.,459.+74.*v),Vector2(1320.+p.x*109.,435.+63.*v)][outfit]
+		if p.z<0. and outfit==0:px=Vector2(1251.+p.x*143.,457.+v*44.)
 		a.paint(i,px,strength*smoothstep(.028,.116,absf(p.z)))
 
 static func waist_fit(a,first:int)->void:
@@ -388,7 +434,7 @@ static func kimono(a,linen:Color,ribbon:Color,strength:float)->void:
 			var y:float=lerpf(1.182,.839,t)
 			for k in 3:
 				var u:float=x+(k-1)*.031
-				var z:float=lerpf(.184,.231,t)-1.17*u*u+.003*(1-absf(k-1))+.006*side
+				var z:float=.208+.045*sin(t*PI)-1.04*u*u+.003*(1-absf(k-1))+.005*side
 				a.verts.append(Vector3(u,y,z))
 				a.colors.append(IVORY if k==1 else IVORY.darkened(.11))
 				a.normals.append(Vector3(u*2.,.15,1.).normalized())
@@ -399,6 +445,9 @@ static func kimono(a,linen:Color,ribbon:Color,strength:float)->void:
 # Tangent-aligned sections sweep a tapered, ridged curl through the controls.
 # The generous silhouette reads on a phone even without individual strands.
 static func wave(a,path:Array,width:float,d:float,hair:Color)->void:
+	if absf(path[0].x)<.19:
+		for n in path.size():
+			path[n].y+=.061
 	var start:int=a.verts.size()
 	var sections:=(path.size()-1)*3
 	for i in range(sections+1):
@@ -433,6 +482,7 @@ static func bob(a,hair:Color)->void:
 			var z:=.077-.166*n
 			var x:=.449-.022*n
 			wave(a,[Vector3(.289*s,.853,z),Vector3((x+.05)*s,.588,z),Vector3((x-.017)*s,.327,z-.05),Vector3((x+.113)*s,.193,z-.079),Vector3(.383*s,.087,z-.082),Vector3(.269*s,.125,z-.099)],.132,.19,hair.lightened((2-n)*.032))
+		wave(a,[Vector3(.15*s,.811,-.272),Vector3(.142*s,.575,-.387),Vector3(.198*s,.42,-.393),Vector3(.107*s,.18,-.411),Vector3(.152*s,.063,-.339)],.222,.192,hair)
 		wave(a,[Vector3(.283*s,.778,.243),Vector3(.45*s,.541,.226),Vector3(.418*s,.357,.191),Vector3(.494*s,.197,.167),Vector3(.429*s,.069,.203)],.082,.091,hair.lightened(.053))
 	wave(a,[Vector3(.161,.804,.25),Vector3(.047,.69,.409),Vector3(-.193,.654,.431),Vector3(-.358,.581,.356),Vector3(-.477,.429,.173)],.125,.099,hair)
 	wave(a,[Vector3(.146,.777,.343),Vector3(.018,.668,.431),Vector3(-.182,.616,.461),Vector3(-.357,.582,.387),Vector3(-.438,.481,.237)],.053,.052,hair.lightened(.033))

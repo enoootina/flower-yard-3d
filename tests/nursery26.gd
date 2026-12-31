@@ -43,13 +43,16 @@ func _initialize()->void:
 		check(roof.get_aabb().end.y>3.32 and roof.get_aabb().size.x<3.6,"Chimney, width")
 		var rack:=Stock.new()
 		root.add_child(rack)
-		rack.install_lights()
+		rack.install_lights(r!=0)
 		var left:Node3D=rack.get_node("BarnLampL")
 		var right:Node3D=rack.get_node("BarnLampR")
 		check(left.is_in_group("yard_lamp26") and right.is_in_group("yard_lamp26"),"Lamp group")
 		check(left.position.x< -1.35 and right.position.x>1.35 and left.position.y==right.position.y,"Clear door")
 		check(left.mesh==right.mesh,"Shared lantern")
-		check(rack.get_node("Conservatory").material_override.transparency==1,"Transparent annex")
+		if r==0:
+			check(rack.get_node("Conservatory").material_override.transparency==1,"Transparent annex")
+		else:
+			check(not rack.has_node("Conservatory"),"Regional glass is included in the annexe mesh")
 		rack.free()
 		for k in 8:
 			var small:=Town.new().part("open%d"%k,r,1)

@@ -11,7 +11,7 @@ static func get_piece(tag:String,r:int,n:=0)->Mesh:
 		match tag:
 			"base":a.field(r)
 			"crop":a.floral(r,n)
-			"roof":a.landmark(r)
+			"roof":a.oasis_workshop()
 			"tree":a.silhouette(r,n)
 			"jet":a.spring(r)
 			"stump":a.lantern(r)
@@ -148,44 +148,9 @@ func silhouette(r:int,n:int)->void:
 			var p:=Vector3(.72*cos(i*2.4),2.16+.2*i,.66*sin(i*2.4))
 			orb(p,1.75,1.63,1.79,shade.lightened(.08*(i%3)))
 			if r==4:orb(p+Vector3(0,.03,.87),.12,.19,.16,Color("#6af8e6"))
-func landmark(r:int)->void:
-	var paint:=Color(PAINT[r])
-	if r==1:
-		for j in 6:
-			var size:=2.8-.22*j
-			shape("post",Vector3.UP*(.252+j*.49),Vector3(size,.5,size),PALE.darkened(.023*j))
-		orb(Vector3.UP*3.12,2.46,1.48,2.46,paint)
-		soft(Vector3(0,.68,1.32),.7,1.36,.2,.08,MARINE)
-		for i in 12:
-			var a:=i*TAU/12
-			var turn:=Vector3(0,-a,0)
-			var radial:=Vector3(cos(a),0,sin(a))
-			if i!=3:soft(radial*1.35+Vector3.UP*.5,.15,.58,.34,.05,Color("#b25439"),turn)
-			for y in [1.32,1.53]:
-				soft(radial*1.39+Vector3.UP*y,.16,.097,.766,.03,WOOD,turn)
-			rod(radial*1.37+Vector3.UP*1.31,radial*1.37+Vector3.UP*1.84,.09,DARK)
-			if i%2==0:
-				soft(radial*.98+Vector3.UP*2.43,.17,.48,.42,.04,DARK,turn)
-				soft(radial*1.04+Vector3.UP*2.43,.1,.38,.32,.022,Color("#ffdc7f"),turn)
-		orb(Vector3.UP*3.93,.185,.231,.185,GOLD)
-		return
-	if r==4:
-		for i in 2:
-			var at:=Vector3((i-.5)*2.1,0,0)
-			rod(at,at+Vector3.UP*2.48,.46,DARK)
-			for j in 4:orb(at+Vector3(.25*sin(j),2.25+.21*j,.3*cos(j)),1.6,1.25,1.73,paint.lightened(.08*j))
-		rod(Vector3(-1.,2.,0),Vector3(1.,2.,0),.21,WOOD)
-		for j in 5:orb(Vector3((j-2)*.4,1.76+.15*cos(j),0),.23,.33,.23,Color("#9dfff0"))
-		for i in 13:
-			var a:=PI*i/12
-			var p:=Vector3(cos(a)*1.25,2.31+sin(a)*1.36,.55)
-			orb(p,.44,.42,.32,Color("#5378a3"))
-			orb(p+Vector3.BACK*.13,.18,.19,.13,Color("#b3ffcb"))
-		for side in [-1,1]:
-			for j in 5:
-				orb(Vector3(1.05*side,.51+j*.28,.243),.16,.22,.11,Color("#9ce4f9"))
-		return
-	soft(Vector3.UP*1.14,3.35,2.3,2.34,.11,Color("#af7148") if r==2 else Color("#f8dea0"))
+func oasis_workshop()->void:
+	var paint:=Color(PAINT[3])
+	soft(Vector3.UP*1.14,3.35,2.3,2.34,.11,Color("#f8dea0"))
 	soft(Vector3(0,.8,1.24),.83,1.57,.14,.04,paint)
 	for side in [-1,1]:
 		soft(Vector3(side*1.06,1.27,1.22),.73,.79,.18,.09,DARK)
@@ -194,30 +159,15 @@ func landmark(r:int)->void:
 		soft(Vector3(side*1.06,1.28,1.39),.65,.065,.05,.01,DARK)
 		soft(Vector3(side*1.06,.819,1.4),.84,.25,.32,.06,WOOD)
 		for j in range(-2,3):
-			shape("petal",Vector3(side*1.06+j*.149,.986,1.411),Vector3(.17,.18,.19),Color(COROLLA[r][(j+2)%3]))
-		if r==0:
-			for x in [-1,1]:soft(Vector3(1.06*side+x*.441,1.3,1.27),.15,.84,.16,.043,paint.lightened(.15))
-		elif r==2:
-			for i in 9:
-				rod(Vector3(side*1.664,i*.244+.19,-1.34),Vector3(side*1.664,i*.244+.19,1.28),.254,DARK.lightened(.14*(i%2)))
-		if r!=3:
-			for i in 11:
-				soft(Vector3(side*.96,2.72,.29*(i-5)),2.32,.19,.3,.04,(Color("#fafcff") if r==2 else Color("#ce7353")).darkened(.045*(i%3)),Vector3(0,0,-side*.48))
-	if r==3:
-		soft(Vector3.UP*2.34,3.78,.27,2.61,.14,PALE)
-		orb(Vector3.UP*2.39,2.3,2.38,2.3,paint)
-		orb(Vector3.UP*3.66,.25,.38,.25,GOLD)
-		for i in 13:
-			soft(Vector3((i-6)*.25,1.91,1.654),.243,.127,.91,.022,paint.lightened(.04) if i%2 else PALE,Vector3(.25,0,0))
-			orb(Vector3((i-6)*.25,1.706,2.068),.246,.244,.16,paint if i%2 else PALE)
-		for sign_x in [-1,1]:rod(Vector3(sign_x*1.5,0,2.),Vector3(sign_x*1.5,1.78,2.),.089,DARK)
-	else:
-		rod(Vector3(0,3.255,-1.62),Vector3(0,3.255,1.62),.2,paint.darkened(.35))
-		for y in [.11,.24]:soft(Vector3(0,y,1.62-y),1.15-y,.2,.84-y*1.7,.059,WOOD)
-		for i in 8:
-			soft(Vector3((i-3.5)*.443,2.23,1.414),.14,.32,.18,.018,PALE if r==2 else paint)
-		soft(Vector3(1.24,2.96,-.24),.47,1.01,.5,.04,DARK)
-		soft(Vector3(1.24,3.43,-.24),.59,.18,.56,.05,PALE)
+			shape("petal",Vector3(side*1.06+j*.149,.986,1.411),Vector3(.17,.18,.19),Color(COROLLA[3][(j+2)%3]))
+	soft(Vector3.UP*2.34,3.78,.27,2.61,.14,PALE)
+	orb(Vector3.UP*2.39,2.3,2.38,2.3,paint)
+	orb(Vector3.UP*3.66,.25,.38,.25,GOLD)
+	for i in 13:
+		soft(Vector3((i-6)*.25,1.91,1.654),.243,.127,.91,.022,paint.lightened(.04) if i%2 else PALE,Vector3(.25,0,0))
+		orb(Vector3((i-6)*.25,1.706,2.068),.246,.244,.16,paint if i%2 else PALE)
+	for sign_x in [-1,1]:rod(Vector3(sign_x*1.5,0,2.),Vector3(sign_x*1.5,1.78,2.),.089,DARK)
+
 func spring(r:int)->void:
 	var hue:=Color(PAINT[r])
 	shape("post",Vector3.UP*.26,Vector3(1.64,.55,1.64),PALE)

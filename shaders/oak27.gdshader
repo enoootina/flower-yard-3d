@@ -34,15 +34,15 @@ void fragment(){
 	if(part==1){
 		// The ridge and water courses meet across both sloping roof planes.
 		float x=abs(p.x)/1.6035;
-		float row=fract(4.*x);
+		float row=fract(4.*max(x-.035,0.));
 		float column=fract((p.z+1.101)*8./2.09);
 		float rounded=sin(column*3.141593);
-		vec3 jade=mix(vec3(.006,.057,.089),vec3(.027,.217,.254),rounded);
+		vec3 jade=mix(vec3(.002,.016,.034),vec3(.009,.094,.145),rounded);
 		jade*=.6+.4*smoothstep(.0,.13,row);
-		jade+=vec3(.055,.107,.163)*pow(rounded,6.)*smoothstep(.43,.88,row);
+		jade+=vec3(.021,.065,.123)*pow(rounded,9.)*smoothstep(.43,.88,row);
 		float border=smoothstep(.905,.98,row);
 		jade*=1.-border*.58;
-		c=mix(c,jade*(.66+.48*max(face.y,0.)),kinds.x*.87);
+		c=mix(c,jade*(.61+.45*max(face.y,0.)),kinds.x*.95);
 		gloss=kinds.x;
 	} else if(part==2){
 		// Each moving leaf receives its own oblique painted wood panel.
@@ -65,12 +65,20 @@ void fragment(){
 		}
 	}
 	float outer=clamp(.56+p.z*.5,.06,1.);
-	float bounce=(.235+.42*dusk)*(.52+sun*.48);
+	// Ambient occlusion at the footing, below the eaves and in the pantry.
+	float hood=1.-smoothstep(1.69,2.14,p.y);
+	float reveal=mix(.48,1.,smoothstep(-.69,.67,p.z));
+	if(part==0){
+		float toe=.67+.33*smoothstep(.02,.4,p.y);
+		float recess=mix(reveal,1.,smoothstep(1.1,1.27,abs(p.x)));
+		c*=toe*mix(1.,recess,hood)*(.77+.23*hood);
+	}
+	float bounce=(.196+.34*dusk)*(.48+sun*.52);
 	float spec=pow(max(0.,1.-abs(r.y+.164*r.x-.37)),18.);
 	ALBEDO=c*(.74-.15*dusk);
 	EMISSION=c*bounce*mix(vec3(1.01,1.,.945),vec3(1.28,.94,.62),dusk*(1.-gloss))+
-		vec3(.21,.41,.69)*gloss*(spec*.316+.54*edge*edge)*(.53+wet*.38)+
+		vec3(.21,.41,.69)*gloss*(spec*.203+.29*edge*edge)*(.53+wet*.38)+
 		vec3(.094,.031,.009)*kinds.y*outer*(.22+.66*dusk);
-	SPECULAR=.172+.216*gloss+.12*wet;
+	SPECULAR=.148+.156*gloss+.09*wet;
 	ROUGHNESS=.72-.36*gloss-.11*wet;
 }

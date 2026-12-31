@@ -116,6 +116,7 @@ func art(i:int,part:String,rare:bool)->Mesh:
 					a.orb(pos+Vector3(.09*cos(angle),.09*sin(angle),0),.122,.122,.089,Color("#fff6e2"))
 				a.orb(pos+Vector3.BACK*.045,.128,.128,.104,Color("#f5b52e"))
 		meshes[key]=a.finish()
+		Art.Pelt27.outfit(meshes[key],i,0 if part=="body" else 1)
 	return meshes[key]
 
 func spawn(i:int)->void:

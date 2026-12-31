@@ -9,7 +9,9 @@ uniform float unfolding = 1.0;
 uniform float sweep = 0.0;
 uniform vec2 approach;
 uniform float phase = 0.0;
+varying vec3 local;
 void vertex(){
+	local=VERTEX;
 	float weight = max(VERTEX.y,0.);
 	vec3 base = MODEL_MATRIX[3].xyz;
 	float bend = sin(1.7*TIME + base.x*.87+base.z*1.1 + VERTEX.x)*wind*(1.-yard_calm26);
@@ -23,6 +25,14 @@ void vertex(){
 }
 void fragment(){
 	vec4 ink=texture(atlas,UV);
+	if(COLOR.a<.5){
+		vec3 dye=OUTPUT_IS_SRGB?COLOR.rgb:pow(COLOR.rgb,vec3(2.2));
+		float seam=abs(fract(local.z*5.+.5)-.5);
+		float slat=smoothstep(.024,.068,seam);
+		float grain=.96+.044*sin(local.z*63.+.51*sin(9.*local.x))+ .041*cos(local.y*81.);
+		float stripe=1.-smoothstep(.0,.026,abs(seam-.087));
+		ink.rgb=dye*grain*(.62+.38*slat)+vec3(.049,.024,.009)*stripe;
+	}
 	ALPHA=ink.a;
 	ALPHA_SCISSOR_THRESHOLD=.465;
 	float dusk=clamp(yard_dusk26,0.,1.);

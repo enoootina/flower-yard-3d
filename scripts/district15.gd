@@ -245,7 +245,7 @@ func add_site(n:int,at:Vector3,opened:bool)->void:
 	var open_plot:bool=n in [10,12,17,32,34]
 	var span:=Vector2(7.5,4.98) if open_plot else Vector2(6.34,4.4)
 	if n in [28,30,31,29,24]:span=Vector2(8.24,4.85)
-	var art:=Art.premises(n,build_step(n),span.x) if opened else Art.detail("plot")
+	var art:=Art.premises(n,build_step(n),minf(span.x,7.17)) if opened else Art.detail("plot")
 	var house:=Art.instance(tile,art,at)
 	house.name="Site%d"%n
 	register_sight(house)
@@ -293,7 +293,7 @@ func add_site(n:int,at:Vector3,opened:bool)->void:
 		var spray:=Art.instance(house,Art.detail("spray"),Vector3(0,1.57,1.45))
 		dynamic.append({"node":spray,"motion":"spray","rate":1.55})
 	if n in [15,26]:
-		var vessel:=Art.instance(tile,Fleet.part("boat" if n==15 else "barge"),at+Vector3(0,-.25,-4.75))
+		var vessel:=Art.instance(house,Fleet.part("boat" if n==15 else "barge"),Vector3(-1.17,-.15,-4.95))
 		dynamic.append({"node":vessel,"motion":"bob","rate":1.24})
 	if n==33 and stamp(n)>=6:Art.instance(house,Art.detail("manager"),Vector3(-3.39,0.,1.98))
 	if n in [20,21,28,30] or n==31 and build_step(31)>=2:
@@ -364,7 +364,8 @@ func decorate(season:int)->void:
 			register_sight(Art.instance(tile,Art.detail("home",(zone+int(side>0))%6),at))
 			wall(at,4.19,3.62)
 	# Keep the main street empty of fixed obstacles, with two broad footpaths.
-	var wagon:=Art.instance(tile,Art.detail("car",zone%4))
+	var wagon:=Art.instance(tile,Fleet.part("haul",zone%6))
+	wagon.scale=Vector3(1.,.72,1.31)
 	dynamic.append({"node":wagon,"motion":"avenue","rate":3.55})
 	for i in (3 if low_detail() else 6):
 		var body:=Person.new()
@@ -405,7 +406,7 @@ func sightline(dt:float)->void:
 			if not mesh.material_override:
 				var ink:=ShaderMaterial.new()
 				var surface:=mesh.mesh.surface_get_material(0) as ShaderMaterial
-				if surface and surface.get_shader_parameter("atlas") is Texture2D:
+				if surface and surface.shader==Folio.PAINT:
 					ink.shader=preload("res://shaders/district_folio_cut.gdshader")
 					ink.set_shader_parameter("atlas",surface.get_shader_parameter("atlas"))
 				else:
@@ -613,16 +614,15 @@ func move_features(dt:float)->void:
 			"rail":
 				var span:=fposmod(phase,15.)
 				var u:=smoothstep(1.45,13.55,span)
-				n.position=Vector3(50.-fposmod(43.+u*100.,100.),.05,-14.5)
+				n.position=Vector3(50.-fposmod(39.6+u*100.,100.),.223,-14.5)
 			"fly":
 				var cycle:=fposmod(phase,16.)
 				var lift:=smoothstep(4.8,8.8,cycle)
 				var rolling:=clampf((cycle-1.4)/9.,0.,1.)
-				n.position=Vector3(14.-72.*rolling*rolling,1.88*lift+7.82*lift*lift,17.11)
+				n.position=Vector3(14.-72.*rolling*rolling,.044+1.88*lift+7.82*lift*lift,17.11)
 				n.rotation.z=-sin(lift*PI)*.21
-				if cycle>11.:n.position=Vector3(54.-40.*smoothstep(11.,16.,cycle),0,17.11)
+				if cycle>11.:n.position=Vector3(54.-40.*smoothstep(11.,16.,cycle),.044,17.11)
 			"avenue":
-				n.rotation.y=-PI*.5
 				var gap:=n.position.x-p.x
 				var distance:float=item.get("distance",39.)
 				if not calm and not (absf(p.z-.26)<1.17 and gap>0. and gap<2.8):
