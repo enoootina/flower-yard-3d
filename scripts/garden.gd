@@ -113,8 +113,8 @@ func _ready() -> void:
 	for side in [[farm.position.x,-1.7],[1.7,Countryside.Roads.GATES[1]-1.7],[Countryside.Roads.GATES[1]+1.7,farm.end.x]]:
 		boundary(Vector3((side[0]+side[1])*.5,.75,farm.end.y),Vector3(side[1]-side[0],1.5,.28))
 	for k in 3:
-		bud_meshes.append(Models.new().bush_crown(k,true))
-		bloom_meshes.append(Models.new().bush_crown(k,false))
+		bud_meshes.append(preload("res://scripts/corolla27.gd").garden(k,true))
+		bloom_meshes.append(preload("res://scripts/corolla27.gd").garden(k,false))
 		for row in 2:
 			for col in 3:
 				var at:=Vector3(-4.9+k*3.70+(col-1)*.98+row*.26,0,-.78-row*.76+.12*sin(k+col))
@@ -357,6 +357,7 @@ func position_camera() -> void:
 	camera.position=focus+boom
 	camera.look_at(focus)
 	book.apply()
+	if market and market.daylife.m and not market.daylife.awnings.is_empty():market.daylife.behind_shop()
 	# Limit orthographic depth to the portion of the ground that can be seen.
 	# Keep stable bands during pinch zoom so shadow texels do not crawl.
 	var depth:=radius+camera.size*.5+12.
@@ -531,7 +532,6 @@ func _process(dt: float) -> void:
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()
-	market.daylife.behind_shop()
 	market.fit_fixed_signs()
 	# Refresh the ticket before culling so a turn of the camera or a change
 	# of destination can bring a hidden label back on the very next frame.

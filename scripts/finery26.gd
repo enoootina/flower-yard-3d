@@ -68,6 +68,15 @@ static func portrait(a,variant:int,skin:Color,hair:Color,mood:String,blink:bool,
 			line(a,Vector2(.192*s,.374),.197,.039 if smile else -.014,.016,INK,.013,.008*s)
 		if farmer:continue
 		if waves:
+			if role=="customer" and variant==3:
+				for n in 3:
+					var z:=.138-.186*n
+					var trace:=[Vector3(.252*s,.814,z),Vector3(.472*s,.581,z),Vector3(.427*s,.316,z-.028),Vector3(.522*s,.227,z-.031),Vector3(.368*s,.106,z-.051)]
+					var first_curl:int=a.verts.size()
+					wave(a,trace,.127,.144,hair.darkened(.053*n))
+					for i in range(first_curl,a.verts.size()):a.dye[i].x=0.
+				a.puff(Vector3(.433*s,.234,.022),Vector3(.252,.25,.351),hair)
+				continue
 			for n in 3:
 				var start:=Vector3(s*(.339+.028*n),.791,.159-.169*n)
 				var end:=Vector3(s*(.394-.042*n),.024-.017*n,.192-.202*n)
@@ -108,6 +117,17 @@ static func portrait(a,variant:int,skin:Color,hair:Color,mood:String,blink:bool,
 			p.z+=.021*cos(42.*p.x)
 			a.verts[i]=p
 			a.colors[i]=beard.lightened(.053+.049*cos(48.*p.x))
+	if role=="customer" and variant in [3,6] or role=="perfume":
+		spectacles(a,Color("#d6842d") if role=="perfume" else Color("#5b3021"))
+		if role=="customer" and variant==3 and not (smile or blink):
+			for side in [-1,1]:
+				var x:float=.179*side+.011
+				var eye:=Vector3(x,.382,Couture.depth(x,.382)+.012)
+				a.shape("round",eye,Vector3(.099,.104,.033),Color("#573125"),Vector3(0,side*.365,0))
+				a.shape("petal",eye+Vector3(.002,.003,.018),Vector3(.063,.074,.021),INK)
+				a.shape("petal",eye+Vector3(-.011,.023,.032),Vector3(.022,.023,.015),IVORY)
+	if role=="customer" and variant==3 and mood!="sad":
+		guest_smile(a,smile)
 	if mood=="sad":line(a,Vector2(0,.162),.184,.05,.016,Color("#a73b37"),.015)
 	if farmer:
 		bob(a,hair)
@@ -118,6 +138,57 @@ static func portrait(a,variant:int,skin:Color,hair:Color,mood:String,blink:bool,
 		return
 	a.puff(Vector3(-.19,.71,.347),Vector3(.526,.223,.236),hair.lightened(.044),.388)
 	a.puff(Vector3(.211,.69,.339),Vector3(.433,.198,.25),hair,-.363)
+
+# The printed mouth on this small portrait has too few pixels for the
+# gallery zoom. Fit the lip, teeth and tongue directly to the cheek curve.
+static func guest_smile(a,joy:bool)->void:
+	var first:int=a.verts.size()
+	var bands:=[[-.125,"dc735a",.004],[-.061,"ef7862",.009],[.0,"b7443d",.009],
+		[.042,"642323",.007],[.123,"ab343d",.006],[.201,"ed6d66",.006],
+		[.247,"9b3341",.006],[.308,"431b22",.005],[.536,"391721",.005],
+		[.584,"401e21",.006],[.607,"fce5cc",.008],[.782,"fff9e8",.009],
+		[.867,"ffe6ce",.008],[.912,"742428",.008],[1.0,"a53d33",.007],[1.074,"e3785b",.004]]
+	var rows:=bands.size()
+	for i in 23:
+		var u:float=(i-11)/11.
+		var gap:=1.-.997*u*u
+		var x:=u*(.146 if joy else .131)
+		var upper:=.195-.024*gap
+		var opening:=gap*(.083 if joy else .063)
+		for j in rows:
+			var band=bands[j]
+			var y:float=upper+(band[0]-1.)*opening
+			var z:float=Couture.depth(x,y)+.006+band[2]*gap
+			var color:=Color(band[1])
+			if j in [10,11,12]:color=color.lerp(Color("#602324"),smoothstep(.616,.948,absf(u)))
+			elif j in [3,4,5,6]:color=color.lerp(Color("#46191d"),smoothstep(.331,.591,absf(u)))
+			a.verts.append(Vector3(x,y,z))
+			a.normals.append(Vector3(1.95*x,.15 if j<3 else -.06,1.).normalized())
+			a.colors.append(color)
+			a.paint(a.verts.size()-1,Vector2.ZERO,0.,.83)
+			if i and j:
+				var v:=first+i*rows+j
+				a.indices.append_array(PackedInt32Array([v,v-1,v-rows-1,v,v-rows-1,v-rows]))
+
+static func spectacles(a,tone:Color)->void:
+	for side in [-1,1]:
+		var first:int=a.verts.size()
+		for i in 29:
+			var t:=TAU*i/28.
+			var x:float=.191*side+.152*cos(t)
+			var y:=.388+.133*sin(t)
+			var z:=Couture.depth(x,y)+.036
+			for j in 6:
+				var q:=TAU*j/6.
+				var n:=Vector3(cos(t)*cos(q),sin(t)*cos(q),sin(q))
+				a.verts.append(Vector3(x,y,z)+n*.0115)
+				a.colors.append(tone.lightened(.11+.09*sin(t)))
+				a.normals.append(n)
+			if i:join(a,first+(i-1)*6,6)
+		var bar:=Vector3(side*.384,.402,.211)
+		a.shape("round",bar,Vector3(.028,.026,.267),tone,Vector3(0,-side*.327,0))
+		a.shape("petal",Vector3(.342*side,.407,.335),Vector3(.041,.032,.028),GOLD)
+	line(a,Vector2(.0,.384),.093,.026,.011,tone,.048)
 
 static func wave_guest(a,side:int,hair:Color)->void:
 	var start:int=a.verts.size()
@@ -353,6 +424,15 @@ static func hand_form(a,side:int,skin:Color,glove:=false)->void:
 			var nail:=smoothstep(.61,.78,t)*(1.-smoothstep(.912,.981,t))*smoothstep(.4,.96,a.normals[i].y)
 			a.colors[i]=skin.lerp(base,tint).lightened(nail*(.05 if glove else .24))
 
+	# A slight pronation avoids the edge-on paddle silhouette from above.
+	var wrist:=Vector3(.786*side,1.107,0.)
+	var twist:=Basis(Vector3.RIGHT,-side*.328)
+	for i in range(start,a.verts.size()):
+		var amount:=smoothstep(.767,.815,absf(a.verts[i].x))
+		var v:Vector3=a.verts[i]-wrist
+		a.verts[i]=wrist+v.lerp(twist*v,amount)
+		a.normals[i]=twist*a.normals[i]
+
 # Puffed gathered linen, finished with a folded cuff. Five small pleats
 # are centred on the gathered edge rather than repeated along the arm.
 static func blouse(a,side:int,linen:Color,edge:Color)->int:
@@ -364,7 +444,7 @@ static func blouse(a,side:int,linen:Color,edge:Color)->int:
 		var p:Vector3=a.verts[i]
 		var t:=atan2(p.y-1.107,p.z+.004)
 		var pleat:=sin(t*5.+absf(p.x)*10.)
-		var fold:=.077*smoothstep(.243,.426,absf(p.x))*pleat if i<cuff else .012*pleat
+		var fold:=.049*smoothstep(.243,.426,absf(p.x))*pleat if i<cuff else .012*pleat
 		p.y+=(p.y-1.107)*fold
 		p.z+=p.z*fold
 		p.x+=.009*side*cos(t*2.-.4)
@@ -427,7 +507,7 @@ static func workwear(a,sk:Skeleton3D,denim:Color,linen:Color,shoe:Color,red:Colo
 			var v:float=(.24-p.y)/.066
 			var px:Vector2=[Vector2(758.+33.*u,772.+31.*v),Vector2(240.+28.*u,780.+27.*v+7.*u),Vector2(695.+27.*u,819.+17.*v),Vector2(1225.+37.*u,732.+32.*v)][outfit]
 			a.paint(i,px,.77)
-			p.y-=.088
+			p.y-=.062
 			a.verts[i]=p
 		a.bind_to(sk,"lowerleg"+suffix)
 		# Rounded boot toe, stacked sole and warm leather eyelet facings.
@@ -435,7 +515,7 @@ static func workwear(a,sk:Skeleton3D,denim:Color,linen:Color,shoe:Color,red:Colo
 		a.form(toe,[[.003,.01,.01],[.004,.116,.174],[.012,.133,.195],[.033,.136,.2],[.043,.132,.196],[.05,.11,.15]],shoe.darkened(.46),14)
 		var leather:int=a.verts.size()
 		a.form(toe,[[.036,.123,.19],[.045,.136,.2],[.052,.137,.198],[.067,.135,.196],[.098,.124,.183],[.12,.107,.144],[.144,.071,.085],[.15,.016,.026]],shoe,16)
-		a.form(Vector3(x,0,-.013),[[.064,.124,.121],[.134,.109,.114],[.182,.112,.118],[.203,.118,.123],[.21,.115,.121]],shoe,14)
+		a.form(Vector3(x,0,-.013),[[.064,.124,.121],[.134,.109,.114],[.182,.112,.118],[.203,.118,.123],[.235,.117,.123],[.237,.106,.114]],shoe,14)
 		for i in range(leather,a.verts.size()):
 			var p:Vector3=a.verts[i]
 			var u:float=(p.x-x)/.136
@@ -445,7 +525,7 @@ static func workwear(a,sk:Skeleton3D,denim:Color,linen:Color,shoe:Color,red:Colo
 			if outfit==3:px=Vector2(1291.+33.*u,895.+37.*v)
 			a.paint(i,px,boot_mix*smoothstep(-.032,.098,p.z))
 		for j in 3:
-			a.shape("box",Vector3(x,.113+j*.022,.195-j*.034),Vector3(.108,.009,.014),Color("#f8eaca") if outfit==3 else Color("#d4843b"),Vector3(-.2,.47*side*(j%2-.5),0))
+			a.shape("box",Vector3(x,.116+j*.023,.199-j*.033),Vector3(.108,.009,.014),Color("#f8eaca") if outfit==3 else Color("#d4843b"),Vector3(-.2,.47*side*(j%2-.5),0))
 		a.bind_to(sk,"foot"+suffix)
 		var arm:int=a.verts.size()
 		var rolled:=blouse(a,side,linen,linen.darkened(.079))

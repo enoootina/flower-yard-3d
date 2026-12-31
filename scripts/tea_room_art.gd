@@ -11,7 +11,6 @@ const AMBER:=Color("#ffd35d")
 const ASH:=Color("#414252")
 const WALLS:=[Color("#f8dea0"),Color("#ffe0d9"),Color("#bddecd"),Color("#f7d8af")]
 const LACQUERS:=[Color("#813f2e"),Color("#7e3e52"),Color("#265b5b"),Color("#5e514e")]
-const Pelt27=preload("res://scripts/pelt27.gd")
 const COATS:=[Color("#ed9758"),Color("#905236")]
 static var room_pieces:={}
 const INLAYS:={0:[8,1.51],1:[9,.91],2:[5,1.08],5:[7,1.26]}
@@ -21,6 +20,9 @@ static func part(key:String,n:=0)->Mesh:
 		return HanamiFolio.model(19,props[0],props[1])
 	var code:=key+str(n)
 	if not room_pieces.has(code):
+		if key in ["pet","tail","leg"]:
+			room_pieces[code]=load("res://scripts/fauna28.gd").companion(key,n)
+			return room_pieces[code]
 		var a=load("res://scripts/tea_room_art.gd").new()
 		match key:
 			"pool":a.courtyard()
@@ -29,12 +31,8 @@ static func part(key:String,n:=0)->Mesh:
 			"shelf":a.showcase()
 			"award":a.award(n)
 			"piece":a.furnishing(n)
-			"pet":a.companion(n)
-			"leg":a.limb(n)
-			"tail":a.tail_mesh(n)
 			"heart":a.heart()
 		room_pieces[code]=a.finish()
-		if key in ["pet","tail","leg"]:Pelt27.outfit(room_pieces[code],-1-n,0 if key=="pet" else 1)
 	return room_pieces[code]
 
 func courtyard()->void:
@@ -278,38 +276,6 @@ func furnishing(n:int)->void:
 						soft(p,.136,height,.361,.028,hue)
 						soft(p+Vector3(0,height*.22,.187),.137,.031,.023,.009,SILK)
 
-func companion(n:int)->void:
-	if n==0:
-		tabby()
-		return
-	var fur:Color=COATS[n]
-	orb(Vector3(0,.31,-.02),.443,.446,.681,fur)
-	orb(Vector3(0,.273,.101),.404,.339,.505,PALE)
-	shape("post",Vector3(0,.422,.206),Vector3(.456,.092,.454),MARINE)
-	Pelt27.face(self,true)
-	orb(Vector3(0,.357,.413),.1,.105,.094,AMBER)
-	orb(Vector3(.011,.374,.453),.041,.039,.028,SILK)
-	orb(Vector3(0,.334,.454),.024,.029,.017,CHESTNUT)
-func tail_mesh(n:int)->void:
-	if n==0:
-		tabby_tail()
-		return
-	var previous:=Vector3.ZERO
-	for i in 7:
-		var theta:float=(i+1)/7.
-		var at:=Vector3(.046*sin(theta*3.3),theta*.533,-.243*sin(theta*2.66)-theta*.034)
-		var color:Color=PALE if i>=5 else COATS[n]
-		var width:=.126-.026*theta
-		rod(previous,at,width,color)
-		shape("petal",at,Vector3.ONE*width*1.1,color)
-		previous=at
-func limb(n:int)->void:
-	if n==0:
-		tabby_paw()
-		return
-	rod(Vector3.ZERO,Vector3.DOWN*.144,.131,COATS[n])
-	orb(Vector3(0,-.156,.027),.16,.11,.184,PALE)
-	for k in [-1,0,1]:shape("petal",Vector3(k*.042,-.166,.091),Vector3(.061,.076,.084),PALE)
 func heart()->void:
 	for side in [-1,1]:orb(Vector3(side*.069,.079,0),.19,.259,.095,CARMINE,Vector3(0,0,-side*.61))
 
@@ -358,15 +324,6 @@ func cat_coat(head:bool)->void:
 			colors.append(col.darkened(.138*(1.-q.y)*.5))
 		if i:cat_ring(verts.size()-2*segments,segments)
 
-func tabby()->void:
-	cat_coat(false)
-	shape("round",Vector3(0,.339,.203),Vector3(.334,.348,.337),MILK)
-	shape("round",Vector3(0,.423,.204),Vector3(.423,.143,.43),Color("#c3282a"))
-	orb(Vector3(0,.357,.413),.1,.105,.094,AMBER)
-	orb(Vector3(.011,.374,.453),.041,.039,.028,SILK)
-	orb(Vector3(0,.334,.454),.024,.029,.017,CHESTNUT)
-	Pelt27.face(self,false)
-
 func tabby_tail()->void:
 	for i in 31:
 		var t:=minf(1.,i/26.)
@@ -382,14 +339,3 @@ func tabby_tail()->void:
 			normals.append(b*p)
 			colors.append(color)
 		if i:cat_ring(verts.size()-28,14)
-
-func tabby_paw()->void:
-	for row in [[-.205,.019,.02],[-.186,.066,.059],[-.133,.075,.068],[-.114,.073,.072],[-.073,.075,.076],[.012,.088,.087],[.071,.068,.071],[.096,.01,.011]]:
-		for j in 14:
-			var angle:=TAU*j/14.
-			verts.append(Vector3(cos(angle)*row[1],row[0],sin(angle)*row[2]))
-			normals.append(Vector3(cos(angle),row[0]+.089,sin(angle)).normalized())
-			colors.append(MILK if row[0]<-.125 else GINGER)
-		if verts.size()>14:cat_ring(verts.size()-28,14)
-	shape("round",Vector3(0,-.15,.036),Vector3(.171,.125,.203),MILK)
-	for k in [-1,0,1]:shape("round",Vector3(k*.045,-.166,.098),Vector3(.074,.085,.097),MILK)

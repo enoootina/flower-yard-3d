@@ -2,8 +2,7 @@ extends RefCounted
 ## Catalogue and gameplay request the same physical models by sheet and item.
 const Petals=preload("res://scripts/corolla27.gd")
 const Wagon=preload("res://scripts/motor28.gd")
-const Studio=preload("res://scripts/boutique28.gd")
-const Wings=preload("res://scripts/quays28.gd")
+const Studio=preload("res://scripts/estate28.gd")
 const PREMISES:={20:[8,9,10,11,22,12,13,17,19],21:[14,0,20,21,16,18,30,33],22:[23,24,0,26,0,27,29,0,0],23:[28,31,32,34],24:[14,12,19,10,21,18]}
 static var surfaces:={}
 
@@ -36,15 +35,11 @@ static func build(sheet:int,slot:int,width:float,region:int)->Mesh:
 			var k:=slot if sheet==11 else slot-4
 			b.appliance(r,k)
 		20,21,22,23,24:
-			if sheet==23 and slot>3:b.showground(slot)
-			else:
-				var a:=Wings.new()
-				a.place(PREMISES[sheet][slot])
-				b.join(a.finish())
-		25:
-			var a=load("res://scripts/shop_rooms.gd").new()
-			a.kitchen(slot+6,a.THREAD[slot],-1.6,.02)
-			b.join(a.finish())
+			if sheet==24:b.village(slot)
+			elif sheet==20 and slot==0 or sheet==23 and slot==4:b.glass_garden(sheet==23)
+			elif sheet==23 and slot==5:b.showground(slot)
+			else:b.town(PREMISES[sheet][slot])
+		25:b.cookhouse(slot)
 		26:b.bottle(slot/8,slot%8)
 		27:b.voyage28(slot)
 		_:assert(false,"Unknown model %d/%d"%[sheet,slot])

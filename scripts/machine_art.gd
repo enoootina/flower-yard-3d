@@ -3,17 +3,16 @@ extends "res://scripts/heirloom.gd"
 # cargo and sprinkler heads need their own transforms at runtime.
 const ENAMEL:=Color("#116b63")
 const RIM:=Color("#f5b04d")
-const RUBBER:=Color("#412d31")
-const TREAD:=Color("#543f3d")
 const IRON:=Color("#516172")
-const PISTON:=Color("#bf7634")
 const CHERRY:=Color("#de5541")
 const WATER:=Color("#89e6ee")
 const BED:=Color("#be7144")
+const MACHINES:={"tractor":0,"mower":1,"trailer":6,"wheel":8,"sprinkler":3}
 static var parts:={}
+
 static func model(id:String)->Mesh:
-	if id in ["tractor","mower","trailer","wheel","sprinkler"]:
-		return preload("res://scripts/motor28.gd").part(12,{"tractor":0,"mower":1,"trailer":6,"wheel":8,"sprinkler":3}[id],false)
+	if MACHINES.has(id):
+		return preload("res://scripts/motor28.gd").part(12,MACHINES[id],false)
 	if not parts.has(id):
 		var a=load("res://scripts/machine_art.gd").new()
 		match id:

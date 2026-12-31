@@ -1,5 +1,6 @@
 extends Node3D
 const SaveSlots=preload("res://scripts/start17_slots.gd")
+const Motor=preload("res://scripts/motor28.gd")
 const Facades=preload("res://scripts/market_folio.gd")
 const Kiosks=preload("res://scripts/heirloom.gd")
 const AtelierView=preload("res://scripts/atelier_view.gd")
@@ -1620,12 +1621,12 @@ var last_fair:=-2
 func dress_districts()->void:
 	if freight_open() and not fixtures.has("pier"):
 		if campaign.region!=1:Facades.delivery(game.truck)
-		fixtures["pier"]=Models.instance(self,District.mesh_for("pier" if campaign.region==1 else "dock"),Vector3(-11.74 if campaign.region==1 else -12.68,0,2.1))
+		fixtures["pier"]=Models.instance(self,District.mesh_for("pier" if campaign.region==1 else "dock"),Vector3(-11.74,0,2.1) if campaign.region==1 else Motor.RAMP)
 		if campaign.region==1:
 			Models.instance(fixtures.pier,District.mesh_for("harbour"))
 			Models.instance(fixtures.pier,District.mesh_for("islandwalk"),Vector3(0,0,1.6))
 		for i in 8:
-			var crate:=Models.instance(self,District.mesh_for("crate") if campaign.region==1 else preload("res://scripts/motor28.gd").produce_box())
+			var crate:=Models.instance(self,District.mesh_for("crate") if campaign.region==1 else Motor.produce_box())
 			if campaign.region!=1:
 				var label:=Models.instance(crate,District.goods(self,0),Vector3.UP*.152)
 				label.scale=Vector3.ONE*1.082
@@ -1689,6 +1690,11 @@ func district_tick()->void:
 	var manifest_slots:=[]
 	for k in freight_goal.size():
 		if freight_goal[k]>0:manifest_slots.append(k)
+	var hatch:=0.
+	if campaign.region!=1 and not freight_crates.is_empty():
+		var cargo:=loaded_crates()>0 if truck_pause<=0. else departing_crates>0
+		hatch=Motor.loading(cargo,truck_pause,boat_wait_span-truck_pause)
+		Motor.shutter(game.truck,hatch)
 	for i in freight_crates.size():
 		var box:=freight_crates[i]
 		var group:=i%2
@@ -1696,13 +1702,14 @@ func district_tick()->void:
 		if truck_pause<=0 and group<manifest_slots.size():
 			var sku:int=manifest_slots[group]
 			box.visible=floori(i/2.)<ceili(4.*loaded[sku]/float(freight_goal[sku]))
+		if campaign.region!=1 and hatch<=0.:box.hide()
 		if box.visible:
 			var base:Vector3=boat.position if campaign.region==1 else game.truck.position
 			if campaign.region==1:
 				box.position=base+Vector3(.48+(i%2)*.44,.56+floori(i/4.)*.32,(floori(i/2.)%2-.5)*.47)
 			else:
-				box.scale=Vector3.ONE*.816
-				box.position=base+preload("res://scripts/motor28.gd").crate_offset(i)
+				box.scale=Vector3.ONE*Motor.CRATE_SCALE
+				box.position=base+Motor.crate_offset(i,hatch)
 				if truck_pause<=0 and group<manifest_slots.size() and box.get_meta("sku",-1)!=manifest_slots[group]:
 					box.set_meta("sku",manifest_slots[group])
 					box.get_child(0).mesh=District.goods(self,manifest_slots[group])
@@ -1830,8 +1837,8 @@ func world_tick(dt:float)->void:
 		var elapsed:=maxf(0.,boat_wait_span-truck_pause)
 		away=smoothstep(0.,2.5,elapsed)
 	var truck_x:float=game.truck.position.x
-	game.truck.position=Vector3(-9.72-12.*smoothstep(0.,1.,away),0,game.land.TRUCK_Z)
-	if campaign.region!=1 and freight_open():preload("res://scripts/motor28.gd").drive(game.truck,truck_x)
+	game.truck.position=Vector3(Motor.BERTH_X-12.*smoothstep(0.,1.,away),0,game.land.TRUCK_Z)
+	if campaign.region!=1 and freight_open():Motor.drive(game.truck,truck_x)
 	if boat:
 		boat.visible=freight_open()
 		boat.position=Vector3(-13.65-12.*smoothstep(0.,1.,away),.12+.05*sin(campaign.day*2.),game.land.TRUCK_Z)
@@ -2221,11 +2228,7 @@ func build_annex()->void:
 			game.plant_bush(2,Vector3(5.6+(i%3)*.84,0,-6.73-floori(i/3.)*.92),2)
 			game.bushes.back().set_meta("annex",true)
 	if campaign.lots.has("ramp") and not fixtures.has("ramp"):
-		var deck:=Art.new()
-		for i in 11:
-			var pos:=life.RAMP_AT.lerp(FREIGHT,i/10.)
-			deck.slab(pos+Vector3.UP*.075,.90,.46,.075,.05,Art.HONEY,Art.WALNUT)
-		fixtures.ramp=Models.instance(self,deck.finish())
+		fixtures.ramp=Models.instance(self,Motor.footway(life.RAMP_AT,FREIGHT))
 		sign_at(life.RAMP_AT+Vector3.UP*.74,"Погрузка",.004)
 
 func buy_cart()->void:
@@ -2258,6 +2261,9 @@ func plan_text(next:Array)->String:
 
 
 func build_landmark_path(id:String)->void:
+	if id=="freight" and campaign.region!=1:
+		fixtures["path_freight"]=Models.instance(self,Motor.apron(),Vector3(Motor.BERTH_X,0,game.land.TRUCK_Z))
+		return
 	var art:=Models.new()
 	var dest:=FREIGHT if id=="freight" else facility_at(id)
 	var bend:=Vector3(dest.x,0,.83)
@@ -2274,6 +2280,8 @@ func build_landmark_path(id:String)->void:
 				Models.Flora26.lavender(art,at+Vector3.RIGHT*.135)
 			elif i%2==0:
 				at+=Vector3.BACK*.48
+				# Keep the marker clear of the trailer and its opening rear doors.
+				if at.x<Motor.BERTH_X+2.644 and absf(at.z-game.land.TRUCK_Z)<1.17:continue
 				art.shape("post",at+Vector3.UP*.30,Vector3(.075,.6,.075),Color("#795a40"))
 				art.shape("round",at+Vector3.UP*.65,Vector3(.22,.25,.22),Color("#ffce64"))
 				art.shape("round",at+Vector3.UP*.80,Vector3(.29,.08,.29),Color("#816541"))
@@ -2357,6 +2365,10 @@ func fit_manifest()->void:
 	var board:Sprite3D=truck_sign.get_meta("board")
 	var anchor:=FREIGHT+Vector3(.34,1.64,.35)
 	var cam:Camera3D=game.camera
+	# Billboard above the parked rig. Its vertical offset stays in the
+	# camera plane, even if the player rotates towards the back of the cab.
+	if campaign.region!=1:
+		anchor=Vector3(Motor.BERTH_X-2.36,1.96,game.land.TRUCK_Z)+cam.global_basis.y*.86
 	var screen:=cam.get_viewport().get_visible_rect().size
 	var center:=cam.unproject_position(anchor)
 	var edge:=Vector2(1.55,board.scale.y*.64)*screen.y/cam.size+Vector2(4,4)

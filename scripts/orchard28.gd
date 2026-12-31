@@ -49,13 +49,12 @@ func orchard(species:int,season:=2)->void:
 			bough([foot+d*.356,foot+d*.165+Vector3.UP*.082,foot+Vector3.UP*.125],[.021,.067,.088],BARK,6)
 		for j in 9:
 			var a:=j*2.39996+.35
-			var d:=axis(a)
-			var p:=axis(a)*(.387+.17*sin(a*3.99))+Vector3.UP*(.023+.026*sin(a))
+			var p:=axis(a)*(.382+.089*sin(a*3.99))+Vector3.UP*(.03+.009*sin(a))
 			if j%2==0:
 				bead(p,Vector3(.133,.098,.112),Color("#8b8290"),7,4)
 			for k in 6:
-				blade(p,k*1.047+a,.128,.042,.049+.065*sin(a+k),LEAF1,0,0)
-			if j%3==0:spray(p+Vector3.UP*.137,Vector3(.083,.65,.79),.066,WHITE)
+				blade(p,k*1.047+a,.163,.042,.079+.068*sin(a+k),LEAF1,0,0)
+			if j%3==0:spray(p+Vector3.UP*.144,Vector3(.083,.65,.79),.081,WHITE)
 	for i in 10:
 		var a:=2.39996*i+.193
 		var d:=axis(a)
@@ -70,30 +69,35 @@ func orchard(species:int,season:=2)->void:
 				var q:=end+axis(a+2.094*k)*.139+Vector3.UP*.101
 				branch(end-Vector3.UP*.056,q,.024,.009,BARK)
 				if pink:
-					var hue:=Color("#da558b").lightened(.076*((k+i)%4))
-					bead(q,Vector3(.175,.133,.178),hue,7,4,Basis.IDENTITY,PETAL)
-					for j in 4:
-						var side:=axis(j*1.571+a)
-						spray(q+side*.126+Vector3.UP*(.034+.056*(j%2)),side+Vector3.UP*.56,.087,Color("#fa8fad").lightened(.119*((i+j)%3)))
+					var hue:=Color("#c3476f").lightened(.091*((k+i)%4))
+					bead(q,Vector3(.159,.109,.147),hue,7,4,Basis.IDENTITY,PETAL,hue.lightened(.484))
+					for j in 5:
+						var side:=axis(j*1.257+a)
+						var stamp:=q+side*.146+Vector3.UP*(.054+.068*(j%2))
+						spray(stamp,side+Vector3.UP*.922,.097,Color("#fa799c").lightened(.128*((i+j)%3)))
+						bead(stamp-Vector3.UP*.076,Vector3(.046,.047,.048),Color("#ed7197"),5,2,Basis.IDENTITY,PETAL)
+					spray(q+Vector3.UP*.126,Vector3.UP,.099,Color("#ffb6ca"))
 					continue
-				var green:=LEAF0.lerp(Color("#93b826"),.136+.136*((i+k)%4))
+				var green:=LEAF0.lerp(Color("#b5ce1c"),.197+.137*((i+k)%4))
 				# Dark core and outward fanning leaves cast their own silhouette.
 				bead(q,Vector3(.19,.109,.177),green.darkened(.256),7,3,Basis.IDENTITY,BLADE)
-				for j in (6 if mango else 9):
+				for j in (6 if mango else 8):
 					var turn:=2.39996*j+a
 					var light:=green.lightened(.046*(j%3)).lerp(LEAF0,.284*(j%2))
-					blade(q+Vector3.UP*.061,turn,.28+.039*sin(i+j),.098,-.091+.089*sin(2.31*j),light,0,0,.346*cos(turn))
+					blade(q+Vector3.UP*.061,turn,.28+.039*sin(i+j),.098,-.091+.089*sin(2.31*j),light,0,1 if quality>0 else 0,.325*cos(turn))
 			if not pink:
-				var center:=end+d*.245+Vector3.UP*.125
+				var center:=end+d*.341+Vector3.UP*.223
 				if i%2==0 or not mango:
-					spray(center,d+Vector3.UP*.473,.103,Color("#ffb0bb") if not mango else Color("#ff504c"))
-					spray(center+Vector3(-.067,.082,.029),Vector3.UP+d,.067,WHITE)
+					spray(center,d+Vector3.UP*.711,.124,Color("#ffc4bf") if not mango else Color("#ff504c"))
+					spray(center+Vector3(-.073,.052,.04),Vector3.UP+d,.076,WHITE)
+					if not mango:
+						bead(center-Vector3.UP*.086+axis(a-.86)*.067,Vector3(.052,.073,.052),Color("#f77094"),6,3,Basis.IDENTITY,PETAL,WHITE)
 				if not mango:
-					var fruit:=end+d*.303
+					var fruit:=end+d*.341
 					bead(fruit,Vector3(.073,.086,.073),Color("#dc3023"),9,5,Basis.IDENTITY,WAX,Color("#ffe279"))
 					branch(fruit,fruit+Vector3.UP*.109,.014,.006,BARK,5)
 		if mango and season!=0:
-			var pos:=end+d*.211-Vector3.UP*.064
+			var pos:=end+d*.292-Vector3.UP*.047
 			var tilt:=aim(Vector3(.38*sin(i),1.,.26*cos(i)))
 			bead(pos,Vector3(.139,.176,.141),HONEY,9,5,tilt,WAX,Color("#ea3721"))
 			if i%2:
@@ -101,7 +105,7 @@ func orchard(species:int,season:=2)->void:
 
 func pineapple(p:Vector3,s:float)->void:
 	var center:=p+Vector3.UP*.246*s
-	bead(center,Vector3(.177,.237,.166)*s,HONEY,8,5)
+	bead(center,Vector3(.183,.246,.181)*s,Color("#df761c"),11,6)
 	var n:=7 if quality==0 else 9
 	var rows:=4 if quality==0 else 6
 	for i in rows:
@@ -111,10 +115,13 @@ func pineapple(p:Vector3,s:float)->void:
 			var d:=axis(TAU*(j+.5*(i%2))/n)
 			var pos:=center+(d*.146*cos(a)+Vector3.UP*.214*sin(a))*s
 			var dye:=HONEY.lerp(Color("#ffd223"),t*.589)
-			bead(pos,Vector3(.067,.067,.057)*s,dye,5,2,Basis.IDENTITY,WAX,Color("#ffe65e"))
+			var frame:=aim(d+Vector3.UP*a*.867)
+			var radius:=.075 if quality==0 else .067
+			bead(pos,Vector3(radius,.064,radius*.987)*s,dye,5,2 if quality==0 else 4,frame,WAX,Color("#fff265"))
+			if quality>0:bead(pos+frame.y*.061*s,Vector3(.013,.007,.011)*s,Color("#d78617"),4,2,frame)
 	for i in 10:
 		var j:=float(i)/10.
-		blade(center+Vector3.UP*.201*s,2.4*i,(.27-.24*j)*s,.065*s,(.065+.291*j)*s,LEAF1,3,0)
+		blade(center+Vector3.UP*.201*s,2.4*i,(.201-.161*j)*s,.058*s,(.072+.228*j)*s,LEAF1.lerp(TIP,.559*j),3,1 if quality>0 else 0)
 
 func palm(stage:int)->void:
 	var top:=Vector3(.093,1.13,.0)
@@ -131,26 +138,27 @@ func palm(stage:int)->void:
 		for i in 12:
 			var a:=2.4*i
 			var long:=.743 if i<7 else .571
-			var rise:=-.378+.126*cos(a) if i<7 else .144+.061*sin(a)
+			var rise:=-.228+.135*cos(a) if i<7 else .219+.083*sin(a)
 			blade(top,a,long,.123,rise,LEAF1.lerp(TIP,i*.038),3,1)
 			for j in 7:
 				var t:=.106+j*.107
 				var start:=top+axis(a)*long*t+Vector3.UP*(rise*t+.273*long*sin(t*PI))
 				for side in [-1,1]:
-					blade(start,a+.981*side,.211-.073*t,.056,-.164-.089*t,LEAF1.lerp(TIP,t*.471),3,0)
+					blade(start,a+.981*side,.211-.073*t,.056,-.104-.066*t,LEAF1.lerp(TIP,t*.585),3,0)
 		for i in 12:
 			blade(Vector3.ZERO,2.4*i,.392,.094,.116+.153*cos(i*3.2),LEAF1,3,0)
 		spray(Vector3(-.374,.217,.227),Vector3(.0,.4,.7),.187,Color("#ff4a47"))
 	if stage!=0:
 		for j in 7:
-			var place:=top+axis(j*2.4)*.233-Vector3.UP*(.126+.079*(j%3))
-			bead(place,Vector3(.127,.151,.126),Color("#a06428") if j%2 else Color("#dcaa19"),10,6,Basis.IDENTITY,WAX,Color("#cfd846"))
+			var place:=top+axis(j*2.4)*.247-Vector3.UP*(.199+.079*(j%3))
+			branch(top,place,.027,.014,LEAF1,5)
+			bead(place,Vector3(.141,.159,.138),Color("#a06428") if j%2 else Color("#dcaa19"),10,6,Basis.IDENTITY,WAX,Color("#cfd846"))
 
 func fir(p:Vector3,s:float,snow:bool)->void:
 	var end:=p+Vector3.UP*s
 	branch(p,end,.063*s,.026*s,BARK)
 	for row in 4:
-		var level:=p+Vector3.UP*(.406+.203*row)*s
+		var level:=p+Vector3.UP*(.354+.219*row)*s
 		for i in 11:
 			var a:=i*TAU/11.+row*2.4
 			var width:=(.496-.097*row)*s
@@ -161,7 +169,10 @@ func fir(p:Vector3,s:float,snow:bool)->void:
 			for j in 3:
 				for side in [-1,1]:
 					blade(level.lerp(bottom,.247+j*.175),a+.62*side,.154*s,.056*s,-.062*s,hue,3,0)
-			if snow:blade(level+Vector3.UP*.031*s,a,width*.863,.111*s,-.084*s,Color("#e9eeff"),3,0)
+			if snow and (i+row*2)%4!=1:
+				blade(level+Vector3.UP*.031*s,a,width*.857,.111*s,-.084*s,Color("#e9eeff"),3,0)
+				var cap:=level+axis(a)*width*.61+Vector3.UP*.077*s
+				bead(cap,Vector3(.141,.056,.084)*s,Color("#d4e5ff"),6,3,Basis(Vector3.UP,-a)*Basis(Vector3.BACK,-.39),WAX,WHITE)
 	bead(end,Vector3(.061,.098,.061)*s,WHITE)
 
 func holly(p:Vector3,count:int,s:float)->void:
@@ -180,8 +191,9 @@ func regional(region:int,k:int,stage:int)->void:
 				var a:=i*2.4
 				var p:=axis(a)*.37
 				if stage!=1:
-					for j in 12:
-						blade(p,2.39996*j+a,.484,.085,.149+.246*sin(j*2.49),LEAF1.lerp(TIP,j*.027),3,0)
+					branch(p,p+Vector3.UP*(.424 if i==2 else .24),.038,.052,LEAF1)
+					for j in 16:
+						blade(p,2.39996*j+a,.484,.079,.273+.182*sin(j*2.49),LEAF1.lerp(TIP,j*.021),3,0)
 				if stage!=0:pineapple(p+Vector3.UP*(.37 if i==2 else .16),1.01 if i==2 else .826)
 			if stage!=1:spray(Vector3(.0,.173,.593),Vector3(.0,.46,.88),.206,Color("#ff4246"))
 	else:
@@ -198,18 +210,24 @@ func regional(region:int,k:int,stage:int)->void:
 		else:
 			if stage!=1:
 				foliage(1 if k==1 else 0,false)
+				for i in 8:
+					var hue:=LEAF0.lerp(LEAF1,.59+.26*sin(i))
+					var d:=axis(i*2.4)
+					var pos:=d*(.675*sqrt((i+.11)/8.))+Vector3.UP*(.59+.109*cos(i*2.66))
+					branch(pos*Vector3(.4,.1,.4),pos,.029,.016,hue)
+					for j in 4:blade(pos-Vector3.UP*.07,i*2.4+j*1.52,.341,.11,.031+.084*sin(j+i),hue,4 if k==1 else 0,quality)
 				for i in 10:
 					var pos:=axis(i*2.4)*.473+Vector3.UP*.504
 					blade(pos,i*2.4,.426,.146,-.194,Color("#e8f4fc"),0,0)
 			if stage!=0:
 				for i in 8:
 					var d:=axis(i*2.4)
-					var pos:=d*(.675*sqrt((i+.11)/8.))+Vector3.UP*(.57+.149*cos(i*2.66))
+					var pos:=d*(.675*sqrt((i+.11)/8.))+Vector3.UP*(.62+.109*cos(i*2.66))
 					if k==1:
 						holly(pos,5,.078)
 					else:
 						var frame:=aim(d*.77+Vector3.UP+Vector3.BACK*.218)
-						blossom(0,pos,frame,.212 if i<5 else .094,Color("#ff6a8e") if i%2 else WHITE,i>=5)
+						blossom(0,pos,frame,.257 if i<5 else .109,Color("#ff6a8e") if i%2 else WHITE,i>=5)
 
 func bow(p:Vector3,s:float)->void:
 	var velvet:=Color("#eb213d")
@@ -269,9 +287,9 @@ func picked(slot:int)->void:
 			var a:=2.39996*i+.423
 			var d:=axis(a)
 			var radial:=.0 if amount==1 else .199
-			var p:=d*radial+Vector3.UP*((.739 if bouquet else .39)+.078*sin(i*1.25))
+			var p:=d*radial+Vector3.UP*((.685 if bouquet else .456)+.078*sin(i*1.25))
 			var r:=.378 if amount==1 or (i==0 and slot==2) else .192
-			if bouquet:r=.221 if i==0 else .153
+			if bouquet:r=.214 if i==0 else .165
 			var k:int=slot if not bouquet else mini(i,1)
 			var direction:=Vector3.UP+Vector3.BACK*.881+d*.427
 			if k==2 and i:direction=d*.406+Vector3.DOWN
@@ -281,9 +299,9 @@ func picked(slot:int)->void:
 		if detail and bouquet:
 			for i in 12:
 				var a:=i*2.4
-				var p:=axis(a)*.279+Vector3.UP*(.829+.17*sin(a*3.071))
+				var p:=axis(a)*.296+Vector3.UP*(.783+.132*sin(a*3.071))
 				branch(Vector3.UP*.477,p,.012,.008,STALK)
-				bead(p,Vector3.ONE*.048,WHITE,6,3)
+				spray(p,axis(a)*.586+Vector3.UP,.057,WHITE)
 	elif slot==8:
 		bead(Vector3.UP*.363,Vector3(.29,.397,.287),HONEY,16 if detail else 8,8 if detail else 5,aim(Vector3(.322,1.,.139)),WAX,Color("#da1e39"))
 		branch(Vector3(.094,.69,.0),Vector3(.161,.821,.037),.026,.018,BARK)
@@ -308,23 +326,33 @@ func picked(slot:int)->void:
 			bead(d,Vector3.ONE*.093,dye,5,3)
 		spray(Vector3(.213,.617,.14),Vector3(.2,.52,.73),.14,PINK)
 	elif slot==16:
-		var tip:=Vector3(.237,.782,.0)
+		var tip:=Vector3(.432,.774,.0)
 		branch(Vector3.ZERO,tip,.027,.014,BARK)
 		for j in (7 if detail else 4):
-			var center:=tip*(.177+j*.103)
+			var center:=tip*(.177+j*.118)
 			for k in 6:
-				blade(center,2.39996*k+j,.191,.049,.107+.071*sin(k*2.4),LEAF1,3,0)
+				blade(center,2.39996*k+j,.182,.032,.047+.071*sin(k*2.4),LEAF1,3,0)
 		for i in 4:
 			for j in 4:
 				var p:=Vector3(.059,.182+.062*i,.169)+axis(j*PI*.5+.741*i)*.058
 				bead(p,Vector3(.056,.067,.041),BARK,5,2)
 	elif slot==17 or slot==18:
 		for i in 5:blade(Vector3.UP*.046,i*2.39996,.446,.173,.221+.108*sin(i*2.081),LEAF1,4 if slot==17 else 0,quality)
-		if slot==17:holly(Vector3(.0,.31,.073),4,.102)
+		if slot==17:
+			for i in 3:blade(Vector3.UP*.061,2.247*i-.794,.437,.141,.51+.058*sin(i*2.081),LEAF0.lerp(LEAF1,.568),4,quality)
+			holly(Vector3(.0,.294,.098),4,.102)
 		else:
 			var p:=Vector3(.0,.39,.0)
 			branch(Vector3.ZERO,p,.03,.021,LEAF1)
-			blossom(0,p,aim(Vector3.UP+Vector3.BACK),.311,Color("#ffa2ac"))
+			var b:=aim(Vector3.UP+Vector3.BACK)
+			var hue:=Color("#ff8f9b")
+			petals(p,b,.321,hue,4,6)
+			petals(p+b.y*.013,b,.272,hue.lightened(.243),4,6,.487)
+			pollen(p+b.y*.046,b,.271,false)
+			for i in 2:
+				var pos:=Vector3((i-.5)*.49,.407+.156*i,-.126)
+				branch(Vector3.ZERO,pos,.021,.014,LEAF1)
+				blossom(0,pos,aim(pos),.069,PINK,true)
 	else:
 		var center:=Vector3.UP*.51
 		var n:=24 if detail else 16
@@ -336,7 +364,8 @@ func picked(slot:int)->void:
 			branch(p,next,.067,.068,LEAF1,6)
 			for i in (8 if detail else 3):
 				var side:=1. if i%2 else -1.
-				var tip:=p+dir*side*.077+Vector3(.0,.0,.046*sin(i))
-				branch(tip,next+Vector3.BACK*.142,.038,.007,LEAF1.lightened(.037*(i%4)),4,BLADE)
+				var tip:=p+dir*side*.049+Vector3(.0,.0,.046*sin(i))
+				var end:=p+dir*side*(.097+.041*sin(i*2.4))+Vector3.BACK*(.111+.089*cos(i))+(next-p)*(.477+.38*sin(i*3.4))
+				branch(tip,end,.026,.004,LEAF1.lightened(.037*(i%4)),4,BLADE)
 			if j%4==0:holly(p+Vector3.BACK*.118,3,.038)
 		bow(Vector3(.0,.191,.141),.513)

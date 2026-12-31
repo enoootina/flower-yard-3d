@@ -16,7 +16,7 @@ func run()->void:
 	host.open_studio()
 	await settle()
 	var studio=host.popup
-	for sample in [[1,0,"hero"],[7,0,"warehouse"],[10,0,"peonies"],[25,1,"dairy"],[4,0,"visitor"],[20,0,"greenhouse"],[28,5,"flower"],[13,7,"lorry"],[13,3,"bike"]]:
+	for sample in [[1,0,"hero"],[7,0,"warehouse"],[10,0,"peonies"],[25,1,"dairy"],[4,0,"visitor"],[20,0,"greenhouse"],[28,5,"flower"],[13,7,"lorry"],[13,3,"bike"],[6,1,"lamb"],[11,0,"florist"],[23,0,"palace"],[27,1,"mill"],[18,0,"teahouse"],[13,2,"jeep"]]:
 		studio.sheet=sample[0]
 		studio.slot=sample[1]
 		studio.show_item()

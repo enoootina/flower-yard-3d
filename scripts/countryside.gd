@@ -157,6 +157,10 @@ func meadow(steps:Array[Rect2]) -> void:
 				if absf(z-2.95-.23*sin(x*.62))<2.1: continue
 				if Vector2(x,z).distance_to(Vector2(1.15,-.20))<1.1: continue
 				var pose:=Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.58,1.32)),Vector3(x,height_at(x,z),z))
+				# Reserve the apron and the walk to the loading stop, including
+				# the tips of windblown grass. Preserve the seed for other beds.
+				if x< -7.09 and x> -14. and absf(z-TRUCK_Z)<1.22:continue
+				if absf(x+9.85)<.77 and absf(z+.42)<.91:continue
 				if i%8==1: stems.append(pose)
 				else: blades.append(pose)
 			batch(grass,blades,false)

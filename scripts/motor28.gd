@@ -2,6 +2,14 @@ extends "res://scripts/coachwork28.gd"
 
 const PALETTE := [Color("dc3836"),Color("2769a6"),Color("ef7993"),Color("369579"),Color("3fa98c"),Color("f09a23"),Color("a574d1"),Color("176470")]
 const TRUCK_SCALE:=.692
+const TYRE_RADIUS:=.411
+const CARGO_Z:=-1.351
+const HATCH_Y:=2.491
+const APRON_TOP:=.093
+const BERTH_X:=-9.72
+const CRATE_SCALE:=.816
+const RAMP:=Vector3(-12.68,APRON_TOP-.16,2.1)
+const SILL:=.003
 const AXLES:=[2.342,.455,-.398,-1.818,-2.671]
 static var stock:={}
 static var rims:={}
@@ -10,7 +18,7 @@ static func rim(big:bool,terrain:=false)->Mesh:
 	var k:=int(big)*2+int(terrain)
 	if not rims.has(k):
 		var g=new()
-		g.wheel(.411 if big else .378,.312 if big else .322,terrain)
+		g.wheel(TYRE_RADIUS if big else .378,.312 if big else .322,terrain)
 		rims[k]=g.finish()
 	return rims[k]
 
@@ -23,7 +31,7 @@ static func wheels(parent:Node3D,slot:int)->void:
 		for s in [-1,1]:
 			var tire:=MeshInstance3D.new()
 			tire.mesh=rim(big,slot==2)
-			tire.position=Vector3(s*(.732 if big else .774),.411 if big else .378,z)
+			tire.position=Vector3(s*(.732 if big else .774),TYRE_RADIUS if big else .378,z)
 			wheel_group.add_child(tire)
 
 static func roll(body:Node3D,angle:float)->void:
@@ -37,16 +45,124 @@ static func delivery(vessel:Node3D)->void:
 	body.mesh=part(13,7,false)
 	body.material_override=null
 	body.set_surface_override_material(0,null)
-	body.transform=Transform3D(Basis(UP,PI).scaled(Vector3.ONE*TRUCK_SCALE),UP*.013)
+	body.transform=Transform3D(Basis(UP,PI).scaled(Vector3.ONE*TRUCK_SCALE),UP*SILL)
 	wheels(body,7)
+	for key in ["TailLift","CargoShutter","ShutterHandle"]:
+		var panel_view:=MeshInstance3D.new()
+		panel_view.name=key
+		panel_view.mesh=mechanism(key)
+		body.add_child(panel_view)
+	var shade:=MeshInstance3D.new()
+	var oval:=PlaneMesh.new()
+	oval.size=Vector2(1.973,5.495)
+	var ink:=ShaderMaterial.new()
+	ink.shader=preload("res://shaders/contact_shadow.gdshader")
+	oval.material=ink
+	shade.mesh=oval
+	shade.name="RoadShade"
+	shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vessel.add_child(shade)
+	shade.position.y=.007
+	shutter(vessel,0.)
+
+static func mechanism(key:String)->Mesh:
+	if not stock.has(key):
+		var g=new()
+		match key:
+			"TailLift":
+				g.panel(Vector3(0,-.071,0),Vector3(1.271,.082,2.813),TEAL,.032)
+				for k in 8:
+					g.panel(Vector3(0,-.018,(k-3.5)*.352),Vector3(1.263,.036,.344),Color("97603e") if k%2 else Color("ad7446"),.011,TIMBER)
+				for s in [-1,1]:
+					g.panel(Vector3(.624*s,.014,0),Vector3(.034,.076,2.759),GOLD,.015,METAL)
+			"CargoShutter":
+				g.panel(Vector3.ZERO,Vector3(1.408,.083,2.952),Color("f7dfb3"),.041)
+			"ShutterHandle":
+				g.pin(Vector3.ZERO,X,.029,1.323,GOLD,METAL)
+				g.panel(Vector3(0,.026,0),Vector3(.257,.039,.079),SUN,.019,METAL)
+		stock[key]=g.finish()
+	return stock[key]
+
+static func lift_height(open:float)->float:
+	# Leave room for the tallest bouquet before moving the shutter.
+	return lerpf(1.381,2.276,smoothstep(.57,1.,open))
+
+static func shutter(vessel:Node3D,open:float)->void:
+	var body:=vessel.get_child(0) as Node3D
+	if not body or not body.has_node("TailLift"):return
+	if is_equal_approx(body.get_meta("open_hatch",-1.),open):return
+	body.set_meta("open_hatch",open)
+	var tray:Node3D=body.get_node("TailLift")
+	var blind:Node3D=body.get_node("CargoShutter")
+	var lip:Node3D=body.get_node("ShutterHandle")
+	tray.position=Vector3(0,lift_height(open),CARGO_Z)
+	var t:=smoothstep(0.,.55,open)
+	# Retract into the cassette at the rear edge of the roof.
+	blind.visible=t<.999
+	blind.scale.z=maxf(.001,1.-t)
+	blind.position=Vector3(0,HATCH_Y,CARGO_Z-1.476*t)
+	lip.position=Vector3(0,HATCH_Y+.014,CARGO_Z+1.452*(1.-2.*t))
+
+static func loading(cargo:bool,pause:float,elapsed:float)->float:
+	if pause<=0.:return 1. if cargo else 0.
+	return 1.-smoothstep(.0,.56,elapsed) if cargo else 0.
 
 static func drive(vessel:Node3D,previous_x:float)->void:
 	if not vessel.get_child_count():return
 	var body:=vessel.get_child(0) as Node3D
-	roll(body,(previous_x-vessel.position.x)/(.411*TRUCK_SCALE))
-	# Short plank bridge, with a lowered lip for the front axle.
+	var wheels_on_road:=body.get_node_or_null("RoadWheels")
+	if not wheels_on_road:return
 	var x:=vessel.position.x
-	vessel.position.y=.163*smoothstep(-10.,-11.68,x)*(1.-smoothstep(-13.33,-15.58,x))
+	var dx:=previous_x-x
+	if is_zero_approx(dx) and x>RAMP.x+2.7:
+		vessel.position.y=APRON_TOP
+		return
+	roll(body,dx/(TYRE_RADIUS*TRUCK_SCALE))
+	# Follow the planks with each axle. The suspension moves the frame and
+	# lift together while all ten tyres remain grounded.
+	var rise:=.0
+	for z in AXLES:rise=maxf(rise,deck(x-z*TRUCK_SCALE))
+	vessel.position.y=rise
+	for wheel in wheels_on_road.get_children():
+		var contact:=deck(x-wheel.position.z*TRUCK_SCALE)
+		wheel.position.y=TYRE_RADIUS+(contact-rise)/TRUCK_SCALE
+
+static func deck(x:float)->float:
+	return APRON_TOP*smoothstep(RAMP.x-.903,RAMP.x-.654,x)
+
+static func apron()->Mesh:
+	if not stock.has("berth"):
+		var g=new()
+		# A level bed of staggered sandstone pavers, flush with the ramp.
+		g.panel(Vector3(0,.016,0),Vector3(4.708,.121,1.747),Color("ad8762"),.055,MATTE)
+		for j in 4:
+			var n:=7+j%2
+			var x:=-2.347
+			for i in n:
+				var w:=.336 if n==8 and (i==0 or i==7) else .671
+				var tint:=Color("d6ac88").lerp(Color("f3d9ba"),.21+.182*cos(i*4.29+j*7.7))
+				g.panel(Vector3(x+w*.5,APRON_TOP-.032,(j-1.5)*.432),Vector3(w-.011,.064,.424),tint,.017,MATTE)
+				x+=w
+		stock["berth"]=g.finish()
+	return stock["berth"]
+
+static func footway(start:Vector3,end:Vector3)->Mesh:
+	var g=new()
+	var delta:=end-start
+	var frame:=Basis(UP,atan2(delta.x,delta.z))
+	var count:=ceili(delta.length()/.205)
+	var step:float=delta.length()/count
+	# Flush boardwalk crosses the stone loading bay. No coplanar faces
+	# with the bay and no intersecting ends at the bend in the road.
+	g.panel((start+end)*.5+UP*.039,Vector3(.833,.051,delta.length()+step),Color("784130"),.017,TIMBER,frame)
+	for i in range(count+1):
+		var p:=start.lerp(end,float(i)/count)
+		var oak:=Color("cc8148").lerp(Color("f0b768"),.42+.4*cos(2.31*i))
+		g.panel(p+UP*.068,Vector3(.884,.042,step-.009),oak,.013,TIMBER,frame)
+		if absf(p.z-1.4)<.99:continue
+		for side in [-1,1]:
+			g.pin(p+frame.x*.348*side+UP*.089,UP,.015,.006,Color("825336"),METAL,7)
+	return g.finish()
 
 static func produce_box()->Mesh:
 	if not stock.has("freight"):
@@ -63,9 +179,10 @@ static func produce_box()->Mesh:
 		stock["freight"]=g.finish()
 	return stock["freight"]
 
-static func crate_offset(i:int)->Vector3:
-	# Two rows, both sitting directly on the roof rack over the trailer.
-	return Vector3(.935+.469*((i%4)-1.5),1.766,.393*(floori(i/4.)-.5))
+static func crate_offset(i:int,open:=1.)->Vector3:
+	# The eight physical crates travel on the same lift, in two rows of four.
+	var y:=SILL+TRUCK_SCALE*lift_height(open)-.008*CRATE_SCALE
+	return Vector3(-CARGO_Z*TRUCK_SCALE+.469*((i%4)-1.5),y,.393*(floori(i/4.)-.5))
 
 static func part(sheet:int,slot:int,complete:=true,tint:Color=Color.TRANSPARENT,loaded:=true)->Mesh:
 	var id:="%d:%d:%s:%s:%s"%[sheet,slot,complete,tint.to_html(),loaded]
@@ -132,6 +249,128 @@ func fender(pos:Vector3,r:float,w:float,c:Color)->void:
 				var k:=v.size()-1
 				face(k-9,k-8,k,k-1)
 
+# Height, half-width, trailing and leading edge, corner radius.
+# Successive sections describe one continuous moulding above the windshield.
+const FAIRING:=[
+	[2.137,.704,.789,1.914,.103],
+	[2.165,.741,.745,1.944,.119],
+	[2.237,.757,.711,1.964,.145],
+	[2.366,.747,.707,1.956,.167],
+	[2.456,.734,.714,1.928,.176],
+	[2.541,.711,.727,1.884,.198],
+	[2.611,.677,.758,1.828,.208],
+	[2.669,.621,.811,1.749,.213],
+	[2.707,.548,.878,1.651,.208],
+	[2.7205,.468,.957,1.516,.183]]
+
+func fairing_point(row:int,corner:int,axis:Vector3)->Vector3:
+	var d:Array=FAIRING[row]
+	var x:float=(d[1]-d[4])*(1 if corner==0 or corner==3 else -1)
+	var z:float=d[3]-d[4] if corner<2 else d[2]+d[4]
+	return Vector3(x,d[0],z)+axis*d[4]
+
+func fairing()->void:
+	const N:=24
+	var base:=v.size()
+	for j in FAIRING.size():
+		for corner in 4:
+			for i in 6:
+				var a:float=PI*.5*(corner+i/5.)
+				var axis:=Vector3(cos(a),0,sin(a))
+				var p:=fairing_point(j,corner,axis)
+				var rise:=fairing_point(mini(j+1,FAIRING.size()-1),corner,axis)-fairing_point(maxi(j-1,0),corner,axis)
+				var n:=rise.cross(axis.cross(UP)).normalized()
+				if j==FAIRING.size()-1:n=UP
+				point(p,n,TEAL.lightened(.032*j/FAIRING.size()),0)
+		if j:
+			for i in N:
+				var k:=base+j*N+i
+				var m:=base+j*N+(i+1)%N
+				face(k-N,m-N,m,k)
+	var top:=v.size()
+	point(Vector3(0,2.7205,1.208),UP,TEAL.lightened(.031),0)
+	for i in N:
+		ix.append(top)
+		ix.append(top-N+i)
+		ix.append(top-N+(i+1)%N)
+	# Set the enamel petals onto the curved surface rather than a vertical plane.
+	var flower_start:=v.size()
+	var origin:=Vector3(0,2.501,1.905)
+	var axis:=Vector3(0,.558,.83).normalized()
+	var tangent:=Vector3(0,axis.z,-axis.y)
+	daisy(origin,axis,.202)
+	for i in range(flower_start,v.size()):
+		var offset:=v[i]-origin
+		var h:=origin.y+offset.dot(tangent)*tangent.y
+		var depth:=offset.dot(axis)
+		var j:=1
+		while j<FAIRING.size()-1 and FAIRING[j][0]<h:j+=1
+		var last:Array=FAIRING[j-1]
+		var current:Array=FAIRING[j]
+		var z:=lerpf(last[3],current[3],inverse_lerp(last[0],current[0],h))
+		v[i]=Vector3(offset.x,h,z+.026)+axis*depth
+
+func cab_glass(at:Vector3,size:Vector3,side:bool)->void:
+	var start:=v.size()
+	panel(at,size,GLASS,.069 if side else .086,WINDOW)
+	# Give the glass its own UV island so its reflections remain aligned
+	# after the catalogue bakes the vehicle orientation into the vertices.
+	glazing.resize(v.size())
+	for i in range(start,v.size()):
+		var uv:Vector3=(v[i]-at)/size+Vector3.ONE*.5
+		glazing[i]=Vector2(1.+(uv.z if side else uv.x),uv.y)
+
+func headlight(p:Vector3)->void:
+	pin(p-Z*.094,Z,.212,.242,TEAL,0,20)
+	pin(p,Z,.187,.135,GOLD,METAL,20)
+	pin(p+Z*.064,Z,.157,.046,Color("ff9421"),LIGHT,18)
+	ball(p+Z*.073,Vector3(.279,.279,.168),Color("fff3a7"),LENS,Basis.IDENTITY,16)
+	ball(p+Vector3(-.054,.064,.143),Vector3(.063,.036,.027),WHITE,LIGHT)
+
+func tandem_guards()->void:
+	# Two short arches join over each pair of tyres. The narrow rolled lip
+	# stands out past the wheel face without reducing suspension clearance.
+	var profile:=[Vector2(.579,.447),Vector2(.58,.506),Vector2(.901,.506),Vector2(.932,.496),Vector2(.951,.467),Vector2(.949,.452),Vector2(.932,.438),Vector2(.907,.436),Vector2(.585,.436)]
+	for side in [-1,1]:
+		for j in range(1,AXLES.size()):
+			var c:Color=TEAL if j<3 else Color("86532e")
+			var low:float=-1.108 if j%2 else -1.54
+			var high:float=1.54 if j%2 else 1.108
+			for i in 17:
+				var dir:=UP.rotated(X,lerpf(low,high,i/16.))
+				var center:=Vector3(0,TYRE_RADIUS,AXLES[j])
+				for k in profile.size():
+					var q:Vector2=profile[k]
+					var t:Vector2=(profile[(k+1)%profile.size()]-profile[(k+profile.size()-1)%profile.size()]).normalized()
+					var normal:Vector3=(dir*t.x-X*side*t.y).normalized()
+					point(center+X*side*q.x+dir*q.y,normal,c.lightened(.093) if k==3 or k==4 else c,0)
+					if i and k:
+						var head:=v.size()-1
+						face(head-10,head-9,head,head-1)
+
+func exhaust(side:float)->void:
+	var foot:=Vector3(.855*side,.774,.786)
+	var outer:=X*side
+	pin(foot+UP*.906,UP,.054,1.812,GOLD,METAL,16)
+	pin(foot+UP*.814,UP,.102,1.223,GOLD,METAL,16)
+	for layer in [.211,.271,1.358,1.414]:
+		pin(foot+UP*layer,UP,.114,.046,SUN,METAL,16)
+	for i in 7:
+		var at:=foot+outer*.102+UP*(.405+i*.137)
+		panel(at,Vector3(.017,.068,.071),Color("94511e"),.008,METAL)
+	# Swept pipe end and recessed dark opening.
+	var end:=foot+UP*1.806
+	for i in 5:
+		var a:=.215*i
+		var b:=a+.215
+		var p:=end+Vector3(0,.097*sin(a),.097*(cos(a)-1.))
+		var q:=end+Vector3(0,.097*sin(b),.097*(cos(b)-1.))
+		rod(p-Vector3(0,.008*cos(a),-.008*sin(a)),q,.055,SUN,METAL,14)
+		if i==4:
+			var axis:=Vector3(0,cos(b),-sin(b))
+			pin(q,axis,.056,.021,SUN,METAL,14)
+			pin(q+axis*.011,axis,.041,.013,SHADE,MATTE,14)
+
 func cab(c:Color,paint:Color,z:float,length:float,floor_y:float,roof:float,big:bool,jeep:bool,flat:bool)->void:
 	var h:=roof-floor_y
 	var glass_h:=h-(.168 if big else .14)
@@ -148,13 +387,13 @@ func cab(c:Color,paint:Color,z:float,length:float,floor_y:float,roof:float,big:b
 			var p:=Vector3(.696*s,mid_height,z-.017)
 			var span:=length-.236
 			panel(p,Vector3(.151,glass_h+.036,span+.048),SHADE,.074,MATTE)
-			panel(p+X*.017*s,Vector3(.144,glass_h-.008,span),GLASS,.069,WINDOW)
+			cab_glass(p+X*.017*s,Vector3(.144,glass_h-.008,span),true)
 			if flat or big:
 				panel(p+Vector3(.094*s,0,-.214),Vector3(.019,glass_h-.018,.029),SUN,.009,METAL)
 		panel(Vector3(0,mid_height,z-length*.5+.039),Vector3(1.106,glass_h-.069,.151),GLASS,.072,WINDOW)
 	var windscreen:=Vector3(0,mid_height,front-.008)
 	panel(windscreen,Vector3(1.348,glass_h+.047,.178),SHADE,.084,MATTE)
-	panel(windscreen+Z*.018,Vector3(1.285,glass_h-.014,.175),GLASS,.086,WINDOW)
+	cab_glass(windscreen+Z*.018,Vector3(1.285,glass_h-.014,.175),false)
 	if big:panel(windscreen+Z*.116,Vector3(.03,glass_h,.044),GOLD,.014,METAL)
 	for s in [-1,1]:
 		var pivot:=windscreen+Vector3(.471*s,-glass_h*.509,.124)
@@ -162,7 +401,15 @@ func cab(c:Color,paint:Color,z:float,length:float,floor_y:float,roof:float,big:b
 		ball(pivot,Vector3.ONE*.064,SUN,METAL,Basis.IDENTITY,6)
 		rod(pivot,upper,.019,GOLD)
 		rod(upper+X*.096*s,upper-X*.234*s+UP*.03,.016,TYRE,MATTE)
-	if not jeep:
+	if big:
+		fairing()
+		panel(Vector3(0,roof-.078,front+.066),Vector3(1.56,.082,.437),IVORY,.041,METAL)
+		panel(Vector3(0,roof-.041,front+.068),Vector3(1.572,.083,.423),TEAL,.04)
+		for k in [-.501,-.173,.173,.501]:
+			var marker:=Vector3(k,roof+.017,front+.178)
+			ball(marker,Vector3(.121,.126,.159),GOLD,METAL)
+			ball(marker+Z*.046,Vector3(.088,.09,.107),SUN,LIGHT)
+	elif not jeep:
 		var hood:=Vector3(0,roof+.047,z)
 		var lid:=v.size()
 		panel(hood,Vector3(1.574,.334,length+.226),paint,.166)
@@ -173,14 +420,9 @@ func cab(c:Color,paint:Color,z:float,length:float,floor_y:float,roof:float,big:b
 				var fall:=.063*q.x*q.x+.091*q.z*q.z
 				v[i].y+=(.087-fall)*q.y/.167
 				ns[i]=(ns[i]+Vector3(.126*q.x,0,.182*q.z)*ns[i].y).normalized()
-		if big:
-			panel(Vector3(0,roof-.078,front+.066),Vector3(1.56,.082,.437),IVORY,.041,METAL)
-			panel(Vector3(0,roof-.041,front+.068),Vector3(1.572,.083,.423),TEAL,.04)
-			panel(Vector3(0,roof+.253,z-.097),Vector3(1.317,.447,length-.126),TEAL,.222)
-			daisy(Vector3(0,roof+.321,front-.126),Vector3(0,.419,.908).normalized(),.156)
-		if big or flat or c==PALETTE[5]:
-			for k in range(-2,3) if big else [-1,1]:
-				var marker:=Vector3(k*(.244 if big else .462),roof+.223,front+.018)
+		if flat or c==PALETTE[5]:
+			for k in [-1,1]:
+				var marker:=Vector3(k*.462,roof+.223,front+.018)
 				ball(marker,Vector3(.127,.131,.173),GOLD,METAL)
 				ball(marker+Z*.044,Vector3(.092,.086,.117),SUN,LIGHT)
 	# Taper and slope the windscreen. Transform normals by the inverse
@@ -223,7 +465,7 @@ func truck(slot:int,complete:bool,tint:Color,loaded:bool)->void:
 	var grille_top:=1.543 if big else 1.125
 	var grille_bottom:=.46 if big else .416
 	var track:=.732 if big else .774
-	var radius:=.411 if big else .378
+	var radius:=TYRE_RADIUS if big else .378
 	var paint:Color=IVORY if slot==1 else c
 	panel(UP*.532,Vector3(1.185,.289,nose*1.939),SHADE,.094,MATTE)
 	if big:
@@ -257,7 +499,8 @@ func truck(slot:int,complete:bool,tint:Color,loaded:bool)->void:
 				panel(Vector3(.793*s,1.276,z+.063),Vector3(.066,.09,length-.205),IVORY,.03,METAL)
 				for k in 3:pin(Vector3(.562*s,1.324,nose-.227-k*.115),X,.022,.042,GOLD)
 				pin(Vector3(.799*s,1.15,z+.287),X,.05,.077,GOLD)
-		lamp(Vector3(.594*s,.943 if big else .783,nose-.068),.174 if big else .15)
+		if big:headlight(Vector3(.668*s,.898,nose+.007))
+		else:lamp(Vector3(.594*s,.783,nose-.068),.15)
 		for t in [0,1]:ball(Vector3(.648*s,.436 if t==0 else .652,-nose+.032),Vector3(.126,.116,.085),RUBY,LIGHT)
 	# Hood, radiator, enamel bumper and inset headlamps.
 	if not flat:
@@ -289,32 +532,72 @@ func truck(slot:int,complete:bool,tint:Color,loaded:bool)->void:
 	if not flat:
 		var crest:=Vector3(0,grille_top+.046,nose-.117) if not jeep else Vector3(0,grille_top+.082,nose-.347)
 		daisy(crest,UP if jeep else Vector3(0,.769,.639).normalized(),.146)
-	if big:semi()
+	if big:semi(complete)
 	elif slot in [5,6]:box_van(slot,c)
 	elif jeep:jeep_back(c)
 	else:pickup(slot,c,loaded)
 
-func semi()->void:
-	# Twin brass exhausts with turned tips, fuel tanks and boarding steps.
+# The trailer is hollow. Rounded rectangular lofts turn the outer skin over
+# the roof edge, through the metal gasket and down to the interior floor.
+func cargo_shell()->void:
+	var enamel:=Color("ffe7c0")
+	var liner:=Color("76513c")
+	var contour:=[
+		[.984,.841,1.63,.092,-.827,enamel],
+		[1.061,.921,1.716,.125,-.127,enamel],
+		[2.319,.921,1.716,.125,.043,enamel],
+		[2.399,.904,1.7,.119,.489,enamel],
+		[2.458,.848,1.644,.116,.843,enamel],
+		[2.482,.789,1.584,.108,1.,enamel],
+		[2.482,.726,1.521,.084,1.,enamel],
+		[2.489,.708,1.503,.076,1.,GOLD],
+		[2.489,.677,1.478,.073,1.,SUN],
+		[2.458,.651,1.447,.066,.639,GOLD],
+		[2.359,.651,1.447,.066,.0,WOOD],
+		[1.243,.651,1.447,.066,.0,liner]]
+	const N:=24
+	var start:=v.size()
+	for j in contour.size():
+		var row:Array=contour[j]
+		for quadrant in 4:
+			var x:float=(row[1]-row[3])*(1 if quadrant==0 or quadrant==3 else -1)
+			var z:float=(row[2]-row[3])*(1 if quadrant<2 else -1)
+			for k in 6:
+				var a:float=PI*.5*(quadrant+k/5.)
+				var axis:=Vector3(cos(a),0,sin(a))
+				var normal:Vector3=axis*sqrt(maxf(0.,1.-row[4]*row[4]))*(-1. if j>7 else 1.)+UP*row[4]
+				var p:Vector3=Vector3(x,row[0],z+CARGO_Z)+axis*row[3]
+				point(p,normal,row[5],METAL if j in [7,8,9] else (TIMBER if j>9 else 0))
+		if j:
+			for k in N:
+				var a:=start+j*N+k
+				var b:=start+j*N+(k+1)%N
+				face(a-N,b-N,b,a)
+	panel(Vector3(0,1.114,CARGO_Z),Vector3(1.7,.284,3.271),liner,.077,TIMBER)
+	for side in [-1,1]:
+		var x:float=.735*side
+		rod(Vector3(x,2.527,CARGO_Z-1.45),Vector3(x,2.527,CARGO_Z+1.45),.026,GOLD)
+		for i in range(-2,3):
+			pin(Vector3(x,2.494,CARGO_Z+i*.715),UP,.034,.077,SUN)
+
+func semi(closed:bool)->void:
+	tandem_guards()
 	for s in [-1,1]:
-		var foot:=Vector3(.855*s,.774,.786)
-		rod(foot,foot+UP*1.649,.055,GOLD)
-		pin(foot+UP*.655,UP,.103,.75,GOLD)
-		for y in [.286,.957,1.576]:pin(foot+UP*y,UP,.115,.057,SUN)
-		var tip:=foot+UP*1.645
-		ball(tip,Vector3.ONE*.121,SUN,METAL)
-		rod(tip,tip+Vector3(0,.063,-.143),.062,SUN)
-		pin(tip+Vector3(0,.063,-.143),Vector3(0,.4,-.92).normalized(),.053,.011,SHADE,MATTE)
+		exhaust(s)
 		pin(Vector3(.773*s,.624,1.367),Z,.194,.777,GOLD,METAL,16)
 		for t in [-1,1]:pin(Vector3(.773*s,.624,1.367+.224*t),Z,.201,.06,IVORY)
 		panel(Vector3(.686*s,.893,-1.17),Vector3(.498,.111,3.728),TEAL,.048)
 	# Separate trailer with twin green coachlines, riveted gilded cornice,
 	# embossed medallions on both sides, a hinged pair of locking rear doors.
-	var center:=Vector3(0,1.731,-1.351)
-	panel(center,Vector3(1.843,1.502,3.431),Color("ffe7c0"),.196)
+	var center:=Vector3(0,1.731,CARGO_Z)
+	cargo_shell()
+	if closed:
+		stamp(mechanism("CargoShutter"),Vector3(0,HATCH_Y,CARGO_Z))
+		stamp(mechanism("ShutterHandle"),Vector3(0,HATCH_Y+.014,CARGO_Z+1.452))
 	for side in [-1,1]:
 		for t in [-1,1]:
-			if side==1:panel(center+UP*t*.621,Vector3(1.853,.066,3.426),GOLD,.031,METAL)
+			panel(center+Vector3(.913*side,t*.621,0),Vector3(.035,.066,3.306),GOLD,.017,METAL)
+			panel(center+Vector3(0,t*.621,1.711*side),Vector3(1.677,.066,.035),GOLD,.017,METAL)
 			panel(center+Vector3(side*.919,t*.087,0),Vector3(.027,.109,3.324),TEAL,.01)
 			panel(center+Vector3(side*.885,0,t*1.664),Vector3(.091,1.385,.106),GOLD,.041,METAL)
 			for j in 10:
@@ -327,9 +610,6 @@ func semi()->void:
 		panel(door,Vector3(.843,1.233,.04),WHITE,.018)
 		rod(door+Vector3(-.25*side,-.58,-.06),door+Vector3(-.25*side,.58,-.06),.033,GOLD)
 		for y in [-.435,.435]:panel(door+Vector3(.344*side,y,-.041),Vector3(.174,.089,.056),SUN,.021,METAL)
-	# Reinforced rack panels are part of the shell. Crates sit on these planks.
-	panel(Vector3(0,2.47,-1.351),Vector3(1.445,.113,3.021),Color("f7dfb3"),.056)
-	for s in [-1,1]:rod(Vector3(.675*s,2.532,-2.794),Vector3(.675*s,2.532,.083),.023,GOLD)
 	for s in [-1,1]:
 		for t in [-1,1]:
 			var corner:=center+Vector3(.855*s,.589*t,-1.629)
@@ -414,12 +694,18 @@ func loop(p:Vector3,axis:Vector3,r:float,w:float,c:Color,kind:=METAL,n:=20)->voi
 	lathe(p,axis,path,c,kind,n)
 
 func bicycle(complete:bool)->void:
-	var pedal:=Vector3(0,.348,-.119)
+	var pedal:=Vector3(0,.42,.041)
 	var saddle:=Vector3(0,.846,-.242)
 	var stem:=Vector3(0,1.144,.415)
 	var crown:=Vector3(0,.804,.482)
 	for z in [-.552,.529]:
 		var hub:=Vector3(0,.307,z)
+		var prev:=hub+UP.rotated(X,-1.306)*.333
+		for i in range(1,17):
+			var q:=hub+UP.rotated(X,-1.306+2.077*i/16.)*.333
+			rod(prev,q,.026,PALETTE[3],0)
+			rod(prev+UP*.012,q+UP*.012,.014,GOLD)
+			prev=q
 		if complete:
 			for i in 14:rod(hub,hub+UP.rotated(X,i*TAU/14.)*.285,.0054,SUN)
 			pin(hub,X,.051,.133,GOLD)
@@ -444,12 +730,28 @@ func bicycle(complete:bool)->void:
 		pin(grip,X,.036,.118,WOOD,TIMBER)
 		pin(pedal+X*.064*s,X,.106,.022,TEAL,0)
 		daisy(pedal+X*.079*s,X*s,.077)
+		if complete:
+			var foot:=pedal+Vector3(.158*s,-.141*s,0)
+			rod(pedal+X*.087*s,foot,.014,GOLD)
+			panel(foot,Vector3(.121,.034,.086),HONEY,.015,METAL)
+		rod(Vector3(.059*s,.67,-.689),Vector3(.059*s,.67,-.346),.014,GOLD)
+		var saddlebag:=Vector3(.173*s,.733,-.565)
+		panel(saddlebag,Vector3(.093,.248,.273),WOOD,.046,TIMBER)
+		panel(saddlebag+Vector3(.053*s,.046,0),Vector3(.041,.135,.27),HONEY,.02,TIMBER)
+		for j in [-1,1]:
+			panel(saddlebag+Vector3(.076*s,.027,.087*j),Vector3(.026,.193,.038),WOOD,.012,TIMBER)
+			panel(saddlebag+Vector3(.088*s,-.018,.087*j),Vector3(.021,.051,.056),SUN,.009,METAL)
 	ball(saddle,Vector3(.255,.103,.288),WOOD,TIMBER)
 	panel(Vector3(0,.738,-.574),Vector3(.361,.262,.256),WOOD,.077,TIMBER)
 	panel(Vector3(0,.828,-.574),Vector3(.387,.127,.267),HONEY,.048,TIMBER)
-	daisy(Vector3(.203,.738,-.574),X,.067)
+	daisy(Vector3(.267,.789,-.574),X,.059)
 	rod(Vector3(0,.612,-.574),Vector3(0,.672,-.201),.026,GOLD)
 	for i in 7:pin(Vector3(0,.728+.039*i,.641),UP,.162+i*.009,.046,HONEY if i%2 else WOOD,TIMBER,16)
+	for i in 16:
+		var rot:=Basis(UP,TAU*i/16.)
+		rod(Vector3(0,.714,.641)+rot*Z*.16,Vector3(0,.974,.641)+rot*Z*.202,.009,HONEY,TIMBER)
+	daisy(Vector3(.193,.863,.672),X,.072)
+	ball(Vector3(.154,1.235,.356),Vector3(.088,.09,.092),SUN,METAL)
 	bouquet(Vector3(0,.993,.65),.221)
 	lamp(Vector3(0,.728,.802),.086)
 

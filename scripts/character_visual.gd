@@ -140,7 +140,7 @@ func dress(job:String,outfit:=-1)->void:
 	var rig:Node3D=CIVILIAN.instantiate()
 	for piece in rig.find_children("*","MeshInstance3D",true,false):piece.free()
 	add_child(rig)
-	rig.scale=Vector3(.617,.996,.639) if role=="farmer" else Vector3(.628,.884,.648)
+	rig.scale=Vector3(.633,.992,.654) if role=="farmer" else Vector3(.628,.884,.648)
 	if role=="customer":
 		variant=posmod(outfit,CUSTOMER_COLORS.size())
 		shade=Color(CUSTOMER_COLORS[variant])
@@ -258,7 +258,7 @@ func tilt_headpiece(node:Node3D,angle:float)->void:
 	node.scale=Vector3.ONE*factor
 	node.scale.y*=.802 if role!="farmer" else 1.
 	if role=="farmer":
-		node.scale*=Vector3(.949,.715,1.029)
+		node.scale*=Vector3(.967,.728,1.038)
 		node.rotation.z=-.064
 	var pivot:=Vector3.UP*(-.074 if role=="farmer" else -.067)
 	node.rotation.x=-angle
@@ -343,7 +343,7 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	var tone:=Couture.skin_color(sitter(),variant)
 	var skirt:=role in ["seller","gatherer","jam","perfume","mill"] or role=="customer" and variant in [2,3,7,8]
 	var shirt:=shade if role=="customer" or role in ["porter","driver","kettle","perfume"] else Color("#ffdfb6")
-	if role=="customer" and variant in [3,8]:shirt=IVORY
+	if role=="customer" and variant in [3,8]:shirt=Color("#efc699") if variant==3 else IVORY
 	if role=="farmer":
 		shirt=Color(["#f5ddc1","#e7898f","#ffdfaf","#fff3de"][outfit_index])
 	if custom[1]>=0:shirt=Color(["#ffeab6","#a4d5ed","#db7d46","#99deb6"][custom[1]])
@@ -360,15 +360,22 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	for side in [-1,1]:
 		var suffix:=".l" if side==1 else ".r"
 		var x:float=.171*side
-		var leg:int=a.verts.size()
-		a.form(Vector3(x,0,0),[[.21,.08,.08],[.269,.135,.141],[.348,.147,.152],[.454,.161,.17],[.537,.162,.178],[.639,.132,.133]],pants,14)
-		Couture.calf(a,leg,x,sitter(),variant)
-		a.bind_to(sk,"upperleg"+suffix)
-		leg=a.verts.size()
-		a.form(Vector3(x,0,0),[[.137,.119,.122],[.183,.133,.145],[.263,.132,.141],[.335,.141,.15],[.385,.106,.114]],pants,14)
-		Couture.calf(a,leg,x,sitter(),variant)
-		a.form(Vector3(x,0,0),[[.157,.143,.152],[.166,.152,.158],[.204,.151,.158],[.217,.143,.153]],Color("#e3b989") if role!="customer" or variant in [4,5,10] else pants.lightened(.13),14)
+		if role=="customer" and variant==3:
+			# The skirt hides the upper leg. A fitted stocking meets the boot
+			# below the moving hem without sticking out through the pleats.
+			a.form(Vector3(x,0,0),[[.096,.061,.061],[.184,.086,.084],[.264,.081,.083],[.334,.062,.064]],Color("#dca579"),14)
+		else:
+			var leg:int=a.verts.size()
+			a.form(Vector3(x,0,0),[[.21,.08,.08],[.269,.135,.141],[.348,.147,.152],[.454,.161,.17],[.537,.162,.178],[.639,.132,.133]],pants,14)
+			Couture.calf(a,leg,x,sitter(),variant)
+			a.bind_to(sk,"upperleg"+suffix)
+			leg=a.verts.size()
+			a.form(Vector3(x,0,0),[[.137,.119,.122],[.183,.133,.145],[.263,.132,.141],[.335,.141,.15],[.385,.106,.114]],pants,14)
+			Couture.calf(a,leg,x,sitter(),variant)
+			a.form(Vector3(x,0,0),[[.157,.143,.152],[.166,.152,.158],[.204,.151,.158],[.217,.143,.153]],Color("#e3b989") if role!="customer" or variant in [4,5,10] else pants.lightened(.13),14)
 		a.bind_to(sk,"lowerleg"+suffix)
+		if role=="customer" and variant==3:
+			a.form(Vector3(x,0,.048),[[.0,.001,.001],[.0,.121,.189]],boot.darkened(.53),14)
 		a.form(Vector3(x,0,.048),[[.0,.121,.189],[.011,.141,.206],[.044,.144,.208],[.052,.137,.198]],boot.darkened(.47),14)
 		a.form(Vector3(x,0,.043),[[.043,.133,.195],[.05,.142,.206],[.059,.143,.206],[.076,.137,.201],[.115,.128,.184],[.137,.104,.129],[.161,.094,.084]],boot,14)
 		a.form(Vector3(x,0,-.013),[[.075,.122,.128],[.124,.116,.127],[.148,.124,.131],[.186,.117,.127]],boot,14)
@@ -376,13 +383,16 @@ func build_suit(sk:Skeleton3D)->Mesh:
 		for j in 3:
 			a.shape("box",Vector3(x,.114+j*.018,.214-j*.034),Vector3(.106,.011,.014),wax,Vector3(-.2,.32*side*(j%2-.5),0))
 		a.bind_to(sk,"foot"+suffix)
-		Atelier.blouse(a,side,shirt,shirt.lightened(.238))
+		var long_sleeve:=role in ["kettle","perfume"] or (role=="customer" and variant in [0,3,5,7,9,10,11])
+		if long_sleeve:
+			Atelier.sleeve(a,side,[[.114,.042,.049],[.153,.093,.092],[.21,.113,.124],[.266,.129,.126],[.316,.133,.137],[.377,.119,.122],[.443,.108,.107],[.474,.084,.093]],shirt)
+		else:Atelier.blouse(a,side,shirt,shirt.lightened(.238))
 		a.bind_to(sk,"upperarm"+suffix)
 		var forearm:int=a.verts.size()
 		Atelier.sleeve(a,side,[[.408,.056,.07],[.453,.085,.086],[.488,.089,.092],[.537,.092,.095],[.6,.083,.086],[.68,.067,.067],[.742,.051,.054],[.775,.049,.048]],tone)
-		if role in ["kettle","perfume"] or (role=="customer" and variant in [0,3,5,7,9,10,11]):
-			Atelier.sleeve(a,side,[[.414,.073,.076],[.482,.107,.116],[.562,.118,.114],[.633,.107,.11],[.694,.096,.092],[.715,.074,.071]],shirt)
-			Atelier.sleeve(a,side,[[.679,.089,.092],[.685,.102,.105],[.724,.094,.094],[.733,.084,.084],[.737,.052,.054]],shirt.lightened(.161))
+		if long_sleeve:
+			Atelier.sleeve(a,side,[[.381,.07,.07],[.418,.099,.107],[.461,.111,.115],[.508,.106,.111],[.583,.104,.104],[.679,.086,.086],[.701,.092,.093],[.709,.081,.083]],shirt)
+			Atelier.sleeve(a,side,[[.674,.082,.081],[.68,.095,.096],[.689,.096,.097],[.728,.088,.089],[.735,.081,.087],[.736,.052,.051]],shirt.lightened(.105))
 		a.bind_to(sk,"lowerarm"+suffix)
 		Atelier.joint(a,sk,forearm,"upperarm"+suffix,.414,.52)
 		var palm:int=a.verts.size()
@@ -394,13 +404,19 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	if role=="customer" and variant==1:seat=Color("#685249")
 	a.form(Vector3.ZERO,[[.462,.02,.031],[.476,.127,.085],[.509,.235,.159],[.578,.304,.194],[.626,.316,.218],[.697,.273,.211]],seat,22)
 	if skirt:
-		var long_dress:=role in ["jam","perfume","seller"] or (role=="customer" and variant in [2,8])
+		var long_dress:=role in ["jam","perfume","seller"] or (role=="customer" and variant in [2,3,8])
 		var hem:=.118 if long_dress else .309
 		var bottom:=shade
 		if role=="customer" and variant==7:bottom=Color("#506080")
-		var base:int=a.verts.size()
-		a.form(Vector3.ZERO,[[hem-.009,.03,.024],[hem,.439,.357],[hem+.024,.466,.371],[hem+.054,.464,.366],[.468,.397,.312],[.583,.347,.274],[.708,.306,.242],[.766,.285,.232]],bottom,28)
-		Couture.skirting(a,base,hem,sitter(),variant)
+		if role=="customer" and variant==3:
+			var gown:int=a.verts.size()
+			Couture.embroidered_skirt(a,hem)
+			a.bind_to(sk,"hips")
+			Couture.fit_skirt(a,sk,gown)
+		else:
+			var base:int=a.verts.size()
+			a.form(Vector3.ZERO,[[hem-.009,.03,.024],[hem,.439,.357],[hem+.024,.466,.371],[hem+.054,.464,.366],[.468,.397,.312],[.583,.347,.274],[.708,.306,.242],[.766,.285,.232]],bottom,28)
+			Couture.skirting(a,base,hem,sitter(),variant)
 		if role in ["seller","mill","jam"]:a.bow(Vector3(0,.709,-.273),.8,shade.lightened(.125))
 	a.bind_to(sk,"hips")
 	var bodice:int=a.verts.size()
@@ -410,7 +426,10 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	if role in ["seller","jam","mill","gatherer"] or role=="customer" and variant in [2,8]:
 		a.form(Vector3.ZERO,[[1.126,.238,.21],[1.14,.263,.224],[1.171,.221,.199],[1.202,.13,.137]],shirt,20)
 	var hem_tone:=BOOTS if not skirt else shade.darkened(.23)
-	a.form(Vector3.ZERO,[[.684,.306,.242],[.693,.313,.251],[.731,.306,.246],[.741,.292,.232]],hem_tone,22)
+	if role=="customer" and variant==3:
+		a.form(Vector3.ZERO,[[.673,.303,.246],[.681,.331,.274],[.692,.331,.274],[.738,.31,.26],[.748,.299,.246]],hem_tone,28)
+	else:
+		a.form(Vector3.ZERO,[[.684,.306,.242],[.693,.313,.251],[.731,.306,.246],[.741,.292,.232]],hem_tone,22)
 	if role!="customer":
 		for s in [-1,1]:
 			var braces:=Color("#724125") if role=="porter" else shade.darkened(.08)
@@ -430,7 +449,15 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	elif variant in [1,3,5,6,11]:
 		var neck:Color=[TOMATO,Color("#9a3751"),Color("#546998"),Color("#526637"),Color("#903145")][[1,3,5,6,11].find(variant)]
 		a.form(Vector3.ZERO,[[1.128,.212,.176],[1.163,.226,.194],[1.192,.183,.163],[1.204,.131,.126]],neck,18)
-		a.bow(Vector3(.036,1.14,.186),.44,neck)
+		if variant==3:
+			a.form(Vector3.ZERO,[[1.068,.219,.209],[1.118,.301,.238],[1.178,.248,.197],[1.203,.159,.139]],neck,24)
+			a.puff(Vector3(-.052,1.015,.247),Vector3(.104,.234,.05),neck,-.289)
+			a.puff(Vector3(.061,1.038,.246),Vector3(.104,.214,.053),neck,.322)
+			for j in 6:
+				var ang:=TAU*j/6.
+				a.shape("petal",Vector3(.041*cos(ang),1.106+.041*sin(ang),.253),Vector3(.056,.067,.041),Color("#fda8a8"))
+			a.puff(Vector3(0,1.106,.266),Vector3(.067,.064,.043),GOLD)
+		else:a.bow(Vector3(.036,1.14,.186),.44,neck)
 	if not skirt:
 		a.shape("box",Vector3(0,.706,.254),Vector3(.112,.069,.032),GOLD)
 		a.shape("box",Vector3(0,.706,.276),Vector3(.078,.039,.014),BOOTS)

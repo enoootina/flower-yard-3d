@@ -110,7 +110,7 @@ func drive(dt:float,lights:bool,calm:bool)->void:
 		var yaw:float=g.player.look.rotation.y
 		if not is_instance_valid(tractor) or tractor!=machines.rider:
 			tractor=machines.rider
-			Ride.lamps(tractor,.37,.925,1.25)
+			Ride.lamps(tractor,.366,.865,1.289)
 			steer.clear()
 			last_yaw=yaw
 			steer_angle=0.

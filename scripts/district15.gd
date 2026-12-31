@@ -248,6 +248,11 @@ func add_site(n:int,at:Vector3,opened:bool)->void:
 	var art:=Art.premises(n,build_step(n),minf(span.x,7.17)) if opened else Art.detail("plot")
 	var house:=Art.instance(tile,art,at)
 	house.name="Site%d"%n
+	# Fit the complete silhouette, including open doors and planters,
+	# inside the walkable plot. The entrance at +3.69 always stays clear.
+	if opened:
+		var factor:=minf(1.,(span.y+.38)/maxf(.01,art.get_aabb().size.z))
+		house.scale=Vector3.ONE*factor
 	register_sight(house)
 	wall(at,span.x,span.y)
 	var stone:=Art.instance(tile,Art.detail("pad",int(opened)),entrances[n])

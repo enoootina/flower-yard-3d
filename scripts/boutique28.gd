@@ -361,13 +361,186 @@ func showground(slot:int)->void:
 
 func voyage28(slot:int)->void:
 	var petals=load("res://scripts/corolla27.gd")
+	var tools=load("res://scripts/voyage_tools.gd")
+	var scenery=load("res://scripts/route_art.gd")
+	var slate:=Color(.107,.353,.418,.65)
+	var pine:=Color(.322,.183,.124,.5)
 	if slot>=5:
-		if slot==6:join(petals.decorate(26,3,.573))
-		elif slot==9:
-			lamp28(Vector3.UP*.24,1.27)
-			herb(Vector3.ZERO,.72)
-		else:bottle([0,0,2,1][slot-5],6 if slot==7 else 7)
+		match slot:
+			5:
+				turned(Vector3.ZERO,[.0,0.,.269,0.,.317,.036,.321,.731,.28,.893,.108,1.08,.104,1.334,0.,1.334],Color(.489,.288,.702,.65))
+				for y in [.071,.864,1.167]:disk(Vector3.UP*y,.138 if y>1. else .319,.037,GOLD)
+				disk(Vector3.UP*1.336,.117,.215,timber)
+				ribbon(Vector3(0,1.117,.133),.162,BUTTER)
+				for j in 9:
+					shape("petal",Vector3(.048*sin(j*2.39),1.01-.047*j,.222+.019*j),Vector3(.07,.137,.084),IRIS.lightened(.053*(j%3)),Vector3(.0,.0,.357*sin(j*2.39)))
+			6:
+				for i in 7:
+					var d:=Vector3(cos(i*2.4),0,sin(i*2.4))
+					var p:=d*(.336 if i!=6 else .0)+Vector3.UP*(1.021+.147*cos(i*2.32))
+					bar(-d*.137,p,.047,MOSS)
+					shape("petal",d*.239+Vector3.UP*.719,Vector3(.168,.731,.156),MOSS.lightened(.057*(i%3)),Vector3(.0,-i*2.4,-.426))
+					for j in 5:
+						var a:=j*TAU/5.
+						shape("round",p+Vector3(.094*cos(a),.136,.094*sin(a)),Vector3(.151,.364,.173),[ROSE,SUN,CORAL][i%3].lightened(.071*(j%3)),Vector3(0,-a,-.065))
+				disk(Vector3.UP*.334,.132,.096,GOLD)
+				ribbon(Vector3(0,.334,.15),.215,MAPLE)
+			7:
+				bottle(2,6)
+				disk(Vector3.UP*.024,.595,.052,IVORY)
+				disk(Vector3.UP*.052,.572,.018,GOLD)
+			8:bottle(1,7)
+			9:
+				lamp28(Vector3.UP*.537,2.38)
+				ribbon(Vector3(.0,.976,.274),.143,BLUE)
+				herb(Vector3.ZERO,.72)
+				var arch:=PackedVector3Array()
+				for i in 20:
+					var a:=TAU*i/19.
+					arch.append(Vector3(.123*cos(a),1.237+.123*sin(a),0))
+				cord(arch,.021,GOLD)
 		return
-	var town=load("res://scripts/quays28.gd").new()
-	town.place([31,8,21,28,17][slot])
-	join(town.finish())
+	if slot==3:
+		join(scenery.get_piece("roof",3))
+		join(scenery.get_piece("tree",3,1),Vector3(-1.637,0,-.912))
+		join(scenery.get_piece("jet",3),Vector3(0,0,1.618))
+	elif slot==4:
+		var arch:=PackedVector3Array()
+		for j in 35:
+			var a:=PI*j/34.
+			var p:=Vector3(1.738*cos(a),2.957*sin(a),.137*sin(j))
+			arch.append(p)
+			shape("round",p+Vector3(.188*cos(a),.129,.148),Vector3(.562,.584,.327),MOSS.darkened(.138*(j%4)))
+			if j%4==1:flare(p+Vector3.BACK*.343,.279,ICE if j%3 else IRIS)
+			if j in [6,14,20,27]:
+				bar(p,p+Vector3.DOWN*.447,.021,GOLD)
+				lamp28(p+Vector3.DOWN*.701,1.041)
+		cord(arch,.233,pine,9)
+		for j in 7:slab(Vector3(.224*sin(2.3*j),.112-.009*j,.513*(j-2.)),1.37,.495,.116,.153,Color("8587af"),pine)
+		join(tools.get_piece("shrine"),Vector3(0,0,-.91),Basis.from_scale(Vector3.ONE*.692))
+	elif slot==1:
+		turned(Vector3.ZERO,[1.221,.0,1.235,.712,.914,2.666,.911,2.841,0.,2.841],Color("c6783f"),Vector3.ZERO,12)
+		for y in [.244,1.583,2.528]:disk(Vector3.UP*y,1.286-y*.092,.112,pine)
+		turned(Vector3.ZERO,[1.139,2.842,1.134,2.95,.319,3.588,.0,3.609],CORAL,Vector3.ZERO,12)
+		soft(Vector3(0,.639,1.171),Vector3(.726,1.236,.151),slate)
+		for i in 4:
+			var rot:=Basis(Vector3.BACK,.712+i*PI*.5)
+			var p:=Vector3(0,2.637,1.334)
+			for k in 2:
+				bar(p+rot*Vector3(.368*k,.371,0),p+rot*Vector3(.368*k,2.178,0),.078,pine)
+			for j in 9:
+				var pos:=p+rot*Vector3(0,.594+j*.19,0)
+				bar(pos,pos+rot.x*.368,.052,OAK)
+				soft(pos+rot*Vector3(.185,.091,-.039),Vector3(.302,.143,.018),IVORY,.008,rot.get_euler())
+			bar(p,p+rot.y*2.256,.112,pine)
+		disk(Vector3(0,2.637,1.341),.223,.614,GOLD,FACE)
+		for i in 7:join(petals.decorate(26,i%2,.465),Vector3((i-3)*.455,0,1.784-.143*absf(i-3)))
+	else:
+		var snow:=slot==2
+		soft(Vector3(0,1.067,0),Vector3(3.21,2.136,1.939),Color("cc8057") if snow else IVORY)
+		for side in [-1,1]:
+			for i in 7:
+				var p:=Vector3(side*.823,2.554,(i-3)*.361)
+				soft(p,Vector3(2.165,.154,.354),ICE if snow else slate,.067,Vector3(0,0,-side*.553))
+			soft(Vector3(side*1.496,1.012,.967),Vector3(.146,2.17,.179),pine)
+			soft(Vector3(side*.95,1.171,.988),Vector3(.694,.967,.093),pine)
+			for x in [-1,1]:
+				for y in [-1,1]:soft(Vector3(side*.95+x*.145,1.171+y*.205,1.051),Vector3(.242,.376,.047),GLOW,.014)
+			soft(Vector3(side*.951,.712,1.151),Vector3(.739,.277,.264),pine)
+			join(petals.decorate(26,3,.531),Vector3(side*.951,.814,1.175))
+			var peak:=Vector3(0,3.134,side*.954)
+			triangle(peak,Vector3(-1.648*side,2.121,side*.954),Vector3(1.648*side,2.121,side*.954),OAK)
+		soft(Vector3(0,.817,1.024),Vector3(.823,1.664,.172),pine)
+		disk(Vector3(0,2.436,1.069),.265,.184,GOLD,FACE)
+		flare(Vector3(0,2.436,1.175),.194,IVORY)
+		if snow:
+			bar(Vector3(-2.613,3.471,.515),Vector3(.033,2.874,.515),.033,pine)
+			join(tools.get_piece("lift"),Vector3(-1.916,3.309,.515))
+			join(petals.decorate(16,0,1.366),Vector3(1.616,0,.485))
+		else:
+			join(tools.get_piece("press"),Vector3(-1.277,0,1.914),Basis.from_scale(Vector3.ONE*.621))
+			for j in 4:join(petals.decorate(26,1,.471),Vector3(.411+.381*j,0,1.597))
+
+func cookhouse(slot:int)->void:
+	var rooms=load("res://scripts/shop_rooms.gd").new()
+	rooms.kitchen(slot+6,rooms.THREAD[slot],-1.6,.02)
+	join(rooms.finish())
+	var hue:=Color(Color(["9f542d","784428","b63f42","995e2c","205c52","994c22"][slot]),.485)
+	var walnut:=Color(.463,.214,.117,.49)
+	var oak:=Color(.798,.406,.171,.49)
+	var right:=.919
+	# Timber surround. A row of hooks and a panelled bench span the
+	# service counter, with an appliance-specific display on the top rail.
+	for x in [-1.512,-.128,1.495]:
+		soft(Vector3(x,1.202,-1.272),Vector3(.128,2.426,.129),walnut,.028)
+		for y in [.152,1.354,2.232]:soft(Vector3(x,y,-1.268),Vector3(.149,.079,.159),GOLD,.018)
+		shape("round",Vector3(x,2.424,-1.272),Vector3.ONE*.142,GOLD)
+	for i in 16:
+		var x:=(i-7.5)*.191
+		soft(Vector3(x,.779,-1.384),Vector3(.189,1.564,.09),oak.darkened(.19+.056*(i%3)),.016)
+	for y in [1.435,2.266]:
+		soft(Vector3(0,y,-1.206),Vector3(3.256,.131,.218),oak,.031)
+		soft(Vector3(0,y+.024,-1.09),Vector3(3.262,.027,.019),GOLD,.006)
+	soft(Vector3(.667,1.482,-1.03),Vector3(1.742,.098,.746),oak,.026)
+	for i in 3:
+		var p:=Vector3(.101+.569*i,.377,-.342)
+		soft(p,Vector3(.542,.474,.083),walnut,.034)
+		soft(p+Vector3.BACK*.029,Vector3(.467,.39,.066),hue,.029)
+		disk(p+Vector3(0,.084,.085),.057,.058,GOLD,FACE,10)
+		p=Vector3(.119+.53*i,1.542,-.961)
+		match slot:
+			0:
+				turned(p,[.122,.0,.165,.058,.162,.312,.127,.369,.115,.484,.0,.484],IVORY.darkened(.053*i))
+				disk(p+Vector3.UP*.39,.15,.046,CARAMEL)
+				shape("round",p+Vector3.UP*.491,Vector3(.249,.082,.231),BUTTER)
+			1:
+				for j in (2 if i!=1 else 1):
+					var pt:=p+Vector3.UP*(.108+.224*j)
+					disk(pt,.235,.213,SUN if i else BUTTER)
+					for h in 4:
+						var a:=h*1.417
+						shape("round",pt+Vector3(.222*cos(a),.04*cos(i+h),.222*sin(a)),Vector3.ONE*.064,Color("d4831f"))
+			2:
+				disk(p+Vector3.UP*.049,.239,.084,BUTTER)
+				disk(p+Vector3.UP*.209,.212,.231,ROSE.lightened(.186*i))
+				disk(p+Vector3.UP*.319,.217,.078,IVORY)
+				for j in 5:shape("round",p+Vector3(.148*cos(j*1.257),.387,.148*sin(j*1.257)),Vector3.ONE*.083,ROSE if i==1 else CORAL)
+			3:
+				disk(p+Vector3.UP*.241,.119,.475,Color("ffb22f"))
+				bar(p+Vector3.UP*.448,p+Vector3.UP*.52,.016,SHADE)
+				shape("round",p+Vector3.UP*.571,Vector3(.064,.151,.064),GLOW)
+			4:
+				var item:Mesh=load("res://scripts/folio.gd").model(26,[4,5,6][i],.427)
+				join(item,p,Basis.IDENTITY,false)
+			5:
+				disk(p+Vector3(0,.214,.176),.229,.115,Color(.803,.397,.242,.19),FACE)
+				bar(p+Vector3(0,.414,.216),p+Vector3(0,.651,.214),.072,SHADE)
+				shape("round",p+Vector3(0,.659,.21),Vector3.ONE*.084,GOLD)
+	lamp28(Vector3(-1.412,1.882,-.929),1.31)
+	bar(Vector3(-1.412,2.192,-.929),Vector3(-1.412,2.247,-1.225),.046,GOLD)
+	for i in 6:
+		var p:=Vector3(-1.413+i*.245,2.374+.072*sin(i),-1.115)
+		herb(p,.873)
+		if i%2:flare(p+Vector3.BACK*.084,.121,IVORY if i!=3 else ROSE)
+	for i in 4:
+		var p:=Vector3(-1.066+.213*i,2.192,-1.011)
+		if slot==3:
+			bar(p,p+Vector3.DOWN*.486,.033,IVORY)
+			disk(p+Vector3.DOWN*.407,.063,.389,SUN)
+		elif slot==5:
+			shape("round",p+Vector3.DOWN*.168,Vector3(.145,.228,.106),[CORAL,SUN,MOSS,COPPER][i])
+		else:
+			bar(p,p+Vector3.DOWN*.312,.055,OAK)
+			shape("round",p+Vector3.DOWN*.374,Vector3(.139,.199,.073),COPPER if i%2 else STEEL)
+	if slot==0:
+		for i in 6:
+			soft(Vector3(-.571,1.134+i*.196,-1.012),Vector3(.513,.183,.377),COPPER.darkened(.043*(i%2)),.04)
+		soft(Vector3(-.571,2.259,-1.012),Vector3(.615,.214,.478),COPPER,.047)
+	elif slot==1:
+		disk(Vector3(-1.078,1.213,-.726),.502,.076,OAK)
+		bar(Vector3(-1.078,1.077,-.726),Vector3(-1.078,1.844,-.726),.144,GOLD)
+		soft(Vector3(-1.078,1.666,-.726),Vector3(1.058,.096,.093),walnut)
+	var apron:=Vector3(right,.503,-.236)
+	soft(apron,Vector3(.413,.468,.043),IVORY,.02)
+	for y in [.313,.352]:soft(Vector3(right,y,-.211),Vector3(.409,.019,.012),hue)
+	flare(apron+Vector3.BACK*.042,.097,ROSE)

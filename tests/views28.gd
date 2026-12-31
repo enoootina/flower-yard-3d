@@ -31,13 +31,19 @@ func run()->void:
 	m.refresh_status()
 	ui.refresh()
 	g.position_camera()
+	for pad in m.pads.values():
+		if pad.visible:pad.tick(.001,g.player,m)
+	g.first17.timer=0.
+	g.first17.tick(0.)
 	m.fit_fixed_signs()
 	m.fit_manifest()
 	m.daylife.behind_shop()
+	g.signs25.display(g)
 	g.player.reset_physics_interpolation()
 	g.camera.reset_physics_interpolation()
 	var f:Node3D=m.shop_views[0].get_child(0)
 	check(g.truck.visible and g.truck.get_child(0).has_node("RoadWheels"),"real truck")
+	check(not m.daylife.highlighting,"clear line of sight from the loading bay")
 	check(not m.daylife.roof_parts.has(f) and not f.material_override,"fixed awning")
 	print("Scene ",g.truck.position, " player ",g.player.position," camera ",g.camera.size," store ",m.stall(0)," shop ",f.get_aabb())
 	await capture_play("level8")
@@ -56,13 +62,30 @@ func run()->void:
 	var t:Vector3=g.truck.position+Vector3.UP*.856
 	await shoot("cab",p,t,11.02,52.,0.,-.987)
 	await shoot("tail",p,t,10.64,68.,0.,1.937)
+	var box:Node3D=g.truck.get_child(0)
+	var wheel:Node3D=box.get_node("RoadWheels").get_child(0)
+	var parked:float=wheel.rotation.x
+	check(box.get_meta("open_hatch")==1. and m.freight_crates[0].visible,"loaded into open hatch")
+	m.departing_crates=m.loaded_crates()
+	m.boat_wait_span=5.
+	m.loaded.fill(0)
+	for i in 23:
+		m.truck_pause=5.-i/30.
+		m.world_tick(1./30.)
+	check(not is_equal_approx(parked,wheel.rotation.x) and g.truck.position.x<t.x-.25,"wheels rotate on departure")
+	check(box.get_meta("open_hatch")==0. and not m.freight_crates[0].visible,"hatch closed over cargo")
+	await shoot("leaving",p,g.truck.position+Vector3.UP*.856,10.784,43.,.0,-.974)
+	m.truck_pause=0.
+	m.world_tick(.016)
 	await shoot("shop",p,m.stall(0)+Vector3(.0,1.202,.0),7.82,58.,0.,.17)
 	g.player.position=m.stall(0)+Vector3(-.25,0,-1.23)
 	m.daylife.behind_shop()
-	await shoot("aisle",g.player.position,m.stall(0)+Vector3(1.63,.98,-.21),12.92,163.,.4,-.01)
+	await shoot("aisle",g.player.position,m.stall(0)+Vector3(.62,.98,-.21),12.92,163.,.4,-.02)
+	check(m.daylife.highlighting and not f.material_override,"hidden player is marked separately")
 	m.goods=[7,4,9,1,1,1,1,2]
 	g.player.position=m.DOCK
 	m.daylife.behind_shop()
+	check(not m.daylife.highlighting and not g.player.body.suit.material_overlay,"highlight cleared on exit")
 	m.room_art.inspect_stock(m.goods,m.LIMIT[m.storage_tier])
 	m.stock25.sync(m.goods,m.LIMIT[m.storage_tier])
 	g.wildlife.set_process(false)
@@ -78,6 +101,7 @@ func run()->void:
 	m.daylife.state.days=0
 	g.climate.plant()
 	await shoot("dusk",p,m.DOCK+Vector3(-.143,.74,.071),8.06,184.,.89)
+	await shoot("barn",p,m.DOCK+Vector3(.026,.914,.135),12.43,183.,.82,.146)
 	await shoot("bloom",Vector3(-6.48,0,.23),Vector3(-5.65,.65,-.64),7.4,68.,0.)
 	m.saving=false
 	DirAccess.remove_absolute(path)

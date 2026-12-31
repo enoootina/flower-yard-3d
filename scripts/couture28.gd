@@ -110,6 +110,12 @@ static func face(a,role:String,variant:int,skin:Color,mood:String,blink:bool)->v
 			fade*=1.-smoothstep(limit-.071,limit+.003,p.x)
 			fade*=1.-smoothstep(.203,.284,x)*smoothstep(.401,.701,py)
 			fade*=smoothstep(.072,.144,y)
+			if role=="customer" and variant==3:
+				fade*=1.-.154*smoothstep(.22,.31,x)
+				if not sad:
+					var lips:=Vector2(x/.27,(y-.146)/.118)
+					fade*=smoothstep(.851,1.098,lips.length())
+					fade*=1.-smoothstep(.107,.183,x)*(1.-smoothstep(.192,.244,y))
 			if role=="driver" or role=="customer" and variant in [1,11]:
 				fade*=smoothstep(.12,.214,y)
 		var flush:=Vector2((x-.278)/.138,(y-.269)/.09)
@@ -142,13 +148,13 @@ const STAFF_TOP:=[
 	Vector4(209,171,262,229),Vector4(567,120,670,178),Vector4(941,183,992,217),Vector4(1271,130,1356,232),
 	Vector4(203,646,224,676),Vector4(581,644,619,690),Vector4(933,629,973,697),Vector4(1314,644,1354,662)]
 const GUEST_TOP:=[
-	Vector4(371,115,436,200),Vector4(866,149,963,230),Vector4(634,141,687,211),Vector4(153,169,208,201),
+	Vector4(371,115,436,200),Vector4(866,149,963,230),Vector4(634,141,687,211),Vector4(92,185,123,238),
 	Vector4(1160,123,1216,223),Vector4(1381,246,1427,315),Vector4(92,611,160,658),Vector4(348,695,374,724),
 	Vector4(588,633,632,691),Vector4(874,615,964,716),Vector4(1110,611,1181,713),Vector4(1360,613,1436,736)]
 const STAFF_SKIRT:=[
 	Vector4(220,267,284,360),Vector4.ZERO,Vector4(905,272,999,410),Vector4.ZERO,
 	Vector4(152,754,245,888),Vector4(544,766,662,889),Vector4.ZERO,Vector4(1303,757,1373,888)]
-const GUEST_SKIRT:={2:Vector4(586,253,689,460),3:Vector4(168,313,232,409),7:Vector4(347,800,430,851),8:Vector4(532,752,606,914)}
+const GUEST_SKIRT:={2:Vector4(586,253,689,460),3:Vector4(173,343,234,405),7:Vector4(347,800,430,851),8:Vector4(532,752,606,914)}
 const STAFF_LEGS:=[
 	Vector4(205,375,243,412),Vector4(520,329,575,405),Vector4.ZERO,Vector4(1259,350,1299,422),
 	Vector4(157,906,187,941),Vector4.ZERO,Vector4(902,858,946,915),Vector4.ZERO]
@@ -174,7 +180,9 @@ static func calf(a,first:int,x:float,role:String,variant:int)->void:
 
 static func jacket(a,first:int,role:String,variant:int)->void:
 	var rect:Vector4=GUEST_TOP[variant] if role=="customer" else STAFF_TOP[CREW.get(role,0)]
-	sample_region(a,first,rect,0.,.26,1.174,.726,.859 if role=="customer" else .781)
+	if role=="customer" and variant==3:
+		for i in range(first,a.verts.size()):a.colors[i]=Color("#edc093").darkened(.081*absf(a.normals[i].x))
+	sample_region(a,first,rect,0.,.26,1.174,.726,.27 if role=="customer" and variant==3 else (.859 if role=="customer" else .781))
 	if role in ["seller","jam","perfume","mill","gatherer"] or role=="customer" and variant in [2,3,7,8]:
 		for i in range(first,a.verts.size()):
 			var p:Vector3=a.verts[i]
@@ -189,7 +197,7 @@ static func skirting(a,first:int,hem:float,role:String,variant:int)->void:
 		var angle:=atan2(p.x,p.z)
 		var pleat:float=sin(angle*10.+p.y*2.)
 		var flare:float=1.-smoothstep(hem,.674,p.y)
-		var stride:float=.045*pleat*flare
+		var stride:float=.038*pleat*flare
 		if role=="customer" and variant in [2,8]:
 			stride+=.107*flare
 		p.x*=1.+stride
@@ -198,3 +206,82 @@ static func skirting(a,first:int,hem:float,role:String,variant:int)->void:
 		var d:=.236*flare*cos(angle*10.+p.y*2.)
 		a.normals[i]=(a.normals[i]+Vector3(-d*cos(angle),0,d*sin(angle))).normalized()
 		a.verts[i]=p
+
+# A continuous floral border follows the skirt's flared surface around
+# the whole hem. The raised thread remains separate from the atlas pixels.
+static func embroidered_skirt(a,hem:float)->void:
+	var first:int=a.verts.size()
+	var rows:=[[hem-.009,.03,.024],[hem,.439,.357],[hem+.009,.458,.369],
+		[hem+.017,.465,.371],[hem+.027,.466,.371],[hem+.049,.464,.366],
+		[hem+.138,.446,.352],[hem+.228,.428,.338],[.468,.397,.312],
+		[.583,.347,.274],[.708,.306,.242],[.766,.285,.232]]
+	a.form(Vector3.ZERO,rows,Color("#8d294e"),48)
+	for j in rows.size():
+		for k in 48:
+			var v:=first+j*48+k
+			var angle:=k*TAU/48.
+			var p:Vector3=a.verts[v]
+			var flare:=1.-smoothstep(.207,.707,p.y)
+			var pleat:=sin(12.*angle+.7)
+			var q:float=1.+.018*flare*pleat
+			var d:=.153*flare*cos(12.*angle+.7)
+			p.x*=q
+			p.z*=q
+			p.y+=.007*flare*cos(6.*angle+.735)
+			a.verts[v]=p
+			a.normals[v]=(a.normals[v]+Vector3(d*sin(angle),0.,-d*cos(angle))).normalized()
+			var hue:=Color("#852243").lerp(Color("#b33f63"),.39+pleat*.36+.09*sin(angle*3.))
+			if j in [0,1,2]:hue=Color("#611732")
+			if j==3:hue=Color("#df9966")
+			if j==4:hue=Color("#782140")
+			a.colors[v]=hue
+	for i in 12:
+		var theta:=TAU*i/12.
+		var rose:=Color("#ffb281") if i%2 else Color("#ed7591")
+		var cy:=hem+.126+.018*cos(3.*theta)
+		for n in 5:
+			var turn:=n*TAU/5.+i*.431
+			var center:=Vector2(cos(turn),sin(turn))*.033
+			stitch(a,theta,cy,center,Vector2(.029,.016),turn,rose)
+		for side in [-1,1]:
+			stitch(a,theta,cy,Vector2(.074*side,-.028),Vector2(.033,.014),.562*side,Color("#e7a74f"))
+			stitch(a,theta,cy,Vector2(.059*side,.043),Vector2(.024,.012),.974*side,Color("#edc671"))
+		stitch(a,theta,cy,Vector2.ZERO,Vector2(.016,.016),.0,Color("#ffda69"))
+
+static func stitch(a,theta:float,cy:float,offset:Vector2,radius:Vector2,turn:float,tone:Color)->void:
+	var first:int=a.verts.size()
+	for i in 8:
+		var t:=TAU*i/7.
+		var q:=offset
+		if i:q+=(Vector2(cos(t),sin(t))*radius).rotated(turn)
+		var angle:=theta+q.x/.411
+		var h:=cy+q.y
+		var u:=cos(angle)
+		var v:=sin(angle)
+		var gather:=1.+.018*sin(12.*angle+.7)
+		var n:=Vector3(.826*u,.161,v).normalized()
+		var p:=Vector3(u*(.464-.202*(h-.167))*gather,h+.007*cos(6.*angle+.735),v*(.366-.157*(h-.167))*gather)
+		a.verts.append(p+n*(.006 if i else .013))
+		a.normals.append(n)
+		a.colors.append(tone.darkened(.116) if i else tone.lightened(.214))
+	for i in 7:
+		a.indices.append_array(PackedInt32Array([first,first+1+i,first+1+(i+1)%7]))
+
+# The left and right panels ease apart when a boot swings forward.
+# The same weights drive the embroidery, preserving the original gait.
+static func fit_skirt(a,sk:Skeleton3D,first:int)->void:
+	var left:=sk.find_bone("foot.l")
+	var right:=sk.find_bone("foot.r")
+	for i in range(first,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var side:=smoothstep(-.18,.18,p.x)
+		var lower:float=1.-smoothstep(.142,.572,p.y)
+		p.z*=1.051+.163*(1.-smoothstep(.409,.697,p.y))
+		p.y+=lower*.081
+		a.verts[i]=p
+		var amount:=.432*lower
+		a.bone_ids[i*4+1]=left
+		a.bone_ids[i*4+2]=right
+		a.weights[i*4]=1.-amount
+		a.weights[i*4+1]=amount*side
+		a.weights[i*4+2]=amount*(1.-side)

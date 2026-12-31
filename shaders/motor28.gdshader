@@ -42,12 +42,26 @@ void fragment(){
 		shine = c*(.139+gleam*.264+.121*n.y) + vec3(.45,.32,.2)*edge;
 		shine += vec3(.55,.367,.12)*line;
 	}else if (finish < 2.5){
-		float u = fract(local.x*.97+local.z*.82-local.y*.7);
-		float stripe = smoothstep(.754,.789,u)*(1.-smoothstep(.857,.873,u));
-		stripe += smoothstep(.901,.925,u)*(1.-smoothstep(.936,.965,u));
-		float lift = smoothstep(1.18,2.13,height);
-		shine = mix(vec3(.012,.017,.041),vec3(.096,.169,.252),.25*lift+.75*smoothstep(.16,.912,r.y));
-		shine += vec3(.088,.107,.131)*(stripe*.71+edge*1.52);
+		if (UV.x > .5){
+			vec2 pane = UV - vec2(1.,0.);
+			// A broad sky reflection, with fine glints from each edge of the
+			// pane. View-dependent offsets make it travel as the truck turns.
+			float u = fract((pane.x-.17*pane.y+.046*r.x+.023*r.z+.026)*1.78);
+			float skyband = smoothstep(.042,.073,u)*(1.-smoothstep(.321,.372,u));
+			float streak = smoothstep(.406,.425,u)*(1.-smoothstep(.452,.479,u));
+			float high = smoothstep(.08,.96,pane.y);
+			shine = mix(vec3(.008,.015,.029),vec3(.062,.127,.237),.68*high+.32*smoothstep(-.63,.88,r.y));
+			shine += vec3(.121,.168,.201)*(skyband+.61*streak)*(.47+.73*high);
+			shine += vec3(.165,.193,.227)*edge;
+			c *= .77;
+		}else{
+			float u = fract(local.x*.97+local.z*.82-local.y*.7);
+			float stripe = smoothstep(.754,.789,u)*(1.-smoothstep(.857,.873,u));
+			stripe += smoothstep(.901,.925,u)*(1.-smoothstep(.936,.965,u));
+			float lift = smoothstep(1.18,2.13,height);
+			shine = mix(vec3(.012,.017,.041),vec3(.096,.169,.252),.25*lift+.75*smoothstep(.16,.912,r.y));
+			shine += vec3(.088,.107,.131)*(stripe*.71+edge*1.52);
+		}
 		metal=.31;
 		rough=.16;
 	}else if (finish < 3.5){
@@ -57,6 +71,13 @@ void fragment(){
 	}else if (finish < 4.5){
 		rough = .24;
 		shine = c*(.43+yard_dusk26*1.28);
+	}else if (finish > 5.5){
+		// Convex amber glass over a bright headlight reflector.
+		float core = smoothstep(.08,.98,max(0.,dot(VIEW,NORMAL)));
+		c *= .18;
+		rough = .137;
+		shine = mix(vec3(1.12,.259,.004),vec3(2.84,1.96,.724),core);
+		shine *= 1.+.38*yard_dusk26;
 	}else{
 		rough = .743;
 		c *= .84+.16*upward;
@@ -66,5 +87,5 @@ void fragment(){
 	METALLIC=metal;
 	ROUGHNESS=rough;
 	SPECULAR=.41;
-	EMISSION=shine*(finish>3.5 && finish<4.5 ? 1. : sky);
+	EMISSION=shine*((finish>3.5 && finish<4.5) || finish>5.5 ? 1. : sky);
 }

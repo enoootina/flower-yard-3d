@@ -145,6 +145,13 @@ func orchard()->void:
 	sprout("",stall,Vector3(0,0,3.8))
 	Art.wall(self,Vector3(0,0,3.8),2.52,2.43)
 	guest(mill+Vector3(1.37,.19,.41),5)
+func hull(motor:bool)->Mesh:
+	# The lake controller measures course from +X, unlike the +Z garage.
+	if motor:return Motor.fitted(Motor.part(21,1),3.49,PI*.5)
+	var hull_art:=Art.new()
+	hull_art.launch_boat()
+	return hull_art.finish()
+
 func lake()->void:
 	points={"pier":SHORE,"fish":Vector3(-11,0,6.6)}
 	signs={"pier":"Лодочный причал","fish":"Рыбалка"}
@@ -160,11 +167,10 @@ func lake()->void:
 	var a:=Art.new()
 	a.jetty_sign()
 	sprout("",a,Vector3(-12.61,0,6.17))
-	a=Art.new()
-	if d.get("boat",false):a.speedboat()
-	else:a.launch_boat()
-	var boat:=sprout("boat",a,MOOR)
-	boat.set_meta("motor",d.get("boat",false))
+	var motor:bool=d.get("boat",false)
+	var boat:=Art.instance(self,hull(motor),MOOR)
+	moving.boat=boat
+	boat.set_meta("motor",motor)
 	boat.rotation.y=PI*.5
 	vehicle_yaw=PI*.5
 	a=Art.new()
@@ -255,10 +261,7 @@ func animate(dt:float)->void:
 	elif v.zone==4:
 		var motor:bool=d.get("boat",false)
 		if moving.boat.get_meta("motor",false)!=motor:
-			var hull:=Art.new()
-			if motor:hull.speedboat()
-			else:hull.launch_boat()
-			moving.boat.mesh=hull.finish()
+			moving.boat.mesh=hull(motor)
 			moving.boat.set_meta("motor",motor)
 		var at:Vector3=v.local() if afloat else MOOR
 		if afloat and p.velocity.length()>.05:vehicle_yaw=atan2(-p.velocity.z,p.velocity.x)

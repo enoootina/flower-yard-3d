@@ -30,6 +30,9 @@ func bake(width:float)->Mesh:
 	var s:=width/maxf(.001,box.size.x) if width>0. else 1.
 	var center:=Vector3(box.get_center().x,box.position.y,box.get_center().z)
 	verts=Transform3D(Basis.from_scale(Vector3.ONE*s),-center*s)*verts
+	return finish_fur()
+
+func finish_fur()->Mesh:
 	atlas.resize(verts.size())
 	masks.resize(verts.size())
 	var mesh:=finish(atlas,masks)
@@ -113,41 +116,51 @@ func bell(p:Vector3,r:float)->void:
 
 func pet_head(dog:bool,play:bool)->void:
 	var face:=verts.size()
-	var face_indices:=indices.size()
 	var amber:=TAN if dog else HONEY
-	var center:=Vector3(0,.622,.254)
-	var tilt:=Basis(Vector3.RIGHT,-.39)*Basis(Vector3.BACK,.065 if dog else -.057)
-	# The live companion's rounded portrait mesh has a raised muzzle.
-	# Convert its face projection to per-vertex UVs before posing the head.
-	PELT.face(self,dog)
-	var end:=face+21*36
-	verts.resize(end)
-	normals.resize(end)
-	colors.resize(end)
-	indices.resize(face_indices+20*36*6)
+	# A raised muzzle, a white bib and hand-painted tabby stripes wrap
+	# the entire companion's head. Only the cheeks use the portrait dye.
+	var radius:=Vector3(.289,.246,.246) if dog else Vector3(.281,.231,.217)
+	var rows:=22
+	var sides:=40
+	for i in range(rows+1):
+		var altitude:=lerpf(-1.568,1.568,float(i)/rows)
+		for j in sides:
+			var longitude:=TAU*j/sides
+			var n:=Vector3(cos(longitude)*cos(altitude),sin(altitude),sin(longitude)*cos(altitude))
+			var snout:=exp(-15.*(n.x*n.x+(n.y+.2)*(n.y+.2)))*maxf(0.,n.z)
+			verts.append(n*radius+Vector3.BACK*snout*(.091 if dog else .045))
+			normals.append((n/radius).normalized())
+			colors.append(amber)
+		if i:ring(face+(i-1)*sides,sides)
+	var end:=verts.size()
 	atlas.resize(end)
 	masks.resize(end)
-	var radius:=Vector3(.289,.246,.246) if dog else Vector3(.281,.231,.217)
 	for i in range(face,end):
-		var p:=tilt.inverse()*(verts[i]-center)
+		var p:=verts[i]
 		var q:=p/radius
 		var uv:=Vector2(q.x,-q.y)*(Vector2(88.,79.) if dog else Vector2(93.,76.))
 		uv=uv.rotated(-.371 if dog else -.439)+(Vector2(739.,573.) if dog else Vector2(796.,162.))
 		var weight:=smoothstep(.034,.12,p.z)*(1.-smoothstep(.772,.989,Vector2(q.x,q.y).length()))
 		atlas[i]=uv/Vector2(1536,1024)
 		masks[i]=Vector2(weight if dog or not play else .0,.0)
-		verts[i]=p
-		normals[i]=tilt.inverse()*normals[i]
-		var pale:=smoothstep(-.22,.13,-q.y-.287+.426*exp(-23.*q.x*q.x))
-		colors[i]=amber.lerp(WHITE,pale*maxf(.0,q.z))
+		var pale:=smoothstep(-.141,.135,-q.y-.209+.489*exp(-22.*q.x*q.x))
+		var stripe:=.0
+		if not dog:
+			stripe=smoothstep(.382,.657,q.y)*(1.-smoothstep(.043,.121,absf(absf(q.x)-.336*q.y)))
+			if absf(q.x)>.604:
+				var cheek:=absf(q.y-.123+.092*q.z)
+				stripe=maxf(stripe,1.-smoothstep(.048,.115,absf(cheek-.153)))
+		colors[i]=amber.lerp(TAN,stripe*.721).lerp(WHITE,pale*smoothstep(-.2,.445,q.z))
+		colors[i]=colors[i].darkened(.109*clampf(.42-q.y,0.,1.))
 	for s in [-1,1]:
 		if dog:
 			for j in 5:
 				var z:=.087-.051*j
-				var x:float=.227*s
-				var hair:=DARK.lerp(TAN,.376+.104*j)
-				curl([Vector3(x,.159,z),Vector3(x*1.269,.044,z),Vector3(x*1.281,-.06,z),Vector3(x*1.541,-.169,z),Vector3(x*1.443,-.231,z),Vector3(x*1.123,-.237,z)],[.048,.078,.073,.081,.068,.011],hair,DARK)
+				var x:float=(.217+.011*sin(2.177*j))*s
+				var hair:=DARK.lerp(TAN,.48+.112*j)
+				curl([Vector3(x,.159,z),Vector3(x*1.269,.044,z),Vector3(x*1.281,-.06,z),Vector3(x*1.541,-.169,z),Vector3(x*1.443,-.231,z),Vector3(x*1.123,-.237,z)],[.048,.078,.073,.081,.068,.011],hair,DARK,10,5)
 			curl([Vector3(.23*s,.111,.177),Vector3(.288*s,.017,.155),Vector3(.309*s,-.106,.151),Vector3(.378*s,-.177,.135)],[.022,.032,.031,.003],TAN,DARK)
+			curl([Vector3(.219*s,.146,.119),Vector3(.284*s,.051,.157),Vector3(.267*s,-.052,.171),Vector3(.349*s,-.156,.18),Vector3(.373*s,-.209,.136)],[.016,.028,.021,.027,.003],TAN,TAN.lightened(.168))
 		else:
 			var anchor:=Vector3(.153*s,.129,-.014)
 			for inner in [false,true]:
@@ -168,6 +181,7 @@ func pet_head(dog:bool,play:bool)->void:
 				var w:=.028*(j-1)
 				curl([Vector3(.124*s,w-.061,.213),Vector3(.246*s,w*1.614-.044,.242),Vector3(.361*s,w*2.7-.048,.249)],[.0024,.0021,.00072],WHITE,WHITE,5)
 			if play:
+				curl([Vector3(.065*s,.082,.201),Vector3(.094*s,.104,.191),Vector3(.129*s,.09,.18)],[.004,.012,.002],TAN,DARK,6)
 				eye(Vector3(.111*s,.026,.197),.106,true)
 				puff(Vector3(.061*s,-.071,.208),.149,.119,.099,WHITE)
 				curl([Vector3(.0,-.093,.248),Vector3(.039*s,-.104,.249),Vector3(.077*s,-.081,.249)],[.005,.006,.003],INK,INK,6)
@@ -175,6 +189,75 @@ func pet_head(dog:bool,play:bool)->void:
 		puff(Vector3(0,-.043,.264),.062,.039,.035,ROSE)
 		puff(Vector3(0,-.101,.229),.131,.064,.035,DARK)
 		puff(Vector3(0,-.117,.244),.059,.028,.016,ROSE)
+
+func paws(hip:Vector3,foot_at:Vector3,rear:bool,dog:bool)->void:
+	var amber:=TAN if dog else HONEY
+	var knee:=foot_at.lerp(hip,.418)+Vector3(0,0,-.041 if rear else .012)
+	var cream:=foot_at.lerp(knee,.478)
+	var dip:=foot_at+Vector3.UP*.049
+	puff(hip,.166,.187,.178,amber)
+	curl([hip,knee,cream,dip],[.083,.076,.064,.053],amber,WHITE,12)
+	puff(foot_at+Vector3(0,.067,.034),.178,.128,.21,WHITE)
+	for j in 3:
+		puff(foot_at+Vector3(.048*(j-1),.049,.101-.012*absf(j-1)),.078,.093,.11,WHITE)
+	if dog:
+		for j in 3:
+			var p:=hip.lerp(knee,.37+.114*j)
+			dot_at(p+Vector3(.032*(1-j),.0,.068),.035-.004*j,TAN.lightened(.197))
+
+func spaniel_tail()->void:
+	curl([Vector3.ZERO,Vector3(0,.169,-.153),Vector3(.03,.34,-.163),Vector3(.043,.457,-.071),Vector3(.029,.514,.074),Vector3(.011,.489,.141)],[.047,.082,.107,.099,.063,.008],TAN,WHITE,12,4)
+	for s in [-1,1]:
+		curl([Vector3(0,.107,-.148),Vector3(.064*s,.254,-.215),Vector3(.069*s,.425,-.174),Vector3(.063*s,.517,-.039),Vector3(.055*s,.536,.091)],[.025,.04,.052,.044,.002],TAN,WHITE)
+
+func necklace(front:Vector3,dog:bool,slope:float)->void:
+	puff(front+Vector3.DOWN*.058,.389,.429,.355,WHITE)
+	var first:=verts.size()
+	for row in [[-.029,.195],[.002,.214],[.057,.211],[.068,.193]]:
+		for j in 28:
+			var theta:=TAU*j/28.
+			verts.append(Vector3(cos(theta)*row[1],row[0],sin(theta)*row[1]))
+			normals.append(Vector3(cos(theta),row[0]*9.-.184,sin(theta)).normalized())
+			colors.append((BLUE if dog else CORAL).lightened(.126 if row[0]>.05 else .013))
+	for row in 3:ring(first+row*28,28)
+	pose(first,front,Vector3(slope,0,0))
+	var pendant:=front+Vector3(0,-.065,.228)
+	rod(front+Vector3(0,.019,.212),pendant,.018,DARK)
+	if dog:
+		for i in 5:
+			var theta:=TAU*i/5.
+			dot_at(pendant+Vector3(.043*sin(theta),.043*cos(theta),.011),.057,FLAX)
+	bell(pendant,.064 if dog else .089)
+
+# Separate rigid parts use the same local hinge coordinates as the
+# animated house and estate companions. Only the gallery is normalised.
+static func companion(key:String,kind:int)->Mesh:
+	var a=load("res://scripts/fauna28.gd").new()
+	var dog:=kind==1
+	match key:
+		"leg":a.paws(Vector3.UP*.044,Vector3.DOWN*.213,false,dog)
+		"tail":
+			if dog:a.spaniel_tail()
+			else:
+				var coat=load("res://scripts/tea_room_art.gd").new()
+				coat.tabby_tail()
+				a.append_mesh(coat.finish())
+		"pet":
+			a.coat_body(dog)
+			a.necklace(Vector3(0,.387,.21),dog,.0)
+			var head:int=a.verts.size()
+			a.pet_head(dog,false)
+			a.pose(head,Vector3(0,.622,.254),Vector3(-.386,.0,.052 if dog else -.045))
+	return a.finish_fur()
+
+func coat_body(dog:bool)->void:
+	if dog:
+		puff(Vector3(0,.316,-.019),.446,.444,.716,TAN)
+		puff(Vector3(0,.237,.036),.42,.352,.61,WHITE)
+	else:
+		var coat=load("res://scripts/tea_room_art.gd").new()
+		coat.cat_coat(false)
+		append_mesh(coat.finish())
 
 func pet(slot:int)->void:
 	var dog:=slot>=3
@@ -184,31 +267,18 @@ func pet(slot:int)->void:
 	var start:=verts.size()
 	var amber:=TAN if dog else HONEY
 	var torso:=verts.size()
-	if dog:
-		puff(Vector3(0,.316,-.019),.446,.444,.716,TAN)
-		puff(Vector3(0,.237,.036),.42,.352,.61,WHITE)
-	else:
-		var coat=art.new()
-		coat.cat_coat(false)
-		append_mesh(coat.finish())
+	coat_body(dog)
 	var incline:=.398 if play else (-.711 if sit else -.064)
 	var delta_y:=.082 if sit else (.069 if play and dog else .0)
 	var b:=Basis(Vector3.RIGHT,incline)
 	var origin:=Vector3(0,.307,-.021)
 	pose(torso,origin-b*origin+Vector3.UP*delta_y,Vector3(incline,0,0))
 	var front:=Vector3(0,.351+delta_y,.218)+Vector3.UP*(-.107 if play else (.202 if sit else .02))
-	puff(front+Vector3.DOWN*.058,.374,.41,.337,WHITE)
-	puff(front+Vector3.UP*.021,.446,.113,.44,BLUE if dog else CORAL,Vector3(incline*.37,0,0))
-	var pendant:=front+Vector3(0,-.04,.221)
-	if dog:
-		for i in 5:
-			var theta:=TAU*i/5.
-			dot_at(pendant+Vector3(.049*sin(theta),.049*cos(theta),.011),.062,FLAX)
-	bell(pendant,.079 if dog else .095)
+	necklace(front,dog,incline*.37)
 	var head:=verts.size()
 	pet_head(dog,play)
-	var head_turn:=.453 if play else (-.157 if sit else (-1.678 if not dog else -.363))
-	var gaze:=.228 if sit else (.296 if dog else -.069)
+	var head_turn:=.381 if play else (.116 if sit else (-1.821 if not dog else -.269))
+	var gaze:=.167 if sit else (.24 if dog else -.069)
 	pose(head,front+Vector3(0,.235,.061),Vector3(-gaze,head_turn,.199 if sit else .046))
 	for side in [-1,1]:
 		for rear in [false,true]:
@@ -227,29 +297,27 @@ func pet(slot:int)->void:
 				var step:float=side*(-1. if rear else 1.)
 				foot_at.z+=.141*step
 				if step>0.:foot_at.y+=.111
-			var knee:=foot_at.lerp(hip,.418)+Vector3(0,0,-.038 if rear else .0)
-			curl([hip,knee,foot_at+Vector3.UP*.069,foot_at+Vector3.UP*.047],[.092,.075,.061,.038],amber,WHITE,12)
-			var paw:=verts.size()
-			append_mesh(art.part("leg",int(dog)),foot_at+Vector3.UP*.213)
-			for i in range(paw,verts.size()):
-				verts[i].y=minf(verts[i].y,foot_at.y+.12)
-				colors[i]=WHITE.darkened(.047*(1.-normals[i].y))
+			paws(hip,foot_at,rear,dog)
 	var tail:=verts.size()
 	if sit:
 		curl([Vector3(0,.24,-.26),Vector3(-.293,.135,-.238),Vector3(-.365,.082,-.086),Vector3(-.341,.069,.086),Vector3(-.285,.072,.16),Vector3(-.253,.076,.151)],[.054,.069,.088,.087,.067,.013],amber,WHITE,12)
 	else:
-		append_mesh(art.part("tail",int(dog)))
+		if dog:spaniel_tail()
+		else:append_mesh(art.part("tail",0))
 		pose(tail,Vector3(0,.312+(.16 if play else .0),-.27),Vector3(-.283,0,.16 if play else -.236))
-	var yaw:float=[-.837,-.23,2.351,.0,-.174,1.069][slot]
-	if slot==3:yaw=-.668
+	var yaw:float=[-.837,-.104,2.351,-.668,-.097,1.181][slot]
 	pose(start,Vector3.ZERO,Vector3(0,yaw,0))
 	if slot==0:
 		var water:=Vector3(-.526,-.004,.502)
-		puff(water,.76,.023,.541,Color("#709bbf"))
+		puff(water,.76,.023,.541,Color("#699abb"))
 		for j in 3:
+			var path:=[]
+			var radii:=[]
 			for i in 30:
-				var t:=TAU*i/30.
-				dot_at(water+Vector3(cos(t),.046,sin(t)*.77)*(.096+j*.068),.012,Color("#bfe9ff"))
+				var t:=TAU*i/29.
+				path.append(water+Vector3(cos(t),.0,sin(t)*.77)*(.096+j*.068)+Vector3.UP*.017)
+				radii.append(.004)
+			curl(path,radii,Color("#bfe9ff"),WHITE,5,1)
 
 func rod(a:Vector3,b:Vector3,w:float,tone:Color)->void:
 	curl([a,b],[w*.5,w*.5],tone,tone,6,1)
@@ -264,26 +332,6 @@ func herd(species:int,baby:bool,turn:float,tilt:float)->void:
 	append_mesh(ranch.asset("body",species))
 	for pair in 2:
 		append_mesh(ranch.asset("feet",species,pair),Vector3.UP*ranch.HIPS[species])
-	if species==0:
-		for side in [-1,1]:
-			var p:=center+Vector3(.269*side,.087,-.08)
-			puff(p,.326,.398,.407,INK)
-			puff(p+Vector3(.099*side,-.013,-.118),.172,.233,.296,INK)
-	if species==2:
-		for i in 12:
-			var a:=TAU*i/12.
-			for j in 3:
-				var p:=center+Vector3(.41*cos(a),.366*sin(a),.302*(j-1))
-				var k:=.233+.026*sin(5.*i+j)
-				puff(p,k,k,k,WHITE.darkened(.063*(j%2)))
-				puff(p+Vector3(.061*cos(a),.061*sin(a),.055),k*.72,k*.68,k*.71,WHITE)
-	if species==3:
-		puff(center+Vector3(0,-.076,.05),.589,.562,.822,WHITE)
-	if species==1:
-		for s in [-1,1]:
-			for i in 5:
-				puff(Vector3(.245*s,.432+.022*i,.087-.071*i),.111,.176,.283,HONEY.lerp(TAN,.156*i),Vector3(.517,0,0))
-				puff(Vector3(.25*s,.503+.026*i,.072-.064*i),.118,.133,.188,HONEY,Vector3(.418,0,0))
 	if species==4:
 		for s in [-1,1]:
 			var at:=Vector3(.154*s,.134,-.102)
@@ -299,25 +347,6 @@ func herd(species:int,baby:bool,turn:float,tilt:float)->void:
 	else:append_mesh(ranch.asset("head",species))
 	var size:float=[.763,.393,.543,.499,.538][species]
 	var at:=Vector3(0,size*.28,size*.25)
-	if species in [0,2,3]:
-		for s in [-1,1]:
-			var end:=at+Vector3(.293*s,.334,-.057)*size
-			for i in 3:
-				var x:float=.071*s*(i-.8)
-				puff(at+Vector3(x,.449*size,.107),.129,.151,.156,WHITE.darkened(i*.043),Vector3(.32,.08,.51*s))
-			if species==3 and not baby:
-				curl([end,end+Vector3(.095*s,.13,-.057),end+Vector3(.207*s,.192,-.166),end+Vector3(.277*s,.14,-.27),end+Vector3(.293*s,.069,-.287)],[.066,.061,.046,.023,.002],Color("#875333"),DARK,11)
-			var side:float=.479*s
-			var edge:=at+Vector3(side,.217,.024)*size
-			puff(edge+Vector3(.045*s,.0,.059),size*.266,.067,.041,ROSE,Vector3(0,0,-.237*s))
-		if species!=2:
-			var charm:=Vector3(0,-size*.28,size*.39)
-			bell(charm,.154)
-		if species==2:
-			puff(at+Vector3(0,-.158,.236),.076,.063,.043,ROSE)
-		if species==0:
-			for i in 3:
-				puff(at+Vector3(-.071+.05*i,.315,.14+.024*i),.111,.157,.13,WHITE,Vector3(.179,-.109,-.46))
 	if species==4:
 		for s in [-1,1]:
 			for j in 3:
@@ -327,9 +356,6 @@ func herd(species:int,baby:bool,turn:float,tilt:float)->void:
 	if species==1:
 		dot_at(at+Vector3(0,-.066,.244),.059,DARK)
 		puff(at+Vector3(0,-.086,.199),.126,.052,.095,FLAX)
-	for s in [-1,1]:
-		var brow:=at+Vector3(.212*s,.262,.376)*size
-		curl([brow+Vector3(-.049*s,.013,.028),brow+Vector3(.0,.022,.0),brow+Vector3(.057*s,-.011,-.042)],[.004,.012,.003],DARK,TAN,6)
 	pose(first,ranch.NECK[species],Vector3(tilt,turn,.105 if baby else -.089),1.173 if baby else 1.)
 
 func chick()->void:
@@ -349,12 +375,12 @@ func family(slot:int)->void:
 	var spread:float=[.354,.318,.316,.264,.217][slot]
 	var adult:=verts.size()
 	herd(animal,false,.166 if slot!=3 else -.206,.176 if slot in [1,4] else -.042)
-	var yaw:float=[.653,.591,.921,.988,.53][slot]
+	var yaw:float=[.552,.514,.791,.831,.524][slot]
 	pose(adult,Vector3(-spread,.0,-.103),Vector3(0,yaw,0))
 	var first:=verts.size()
-	herd(animal,true,-.336,-.24)
-	var pos:Vector3=[Vector3(.511,0,.281),Vector3(.449,0,.254),Vector3(.554,0,.253),Vector3(.458,0,.167),Vector3(.367,0,.191)][slot]
-	var scale:float=[.503,.53,.589,.743,.56][slot]
+	herd(animal,true,-.143,-.188)
+	var pos:Vector3=[Vector3(.697,0,.331),Vector3(.593,0,.335),Vector3(.708,0,.253),Vector3(.458,0,.167),Vector3(.454,0,.211)][slot]
+	var scale:float=[.524,.544,.562,.743,.56][slot]
 	pose(first,pos,Vector3(0,-.673,0),scale)
 	if slot==3:
 		var sibling:=verts.size()
@@ -477,28 +503,64 @@ func insect(variant:int)->void:
 	var turn:=.824 if variant!=9 else -.77
 	pose(first,Vector3.ZERO,Vector3(-.193,turn,.071))
 
+# Each side of the wing follows the same swept ribs. Veins, dark margins
+# and the pale spots are part of the coloured mesh, including its reverse.
 func wing(side:int,lower:bool,azure:bool)->void:
-	var base:=Color("#27305e") if azure else Color("#462022")
-	var tip:=Color("#7350dd") if azure else Color("#ff6222")
-	var pigment:=Color("#36c6ff") if azure else Color("#ffc026")
-	var origin:=Vector3(.251*side,-.118 if lower else .185,-.074)
-	var turn:=Vector3(-.126,-.236*side,side*(.759 if lower else -.681))
-	var first:=verts.size()
-	var width:=.396 if lower else .469
-	var height:=.493 if lower else .631
-	puff(Vector3.ZERO,width,height,.063,base)
-	for i in 7:
-		var a:=TAU*i/7.
-		var p:=Vector3(.234*width*cos(a),.24*height*sin(a),.024)
-		var hue:=pigment.lerp(tip,.623+.184*sin(a))
-		puff(p,width*.325,height*.156,.032,hue,Vector3(.0,.0,a))
-		puff(p*.839+Vector3(0,0,.012),width*.248,height*.072,.021,pigment,Vector3(0,0,a))
-	puff(Vector3(0,0,.028),width*.136,height*.143,.04,base)
-	for i in 23:
-		var t:=TAU*i/23.
-		var p:=Vector3(width*.439*cos(t),height*.437*sin(t),.013)
-		dot_at(p,.018+.006*cos(t*5.),WHITE)
-	pose(first,origin,turn)
+	var border:=Color("#292044") if azure else Color("#361c1d")
+	var tip:=Color("#5549d0") if azure else Color("#f96513")
+	var pigment:=Color("#29cbff") if azure else Color("#ffb925")
+	var path:=[Vector2(.417,-.006),Vector2(.532,.131),Vector2(.569,.285),Vector2(.568,.401),Vector2(.51,.46),Vector2(.383,.435),Vector2(.236,.36),Vector2(.123,.243),Vector2(.067,.173)]
+	if lower:path=[Vector2(.421,-.016),Vector2(.469,.145),Vector2(.432,.279),Vector2(.383,.344),Vector2(.319,.377),Vector2(.224,.366),Vector2(.132,.297),Vector2(.081,.201),Vector2(.063,.107)]
+	var profile:=[.0,.078,.199,.32,.49,.659,.747,.771,.791,.886,.98,1.]
+	var count:=(path.size()-1)*4+1
+	var sign_y:float=-1. if lower else 1.
+	var anchor:=Vector2(.011,.013 if lower else .007)
+	var margin:=[]
+	for face in [-1,1]:
+		var first:=verts.size()
+		for i in profile.size():
+			var r:float=profile[i]
+			for j in count:
+				var k:=mini(path.size()-2,floori(j/4.))
+				var start:Vector2=path[k]
+				var q:=start.cubic_interpolate(path[k+1],path[maxi(k-1,0)],path[mini(k+2,path.size()-1)],j*.25-k)
+				var rib:=cos(PI*.5*j)
+				var p:=anchor.lerp(q,r*(1.-.016*rib))
+				var z:float=-.091*r*r+.04*sin(PI*r)-.009*rib*sin(PI*r)+.008*face
+				var at:=Vector3(side*p.x,sign_y*p.y,z)
+				verts.append(at)
+				var normal:=Vector3((r-.4)*.43*side,(r-.54)*.28*sign_y,1.).normalized()
+				normals.append(normal*face)
+				var tone:=pigment.lerp(tip,smoothstep(.372,.832,r))
+				tone=tone.lerp(border,1.-smoothstep(.0,.249,r))
+				if r>.775 or j%4==0:tone=border
+				elif j%4==2:tone=tone.lightened(.174)
+				colors.append(tone)
+				if i and j:
+					var v:=first+i*count+j
+					if side*sign_y*face>0.:
+						indices.append_array(PackedInt32Array([v,v-count-1,v-count,v,v-1,v-count-1]))
+					else:indices.append_array(PackedInt32Array([v,v-count,v-count-1,v,v-count-1,v-1]))
+				if face==1 and i==9 and j%2==1:margin.append(at)
+	# Close the outer margin, preserving thickness at grazing angles.
+	var back:=verts.size()-2*count*profile.size()
+	var front:=back+count*profile.size()
+	for i in range(1,count):
+		var x:=back+count*(profile.size()-1)+i
+		var y:=front+count*(profile.size()-1)+i
+		if side*sign_y>0.:indices.append_array(PackedInt32Array([x,x-1,y,y,x-1,y-1]))
+		else:indices.append_array(PackedInt32Array([x,y,x-1,y,y-1,x-1]))
+	for i in range(profile.size()-1):
+		for edge in [0,count-1]:
+			var x:int=back+count*i+edge
+			var y:int=front+count*i+edge
+			if (edge==0)==(side*sign_y>0.):
+				indices.append_array(PackedInt32Array([x,y,x+count,y,y+count,x+count]))
+			else:indices.append_array(PackedInt32Array([x,x+count,y,y,x+count,y+count]))
+	for j in margin.size():
+		var p:Vector3=margin[j]
+		dot_at(p,.018 if j%2 else .028,WHITE)
+		dot_at(p-Vector3.BACK*.016,.018 if j%2 else .028,WHITE)
 
 func insects(slot:int)->void:
 	if slot!=12:insect(slot)
@@ -510,4 +572,3 @@ func insects(slot:int)->void:
 			dot_at(Vector3(-.041+.361*sin(t),.023+.347*cos(t),-.062+.126*sin(t*3.)),.015+.01*cos(t*4.),FLAX)
 			masks.resize(verts.size())
 			for v in range(start,verts.size()):masks[v]=Vector2(0.,1.3)
-

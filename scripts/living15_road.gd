@@ -132,7 +132,7 @@ func update(dt:float,g,detail:int,dark:bool,calm:bool)->void:
 
 func pedal(time:float)->void:
 	bike.rotation.z=.049*sin(time*7.2)
-	for rim in rims:rim.rotation.x=fposmod(time*5.41/.333,TAU)
+	for rim in rims:rim.rotation.x=fposmod(time*5.41/.307,TAU)
 	for i in 2:
 		var phase:=time*7.2+i*PI
 		pedals[i].position=Vector3(.173*(2*i-1),.491+.141*cos(phase),.141*sin(phase))

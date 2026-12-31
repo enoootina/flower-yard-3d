@@ -37,15 +37,19 @@ func join(piece:Mesh,p:=Vector3.ZERO,turn:=Basis.IDENTITY,force:=true)->void:
 			for i in a[Mesh.ARRAY_VERTEX].size():indices.append(base+i)
 
 func crafted(width:=0.,sheet:=0)->Mesh:
+	var rig:=Transform3D.IDENTITY
 	if width>0.:
 		var b:=AABB(verts[0],Vector3.ZERO)
 		for v in verts:b=b.expand(v)
 		var k:=width/maxf(.001,b.size.x)
-		verts=Transform3D(Basis.from_scale(Vector3.ONE*k),-Vector3(b.get_center().x,b.position.y,b.get_center().z)*k)*verts
+		rig=Transform3D(Basis.from_scale(Vector3.ONE*k),-Vector3(b.get_center().x,b.position.y,b.get_center().z)*k)
+		verts=rig*verts
 	if print_uv.size():
 		print_uv.resize(verts.size())
 		return paint(finish(print_uv,print_uv),sheet)
-	return paint(finish(),sheet)
+	var model:=paint(finish(),sheet)
+	model.set_meta("rig",rig)
+	return model
 
 # Round enamel inset. Only the small illustration inside its brass bezel
 # uses the reference artwork. The frame, planks and canvas have real depth.

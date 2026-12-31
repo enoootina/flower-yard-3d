@@ -178,7 +178,7 @@ func cup(p:Vector3,b:Basis,r:float,hue:Color,layers:int,closed:=false)->void:
 	if hue.b>hue.r:inner=hue.lerp(Color("#432487"),.45)
 	var rim:=hue.lerp(Color("#fff7e2"),.746)
 	if hue.b>hue.r:rim=hue.lerp(Color("#fff1ff"),.81)
-	var rows:int=[2,4,6][quality]
+	var rows:int=[3,4,6][quality]
 	var cols:int=[4,5,9][quality]
 	for layer in layers:
 		var t:=float(layer)/maxi(1,layers-1)
@@ -268,12 +268,12 @@ func pollen(p:Vector3,b:Basis,r:float,poppy:bool)->void:
 func petals(p:Vector3,b:Basis,r:float,hue:Color,style:int,number:int,start_ang:=.0)->void:
 	var high:=hue.lerp(Color("#fff2df"),.586)
 	var throat:=hue.darkened(.41)
-	var rows:int=[3,5,13][quality]
+	var rows:int=[4,5,13][quality]
 	var cols:int=[3,5,9][quality]
 	var width:float=[.398,.552,.318,.402,.438,.27][style]
 	if style==1:throat=Color("#400d2c")
 	if style==4:throat=Color("#df5276")
-	if style==2 and hue.b>hue.r:throat=Color("#ffa428")
+	if style==2 and hue.b>hue.r:throat=Color("#d87d46")
 	for i in number:
 		var angle:=start_ang+i*TAU/number
 		var d:=b*axis(angle)
@@ -298,10 +298,10 @@ func petals(p:Vector3,b:Basis,r:float,hue:Color,style:int,number:int,start_ang:=
 					y=.88*pow(t,1.81)
 					slope=t*1.996
 				2:
-					w=pow(w,.738)
-					x=sin(t*1.999)
-					y=.527*sin(3.43*t)+.107*t
-					slope=1.694*cos(3.43*t)
+					w=pow(w,.639)*(.926-.347*t*t)
+					x=sin(t*1.537)
+					y=.39*sin(3.146*t)+.052*t
+					slope=1.338*cos(3.146*t)
 				3:
 					w=pow(w,.53)*(.31+t*1.09)
 					y=.235*sin(4.06*t)
@@ -324,6 +324,7 @@ func petals(p:Vector3,b:Basis,r:float,hue:Color,style:int,number:int,start_ang:=
 				var offset:=x+u*t*.029-absf(u)*w*.043
 				if style==1:offset+=.087*sin(u*6.28+.5)*t*t
 				if style==3:offset+=.037*sin(u*9.69+t*5.49)
+				if style==2:offset+=.059*(1.-absf(u))*t*t
 				var v:=p+d*extent*offset+side*across+b.y*tip*r
 				var n:=b.y-d*slope-side*(u*.376+crinkle*6.09)
 				var c:=throat.lerp(hue,smoothstep(.04,.54,t))
@@ -338,7 +339,7 @@ func petals(p:Vector3,b:Basis,r:float,hue:Color,style:int,number:int,start_ang:=
 func blossom(kind:int,p:Vector3,b:Basis,r:float,hue:Color,closed:=false)->void:
 	hinge=p
 	if kind==0:
-		var layers:int=[2,3,5][quality]
+		var layers:int=[3,3,5][quality]
 		cup(p,b,r,hue,mini(2,layers) if closed else layers,closed)
 	elif not closed:
 		if kind==1:
@@ -471,9 +472,9 @@ func stemmed(kind:int,closed:bool)->void:
 		blossom(kind,head,frame,.121 if droops or closed else .435,hue,closed or droops)
 
 func hybrid(slot:int)->void:
-	var tint:Color=[Color("#ff8f1c"),Color("#ff5578"),Color("#7329c8"),Color("#ffaf0c"),Color("#ff5e43"),Color("#acbaff")][slot]
-	var head:=Vector3(.0,.861,.0)
-	var n:=aim(Vector3(.013,.762,.691))
+	var tint:Color=[Color("#ff8f1c"),Color("#ff5578"),Color("#5a249c"),Color("#ffaf0c"),Color("#ff5e43"),Color("#8391ed")][slot]
+	var head:=Vector3(.0,.888,.0)
+	var n:=aim(Vector3(.013,.879,.621))
 	for i in 24:
 		var a:=i*2.39996
 		var p:=axis(a)*(.043+.06*(i%3))+Vector3.UP*.027
@@ -486,19 +487,19 @@ func hybrid(slot:int)->void:
 	match slot:
 		0,5:
 			petals(head,n,.827,tint,2,7)
-			cup(head+n.y*.093,n,.554,tint,4)
+			cup(head+n.y*.093,n,.557,tint,4)
 			for j in 6:
 				var p:=head+n*axis(TAU*j/6.)*.096+n.y*.516
 				bead(p,Vector3.ONE*.037,CREAM,5,3)
 		1:
 			cup(head,n,.704,tint,6)
 		2:
-			petals(head,n,.886,tint,3,3,1.54)
+			petals(head,n,.859,tint,3,3,1.54)
 			for i in 3:
 				var a:float=TAU*i/3.+.491
 				var frame:=n*Basis(Vector3.UP,-a)*Basis(Vector3.BACK,.737)
 				petals(head,frame,.701,tint.lightened(.079),3,1)
-			pollen(head+n.y*.127,n,.462,false)
+			pollen(head+n.y*.218,n,.376,false)
 		3:
 			petals(head,n,.822,tint,2,6)
 			petals(head+n.y*.104,n,.419,Color("#fa6b14"),5,9,.56)
@@ -517,8 +518,10 @@ func hybrid(slot:int)->void:
 		branch(axis(a)*.189,pos,.021,.013,LEAF1)
 		if slot in [2,3] and i<2:blossom(1,pos,frame,.217,tint)
 		else:blossom(2 if slot==4 else 0,pos,frame,.117,tint,true)
+	# Small quartz clusters sit on the same soil line as the leaves.
 	for j in 7:
-		var a:=j*.363+1.18
-		var p:=axis(a)*.715+Vector3.UP*.063
+		var a:=j*.321+1.108
+		var p:=axis(a)*(.811+.066*sin(a*7.))+Vector3.UP*.003
 		var end:=p+axis(a)*.044+Vector3.UP*(.07+.032*(j%3))
 		branch(p,end,.062,.007,tint.lightened(.4),5,WAX)
+		bead(p+axis(a+1.51)*.066,Vector3(.049,.041,.045),Color("#8b6552"),5,3)

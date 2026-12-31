@@ -40,7 +40,7 @@ static func bloom(kind:int,width:float)->Mesh:
 	return built[key]
 
 static func goods(slot:int,width:float)->Mesh:
-	return piece(26,slot,width,2 if width>.55 else 0)
+	return piece(26,slot,width,2 if width>.78 else 0)
 
 static func model(sheet:int,slot:int,width:float)->Mesh:
 	if sheet==26:return goods(slot,width)

@@ -142,18 +142,20 @@ var hidden_farmer:ShaderMaterial
 var highlighting:=false
 
 # Keep the jewellery, roof and all the wares opaque. If the camera ray
-# touches a shop, only the occluded pixels of the farmer get a highlight.
+# touches a shop, draw a warm translucent silhouette over the awning.
 func behind_shop()->void:
 	var g=m.game
 	var hero=g.player
 	var occluded:=false
 	if not g.estate.inside and not g.overview:
-		var head:Vector3=hero.global_position+Vector3.UP*1.03
+		# Legs can disappear behind the sign while the farmer is still
+		# completely identifiable. Only mark an obstructed upper body.
+		var head:Vector3=hero.global_position+Vector3.UP*1.25
 		var ray:Vector3=g.camera.global_basis.z*6.
 		for awn in awnings:
 			if not is_instance_valid(awn) or not awn.is_visible_in_tree() or awn.global_position.distance_squared_to(head)>20.:continue
 			var bounds:AABB=awn.global_transform*awn.get_aabb()
-			if bounds.grow(.15).intersects_segment(head,head+ray)!=null:
+			if bounds.intersects_segment(head,head+ray)!=null:
 				occluded=true
 				break
 	if occluded==highlighting:return
@@ -161,6 +163,7 @@ func behind_shop()->void:
 	if occluded and not hidden_farmer:
 		hidden_farmer=ShaderMaterial.new()
 		hidden_farmer.shader=preload("res://shaders/through28.gdshader")
+		hidden_farmer.render_priority=61
 	for item in [hero.body.suit,hero.body.cap,hero.body.face,hero.basket]:
 		if is_instance_valid(item):item.material_overlay=hidden_farmer if occluded else null
 

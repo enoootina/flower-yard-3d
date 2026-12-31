@@ -67,28 +67,52 @@ func bouquet(p:Vector3,r:float,hue:Color,amount:int)->void:
 		sprigs.branch(p,point,.035*r,.02*r,TEA,4)
 		sprigs.spray(point,Vector3(.36*cos(angle),1.,.761+sin(angle)*.58),.445*r,hue.lightened(i*.043))
 
+# Lathed vessels with bevels at the rim, foot and neck. Adjacent profile
+# samples share a normal so highlights continue around the glazed clay.
+func vessel(p:Vector3,s:float,profile:Array,dye:Color,n:=18)->void:
+	var segments:=profile.size()/2
+	var base:=verts.size()
+	for i in segments:
+		var r:float=profile[i*2]
+		var y:float=profile[i*2+1]
+		var lo:=maxi(0,i-1)*2
+		var hi:=mini(segments-1,i+1)*2
+		var dh:float=profile[hi+1]-profile[lo+1]
+		var dr:float=profile[hi]-profile[lo]
+		var c:=dye.darkened(.157*(1.-float(i)/(segments-1)))
+		for j in n:
+			var dir:=Twig.axis(TAU*j/n)
+			verts.append(p+(dir*r+Vector3.UP*y)*s)
+			normals.append((dir*dh-Vector3.UP*dr).normalized())
+			colors.append(c.lightened(.039*sin(j*2.381)+.04))
+			if i:
+				var a:=base+(i-1)*n+j
+				var b:=base+(i-1)*n+(j+1)%n
+				indices.append_array(PackedInt32Array([a,b,a+n,a+n,b,b+n]))
+
 func ceramic(p:Vector3,r:float,hue:Color)->void:
-	shape("post",p+Vector3.UP*.172*r,Vector3(.81,.184,.81)*r,CHESTNUT)
-	orb(p+Vector3.UP*.476*r,1.12*r,.882*r,1.12*r,hue)
-	shape("post",p+Vector3.UP*.757*r,Vector3(1.03,.095,1.03)*r,BRASS)
-	shape("post",p+Vector3.UP*.844*r,Vector3(.947,.128,.947)*r,hue)
-	shape("post",p+Vector3.UP*.912*r,Vector3(.864,.018,.864)*r,CHESTNUT)
+	vessel(p,r,[.291,.004,.362,.024,.401,.109,.515,.269,.537,.363,.523,.554,.471,.689,.394,.738,.411,.813,.45,.854,.447,.918,.368,.918,.365,.842],hue,15)
+	shape("post",p+Vector3.UP*.135*r,Vector3(.854,.044,.854)*r,BRASS)
+	shape("post",p+Vector3.UP*.766*r,Vector3(.875,.049,.875)*r,BRASS)
+	shape("post",p+Vector3.UP*.857*r,Vector3(.751,.018,.751)*r,CHESTNUT)
+	Roof.seal(self,p+Vector3.BACK*r*.538+Vector3.UP*r*.426,.157*r,hue)
 
 func lantern(p:Vector3,r:float,red:=true)->void:
 	var hue:=Color("#fc5723") if red else LAMP
-	orb(p,r*1.98,r*1.912,r*1.98,hue)
+	sprigs.bead(p,Vector3(.987,.96,.987)*r,hue,18,11,Basis.IDENTITY,Twig.WAX,hue.lightened(.22))
 	for s in [-1,1]:
 		shape("post",p+Vector3.UP*r*s*.892,Vector3(.98,.132,.98)*r,CHESTNUT)
 		shape("post",p+Vector3.UP*r*s*.964,Vector3(.765,.091,.765)*r,BRASS)
-	for i in range(-2,3):
-		var rad:=r*(1.97-.078*i*i)
-		shape("post",p+Vector3.UP*r*.255*i,Vector3(rad,.05*r,rad),hue.lightened(.36))
+	for i in range(-4,5):
+		var rad:=r*sqrt(1.-pow(.179*i,2.))
+		vessel(p+Vector3.UP*r*.174*i,rad,[.991,-.013,.998,.0,.992,.013],hue.lightened(.33),16)
 	for i in 5:
 		var a:=TAU*i/5.
 		sprigs.spray(p+Twig.axis(a)*r*.958,Twig.axis(a),.324*r,SILK)
 	rod(p+Vector3.UP*r*.973,p+Vector3.UP*r*1.47,.085*r,BRASS)
 	orb(p-Vector3.UP*r*1.119,.32*r,.32*r,.32*r,BRASS)
-	shape("post",p-Vector3.UP*r*1.62,Vector3(.221,.853,.221)*r,ROSEWOOD if red else BRASS)
+	vessel(p-Vector3.UP*r*1.62,r,[.136,-.43,.134,-.37,.096,.246,.112,.341,.086,.416],BRASS if red else ROSEWOOD)
+	shape("post",p-Vector3.UP*r*1.317,Vector3(.241,.057,.241)*r,CHESTNUT)
 
 func bloom_branch(p:Vector3,travel:Vector3,r:float)->void:
 	var anchor:=p
@@ -143,11 +167,22 @@ func home(level:int)->void:
 	arrange(9,Vector3(-.41,.481,.8),.548)
 	if level==0:
 		Roof.roof(self,Vector3(0,2.441,.012),3.485,3.935,.979,Color("#1a3e59"),true,.21)
-		gable(Vector3(0,2.359,1.617),1.705,1.101)
+		gable(Vector3(0,2.359,1.617),1.881,1.158)
+		rear(Vector3(0,2.382,-1.249),1.752,.999)
 		bloom_branch(Vector3(-1.894,2.031,1.547),Vector3(1.525,1.354,.18),.22)
 	else:
 		Roof.roof(self,Vector3(0,2.489,-.027),5.03,3.397,.681,INDIGO,false,.33)
-		Roof.seal(self,Vector3(0,2.449,1.49),.256,LAGOON)
+		Roof.seal(self,Vector3(0,2.473,1.55),.18,LAGOON)
+		for side_x in [-1,1]:
+			for i in range(-4,5):
+				var high:=.176+.621*(1.-absf(i)/5.)
+				shape("box",Vector3(1.919*side_x,2.419+high*.5,-.116+i*.281),Vector3(.099,high,.294),WOOD)
+			rod(Vector3(1.978*side_x,2.425,-1.367),Vector3(1.978*side_x,2.425,1.265),.149,CHESTNUT)
+		for i in range(-7,8):
+			var x:=i*.289
+			var y:=2.42+.305*pow(absf(x)/2.421,3.)
+			shape("box",Vector3(x,y-.04,1.398),Vector3(.102,.121,.46),CEDAR)
+			shape("box",Vector3(x,y-.043,1.637),Vector3(.097,.109,.029),BRASS)
 		bloom_branch(Vector3(-2.272,1.375,1.415),Vector3(.872,1.793,.164),.239)
 		if level==1:
 			panel(Vector3(2.511,1.207,.826),1.002,1.461)
@@ -168,12 +203,28 @@ func home(level:int)->void:
 			Roof.roof(self,Vector3(0,3.887,-.119),4.058,2.878,.767,INDIGO,false,.318)
 			bloom_branch(Vector3(1.787,3.137,1.219),Vector3(-1.109,1.065,.228),.188)
 
+func rear(p:Vector3,w:float,h:float)->void:
+	for i in range(-8,9):
+		var dy:=h*(1.-absf(i)/9.)
+		shape("box",p+Vector3(w*i/9.,dy*.5,0),Vector3(w*.114,dy,.11),WOOD.lightened(.026*(i%3)))
+	shape("box",p-Vector3.BACK*.093,Vector3(w*2.039,.153,.177),CHESTNUT)
+	for side in [-1,1]:
+		rod(p+Vector3(0,h,-.108),p+Vector3(side*w,.13,-.108),.107,CEDAR)
+
 func gable(p:Vector3,w:float,h:float)->void:
 	for i in range(-6,7):
 		var dy:=h*(1.-absf(i)/7.)
 		shape("box",p+Vector3(w*i/7.,dy*.5,0),Vector3(w*.148,dy,.136),WOOD.lightened(.034*(i%3)))
 	shape("box",p+Vector3.BACK*.093,Vector3(w*2.039,.153,.177),CHESTNUT)
-	Roof.seal(self,p+Vector3(0,h*.429,.132),h*.277,LAGOON)
+	for side in [-1,1]:
+		var apex:=p+Vector3(0,h*.983,.083)
+		var lip:=p+Vector3(side*w,.067,.083)
+		rod(apex,lip,.152,CHESTNUT)
+		rod(apex+Vector3.BACK*.061,lip+Vector3.BACK*.061,.064,WOOD)
+		orb(lip+Vector3.BACK*.078,.159,.159,.09,BRASS)
+		shape("box",p+Vector3(side*w*.282,h*.337,.067),Vector3(.065,h*.672,.079),CEDAR)
+	orb(p+Vector3(0,h,.156),.198,.209,.132,BRASS)
+	Roof.seal(self,p+Vector3(0,h*.428,.149),h*.279,LAGOON)
 
 func footbridge()->void:
 	# Arching treads and rails follow the same parabola.
@@ -240,10 +291,10 @@ func arrange(n:int,p:Vector3,s:float,angle:=0.)->void:
 			furnishing(2)
 			for j in 3:
 				var pos:Vector3=[Vector3(-.281,.859,.067),Vector3(.219,1.086,-.076),Vector3(-.032,1.33,.07)][j]
-				for i in 28:
+				for i in 32:
 					var v:=Twig.axis(i*2.39)
 					var col:=PINE.lerp(TEA,.46+.32*sin(i))
-					sprigs.bead(pos+v*.214+Vector3.UP*(.189+.052*sin(i*1.176)),Vector3(.112,.127,.126),col,5,2,Basis.IDENTITY,Twig.BLADE,col.lightened(.27))
+					sprigs.bead(pos+v*.214+Vector3.UP*(.189+.052*sin(i*1.176)),Vector3(.108,.083,.101),col,5,3,Basis.IDENTITY,Twig.BLADE,col.lightened(.25))
 		6:lantern(Vector3.UP*1.06,.512)
 		7:
 			furnishing(5)
@@ -266,7 +317,10 @@ func arrange(n:int,p:Vector3,s:float,angle:=0.)->void:
 				rod(Vector3(.207*cos(a),.821+.323*sin(a),-.08),Vector3(.207*cos(a+.31416),.821+.323*sin(a+.31416),-.08),.035,BRASS)
 		9:
 			furnishing(1)
-			sprigs.blossom(0,Vector3.UP*.351,Basis.IDENTITY,.234,PINK)
+			sprigs.cup(Vector3.UP*.351,Basis.IDENTITY,.251,Color("#ff978f"),3)
+			for i in 8:
+				var a:=i*PI*.25
+				sprigs.bead(Vector3.UP*.352+Twig.axis(a)*.24,Vector3(.093,.029,.087),Color("#ee6574"),6,3)
 			for j in 6:sprigs.blade(Vector3.UP*.341,j*1.046,.341,.072,.018,PINE,0,0)
 			for x in [-1,1]:
 				for z in [-1,1]:
@@ -293,7 +347,13 @@ func sleeping(p:Vector3,dog:bool)->void:
 	orb(p+Vector3(-.236,.237,.106),.482,.469,.443,fur)
 	orb(p+Vector3(-.218,.183,.222),.344,.279,.279,PALE)
 	for s in [-1,1]:
-		orb(p+Vector3(-.227+.164*s,.389,.121),.18,.296,.14,fur.darkened(.24),Vector3(.0,.0,-.37*s))
+		var ear:=Vector3(-.227+.164*s,.389,.121)
+		if dog:
+			ear+=Vector3(.052*s,-.117,.067)
+			orb(p+ear,.173,.324,.178,fur.darkened(.34),Vector3(.17,.0,.17*s))
+		else:
+			sprigs.branch(p+ear-Vector3.UP*.076,p+ear+Vector3(.064*s,.121,0),.108,.019,fur,7)
+			puff(p+ear+Vector3(.029*s,.033,.052),.081,.095,.037,BLOSSOM)
 		puff(p+Vector3(-.222+.107*s,.267,.339),.076,.021,.022,CHESTNUT)
 		puff(p+Vector3(-.092+.147*s,.112,.29),.197,.114,.123,PALE)
 	puff(p+Vector3(-.221,.199,.364),.076,.042,.044,CHESTNUT)
@@ -316,9 +376,14 @@ func room(n:int)->void:
 			lantern(Vector3(1.342*s,2.23,-.481),.251,false)
 	if n!=1:
 		soft(Vector3(0,1.429,-1.363),1.724,2.144,.137,.037,WOOD)
-		lantern(Vector3(-1.578,2.049,-.229),.248,n==0)
+		lantern(Vector3(-1.489,1.943,.082),.218,n==0)
 	Roof.roof(self,Vector3(0,2.437,-.798),1.934,4.112,.858,INDIGO,true)
-	gable(Vector3(0,2.399,.118),1.916,.891)
+	gable(Vector3(0,2.399,.118),1.939,.891)
+	rear(Vector3(0,2.369,-1.378),1.908,.878)
+	for i in range(-4,5):
+		shape("box",Vector3(i*.31,.363,.02),Vector3(.011,.005,2.964),CHESTNUT)
+	for i in 3:
+		shape("box",Vector3(0,.363,(i-1)*.988),Vector3(3.738,.007,.024),CHESTNUT)
 	var base:=Vector3.UP*.366
 	match n:
 		0:
@@ -361,8 +426,8 @@ func room(n:int)->void:
 	brush_pot(n)
 
 func brush_pot(n:int)->void:
-	if n in [0,2,4]:
-		var p:=Vector3(1.406,.37,.657)
+	if n in [0,4]:
+		var p:=Vector3(1.543,.37,.767)
 		ceramic(p,.526,INDIGO)
 		bouquet(p+Vector3.UP*.457,.536,BLOSSOM if n!=2 else PALE,5)
 
@@ -376,10 +441,12 @@ func furnishing(n:int)->void:
 				for back in [-1,1]:rod(Vector3(side*.53,.04,back*.31),Vector3(side*.53,.41,back*.31),.125,CHESTNUT)
 				var cup:=Vector3(side*.46,.566,.14)
 				shape("post",cup,Vector3(.32,.048,.32),INDIGO)
-				shape("post",cup+Vector3.UP*.092,Vector3(.199,.14,.199),PALE)
+				vessel(cup,1.,[.058,.019,.071,.047,.096,.086,.105,.139,.108,.166,.091,.171,.089,.129],PALE)
+				vessel(cup,1.,[.098,.159,.113,.163,.108,.171],BRASS)
 				shape("post",cup+Vector3.UP*.166,Vector3(.154,.015,.154),CHESTNUT)
 			var pot:=Vector3(0,.74,-.08)
-			orb(pot,.49,.43,.48,MARINE)
+			vessel(pot,1.,[.119,-.197,.176,-.165,.222,-.112,.244,-.022,.239,.062,.197,.133,.154,.181,.122,.18],LAGOON,23)
+			vessel(pot,1.,[.163,.126,.192,.141,.174,.159],BRASS)
 			orb(pot+Vector3.UP*.176,.32,.11,.32,PALE)
 			orb(pot+Vector3.UP*.256,.085,.085,.085,BRASS)
 			rod(pot+Vector3(.14,0,0),pot+Vector3(.35,.17,0),.128,MARINE)
@@ -388,22 +455,26 @@ func furnishing(n:int)->void:
 				var b:=(i+1)*PI/6.
 				rod(pot+Vector3(-.14-.21*sin(a),.145*cos(a),0),pot+Vector3(-.14-.21*sin(b),.145*cos(b),0),.063,CHESTNUT)
 		1: # Layered floor cushion
-			soft(Vector3.UP*.097,.88,.17,.89,.16,ROSEWOOD)
-			soft(Vector3.UP*.186,.91,.06,.91,.17,BRASS)
-			soft(Vector3.UP*.265,.87,.13,.89,.16,CARMINE)
+			soft(Vector3.UP*.112,.88,.194,.89,.165,ROSEWOOD)
+			soft(Vector3.UP*.192,.913,.034,.913,.185,BRASS)
+			soft(Vector3.UP*.265,.894,.149,.898,.175,CARMINE)
+			orb(Vector3.UP*.299,.86,.101,.86,CARMINE.lightened(.154))
 			orb(Vector3.UP*.338,.135,.06,.135,SILK)
 		2: # Bonsai and a bronze pot
-			soft(Vector3.UP*.137,.85,.267,.61,.12,MARINE)
-			soft(Vector3.UP*.259,.89,.044,.65,.085,BRASS)
-			soft(Vector3.UP*.282,.80,.026,.55,.084,TEA)
+			vessel(Vector3.ZERO,1.,[.267,.034,.319,.026,.347,.082,.406,.128,.447,.253,.441,.281,.393,.281,.39,.244],LAGOON,22)
+			vessel(Vector3.ZERO,1.,[.436,.232,.455,.237,.454,.251,.431,.258],BRASS,24)
+			orb(Vector3.UP*.257,.769,.086,.769,TEA)
 			var trunk:=Vector3(-.113,.671,0)
-			rod(Vector3(.104,.25,0),trunk,.153,CHESTNUT)
+			sprigs.bough([Vector3(.113,.256,0),Vector3(.01,.339,.067),Vector3(.09,.442,.017),Vector3(.006,.558,-.062),trunk],[.136,.127,.099,.085,.078],CHESTNUT,10)
+			for i in 6:
+				var dir:=Twig.axis(i*1.041)
+				sprigs.bough([Vector3(.06,.301,.03),Vector3(.056,.311,.024)+dir*.154,dir*.318+Vector3.UP*.286],[.084,.044,.015],CHESTNUT,6)
 			for i in 3:
 				var branch:Vector3=[Vector3(-.281,.859,.067),Vector3(.219,1.086,-.076),Vector3(-.032,1.33,.07)][i]
-				rod(trunk,branch,.111,CHESTNUT)
+				sprigs.bough([trunk,trunk.lerp(branch,.413)+Vector3(-.044,.056,.091),branch],[.063,.041,.019],CHESTNUT,8)
 				for k in 6:
 					var a:=k*2.39
-					puff(branch+Vector3(.152*sin(a),.018*k,.112*cos(a)),.418,.27,.39,PINE.lightened(.045*k+.04*i))
+					puff(branch+Vector3(.152*sin(a),.018*k,.112*cos(a)),.418,.27,.39,PINE.lerp(TEA,.071*k+.07*i))
 		4: # Day bed with a rolled quilt
 			soft(Vector3.UP*.13,1.61,.237,2.1,.09,CHESTNUT)
 			soft(Vector3(0,.57,-.976),1.59,1.04,.17,.067,CEDAR)
@@ -418,8 +489,6 @@ func furnishing(n:int)->void:
 			soft(Vector3.UP*.999,1.334,.104,.732,.046,CHESTNUT)
 			for i in 3:
 				soft(Vector3(0,.18+i*.292,.352),1.143,.25,.063,.029,WOOD)
-
-
 		6: # Low two-seat sofa
 			soft(Vector3.UP*.243,1.792,.426,.962,.111,CHESTNUT)
 			soft(Vector3(0,.65,-.374),1.86,.887,.234,.098,ROSEWOOD)
