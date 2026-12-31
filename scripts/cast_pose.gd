@@ -513,8 +513,16 @@ func hands()->void:
 	match id:
 		0,8,16,17,19:
 			var side:=1 if id==16 else -1
-			var y:=.006 if id in [0,8,16] else .013
-			hold(side,Vector3(0,y,.035),Vector3(-.13*side,-.99,.39),Vector3(0,.41,.99),1.86,.97,item)
+			# Fingers cross the crown of the handle before curving underneath.
+			var ridge:Vector3
+			match id:
+				0:ridge=Vector3(0,.006,.029)
+				8:ridge=Vector3(0,.023,.032)
+				16:ridge=Vector3(0,.018,.032)
+				17:ridge=Vector3(0,.031,.049)
+				19:ridge=Vector3(-.007,.032,.036)
+			var pitch:=.57 if id in [8,17] else .46
+			hold(side,ridge,Vector3(-.08*side,-pitch,1.),Vector3(0,1.,pitch),1.97,.83 if id==19 else .28,item)
 			match id:
 				0:hold(1,Vector3(.363,1.179,.193)*height,Vector3(-.86,.49,.28),front,1.62,1.03)
 				8:hold(1,Vector3(.149,1.132,.218)*height,Vector3(-.25,.98,.14),front,.92,.62)
@@ -577,5 +585,9 @@ func hands()->void:
 			grip(1,head+direction*Vector3(.224,.209,.112),Vector3(1.,-.61,.18),Vector3(-.9,.33,-.43),-.95)
 
 func brim()->void:
-	var p:=head+direction*Vector3(.116,.238,.174)
-	hold(1,p,Vector3(-.91,.39,.32),Vector3(.33,.31,.89),1.05,1.41)
+	if id==9:
+		var visor:=head+direction*Vector3(.083,.288,.228)
+		hold(1,visor,Vector3(-.88,.74,.1),Vector3(.27,.33,.89),1.12,.32)
+	else:
+		var edge:=head+direction*Vector3(.102,.272,.199)
+		hold(1,edge,Vector3(-.98,.54,.18),Vector3(.33,.31,.89),1.08,.24)

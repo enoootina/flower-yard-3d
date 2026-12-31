@@ -85,13 +85,20 @@ static func buttons(a,u:float,color:Color,n:int,step:float,top:=1.066)->void:
 		p.z-=.022
 		a.shape("petal",p,Vector3(.044,.045,.053),color)
 
-static func coat(a,shirt:Color,side:Color,opening:float,lapel:=true)->void:
-	band(a,JACKET,shirt,[[.744,-opening,opening],[.875,-opening,opening],[.98,-opening,opening],[1.055,-opening,opening],[1.128,-.39,.39],[1.171,-.5,.5]],.011,8)
+static func coat(a,shirt:Color,side:Color,opening:float,lapel:=true,high:=false)->void:
+	var panel:=[[.744,-opening,opening],[.875,-opening,opening],[.98,-opening,opening],[1.055,-opening,opening],[1.128,-.39,.39],[1.171,-.5,.5]]
+	if high:
+		# Carry the shirt around the steep fold between chest and neck.
+		panel.append_array([[1.179,-.516,.516],[1.203,-.56,.56],[1.218,-.688,.688]])
+	band(a,JACKET,shirt,panel,.014 if high else .011,8)
 	for s in [-1,1]:
 		var points:Array=[]
 		for row in [[.753,opening],[.88,opening],[.98,opening],[1.058,opening],[1.128,.39],[1.164,.5]]:
 			var mid:float=row[1]*s
 			points.append([row[0],mid-.034,mid+.034])
+		if high:
+			for row in [[1.179,.516],[1.203,.56],[1.218,.688]]:
+				points.append([row[0],s*row[1]-.041,s*row[1]+.041])
 		band(a,JACKET,side,points,.022,2)
 		if lapel:
 			points=[]
@@ -516,14 +523,29 @@ static func braces(a,id:String,side:int,shade:Color)->void:
 		var inset:=.038 if leather else .018
 		points.append(on_cloth(JACKET,(PI-lerpf(.369,.831,smoothstep(.745,1.156,y)))*side,y,inset))
 	points.append(Vector3(.171*side,1.194,-.087))
-	points.append(Vector3(.164*side,1.206,.0))
-	points.append(Vector3(.179*side,1.191,.096))
+	if id=="summer":
+		points.append(Vector3(.167*side,1.216,.0))
+		points.append(Vector3(.163*side,1.209,.09))
+		points.append(Vector3(.164*side,1.184,.163))
+	elif id in ["gatherer","seller","mill","jam"]:
+		points.append(Vector3(.177*side,1.217,.0))
+		points.append(Vector3(.184*side,1.201,.093))
+		points.append(Vector3(.188*side,1.18,.144))
+	else:
+		points.append(Vector3(.164*side,1.206,.0))
+		points.append(Vector3(.179*side,1.191,.096))
 	var levels:=[1.157,1.126,1.062,1.014,.995]
 	if leather:levels.append_array([.956,.888,.821,.767,.729])
 	for y in levels:
 		var under:=smoothstep(.72,.767,y)
 		var inset:=lerpf(.006,.041,under) if leather else .032
 		var angle:=lerpf(.547,.823,smoothstep(.995,1.157,y))+.091*(1.-smoothstep(.751,.97,y))
+		if id=="summer":
+			angle=lerpf(.396,.578,smoothstep(.988,1.157,y))
+			inset=lerpf(.03,.057,smoothstep(.99,1.148,y))
+		elif not leather and id!="queen":
+			inset=lerpf(.034,.047,smoothstep(1.,1.156,y))
+			angle=asin(.178/on_cloth(JACKET,PI*.5,y,inset).x)
 		points.append(on_cloth(JACKET,angle*side,y,inset))
 	var first:int=a.verts.size()
 	for i in points.size():
@@ -723,13 +745,14 @@ static func suit_trim(a,id:String,shade:Color)->void:
 					side_band(a,shade.lightened(.193),[[1.062,.383,.409],[1.125,.201,.576],[1.168,.288,.621],[1.192,.353,.612],[1.211,.401,.552]],s,.049,5,true)
 				buttons(a,.0,Color("#d0b386"),3,.084,.962)
 			elif id=="seller":
+				band(a,JACKET,shade.lightened(.18),[[1.038,-.625,.625],[1.055,-.634,.634]],.019,12)
 				for i in range(-2,3):
 					var u:=.27*i
-					band(a,JACKET,APRON,[[.748,u-.034,u+.034],[.878,u-.034,u+.034],[.974,u-.034,u+.034],[1.085,u-.034,u+.034]],.013,2)
+					band(a,JACKET,APRON,[[.748,u-.034,u+.034],[.878,u-.034,u+.034],[.974,u-.034,u+.034],[1.052,u-.034,u+.034]],.013,2)
 			else:
 				band(a,JACKET,shade.lightened(.15),[[1.02,-.712,.712],[1.045,-.728,.728]],.013,8)
 		"driver","post":
-			coat(a,APRON,shade.lightened(.09),.174)
+			coat(a,APRON,shade.lightened(.09),.174,true,id=="post")
 			buttons(a,0.,BOOTS,3,.091,1.004)
 			token(a,-.641,1.034,HONEY)
 			tunic_pockets(a,shade)
@@ -740,8 +763,8 @@ static func suit_trim(a,id:String,shade:Color)->void:
 				band(a,JACKET,BROWN,[[.657,-1.114,-.845],[.743,-.893,-.66],[.816,-.651,-.411],[.983,-.106,.116],[1.101,.271,.462],[1.174,.61,.849]],.042,3,true)
 				satchel(a,id)
 				for s in [-1,1]:
-					side_band(a,APRON,[[1.083,.223,.241],[1.113,.139,.295],[1.165,.046,.423],[1.196,.091,.318]],s,.025,5,true)
-					side_band(a,Color("#d6b398"),[[1.083,.223,.241],[1.113,.139,.181],[1.165,.046,.081],[1.196,.091,.109]],s,.029,2)
+					side_band(a,APRON,[[1.083,.223,.241],[1.113,.139,.295],[1.165,.046,.423],[1.179,.072,.426],[1.212,.091,.47]],s,.025,5,true)
+					side_band(a,Color("#d6b398"),[[1.083,.223,.241],[1.113,.139,.181],[1.165,.046,.081],[1.179,.072,.109],[1.212,.091,.116]],s,.029,2)
 				fold(a,[[.944,-.074,-.068,.0],[.985,-.134,.096,.0],[1.049,-.099,.089,.0],[1.106,-.074,.073,.001],[1.141,-.051,.051,.002]],Color("#ad3038"),.018)
 				fold(a,[[1.106,-.062,.062,.0],[1.118,-.077,.077,.003],[1.154,-.119,.119,.01],[1.163,-.088,.088,.007],[1.166,-.066,.066,.0]],Color("#e1493c"),.034)
 			else:
@@ -765,7 +788,13 @@ static func suit_trim(a,id:String,shade:Color)->void:
 					satchel(a,id)
 					flower(a,on_cloth(JACKET,-.53,.842,.027),IVORY,.052)
 		"queen","summer":
-			coat(a,shade,shade.lightened(.22) if id=="summer" else HONEY,.047,false)
+			if id=="queen":
+				coat(a,shade,HONEY,.047,false)
+			else:
+				# The chambray bib ends at the daisies. The blouse is
+				# continuous above this line, between the shoulder straps.
+				band(a,JACKET,shade.lightened(.22),[[.744,-.046,.046],[.875,-.046,.046],[.98,-.046,.046],[1.052,-.046,.046]],.02,4)
+				band(a,JACKET,shade,[[1.024,-.485,.485],[1.053,-.486,.486]],.018,14)
 			for s in [-1,1]:
 				braces(a,id,s,shade)
 				if id=="queen":
@@ -774,13 +803,13 @@ static func suit_trim(a,id:String,shade:Color)->void:
 					flower(a,on_cloth(JACKET,.91*s,1.056,.043),GOLD,.049)
 					side_band(a,HONEY,[[.745,.182,.208],[.895,.276,.317],[1.051,.367,.398],[1.119,.574,.617]],s,.019,3)
 				else:
-					side_band(a,GOLD,[[1.049,.021,.149],[1.068,.212,.382],[1.084,.483,.709]],s,.021,3)
-					for j in 3:flower(a,on_cloth(JACKET,(.143+j*.241)*s,1.024+j*.013,.039),APRON,.032)
+					side_band(a,GOLD,[[1.042,.0,.459],[1.055,.0,.459]],s,.027,8)
+					for j in 3:flower(a,on_cloth(JACKET,(.079+j*.144)*s,1.023+j*.008,.041),APRON,.026)
 			if id=="queen":token(a,.0,1.132,FERN)
 			else:a.bow(Vector3(.0,.719,.267),.57,shade.lightened(.21))
 		"gardener","botanist","rain","biker","girl","collector":
 			var trim:=shade.lightened(.12)
-			coat(a,CLARET if id=="collector" else APRON,trim,.285 if id!="girl" else .23,id not in ["biker","girl"])
+			coat(a,CLARET if id=="collector" else APRON,trim,.285 if id!="girl" else .23,id not in ["biker","girl"],id in ["biker","gardener"])
 			buttons(a,.41,GOLD if id!="rain" else BROWN,4,.075,.989)
 			if id in ["rain","biker","botanist"]:
 				satchel(a,id)

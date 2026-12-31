@@ -464,12 +464,17 @@ static func strap(a,side:int,tint:Color)->void:
 
 static func shoulder_leather(a,side:int,over_silk:bool)->void:
 	var path:=[[.115,1.306,-.128],[.119,1.345,-.10],[.12,1.428,-.078],[.122,1.48,-.049],[.12,1.494,-.023],[.119,1.497,.0],[.118,1.49,.031],[.116,1.475,.055],[.113,1.44,.073],[.112,1.39,.082],[.113,1.334,.067],[.126,1.289,.039],[.130,1.26,-.017],[.126,1.232,-.075],[.111,1.223,-.168]]
+	if over_silk:
+		# Arch around the kimono sleeve before rolling under the arm.
+		# All samples must use the same path for both sides of their tangent.
+		path=[[.115,1.306,-.128],[.119,1.345,-.10],[.12,1.428,-.078],
+			[.118,1.496,-.065],[.115,1.511,-.029],[.111,1.518,.008],
+			[.105,1.512,.055],[.103,1.49,.087],[.101,1.44,.107],
+			[.102,1.39,.108],[.107,1.334,.099],[.121,1.289,.071],
+			[.138,1.26,-.013],[.136,1.232,-.075],[.111,1.223,-.168]]
 	var first:int=a.verts.size()
 	for i in path.size():
 		var p=path[i]
-		if over_silk and i in [6,7,8,9,10,11]:
-			p[2]+=[.018,.027,.039,.043,.039,.033][i-6]
-			p[0]-=.013
 		var prev=path[maxi(0,i-1)]
 		var next=path[mini(path.size()-1,i+1)]
 		var across:=Vector3(0,prev[2]-next[2],next[1]-prev[1]).normalized()

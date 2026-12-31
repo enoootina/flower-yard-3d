@@ -25,13 +25,12 @@ static func add(a,v:Vector3,n:Vector3,col:Color,ink:float)->void:
 
 # The back rolls in at the neckline. The base disappears into the
 # temple behind the ears and rejoins the scalp above the eyebrows.
-static func shell(a,hair:Color,short:bool)->void:
-	const N:=20
+static func shell(a,hair:Color,short:bool,sides:int)->void:
 	var first:int=a.verts.size()
 	for j in LINING.size():
 		var r:Array=LINING[j]
-		for k in N:
-			var phi:=TAU*k/N
+		for k in sides:
+			var phi:=TAU*k/sides
 			var x:=cos(phi)
 			var z:=sin(phi)
 			var face:=smoothstep(.0,.85,z)
@@ -51,12 +50,12 @@ static func shell(a,hair:Color,short:bool)->void:
 			p+=Vector3(x,0,z)*roll*2.
 			var c:=hair.darkened(.24-.17*roll).lightened(.041*roll)
 			add(a,p,Vector3(x,0,z),c,-1.23+.46*sin(6.*phi+.015*y))
-		if j:connect_rows(a,first+(j-1)*N,N)
+		if j:connect_rows(a,first+(j-1)*sides,sides)
 	for j in LINING.size():
-		var at:=first+j*N
-		for k in N:
-			var around:Vector3=a.verts[at+(k+1)%N]-a.verts[at+(k+N-1)%N]
-			var up:Vector3=a.verts[at+k+(N if j+1<LINING.size() else 0)]-a.verts[at+k-(N if j else 0)]
+		var at:=first+j*sides
+		for k in sides:
+			var around:Vector3=a.verts[at+(k+1)%sides]-a.verts[at+(k+sides-1)%sides]
+			var up:Vector3=a.verts[at+k+(sides if j+1<LINING.size() else 0)]-a.verts[at+k-(sides if j else 0)]
 			a.normals[at+k]=up.cross(around).normalized()
 
 # Parallel transport keeps a curl's highlight continuous even at the
@@ -320,7 +319,30 @@ static func coil(a,h:Color,at:Vector3,s:float,r:float,w:float,phase:float,turn:=
 		var p:=at+Vector3(s*rr*cos(phi)*(1.+roll),rr*sin(phi)*(1.-roll),.33*r*sin(PI*t)+t*r*1.12)
 		var width:=w*clampf(1.025*(1.-pow(t,2.6)),.076,1.)
 		path.append(Vector4(p.x,p.y,p.z,width))
+	var first:int=a.verts.size()
 	lock(a,h,path,steps,.89,6,Vector3.BACK)
+	# The inner wall sits in shadow. Keep rim lighting on the outer roll.
+	for i in range(first,a.verts.size()):
+		var d:Vector3=a.verts[i]*1000.-at
+		var occlusion:=1.-smoothstep(.42,.94,Vector2(d.x,d.y).length()/r)
+		var normal:Vector3=a.normals[i]
+		a.normals[i]=normal.lerp(Vector3.BACK,.81*occlusion).normalized()
+		a.colors[i]=a.colors[i].darkened(.39*occlusion)
+	# Recess the hair at the centre of the spiral, closing the sightline
+	# through freestanding curls even when the head turns.
+	var core:int=a.verts.size()
+	var base:=at+Vector3.BACK*(r*.54)
+	var dark:=h.darkened(.36)
+	add(a,base+Vector3.BACK*(r*.34),Vector3.BACK,dark,-1.23)
+	add(a,base-Vector3.BACK*(r*1.02),Vector3.FORWARD,dark,-1.23)
+	for j in 6:
+		var theta:=j*TAU/6.
+		var v:=Vector3(cos(theta),sin(theta),0.)
+		add(a,base+v*r*.85,Vector3.BACK+v*.45,dark,-1.23)
+	for j in 6:
+		var p:=core+2+j
+		var q:=core+2+(j+1)%6
+		a.indices.append_array(PackedInt32Array([core,q,p,core+1,p,q]))
 
 static func temple(a,h:Color,s:float,height:float,length:float,reach:float)->void:
 	lock(a,h.lightened(.041),[
@@ -510,7 +532,12 @@ static func build(a,role:String,variant:int,hair:Color)->void:
 	var short:=kind in ["porter","driver","kettle","post","chef","gardener","scholar","sailor","collector"]
 	var high:=kind=="mill"
 	var sign_side:=-1. if kind in ["jam","chef","collector","tiara","rider","child","post","kettle"] else 1.
-	shell(a,hair,short)
+	# The extra spirals cover most of the lining. Spend those vertices
+	# inside the curls rather than under them.
+	var lining_sides:=20
+	if kind in ["seller","gardener"]:lining_sides=16
+	if kind=="perfume":lining_sides=18
+	shell(a,hair,short,lining_sides)
 	if short and kind!="gardener":
 		brush(a,hair,sign_side,kind=="scholar",kind in ["collector","driver"])
 		if kind in ["sailor","kettle","post","chef","driver","collector"]:

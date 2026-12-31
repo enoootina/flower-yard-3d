@@ -24,7 +24,7 @@ static func hand(a,sk:Skeleton3D,side:int,skin:Color,id:String)->void:
 	var start:int=a.verts.size()
 	# The rounded heel of the palm extends into the forearm even on
 	# a fully flexed wrist. The cuff remains bound to the lower arm.
-	Finger.sleeve(a,side,[[.732,.001,.001],[.746,.038,.041],[.77,.052,.054],[.794,.054,.063],[.823,.048,.077],[.847,.041,.076],[.862,.027,.063],[.869,.002,.013]],skin)
+	Finger.sleeve(a,side,[[.732,.001,.001],[.746,.038,.041],[.77,.05,.054],[.794,.053,.063],[.823,.047,.077],[.845,.039,.075],[.855,.029,.067],[.868,.001,.003]],skin)
 	for i in range(start,a.verts.size()):
 		var p:Vector3=a.verts[i]
 		var q:=smoothstep(.774,.865,absf(p.x))
