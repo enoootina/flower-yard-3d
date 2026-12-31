@@ -4,6 +4,22 @@ extends "res://tests/startup.gd"
 const STUDIO=preload("res://scripts/studio27.gd")
 const RATE:=24
 const N:=RATE*12
+const FRAME_SIZE:=Vector2i(864,960)
+
+# Use the same idle sample and lens for both ears. The profile view
+# isolates the cheek even with the idle head turn and brim inclination.
+func portraits(view,dir:String)->void:
+	view.stage.size=FRAME_SIZE
+	view.zoom=2.80
+	view.centre_y=.58
+	for pose in [[0,3,"front"],[-36,4,"cheek"],[-78,3,"left"],[58,4,"reverse"],[101,3,"right"],[-160,4,"back"]]:
+		view.yaw=deg_to_rad(pose[0])
+		view.pitch=deg_to_rad(pose[1])
+		view.frame_model()
+		await settle(2)
+		await RenderingServer.frame_post_draw
+		var shot:Image=view.stage.get_texture().get_image()
+		check(shot and shot.get_size()==FRAME_SIZE and shot.save_png(dir+pose[2]+".png")==OK,pose[2])
 
 func run()->void:
 	if DisplayServer.get_name()=="headless":
@@ -15,7 +31,7 @@ func run()->void:
 	var actor=view.model.get_child(0)
 	var dir:="res://build/orbit/"
 	DirAccess.make_dir_recursive_absolute(dir)
-	view.stage.size=Vector2i(630,1120)
+	view.stage.size=FRAME_SIZE
 	view.stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	view.camera.current=true
 	view.frame_model()
@@ -23,16 +39,20 @@ func run()->void:
 	actor.animator.seek(.2,true)
 	actor.animator.pause()
 	await settle(3)
+	await portraits(view,dir)
 	var last_clip:="Idle"
 	for i in N:
 		var t:=float(i)/RATE
-		var orbit:=clampf((t-.44)/7.18,.0,1.)
-		var arc:=orbit-.68*sin(TAU*orbit)/TAU
+		var orbit:=clampf((t-.30)/7.36,.0,1.)
+		var arc:=orbit-.42*sin(TAU*orbit)/TAU
 		view.yaw=-TAU*arc
-		view.pitch=deg_to_rad(3.+6.2*pow(sin(PI*orbit),2.))
+		view.pitch=deg_to_rad(3.+1.45*pow(sin(PI*orbit),2.))
 		var clip:="Idle"
 		var pos:=.2+fmod(t,3.2)
 		if t>=8.:
+			if i==8*RATE:
+				view.zoom=1.
+				view.centre_y=.0
 			view.yaw=deg_to_rad(-38.)
 			view.pitch=deg_to_rad(6.)
 			clip="market/Walk"
@@ -49,7 +69,7 @@ func run()->void:
 		view.frame_model()
 		await RenderingServer.frame_post_draw
 		var image:=view.stage.get_texture().get_image()
-		check(image!=null and image.get_size()==Vector2i(630,1120),"stage size")
+		check(image!=null and image.get_size()==FRAME_SIZE,"stage size")
 		if failures:break
 		check(image.save_jpg(dir+"%04d.jpg"%i,.975)==OK,"save frame")
 		if i%48==0:print("frame ",i)
