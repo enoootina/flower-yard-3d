@@ -26,6 +26,31 @@ func fits(rect:Rect2)->bool:
 func face(plate:Sprite3D)->Rect2:
 	return box(plate.global_position,Vector2(3.6*plate.scale.x,1.28*plate.scale.y))
 
+# Project the actual truck body onto both axes of the orthographic
+# viewport, including the cab roof. A rear view can reverse the order
+# of the loading stop and the trailer even at an unchanged zoom.
+func ticket(g,board:Sprite3D)->bool:
+	var rect:=face(board)
+	if g.market.campaign.region==1 or not g.truck.is_visible_in_tree():return fits(rect)
+	var body:=g.truck.get_child(0) as MeshInstance3D
+	var hull:AABB=body.global_transform*body.get_aabb()
+	var axes:=cam.global_basis
+	var span:=Vector2(axes.x.abs().dot(hull.size),axes.y.abs().dot(hull.size))
+	var truck:=box(hull.get_center(),span).grow(4.)
+	if not rect.intersects(truck):return fits(rect)
+	var pos:=rect.position.clamp(usable.position+Vector2.ONE,usable.end-rect.size-Vector2.ONE)
+	var above:=Vector2(pos.x,truck.position.y-rect.size.y-6.)
+	var below:=Vector2(pos.x,truck.end.y+6.)
+	var left:=Vector2(truck.position.x-rect.size.x-6.,pos.y)
+	var right:=Vector2(truck.end.x+6.,pos.y)
+	for spot in [above,below,left,right]:
+		var placed:=Rect2(spot,rect.size)
+		if not fits(placed):continue
+		board.global_position=cam.project_position(placed.get_center(),-cam.to_local(board.global_position).z)
+		g.market.truck_sign.global_position=board.global_position
+		return true
+	return false
+
 func fixed(plate)->void:
 	if not plate.visible:return
 	plate.visible=fits(face(plate))
@@ -75,7 +100,7 @@ func display(g)->void:
 	if m.truck_sign.visible:
 		var board:Sprite3D=m.truck_sign.get_meta("board")
 		var delivery:bool=m.daylife.towing or player.distance_squared_to(m.loading_point())<24. or c.focus.distance_squared_to(m.loading_point())<6.
-		var show:bool=(all_labels or delivery) and fits(face(board))
+		var show:bool=(all_labels or delivery) and ticket(g,board)
 		m.truck_sign.visible=show
 		board.visible=show
 	# Do not show three workshop recipes at once if their work radii overlap.

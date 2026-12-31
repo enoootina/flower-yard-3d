@@ -552,7 +552,7 @@ jobs:
           wait_panel() {
             local name="$1" kind="$2" delay
             if [[ "$kind" == title ]]; then sleep 10; fi
-            for delay in 2 2 3 4 5 7 9 10 12 14; do
+            for delay in 2 2 3 4 5 7 9 10 12 14 16 18; do
               sleep "$delay"
               adb shell pidof "$PKG" >/dev/null
               adb exec-out screencap -p >"result/$name.png"
@@ -608,8 +608,10 @@ jobs:
           sleep 24
           adb shell pidof "$PKG"
           adb exec-out screencap -p >result/truck-tall.png
-          sleep 12
+          sleep 23
           adb exec-out screencap -p >result/truck-tall-2.png
+          sleep 24
+          adb exec-out screencap -p >result/truck-tall-3.png
           adb logcat -d -s godot:V AndroidRuntime:E >result/truck.log
           if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR|QueuePresentKHR failed|Program linking failed' result/truck.log; then cat result/truck.log; exit 1; fi
       - uses: actions/upload-artifact@v4

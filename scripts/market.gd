@@ -2088,10 +2088,17 @@ func choose_freight(premium:bool)->void:
 	save_game()
 
 func visual_manifest()->String:
-	var parts:=PackedStringArray()
-	for k in freight_goal.size():
-		if freight_goal[k]>0:parts.append("%s %d/%d"%[order_icon(k),loaded[k],freight_goal[k]])
-	return "   ".join(parts)
+	# Android can omit colour emoji from a 3D label. Keep each cargo
+	# name with its actual count when wrapping the longer orders.
+	var line:=""
+	var rows:=PackedStringArray()
+	for item in manifest().split(" · ",false):
+		if not line.is_empty() and line.length()+3+item.length()>23:
+			rows.append(line)
+			line=""
+		line+=(" · " if not line.is_empty() else "")+item
+	if not line.is_empty():rows.append(line)
+	return "\n".join(rows)
 
 func manifest()->String:
 	var parts:=PackedStringArray()

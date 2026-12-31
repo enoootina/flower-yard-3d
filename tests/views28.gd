@@ -43,6 +43,7 @@ func run()->void:
 	g.camera.reset_physics_interpolation()
 	var f:Node3D=m.shop_views[0].get_child(0)
 	check(g.truck.visible and g.truck.get_child(0).has_node("RoadWheels"),"real truck")
+	check(m.truck_sign.text.contains("Пионы 3/6") and m.truck_sign.text.contains("Фиалки 2/4"),"named cargo without an emoji font")
 	check(not m.daylife.highlighting,"clear line of sight from the loading bay")
 	check(not m.daylife.roof_parts.has(f) and not f.material_override,"fixed awning")
 	print("Scene ",g.truck.position, " player ",g.player.position," camera ",g.camera.size," store ",m.stall(0)," shop ",f.get_aabb())

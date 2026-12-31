@@ -45,6 +45,13 @@ func overlays()->void:
 				for sign_view in [m.depot_plate,m.treasury.signboard]:
 					check(sign_view.visible==sign_view.lettering.visible,"Badge and lettering never separate")
 				check(m.truck_sign.visible==m.truck_sign.get_meta("board").visible,"Truck manifest visibility")
+				if m.truck_sign.visible and g.truck.is_visible_in_tree() and c.region!=1:
+					var body:=g.truck.get_child(0) as MeshInstance3D
+					var hull:AABB=body.global_transform*body.get_aabb()
+					var body_rect:=Rect2(cam.unproject_position(hull.position),Vector2.ZERO)
+					for corner in 8:body_rect=body_rect.expand(cam.unproject_position(hull.get_endpoint(corner)))
+					var ticket:Rect2=v.face(m.truck_sign.get_meta("board"))
+					check(not ticket.intersects(body_rect),"Truck readable after turning the camera")
 				if not c.profile.labels and place.distance_squared_to(m.loading_point())>24.:
 					check(not m.truck_sign.visible,"Far truck does not cover the yard")
 				samples+=1
