@@ -574,20 +574,27 @@ func braids(a:Tailor,hair:Color,bow:Color)->void:
 func veil(a:Tailor)->void:
 	# The veil opens in front. Stitched rings run around the nape, all
 	# within the hat surface so the net doesn't require a transparent pass.
-	for j in 25:
-		var angle:=lerpf(-1.821,1.821,j/24.)
+	# Sub-pixel threads need just four sides. Use the same sample
+	# positions for both directions so the intersections stay closed.
+	const STEPS:=20
+	for j in STEPS+1:
+		var angle:=lerpf(-1.821,1.821,j/float(STEPS))
 		var radial:=Vector3(sin(angle),.0,-cos(angle))
-		var top:=radial*.729+Vector3.UP*.703
-		var hem:=radial*.594+Vector3.UP*(.04-.074*cos(angle))
-		var edge:=j in [0,24]
-		Atelier.lock(a,top,hem,.012 if edge else .004,.0,.012 if edge else .004,IVORY)
+		var thickness:=.011 if j==0 or j==STEPS else .0036
+		for row in 5:
+			var center:=veil_point(radial,row*.25)
+			for k in 4:
+				var u:=k*TAU/4.
+				var n:=Vector3(cos(u),0.,sin(u))
+				a.verts.append(center+n*thickness)
+				a.colors.append(IVORY)
+				a.normals.append(n)
+			if row:Portrait.join(a,a.verts.size()-8,4)
 	for row in 4:
-		var t:=row*.25
-		for j in 37:
-			var angle:=lerpf(-1.821,1.821,j/36.)
+		for j in STEPS+1:
+			var angle:=lerpf(-1.821,1.821,j/float(STEPS))
 			var radial:=Vector3(sin(angle),.0,-cos(angle))
-			var center:=radial*lerpf(.594,.729,t)+Vector3.UP*lerpf(.04-.074*cos(angle),.703,t)
-			center.z+=sin(t*PI)*.035
+			var center:=veil_point(radial,row*.25)
 			for k in 6:
 				var u:=k*TAU/6.
 				var n:=radial*cos(u)+Vector3.UP*sin(u)
@@ -595,6 +602,9 @@ func veil(a:Tailor)->void:
 				a.colors.append(IVORY)
 				a.normals.append(n)
 			if j:Portrait.join(a,a.verts.size()-12,6)
+
+func veil_point(radial:Vector3,t:float)->Vector3:
+	return radial*lerpf(.594,.729,t)+Vector3.UP*lerpf(.04+.074*radial.z,.703,t)+Vector3.BACK*(sin(t*PI)*.035)
 
 func chef_cap(a:Tailor)->void:
 	a.form(Vector3.ZERO,[[.645,.464,.441],[.688,.483,.459],[.723,.47,.451],[.925,.506,.49],[1.046,.538,.508]],IVORY,28)
