@@ -100,6 +100,7 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 				var s:=sin(t)
 				var centre:float=r[1]
 				var x:float=centre+c*r[2]
+				if outfit>0:x+=c*.0087*(1.-smoothstep(.531,.992,y))*smoothstep(.295,.418,y)
 				var z:float=r[4]+s*r[3]
 				# At the crotch, half the tube fans out to a half-ellipse.
 				# The inside folds down and meets the other side edge to edge.
@@ -123,9 +124,9 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 				drop*=1.-.81*knee
 				var p:=Vector3(side*(x+c*ripple),y+drop,z+s*ripple)
 				if outfit==3:
-					var shin:=1.-smoothstep(.336,.491,y)
+					var shin:=1.-smoothstep(.283,.725,y)
 					p.x=lerpf(p.x,.127*side,.093*shin)
-					p.y+=.183*shin
+					p.y+=.179*shin
 				elif outfit==2:
 					p.x+=side*c*(.009+.004*sin(y*66.+2.*s))*smoothstep(.24,.34,y)*(1.-smoothstep(.63,.86,y))
 				var uv:=denim_uv(p,side,c*side,outfit)
@@ -133,6 +134,10 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 				var hue:=tone.lightened(.045*c).darkened(.13*(1.-fade))
 				hue=hue.darkened(.21*fold*(.52-ridge))
 				fade*=1.-.26*fold
+				if outfit==3:
+					fade*=1.-.87*(1.-smoothstep(.019,.084,absf(p.x)))*smoothstep(.709,.943,y)
+				elif outfit==2:
+					fade*=1.-.83*(1.-smoothstep(.033,.077,absf(p.x)))*smoothstep(.722,.887,y)
 				# Use the centre of the denim swatch on the seat, avoiding
 				# the baked front pockets on the reverse side.
 				if s<-.18 and outfit==0:

@@ -61,7 +61,8 @@ static func flower(a,p:Vector3,c:Color,r:float)->void:
 static func buttons(a,u:float,color:Color,n:int,step:float,top:=1.066)->void:
 	for i in n:
 		var p:=on_cloth(JACKET,u,top-step*i,.029)
-		stud(a,p,color,.043)
+		p.z-=.022
+		a.shape("petal",p,Vector3(.044,.045,.053),color)
 
 static func coat(a,shirt:Color,side:Color,opening:float,lapel:=true)->void:
 	band(a,JACKET,shirt,[[.744,-opening,opening],[.875,-opening,opening],[.98,-opening,opening],[1.055,-opening,opening],[1.128,-.39,.39],[1.171,-.5,.5]],.011,8)
@@ -95,7 +96,10 @@ static func embroidery(a,rows:Array,map:Array,inset:float,color:Color,n:int,weig
 			a.verts.append(pos)
 			a.normals.append(tangent.cross(next-prev).normalized())
 			a.colors.append(color)
-			a.paint(a.verts.size()-1,Vector2(lerpf(p[3],p[4],u),p[5]),weight)
+			var fade:=weight
+			if p[5]>828 and p[5]<854 and line==map.size()-1:fade=.087
+			if p[5]==827 and line==map.size()-1:fade=.045
+			a.paint(a.verts.size()-1,Vector2(lerpf(p[3],p[4],u),p[5]),fade)
 			if k and line:
 				var j:=start+line*(n+1)+k
 				a.indices.append_array(PackedInt32Array([j-n-2,j-1,j-n-1,j-n-1,j-1,j]))
@@ -171,10 +175,10 @@ static func borders(a,rows:Array,id:String,hem:float,shade:Color)->void:
 			embroidery(a,rows,path,.012,shade,13,.951)
 	elif id=="perfume":
 		var path:=[]
-		for t in [[.086,894,.082],[.103,892,.35],[.144,877,.614],[.191,858,.728],[.263,823,.742],[.31,802,.74],[.395,791,.735],[.49,773,.727],[.595,745,.729],[.688,737,.712]]:
+		for t in [[.193,894,.085],[.204,892,.349],[.237,877,.612],[.283,858,.715],[.359,823,.726],[.411,802,.721],[.478,791,.706],[.559,773,.681],[.627,745,.672],[.688,737,.654]]:
 			path.append([t[0],-t[2],t[2],1321,1391,t[1]])
 		embroidery(a,rows,path,.026,shade,15,.918)
-		band(a,rows,IVORY,[[hem-.027,-2.36,2.36],[hem+.001,-2.36,2.36]],.01,30)
+		a.form(Vector3.ZERO,[[hem-.027,.429,.354],[hem-.023,.457,.372],[hem+.006,.458,.368],[hem+.009,.44,.331]],IVORY,32)
 	elif id=="queen":
 		# Gold piping on the opening, with blossoms climbing the train.
 		for side in [-1,1]:
@@ -335,7 +339,7 @@ static func shoe(a,x:float,side:int,leather:Color,id:String)->void:
 		a.form(shaft,[[.238,.131,.135],[.241,.137,.14],[.254,.136,.14],[.256,.117,.127]],welt,14)
 		flower(a,Vector3(x,.205,.109),IVORY,.043)
 	else:
-		var top:=.136 if trainer else height
+		var top:=.154 if trainer else height
 		a.form(shaft,[[.059,.098,.104],[.091,.108,.122],[.122,.096,.113],[.145,.101,.108],[top-.014,.113,.121],[top,.102,.11]],leather,14)
 		a.form(shaft,[[top-.027,.109,.117],[top-.02,.117,.126],[top-.008,.118,.123],[top,.109,.117]],leather.lightened(.126),12)
 		if trainer:
@@ -371,12 +375,14 @@ static func short_sleeve(a,side:int,id:String,shirt:Color)->void:
 	var edge:=shirt.lightened(.16)
 	if gathered:
 		Atelier.sleeve(a,side,[[.106,.037,.038],[.146,.092,.092],[.185,.126,.127],[.245,.143,.151],[.293,.149,.158],[.343,.149,.163],[.38,.142,.156],[.416,.119,.128],[.426,.079,.086]],shirt)
-		Atelier.sleeve(a,side,[[.396,.109,.106],[.406,.131,.133],[.425,.136,.137],[.458,.12,.126],[.476,.112,.119],[.477,.084,.086]],APRON if id=="queen" else edge)
+		Atelier.sleeve(a,side,[[.396,.109,.106],[.406,.131,.133],[.425,.136,.137],[.458,.12,.126],[.476,.112,.119],[.477,.084,.086],[.471,.053,.054],[.46,.003,.003]],APRON if id=="queen" else edge)
+		for i in range(a.verts.size()-42,a.verts.size()):
+			a.colors[i]=edge.darkened(.16+.27*(i%3)*.035)
 		if id=="queen":Atelier.sleeve(a,side,[[.411,.14,.145],[.426,.141,.144]],HONEY)
 	else:
 		Atelier.sleeve(a,side,[[.099,.044,.042],[.147,.098,.092],[.192,.134,.138],[.263,.148,.154],[.333,.147,.152],[.394,.138,.14],[.425,.133,.132],[.451,.131,.134],[.48,.117,.118]],shirt)
 		var cuff:int=a.verts.size()
-		Atelier.sleeve(a,side,[[.377,.129,.139],[.381,.148,.154],[.392,.158,.162],[.406,.16,.164],[.454,.154,.159],[.465,.143,.151],[.467,.118,.127]],edge)
+		Atelier.sleeve(a,side,[[.377,.129,.139],[.381,.148,.154],[.392,.158,.162],[.406,.16,.164],[.454,.154,.159],[.465,.143,.151],[.467,.118,.127],[.466,.092,.096],[.46,.064,.066],[.449,.003,.003]],edge)
 		for i in range(cuff,a.verts.size()):
 			var p:Vector3=a.verts[i]
 			var t:=atan2(p.y-1.107,p.z+.004)
@@ -384,37 +390,214 @@ static func short_sleeve(a,side:int,id:String,shirt:Color)->void:
 			if not workman:p.x+=.02*side
 			a.verts[i]=p
 			if i-cuff<28:a.colors[i]=crease
+			elif i>=a.verts.size()-56:a.colors[i]=edge.darkened(.242)
 
+
+static func side_band(a,color:Color,path:Array,side:int,depth:float,n:=4,trim:=false)->void:
+	var curve:=[]
+	for row in path:curve.append(row if side==1 else [row[0],-row[2],-row[1]])
+	band(a,JACKET,color,curve,depth,n,trim)
+
+# Suspenders touch the shirt at each row, arc over the shoulder and
+# rejoin at the yoke. The inner fold carries the highlight of the piping.
+static func braces(a,id:String,side:int,shade:Color)->void:
+	var leather:=id in ["porter","sailor"]
+	var col:=BROWN if leather else shade
+	var width:=.048 if leather else .035
+	var points:=[]
+	for y in [.745,.82,.955,1.076,1.156]:
+		points.append(on_cloth(JACKET,(PI-lerpf(.369,.831,smoothstep(.745,1.156,y)))*side,y,.01))
+	points.append(Vector3(.171*side,1.194,-.087))
+	points.append(Vector3(.164*side,1.206,.0))
+	points.append(Vector3(.179*side,1.191,.096))
+	for y in [1.157,1.126,1.062,1.014,.995]:
+		points.append(on_cloth(JACKET,lerpf(.547,.823,smoothstep(.995,1.157,y))*side,y,.032))
+	var first:int=a.verts.size()
+	for i in points.size():
+		var p:Vector3=points[i]
+		var along:Vector3=points[mini(points.size()-1,i+1)]-points[maxi(i-1,0)]
+		var out:=Vector3(.34*side,along.z/maxf(.05,along.length()),-along.y/maxf(.05,along.length())).normalized()
+		var right:=Vector3.RIGHT.slide(out).normalized()
+		for j in 6:
+			var u:float=[-1.,-.91,-.76,.76,.91,1.][j]
+			var edge:=j in [0,5]
+			a.verts.append(p+right*u*width+out*(-.021 if edge else .002))
+			a.normals.append((out+right*u*(1.64 if edge else .1)).normalized())
+			a.colors.append(col.darkened(.44) if edge else col.lightened(.32 if j in [1,4] else .0))
+			if i and j:
+				var k:=first+i*6+j
+				a.indices.append_array(PackedInt32Array([k,k-1,k-7,k,k-7,k-6]))
+	var end:Vector3=points[-1]
+	stud(a,end+Vector3.BACK*.019,GOLD,.062)
+	if leather:
+		for j in 2:
+			var h:=1.011+.067*j
+			side_band(a,HONEY if j==0 else GOLD,[[h,.39,.759],[h+.014,.409,.774]],side,.05,4)
+		for j in [0,1]:
+			var u:float=.385+.32*j
+			side_band(a,GOLD,[[1.011,u,u+.049],[1.097,u+.031,u+.081]],side,.047,2)
+
+static func collar(a,shade:Color)->void:
+	band(a,JACKET,APRON,[[1.035,-.01,.01],[1.131,-.283,.283],[1.184,-.447,.447]],.019,8)
+	for s in [-1,1]:
+		side_band(a,shade.darkened(.3),[[.99,.336,.394],[1.101,.179,.541],[1.169,.223,.741]],s,.022)
+		side_band(a,shade.lightened(.18),[[1.009,.351,.392],[1.1,.138,.513],[1.142,.234,.605],[1.183,.39,.649]],s,.031,4,true)
+
+static func tunic_pockets(a,shade:Color)->void:
+	for s in [-1,1]:
+		side_band(a,shade.darkened(.32),[[.831,.524,.776],[.853,.414,.901],[.966,.411,.89]],s,.022,5)
+		side_band(a,shade.lightened(.04),[[.842,.533,.761],[.859,.438,.883],[.945,.431,.876]],s,.029,5)
+		side_band(a,shade.lightened(.169),[[.908,.595,.722],[.932,.421,.914],[.961,.411,.902]],s,.039,6,true)
+		stud(a,on_cloth(JACKET,.657*s,.933,.05),GOLD,.028)
+
+static func lug(a,side:int,id:String,x:float,dye:Color)->void:
+	var first:int=a.verts.size()
+	var col:=dye.lightened(.086)
+	var origin:=Vector3(x+side*.135,.419,.049)
+	a.form(Vector3.ZERO,[[-.079,.03,.008],[-.074,.095,.026],[-.056,.105,.034],[.053,.111,.032],[.074,.103,.015]],col,12)
+	a.form(Vector3(0.,0.,.019),[[.001,.031,.013],[.013,.11,.016],[.054,.116,.025],[.069,.107,.017]],col.lightened(.09),10)
+	stud(a,Vector3(.0,.027,.043),GOLD if id=="porter" else Color("#926f44"),.034)
+	var rot:=Basis(Vector3.UP,1.121*side)
+	for i in range(first,a.verts.size()):
+		a.verts[i]=origin+rot*a.verts[i]
+		a.normals[i]=rot*a.normals[i]
+
+static func sweater(a,shade:Color)->void:
+	for h in [.803,.926,1.05,1.166]:
+		var sections:=[]
+		for level in [h,h+.029,h+.062]:
+			var w:=on_cloth(JACKET,1.5708,level,.014).x
+			var d:=on_cloth(JACKET,.0,level,.014).z
+			sections.append([level,w,d])
+		a.form(Vector3.ZERO,sections,APRON,24)
+	a.form(Vector3.ZERO,[[1.158,.236,.195],[1.172,.237,.194],[1.203,.186,.181],[1.221,.154,.139]],APRON,20)
+	# Hemp coil with a striped shadow on its outer bend.
+	for j in 3:
+		var first:int=a.verts.size()
+		for i in 13:
+			var t:=i/12.
+			var u:=PI*t
+			var center:=Vector3(-.241-.031*j,.819+.382*sin(u),(.151+.103*sin(u))*cos(u))
+			var up:=Vector3(0.,sin(u),cos(u))
+			for k in 6:
+				var v:=TAU*k/6.
+				var n:=Vector3.RIGHT*cos(v)+up*sin(v)
+				a.verts.append(center+n*.028)
+				a.normals.append(n)
+				a.colors.append(Color("#deb36d").darkened(.257 if (k+i)%3==0 else .0))
+			if i:Atelier.join(a,first+(i-1)*6,6)
+
+static func personal(a,id:String,shade:Color)->void:
+	match id:
+		"gatherer","seller","mill","jam","perfume":
+			# Ribbon tips divide below the knot. The tails follow hip
+			# movement, rather than crossing the dress as the body turns.
+			var ribbon:=APRON if id=="jam" else shade.lightened(.11)
+			var spread:=.145 if id=="jam" else .18
+			for s in [-1,1]:
+				var first:int=a.verts.size()
+				for row in 9:
+					var f:=row/8.
+					var angle:float=-2.91+.414*s*f
+					var at:=Vector3(.266*sin(angle),.695-spread*f,.303*cos(angle))
+					at.x-=.106+.088*f
+					at.z+=.066*(1.-f)-.048*f
+					for j in 4:
+						var n:=Vector3(sin(angle),.12,cos(angle)).normalized()
+						var p:=at+Vector3(cos(angle),.0,-sin(angle))*(j-1.5)*.032
+						if row==8 and j in [1,2]:p.y+=.019
+						a.verts.append(p)
+						a.colors.append(ribbon.lightened(.2 if j in [0,3] else .0))
+						a.normals.append(n)
+						if j and row:
+							var k:int=first+4*row+j
+							a.indices.append_array(PackedInt32Array([k-5,k-1,k-4,k-4,k-1,k]))
+		"biker":
+			for s in [-1,1]:
+				side_band(a,shade.darkened(.21),[[.751,.43,.532],[.844,.815,.941],[.871,.932,.966]],s,.013,3,true)
+				side_band(a,shade.lightened(.22),[[.752,.43,.471],[.849,.89,.921]],s,.018,2)
+				side_band(a,APRON,[[.955,.429,.452],[1.086,.389,.423],[1.152,.427,.464]],s,.021,2)
+				stud(a,on_cloth(JACKET,.443*s,.955,.027),APRON,.024)
+			band(a,JACKET,APRON,[[1.024,-.895,-.529],[1.044,-.894,-.529]],.026,4)
+		"collector","gardener":
+			# Longer jacket skirts fall outside the belt, with an angled
+			# notch at the front. The opening still reveals the waistcoat.
+			var jacket:=shade.darkened(.083 if id=="collector" else .018)
+			var hem:=.506 if id=="collector" else .559
+			var start:int=a.verts.size()
+			var rows:=[[hem,.723,.049],[hem+.024,.568,.064],[.625,.466,.056],[.701,.419,.049],[.762,.408,.041],[.813,.393,.026],[.905,.375,.012],[.937,.352,-.01]]
+			for i in rows.size():
+				var row=rows[i]
+				for k in 33:
+					var f:=k/32.
+					var angle:=lerpf(row[1],TAU-row[1],f)
+					var seam:=k==0 or k==32
+					var p:=on_cloth(JACKET,angle,row[0],row[2]-(.026 if seam else 0.))
+					p.y-=.036*sin(f*PI)*(1.-smoothstep(.59,.757,p.y))
+					var n:=Vector3(sin(angle),-.103,cos(angle)).normalized()
+					var col:=jacket.lightened(.202) if seam else jacket.darkened(.038+.047*sin(angle*9.))
+					a.verts.append(p)
+					a.normals.append(n)
+					a.colors.append(col)
+					if i and k:
+						var j:=start+i*33+k
+						a.indices.append_array(PackedInt32Array([j-34,j-1,j-33,j-33,j-1,j]))
+			for s in [-1,1]:
+				side_band(a,jacket.lightened(.13),[[.647,.772,1.421],[.668,.742,1.386]],s,.064,7)
+			if id=="collector":
+				buttons(a,.0,HONEY,3,.091,1.018)
+			else:
+				var patch:=[[.957,-.986,-.521,1128,1159,163],[1.02,-.986,-.521,1128,1159,137],[1.078,-.986,-.521,1128,1159,119]]
+				embroidery(a,JACKET,patch,.025,shade,5,.218)
+		"girl":
+			for s in [-1,1]:
+				for h in [.789,.861,.934,1.011,1.092]:
+					side_band(a,shade.lightened(.111),[[h,.364,1.25],[h+.008,.356,1.218]],s,.009,7)
+			a.form(Vector3.ZERO,[[.687,.334,.279],[.706,.338,.281],[.732,.323,.269]],shade,24)
+		"kettle":
+			var rows:=[[.415,.358,.238],[.421,.375,.264],[.441,.378,.265],[.533,.36,.269],[.609,.341,.267],[.689,.321,.25]]
+			var pocket:=[[.469,-.994,-.528,905,950,832],[.488,-1.082,-.46,901,952,826],[.558,-1.109,-.453,906,952,806],[.637,-1.085,-.49,908,952,783]]
+			embroidery(a,rows,pocket,.021,APRON,8,.95)
+			band(a,rows,HONEY,[[.628,-1.124,-.419],[.648,-1.115,-.44]],.031,8,true)
+			for s in [-1,1]:
+				side_band(a,HONEY,[[.977,.452,.519],[1.11,.577,.688],[1.179,.752,.949]],s,.026,3,true)
+		"driver":
+			for j in 4:
+				var angle:=j*TAU/4.
+				stud(a,on_cloth(JACKET,-.641+cos(angle)*.079,1.034+sin(angle)*.022,.076),IVORY,.024)
+		"post":
+			# A raised gold post horn on the outer flap.
+			var center:=Vector3(.283,.629,.311)
+			for k in 15:
+				var t:=TAU*k/15.
+				stud(a,center+Vector3(.043*cos(t),.042*sin(t),-.012*cos(t)),GOLD,.021)
+			piping(a,[center+Vector3(-.092,.007,.035),center+Vector3(.001,-.034,.009),center+Vector3(.079,.029,-.027)],Vector3.UP*.009,GOLD)
 
 static func suit_trim(a,id:String,shade:Color)->void:
 	match id:
 		"gatherer","seller","mill","jam","porter","sailor":
-			for s in [-1,1]:
-				var braces:=BROWN if id in ["porter","sailor"] else shade.darkened(.08)
-				Atelier.braces(a,s,braces,true)
-				stud(a,Vector3(s*.177,.993,.217),GOLD,.066)
-			if id=="porter" or id=="sailor":
-				satchel(a,id)
-				if id=="sailor":
-					for h in [.786,.916,1.046,1.143]:
-						var wid:float=on_cloth(JACKET,1.5708,h,.006).x
-						var d:float=on_cloth(JACKET,.0,h,.007).z
-						var wid2:float=on_cloth(JACKET,1.5708,h+.061,.006).x
-						var d2:float=on_cloth(JACKET,.0,h+.061,.006).z
-						a.form(Vector3.ZERO,[[h,wid,d],[h+.061,wid2,d2]],APRON,24)
-				for s in [-1,1]:
-					a.shape("box",Vector3(.178*s,1.032,.22),Vector3(.095,.084,.026),GOLD,Vector3(0,.41*s,0))
-					a.shape("box",Vector3(.183*s,1.032,.232),Vector3(.076,.058,.024),BROWN,Vector3(0,.41*s,0))
+			for s in [-1,1]:braces(a,id,s,shade)
+			if id=="sailor":sweater(a,shade)
+			elif id=="porter":
+				collar(a,shade)
+				buttons(a,.0,Color("#d0b386"),3,.084,.962)
 			elif id=="seller":
 				for i in range(-2,3):
 					var u:=.27*i
 					band(a,JACKET,APRON,[[.748,u-.034,u+.034],[.878,u-.034,u+.034],[.974,u-.034,u+.034],[1.085,u-.034,u+.034]],.013,2)
+			elif id=="jam":
+				band(a,JACKET,APRON,[[1.032,-.041,.041],[1.123,-.347,.347],[1.17,-.466,.466]],.016,6)
 			else:
-				flower(a,on_cloth(JACKET,-.37,.935,.025),IVORY if id=="mill" else PINK,.055)
+				band(a,JACKET,shade.lightened(.15),[[1.02,-.712,.712],[1.045,-.728,.728]],.013,8)
+				collar(a,Color("#e2ba80") if id=="gatherer" else Color("#d0b587"))
 		"driver","post":
 			coat(a,APRON,shade.lightened(.09),.174)
 			buttons(a,0.,BOOTS,3,.091,1.004)
-			token(a,-.594,1.012,HONEY)
+			token(a,-.641,1.034,HONEY)
+			tunic_pockets(a,shade)
+			for s in [-1,1]:
+				side_band(a,shade.lightened(.077),[[1.109,.783,1.345],[1.125,.644,1.178],[1.147,.73,1.127]],s,.029,4,true)
+				stud(a,on_cloth(JACKET,.738*s,1.129,.048),HONEY,.034)
 			if id=="post":
 				band(a,JACKET,BROWN,[[.743,.60,.83],[.816,.39,.61],[.983,-.105,.096],[1.101,-.46,-.26],[1.174,-.849,-.61]],.042,3,true)
 				satchel(a,id)
@@ -427,7 +610,10 @@ static func suit_trim(a,id:String,shade:Color)->void:
 		"kettle","perfume","chef":
 			a.form(Vector3.ZERO,[[1.145,.162,.141],[1.169,.213,.184],[1.216,.164,.149]],TOMATO if id=="chef" else IVORY,18)
 			if id=="chef":
-				for s in [-1,1]:buttons(a,.253*s,BROWN,4,.09)
+				for s in [-1,1]:
+					buttons(a,.313*s,Color("#ab5d28"),4,.087)
+					for h in [.805,.892,.979,1.066]:stud(a,on_cloth(JACKET,.313*s,h,.028),GOLD,.032)
+				band(a,JACKET,Color("#ddb690"),[[.764,-.421,-.393],[.94,-.46,-.432],[1.127,-.451,-.428]],.017,2)
 			else:
 				token(a,.0,1.092,Color("#702849") if id=="perfume" else HONEY)
 				buttons(a,.0,GOLD,3,.084,.964)
@@ -435,12 +621,19 @@ static func suit_trim(a,id:String,shade:Color)->void:
 					satchel(a,id)
 					flower(a,on_cloth(JACKET,-.53,.842,.027),IVORY,.052)
 		"queen","summer":
-			coat(a,APRON,shade.lightened(.13) if id=="summer" else HONEY,.069,false)
+			coat(a,shade,shade.lightened(.22) if id=="summer" else HONEY,.047,false)
 			for s in [-1,1]:
-				Atelier.braces(a,s,shade,true)
-				flower(a,on_cloth(JACKET,.663*s,1.116,.034),IVORY,.071)
-			token(a,.0,1.122,FERN if id=="queen" else HONEY)
-			buttons(a,.0,GOLD,3,.082,1.006)
+				braces(a,id,s,shade)
+				if id=="queen":
+					flower(a,on_cloth(JACKET,.652*s,1.122,.046),IVORY,.078)
+					flower(a,on_cloth(JACKET,.983*s,1.146,.049),APRON,.051)
+					flower(a,on_cloth(JACKET,.91*s,1.056,.043),GOLD,.049)
+					side_band(a,HONEY,[[.745,.182,.208],[.895,.276,.317],[1.051,.367,.398],[1.119,.574,.617]],s,.019,3)
+				else:
+					side_band(a,GOLD,[[1.049,.021,.149],[1.068,.212,.382],[1.084,.483,.709]],s,.021,3)
+					for j in 3:flower(a,on_cloth(JACKET,(.143+j*.241)*s,1.024+j*.013,.039),APRON,.032)
+			if id=="queen":token(a,.0,1.132,FERN)
+			else:a.bow(Vector3(.0,.719,.267),.57,shade.lightened(.21))
 		"gardener","botanist","rain","biker","girl","collector":
 			var trim:=shade.lightened(.12)
 			coat(a,CLARET if id=="collector" else APRON,trim,.285 if id!="girl" else .23,id not in ["biker","girl"])
@@ -551,6 +744,9 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 			a.form(Vector3(x,0,0),[[.073,.063,.071],[.184,.086,.084],[.264,.081,.083],[.334,.062,.064]],Color("#dca579"),14)
 		else:
 			trouser(a,sk,suffix,side,id,pants,sitter,variant)
+		if id in ["porter","biker","botanist"]:
+			lug(a,side,id,x,pants)
+			a.bind_to(sk,"upperleg"+suffix)
 		if id=="mill":
 			a.form(Vector3(x,0,0),[[.075,.066,.077],[.16,.077,.081],[.29,.089,.092]],tone,12)
 		a.bind_to(sk,"lowerleg"+suffix)
@@ -561,24 +757,30 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		if long_sleeve:
 			Atelier.sleeve(a,side,[[.114,.042,.049],[.153,.093,.092],[.21,.113,.124],[.266,.129,.126],[.316,.133,.137],[.377,.119,.122],[.443,.108,.107],[.474,.084,.093]],shirt)
 			if id=="sailor":
-				Atelier.sleeve(a,side,[[.237,.143,.146],[.297,.143,.148]],APRON)
-				Atelier.sleeve(a,side,[[.367,.128,.132],[.427,.126,.125]],APRON)
+				Atelier.sleeve(a,side,[[.229,.119,.122],[.237,.14,.144],[.281,.145,.149],[.29,.121,.121]],APRON)
+				Atelier.sleeve(a,side,[[.351,.115,.115],[.359,.139,.141],[.387,.13,.136],[.393,.114,.117]],APRON)
 			if id=="post":Atelier.sleeve(a,side,[[.365,.13,.134],[.38,.126,.13]],GOLD)
 		else:short_sleeve(a,side,id,shirt)
 		a.bind_to(sk,"upperarm"+suffix)
 		Atelier.joint(a,sk,sleeve_start,"chest",.123,.299)
 		var forearm:int=a.verts.size()
 		Atelier.sleeve(a,side,[[.404,.05,.077],[.436,.081,.083],[.462,.089,.087],[.502,.094,.096],[.533,.096,.097],[.596,.084,.089],[.67,.07,.07],[.74,.056,.055],[.78,.054,.048]],tone)
+		if not long_sleeve or id=="sailor":
+			a.puff(Vector3(side*.464,1.103,.0),Vector3(.191,.18,.186),tone.darkened(.054))
 		if id=="sailor":
-			Atelier.sleeve(a,side,[[.399,.104,.119],[.436,.134,.134],[.459,.14,.132],[.52,.122,.128],[.538,.104,.103]],APRON)
+			Atelier.sleeve(a,side,[[.399,.104,.119],[.436,.134,.134],[.459,.14,.132],[.52,.122,.128],[.538,.104,.103],[.536,.062,.064],[.522,.003,.003]],APRON)
 		elif long_sleeve:
 			Atelier.sleeve(a,side,[[.381,.072,.076],[.418,.109,.117],[.455,.119,.122],[.502,.116,.122],[.529,.111,.118],[.583,.108,.109],[.62,.107,.116],[.679,.112,.11],[.699,.095,.095],[.709,.081,.083]],shirt)
-			Atelier.sleeve(a,side,[[.674,.108,.107],[.68,.112,.116],[.69,.108,.111],[.727,.101,.099],[.735,.095,.097],[.738,.051,.051]],shirt.lightened(.105))
+			Atelier.sleeve(a,side,[[.674,.108,.107],[.68,.112,.116],[.69,.108,.111],[.727,.101,.099],[.735,.095,.097],[.738,.051,.051],[.731,.004,.004]],shirt.lightened(.105))
 		a.bind_to(sk,"lowerarm"+suffix)
 		Atelier.joint(a,sk,forearm,"upperarm"+suffix,.42,.522)
 		var palm:int=a.verts.size()
 		Cut.shape_arm(a,id,sleeve_start,forearm,palm)
 		Atelier.hand_form(a,side,APRON if id in ["queen","kettle"] else tone,id in ["queen","kettle"])
+		if id=="biker":
+			for j in range(palm,a.verts.size()):
+				if absf(a.verts[j].x)<.863:a.colors[j]=Color("#4c362c")
+			Atelier.sleeve(a,side,[[.728,.073,.064],[.754,.076,.067],[.779,.07,.07]],Color("#503e34"))
 		Cut.shape_hand(a,id,palm,side)
 		a.bind_to(sk,"hand"+suffix)
 		Atelier.joint(a,sk,palm,"lowerarm"+suffix,.736,.801)
@@ -593,9 +795,23 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 	# Hip-bound hems stay with the legs as the chest turns. Keep the
 	# applied flower and rolled edge on this same bone.
 	if id=="chef":
-		a.form(Vector3.ZERO,[[.449,.357,.227],[.456,.381,.251],[.479,.38,.254],[.596,.356,.263],[.69,.325,.253]],APRON,28)
-		a.form(Vector3.ZERO,[[.454,.383,.252],[.467,.384,.256]],Color("#dca579"),28)
-		flower(a,on_cloth(JACKET,-.56,.618,.039),TOMATO,.05)
+		var apron_start:int=a.verts.size()
+		var apron:=[[.389,.367,.249],[.396,.381,.266],[.426,.38,.268],[.504,.366,.269],[.596,.356,.269],[.689,.325,.267],[.7,.319,.261],[.719,.291,.212]]
+		a.form(Vector3.ZERO,apron,APRON,28)
+		a.form(Vector3.ZERO,[[.402,.384,.269],[.409,.384,.27]],Color("#dca579"),28)
+		band(a,apron,Color("#d39c6c"),[[.424,-.941,-.273],[.517,-.93,-.308],[.617,-.919,-.346],[.689,-.916,-.362]],.004,7)
+		band(a,apron,APRON,[[.433,-.933,-.278],[.525,-.925,-.321],[.594,-.917,-.348],[.657,-.907,-.349],[.696,-.906,-.371]],.009,8,true)
+		for h in [.452,.467]:band(a,apron,TOMATO,[[h,-.93,-.31],[h+.008,-.93,-.31]],.014,7)
+		flower(a,on_cloth(apron,-.638,.568,.015),TOMATO,.053)
+		# Sew the waistband to the same chest bone as the belt. The
+		# lower end stays on the hip as the wearer balances a tray.
+		a.bind_to(sk,"hips")
+		var chest:=sk.find_bone("chest")
+		for i in range(apron_start,a.verts.size()):
+			var w:=smoothstep(.497,.697,a.verts[i].y)
+			a.weights[i*4]=1.-w
+			a.weights[i*4+1]=w
+			a.bone_ids[i*4+1]=chest
 	elif id=="kettle":
 		a.form(Vector3.ZERO,[[.415,.358,.238],[.421,.375,.264],[.441,.378,.265],[.533,.36,.269],[.609,.341,.267],[.689,.321,.25]],shade,24)
 		a.form(Vector3.ZERO,[[.422,.378,.268],[.439,.381,.269]],APRON,24)
@@ -648,7 +864,9 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 			Cut.pleat(a,base,end,id,hem)
 			a.bind_to(sk,"hips")
 			if long_dress:Couture.fit_skirt(a,sk,base)
-		if role in ["seller","mill","jam"]:a.bow(Vector3(0,.709,-.273),.8,shade.lightened(.125))
+		if id in ["seller","mill","jam","gatherer","perfume"]:
+			a.bow(Vector3(-.194,.701,-.251),.71,APRON if id=="jam" else shade.lightened(.113))
+			personal(a,id,shade)
 	a.bind_to(sk,"hips")
 	var bodice:int=a.verts.size()
 	var torso:=JACKET.slice(4) if skirt else JACKET
@@ -657,18 +875,29 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 	for k in range(bodice,a.verts.size()):
 		if id!="grandma":
 			a.dye[k].x*=.14 if id in ["driver","chef","gatherer","post","kettle","seller","queen","collector","perfume","botanist"] else .29
-		if id=="sailor":
+		if id in ["chef","driver","porter","sailor"]:
 			a.dye[k].x=0.
-			a.colors[k]=NAVY
+			a.colors[k]=shade.darkened(.07+.064*sin(7.*atan2(a.verts[k].x,a.verts[k].z)+a.verts[k].y*11.))
 	a.form(Vector3.ZERO,[[1.136,.129,.125],[1.212,.115,.118],[1.288,.096,.103],[1.368,.095,.102]],tone,14)
 	if role in ["seller","jam","mill","gatherer"] or role=="customer" and variant in [2,8]:
 		a.form(Vector3.ZERO,[[1.126,.238,.21],[1.14,.263,.224],[1.171,.221,.199],[1.202,.13,.137]],shirt,20)
 	var hem_tone:=BOOTS if not skirt else (HONEY if id=="queen" else shade.darkened(.23))
-	if role=="customer" and variant==3:
+	if id=="chef":hem_tone=Color("#efcfb0")
+	if id in ["rain","biker","girl"]:hem_tone=shade.darkened(.09)
+	if id=="chef":
+		a.form(Vector3.ZERO,[[.671,.312,.262],[.681,.331,.274],[.699,.331,.275],[.721,.313,.26],[.73,.266,.205]],hem_tone,28)
+	elif role=="customer" and variant==3:
 		a.form(Vector3.ZERO,[[.673,.303,.246],[.681,.331,.274],[.692,.331,.274],[.738,.31,.26],[.748,.299,.246]],hem_tone,28)
 	else:
-		a.form(Vector3.ZERO,[[.68,.321,.269],[.686,.325,.276],[.742,.316,.267],[.75,.308,.258]],hem_tone,24)
+		a.form(Vector3.ZERO,[[.68,.321,.269],[.686,.325,.276],[.742,.316,.267],[.75,.308,.258]],hem_tone,22)
 	suit_trim(a,id,shade)
+	if not skirt or id=="girl":personal(a,id,shade)
+	if id=="perfume":
+		for s in [-1,1]:
+			side_band(a,shade.darkened(.32),[[.751,.142,.171],[.94,.274,.296],[1.106,.371,.416]],s,.017,3,true)
+		for j in 8:
+			var u:=j*TAU/8.
+			stud(a,on_cloth(JACKET,.194*sin(u),1.093+.051*cos(u),.037),APRON,.032)
 	if role=="customer" and variant in [1,3,5,6,11]:
 		var neck:Color=[TOMATO,Color("#9a3751"),Color("#546998"),Color("#526637"),Color("#903145")][[1,3,5,6,11].find(variant)]
 		a.form(Vector3.ZERO,[[1.128,.212,.176],[1.163,.226,.194],[1.192,.183,.163],[1.204,.131,.126]],neck,18)
@@ -680,8 +909,20 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 				var ang:=TAU*j/6.
 				a.shape("petal",Vector3(.041*cos(ang),1.106+.041*sin(ang),.253),Vector3(.056,.067,.041),Color("#fda8a8"))
 			a.puff(Vector3(0,1.106,.266),Vector3(.067,.064,.043),GOLD)
+		elif id=="rain":
+			var grid:=[[.978,-.024,.019],[1.021,-.177,.194],[1.091,-.361,.304],[1.138,-.611,.552],[1.166,-.736,.65],[1.195,-.615,.622]]
+			band(a,JACKET,Color("#6f85a0"),grid,.026,12,true)
+			for j in 6:
+				var path:=[]
+				for row in grid:
+					var f:=j/6.
+					path.append([row[0],lerpf(row[1],row[2],f),lerpf(row[1],row[2],f+.045)])
+				band(a,JACKET,Color("#abbae2"),path,.032,1)
+			for j in 4:
+				var row=grid[j+1]
+				band(a,JACKET,Color("#d1e4e6"),[[row[0],row[1],row[2]],[row[0]+.008,row[1],row[2]]],.036,7)
 		else:a.bow(Vector3(.036,1.14,.186),.44,neck)
-	if not skirt:
+	if not skirt and id not in ["rain","chef","biker"]:
 		a.shape("box",Vector3(0,.706,.276),Vector3(.112,.069,.032),GOLD)
 		a.shape("box",Vector3(0,.706,.298),Vector3(.078,.039,.014),BOOTS)
 	for i in stars:

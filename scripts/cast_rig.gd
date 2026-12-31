@@ -8,12 +8,12 @@ const LEG_SCALE:=1.+LIFT/(HIP-FLOOR_JOINT)
 const ROLES:=["gatherer","porter","seller","driver","mill","jam","kettle","perfume"]
 # Height, shoulder width, head size. Indices follow the save format.
 const TEAM:=[
-	Vector3(.98,.551,1.052),Vector3(1.075,.783,1.177),Vector3(.97,.606,1.107),Vector3(1.04,.615,1.066),
-	Vector3(.977,.535,1.017),Vector3(.945,.739,1.17),Vector3(1.02,.76,1.135),Vector3(.998,.545,1.019)]
+	Vector3(.98,.551,1.052),Vector3(1.057,.81,1.177),Vector3(.97,.606,1.107),Vector3(1.03,.638,1.066),
+	Vector3(.963,.556,1.017),Vector3(.945,.739,1.17),Vector3(1.014,.778,1.135),Vector3(.998,.545,1.019)]
 const GUEST:=[
-	Vector3(1.035,.571,1.021),Vector3(.99,.813,1.161),Vector3(1.02,.557,1.024),Vector3(.91,.676,1.14),
-	Vector3(.986,.584,1.03),Vector3(.968,.538,1.041),Vector3(1.042,.604,1.048),Vector3(.804,.515,1.061),
-	Vector3(.973,.541,1.038),Vector3(1.031,.808,1.211),Vector3(1.008,.563,1.044),Vector3(.993,.604,1.0482)]
+	Vector3(1.03,.603,1.021),Vector3(.99,.813,1.161),Vector3(1.02,.557,1.024),Vector3(.91,.676,1.14),
+	Vector3(.971,.616,1.03),Vector3(.968,.538,1.041),Vector3(1.027,.641,1.048),Vector3(.808,.56,1.061),
+	Vector3(.973,.541,1.038),Vector3(1.031,.808,1.211),Vector3(1.008,.563,1.044),Vector3(.993,.604,1.082)]
 static var library:AnimationLibrary
 static func build(role:String,variant:int)->Vector3:
 	if role=="customer":return GUEST[variant]

@@ -417,6 +417,13 @@ func build_face()->Mesh:
 	CastFace.build(a,sitter(),variant,mood,blinking)
 	return a.sewn()
 
+func blossom(a:Tailor,p:Vector3,size:float,colour:Color)->void:
+	for j in 6:
+		var t:=TAU*j/6.
+		var at:=p+Vector3(.151*sin(t),.138*cos(t),.044*sin(t))*size
+		a.puff(at,Vector3(.162,.221,.128)*size,colour.lightened(.098*(j%2)),-t)
+	a.puff(p+Vector3(.0,.0,.054)*size,Vector3.ONE*.138*size,GOLD)
+
 func daisy(a:Tailor,center:Vector3,s:float)->void:
 	var up:=Vector3(-.26,.79,-.56)
 	var right:=Vector3(.906,0,-.423)
@@ -445,12 +452,8 @@ func headwear()->Mesh:
 				a.puff(p+Vector3(0,.045,.066)*size,Vector3.ONE*.107*size,GOLD)
 		"beekeeper":
 			Atelier.straw(a,"honey")
-			# Thin, three-dimensional veil hems frame the face.
+			veil(a)
 			for side in [-1,1]:
-				for i in 4:
-					var t:=i*.25
-					var p:=Vector3(side*(.753-.127*t),.656,-.276+t*.54)
-					Atelier.lock(a,p,Vector3(side*(.562+.084*t),.054,-.141+t*.16),.017,side*.025,.021,IVORY)
 				a.puff(Vector3(side*.236,1.025,.428),Vector3(.084,.083,.045),BOOTS)
 		"sailor":
 			Atelier.straw(a,"marine")
@@ -461,11 +464,27 @@ func headwear()->Mesh:
 			Portrait.hat(a)
 		"gatherer":
 			Atelier.straw(a,"olive")
-			daisy(a,Vector3(-.338,.882,.436),.69)
-			daisy(a,Vector3(-.15,.85,.53),.47)
+			for i in 3:
+				var p:=Vector3(-.444+i*.145,.868+sin(i*1.63)*.08,.354+i*.077)
+				blossom(a,p,[.49,.72,.48][i],Color("#f36372") if i!=0 else Color("#ffb0ac"))
+			for j in 3:
+				a.puff(Vector3(-.51+.047*j,.886+.077*j,.308),Vector3(.124,.24,.082),Color("#678529"),.84-j*.304)
 		"seller","bow":
 			a.form(Vector3.ZERO,[[.73,.452,.416],[.748,.472,.432],[.798,.446,.411],[.813,.422,.393]],shade,32)
-			a.bow(Vector3(-.089,.849,.383),.97,shade)
+			a.bow(Vector3(-.089,.849,.383),1.06,shade)
+			for side in [-1,1]:
+				var start:=a.verts.size()
+				for j in 13:
+					var f:=j/12.
+					var p:=Vector3(-.068+side*.517*sin(f*1.72),.884-.504*pow(f,1.52),.382-.339*f)
+					for k in 8:
+						var t:=TAU*k/8.
+						var n:=Vector3(side*sin(f*1.72),cos(f*1.72),.36).normalized()
+						var across:=Vector3(.13*side,-.13,-1).normalized()
+						a.verts.append(p+.037*cos(t)*n+.087*sin(t)*across)
+						a.colors.append(shade.lightened(.052*cos(t)))
+						a.normals.append((n*cos(t)+across*sin(t)).normalized())
+					if j:Portrait.join(a,start+(j-1)*8,8)
 		"porter","bill","driver":
 			var felt:=shade if style!="driver" else Color("#36405c")
 			var visor:=felt.darkened(.36)
@@ -473,7 +492,15 @@ func headwear()->Mesh:
 			a.form(Vector3.ZERO,[[.687,.514,.473],[.714,.541,.494],[.769,.542,.501],[.836,.599,.579],[.906,.627,.605],[.99,.489,.461],[1.028,.229,.221],[1.034,.0001,.0001]],felt,24)
 			var band:=GOLD if style=="bill" else visor
 			a.form(Vector3.ZERO,[[.712,.547,.503],[.74,.547,.505],[.752,.545,.504]],band,24)
-			if style!="porter":
+			if style=="bill":
+				var origin:=Vector3(0,.878,.609)
+				for side in [-1,1]:
+					for j in 3:
+						a.puff(origin+Vector3(side*(.13-.019*j),.044-j*.037,-.008),Vector3(.159-.014*j,.032,.027),GOLD,side*.24)
+				a.puff(origin,Vector3(.174,.169,.045),GOLD)
+				a.puff(origin+Vector3.BACK*.014,Vector3(.118,.115,.049),felt)
+				a.puff(origin+Vector3.BACK*.034,Vector3(.062,.063,.029),GOLD)
+			elif style=="driver":
 				a.puff(Vector3(0,.886,.591),Vector3(.184,.164,.053),GOLD)
 				a.puff(Vector3(0,.889,.617),Vector3(.139,.117,.052),Color("#b96425"))
 				a.shape("petal",Vector3(0,.893,.646),Vector3(.071,.077,.022),IVORY)
@@ -492,7 +519,12 @@ func headwear()->Mesh:
 			for j in 9:
 				var angle:=TAU*j/9.
 				a.shape("petal",Vector3(-.072+.505*cos(angle),.883,-.116+.412*sin(angle)),Vector3(.059,.048,.053),IVORY)
-			a.bow(Vector3(-.191,.936,.322),.854,TOMATO)
+			a.bow(Vector3(-.112,.946,.333),.86,TOMATO)
+			for k in 17:
+				var t:=k*2.39
+				var r:=.40*sqrt((k+1)/17.)
+				var p:=Vector3(-.072+r*cos(t),.806+.214*sqrt(1.-pow(r/.467,2.)),-.11+r*sin(t))
+				a.shape("petal",p,Vector3.ONE*.048,IVORY)
 		"kettle":
 			Atelier.straw(a,"apiary")
 			daisy(a,Vector3(-.338,.925,.402),.57)
@@ -516,7 +548,18 @@ func headwear()->Mesh:
 		"wool":
 			a.puff(Vector3(0,.847,-.04),Vector3(1.229,.617,1.135),DENIM)
 			a.form(Vector3.ZERO,[[.705,.571,.557],[.736,.615,.572],[.863,.622,.587],[.881,.584,.534]],DENIM.lightened(.075),24)
-			a.puff(Vector3(0,.81,.574),Vector3(.153,.15,.057),GOLD)
+			# Narrow ribbing around the sailor's turned-up woollen brim.
+			for i in 54:
+				var t:=TAU*i/54.
+				var q:=Vector3(sin(t)*.618,.806,cos(t)*.578)
+				a.shape("petal",q,Vector3(.035,.18,.036),DENIM.lightened(.155))
+			var blue:=Vector3(.0,.807,.6)
+			a.puff(blue,Vector3(.253,.163,.042),DENIM.darkened(.21))
+			a.shape("box",blue+Vector3.BACK*.024,Vector3(.019,.12,.02),GOLD)
+			a.shape("box",blue+Vector3(0,.024,.024),Vector3(.096,.016,.018),GOLD)
+			for side in [-1,1]:
+				a.puff(blue+Vector3(side*.032,-.032,.024),Vector3(.091,.023,.02),GOLD,side*.54)
+			a.puff(blue+Vector3(0,.059,.025),Vector3(.039,.039,.022),GOLD)
 		"rider","ponytail":
 			a.form(Vector3.ZERO,[[.723,.402,.411],[.768,.382,.406]],shade,26)
 			if style=="rider":
@@ -535,9 +578,11 @@ func headwear()->Mesh:
 		"bob":
 			a.bow(Vector3(-.372,.717,.292),.65,IVORY)
 		_:
-			a.puff(Vector3(-.101,.851,-.035),Vector3(1.245,.424,1.098),shade,.15)
+			a.puff(Vector3(-.089,.826,-.042),Vector3(1.154,.422,1.014),shade,.15)
 			a.puff(Vector3(-.134,1.061,-.023),Vector3(.14,.125,.129),GOLD)
-			if style=="beret":daisy(a,Vector3(-.373,.878,.356),.615)
+			if style=="beret":
+				daisy(a,Vector3(-.373,.878,.356),.601)
+				blossom(a,Vector3(-.198,.93,.411),.475,Color("#f5a1a1"))
 	if role=="farmer" and style!="farmer":
 		# The alternate hats were authored in the older millinery units.
 		var b:=Basis(Vector3.RIGHT,-.075).scaled(Vector3(.34,.35,.34))
@@ -604,7 +649,7 @@ func veil(a:Tailor)->void:
 			if j:Portrait.join(a,a.verts.size()-12,6)
 
 func veil_point(radial:Vector3,t:float)->Vector3:
-	return radial*lerpf(.594,.729,t)+Vector3.UP*lerpf(.04+.074*radial.z,.703,t)+Vector3.BACK*(sin(t*PI)*.035)
+	return radial*(lerpf(.573,.764,t)+sin(t*PI)*.077)+Vector3.UP*lerpf(-.014+.082*radial.z,.703,t)+Vector3.BACK*(sin(t*PI)*.048)
 
 func chef_cap(a:Tailor)->void:
 	a.form(Vector3.ZERO,[[.645,.464,.441],[.688,.483,.459],[.723,.47,.451],[.925,.506,.49],[1.046,.538,.508]],IVORY,28)

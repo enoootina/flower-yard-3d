@@ -74,13 +74,13 @@ static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,
 				var z:=sin(phase)
 				var pleat:=sin(phase*6.+1.8*t)+.46*cos(phase*4.-3.*t)
 				var fold:=.008*pleat if hem else (.019+.054*lower)*pleat
-				var flare:=1.+(lower*.84+.19 if outfit==1 else (.34 if outfit==2 else .08 if outfit==3 else .0))
+				var flare:=1.+(lower*.79+.16 if outfit==1 else (.34 if outfit==2 else .08 if outfit==3 else .0))
 				var rx:float=row[3]*x*(1.+fold)*flare
 				var rz:float=row[4]*z*(1.+fold)*flare
 				var p:=Vector3((row[1]+rx)*side,y+rx*.31*lower,row[2]+rz)
 				a.verts.append(p)
 				if outfit==1:
-					p.y-=.051*lower
+					p.y-=.021*lower
 					p.x+=.018*lower*side
 					a.verts[a.verts.size()-1]=p
 				var tint:=shirt.lightened(.11) if hem else shirt
@@ -100,6 +100,13 @@ static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,
 				if hem and outfit==1:dye=.04
 				a.paint(a.verts.size()-1,tex,dye*minf(1.,crease))
 		surface(a,start,steps)
+		if hem and outfit>0:
+			# Close the shadow side of the folded sleeve. The top of the
+			# fold is part of the blouse, the inside looks toward the elbow.
+			cap(a,start,steps,false)
+			cap(a,start,steps,true)
+			for k in range(start,start+steps):
+				a.colors[k]=shirt.darkened(.417)
 	a.bind_to(sk,"upperarm"+suffix)
 	var chest:=sk.find_bone("chest")
 	for k in range(begin,a.verts.size()):
@@ -138,6 +145,7 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 			var x:=cos(phi)*side
 			var z:=sin(phi)
 			var r:=1.116 if glove else 1.
+			if outfit>0:r*=1.+.147*smoothstep(.911,1.04,y)
 			if glove:
 				r+=.48*smoothstep(.999,1.051,y)
 				r+=.13*exp(-pow((y-1.072)*44.,2.))

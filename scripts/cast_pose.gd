@@ -5,42 +5,42 @@ const Figure=preload("res://scripts/cast_rig.gd")
 # Look direction (yaw, downward pitch, roll), turn at hips, spine lean.
 # Gallery order is independent of the legacy save slots.
 const LOOK:=[
- [22,6,-13,18,-6], [19,-9,9,23,5], [19,-3,14,24,1], [27,-9,7,24,5],
+ [23,6,-13,26,-9], [19,-9,9,23,5], [19,-3,14,24,1], [27,-9,7,24,5],
  [24,14,-10,28,-5], [21,-2,9,28,-4], [23,-7,11,18,4], [29,-5,9,27,-4],
- [19,-4,11,14,4], [27,-5,5,21,-4], [23,-5,9,25,-4], [25,-10,13,16,5],
- [22,-7,9,17,-6], [28,-5,11,21,-6], [20,1,-7,24,4], [23,-6,9,26,-9],
+ [19,-4,11,14,4], [23,-5,8,22,-7], [23,-5,9,25,-4], [25,-10,13,16,5],
+ [22,-7,9,17,-6], [28,-4,11,24,-8], [20,1,-7,24,4], [22,-11,7,27,-10],
  [22,-2,10,26,-3], [26,-11,11,25,5], [23,-5,8,19,-4], [20,-10,12,25,3],
- [28,8,-14,19,-6], [18,-2,-2,14,-2], [25,-1,6,24,-4]]
+ [26,8,-17,-24,-8], [18,-1,-1,18,-2], [26,1,7,29,-5]]
 # Ankle locations, in metres in the portrait plane. Each step has its own
 # depth, heel elevation and toe rotation about the ankle.
 const STEP:=[
- [-.209,.173,.039,.096,-.131,.0,8,36],[-.278,.08,.0,.235,-.075,.0,3,44],
+ [-.203,.163,.044,.116,-.127,.0,7,43],[-.32,.08,.0,.217,-.112,.0,4,58],
  [-.194,.089,.0,.081,-.099,.0,0,35],[-.205,.11,.0,.183,-.098,.0,0,49],
  [-.148,.091,.0,.13,-.101,.0,12,42],[-.171,.091,.0,.141,-.102,.0,16,36],
- [-.213,.112,.0,.161,-.103,.0,4,43],[-.111,.087,.0,.085,-.119,.0,28,44],
- [-.138,.064,.0,.124,-.064,.0,4,23],[-.203,.107,.0,.133,-.092,.0,2,43],
+ [-.238,.131,.0,.163,-.106,.0,6,47],[-.111,.087,.0,.085,-.119,.0,28,44],
+ [-.138,.064,.0,.124,-.064,.0,4,23],[-.211,.107,.0,.148,-.092,.0,3,50],
  [-.103,.056,.0,.12,-.097,.0,21,32],[-.197,.057,.0,.168,-.064,.0,1,39],
- [-.229,.131,.0,.108,-.038,.0,5,33],[-.198,.117,.0,.117,-.049,.0,11,40],
- [-.189,.127,.0,.161,-.115,.0,5,42],[-.162,.121,.0,.126,-.094,.0,7,36],
- [-.111,.096,.0,.102,-.108,.0,15,34],[-.203,.091,.0,.222,-.11,.0,4,48],
+ [-.278,.148,.0,.091,-.021,.0,4,31],[-.224,.117,.0,.089,-.045,.0,6,37],
+ [-.213,.101,.0,.193,-.127,.0,7,44],[-.213,.162,.0,.127,-.154,.0,5,39],
+ [-.156,.098,.0,.087,-.122,.0,21,34],[-.203,.091,.0,.222,-.11,.0,4,48],
  [-.195,.089,.0,.129,-.058,.0,9,37],[-.137,.083,.0,.135,-.107,.0,7,38],
- [-.24,.263,.031,.117,-.131,.0,-8,37],[-.134,.057,.0,.12,-.065,.0,3,25],
- [-.157,-.206,.125,.116,.075,.0,36,32]]
+ [-.174,.332,.044,.139,-.223,.0,-16,48],[-.138,.061,.0,.12,-.061,.0,3,25],
+ [-.129,-.228,.078,.099,.075,.0,37,44]]
 # Grip origins in the model's rest frame. The left/right pads on a two-hand
 # prop move with its rotation, including the roll of the beekeeper's frame.
 const PROPS:=[
- [-.277,1.197,.18,0,8,7],[.113,.886,.291,-3,21,-1],[.296,1.065,.205,1,23,0],[.365,1.136,.174,7,3,-7],
- [.232,.999,.201,-14,18,2],[.281,1.053,.221,-1,12,-2],[.178,1.075,.231,-6,19,15],[.397,1.375,.126,4,12,0],
- [-.259,.949,.236,0,13,-4],[.056,.952,.242,-9,9,15],[0,0,0,0,0,0],[.461,1.127,.151,-2,10,0],
- [-.138,.983,.217,1,10,2],[-.064,1.174,.178,3,8,3],[.133,1.059,.234,-7,-19,-4],[.102,.974,.211,-1,12,8],
- [.265,.803,.096,0,21,2],[-.421,.798,.246,0,26,0],[.283,.916,.118,2,10,-10],[-.207,.838,.183,0,0,0],
- [0,0,0,0,0,0],[.118,1.086,.199,-7,12,0],[0,0,0,0,0,0]]
+ [-.315,1.18,.181,0,12,8],[.101,.893,.311,-3,23,-1],[.296,1.065,.205,1,23,0],[.454,1.171,.158,11,13,6],
+ [.274,1.018,.243,-19,19,-6],[.281,1.053,.221,-1,12,-2],[.205,1.053,.255,-6,21,16],[.355,1.361,.115,5,10,2],
+ [-.259,.949,.236,0,13,-4],[.089,.912,.211,-11,11,8],[0,0,0,0,0,0],[.493,1.17,.155,-2,10,0],
+ [-.138,.983,.217,1,10,2],[-.102,1.143,.174,9,2,4],[.133,1.059,.234,-7,-19,-4],[.106,1.023,.211,-1,12,8],
+ [.265,.803,.096,0,21,2],[-.407,.778,.244,0,24,0],[.283,.916,.118,2,10,-10],[-.207,.838,.183,0,0,0],
+ [0,0,0,0,0,0],[.133,1.116,.214,-6,26,2],[0,0,0,0,0,0]]
 # Paired elbow landmarks. Use the point in the drawing plane and
 # the depth of the held object to choose the bend, including on a salute.
 const ELBOW:=[
  [-.291,1.005,.086,.297,.981,.041],[-.328,1.018,.164,.351,.979,.033],
- [-.175,.959,.22,.295,.975,.044],[-.307,1.034,.044,.318,.941,.064],
- [-.174,1.017,.176,.243,.878,.064],[-.198,.944,.242,.337,.937,.079],
+ [-.175,.959,.22,.295,.975,.044],[-.344,1.032,.024,.313,1.009,.095],
+ [-.175,1.003,.179,.251,.896,.062],[-.198,.944,.242,.337,.937,.079],
  [-.238,.96,.167,.344,.926,.032],[-.193,1.001,.133,.295,1.106,.084],
  [-.235,.976,.1,.255,.96,.029],[-.183,.97,.141,.336,1.332,.115],
  [-.143,1.008,.141,.223,1.01,.04],[-.342,1.032,.137,.327,.932,.051],
@@ -48,7 +48,7 @@ const ELBOW:=[
  [-.215,1.008,.123,.241,.938,.058],[-.158,.934,.131,.205,.927,.054],
  [-.201,1.006,.032,.236,.997,.042],[-.362,1.002,.067,.337,.988,-.042],
  [-.261,1.,.04,.259,1.002,.025],[-.273,1.018,.136,.348,1.273,.083],
- [-.331,1.16,.056,.237,1.035,.04],[-.195,1.021,.11,.231,1.036,.05],
+ [-.32,1.123,.067,.228,1.057,.128],[-.195,1.021,.11,.231,1.036,.05],
  [-.251,1.121,.021,.35,1.394,-.029]]
 var sk:Skeleton3D
 var actor
@@ -98,7 +98,7 @@ func mount(model:Node3D,entry:int)->void:
 	var socket:=rig*sk.get_bone_global_pose(sk.find_bone("head"))
 	# Counteract the armature's nonuniform scale at the skull.
 	var mount:=socket.affine_inverse()*Transform3D(direction,head)
-	var s:=rig.basis.x.length() if hero else Figure.build(actor.role,actor.variant).z
+	var s:=rig.basis.x.length()*1.038 if hero else Figure.build(actor.role,actor.variant).z
 	actor.face.transform=mount*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*s),Vector3.ZERO)
 	if hero:
 		actor.cap.transform=actor.face.transform
@@ -109,6 +109,7 @@ func mount(model:Node3D,entry:int)->void:
 	actor.expression("portrait")
 	var p:Array=PROPS[id]
 	var ratio:=clampf(tall,.867,1.035)
+	ratio*=[1.11,1.1,1.04,1.085,1.17,1.06,1.11,.96,1.04,1.08,1.,.992,1.08,1.055,1.06,1.09,1.064,.89,.954,1.,1.,.962,1.][id]
 	item=Transform3D(Basis.from_euler(Vector3(p[3],p[4],p[5])*PI/180.).scaled(Vector3.ONE*ratio),Vector3(p[0],p[1]*tall,p[2]))
 	if id==19:item.origin.y=.838*ratio
 	objects()
@@ -117,6 +118,13 @@ func mount(model:Node3D,entry:int)->void:
 
 func objects()->void:
 	const Props=preload("res://scripts/cast_props.gd")
+	if id==20:
+		var petal:=preload("res://scripts/procedural_meshes.gd").new()
+		petal.shape("round",Vector3(-.365,1.475,.147),Vector3(.073,.027,.039),Color("#ffb0bc"),Vector3(.71,.12,.438))
+		petal.shape("round",Vector3(-.369,1.469,.153),Vector3(.062,.014,.026),Color("#f68c9d"),Vector3(.39,.17,.48))
+		var fall:=MeshInstance3D.new()
+		fall.mesh=petal.finish()
+		base.add_child(fall)
 	if hero and id!=21:return
 	prop=Props.make(6 if id==21 else id)
 	base.add_child(prop)
@@ -124,7 +132,7 @@ func objects()->void:
 	if id==0:
 		var secateurs:=Props.extra(0)
 		base.add_child(secateurs)
-		secateurs.position=Vector3(.335,1.153*tall,.155)
+		secateurs.position=Vector3(.345,1.151*tall,.155)
 
 func pos(n:String)->Vector3:
 	return sk.get_bone_global_pose(sk.find_bone(n)).origin
@@ -164,12 +172,24 @@ func leg(side:int)->void:
 	var target:=Vector3(row[k],(rig*rest(ankle)).y+.004+row[k+2],row[k+1])
 	var aim:=Vector3(side*.14,.0,1.)
 	var pitch:=.0
-	if side==-1 and id in [0,20]:pitch=-.287
-	if side==-1 and id==22:pitch=.748
+	if side==-1 and id in [0,20]:pitch=-.32
+	if side==-1 and id==22:pitch=.69
+	if id==0 and side==-1:aim=Vector3(.27,.0,.93)
 	var twist:=deg_to_rad(row[7 if side==1 else 6])
 	var yaw:=Basis(Vector3.UP,twist)
 	var point:=rig.affine_inverse()*target
-	solve("upperleg"+f,"lowerleg"+f,ankle,point,yaw*aim,.022)
+	if hero:
+		var knee:=Vector3(.098*side,.49,.033)
+		match id:
+			20:knee=Vector3(-.018,.541,.249) if side==-1 else Vector3(-.01,.44,-.056)
+			21:knee=Vector3(.104*side,.508,.038)
+			22:knee=Vector3(.0,.474,.021) if side==-1 else Vector3(.163,.505,.127)
+		var upper:="upperleg"+f
+		var shin:="lowerleg"+f
+		var bend:=rig.affine_inverse()*knee
+		segment(upper,shin,pos(upper),bend)
+		segment(shin,ankle,bend,point)
+	else:solve("upperleg"+f,"lowerleg"+f,ankle,point,yaw*aim,.022)
 	bone(ankle,point,yaw*Basis(Vector3.RIGHT,pitch))
 
 func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0)->void:
@@ -189,8 +209,7 @@ func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0)->void:
 	# when the wrist and elbow align in the illustration.
 	var arm:="upperarm"+f
 	var end:=goal-toward*offset
-	if id==9 or id==19:
-		if side==1:end.x+=.028
+	if side==1 and id in [9,19]:end.x+=.039
 	var size:=.238 if not hero else .225
 	var reach:=rig.basis*(hinge-start)
 	var elbow:=start+rig.basis.inverse()*(reach.normalized()*clampf(reach.length(),size*.75,size*1.27))
@@ -206,7 +225,15 @@ func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0)->void:
 	if not hero:bone("wrist"+f,hinge.lerp(end,.779),rot)
 	bone(tip,end,rot)
 	var q:=Basis(Quaternion(direction_in_bind.normalized(),toward))
-	bone(tip,pos(tip),Basis(toward,turn)*q)
+	# Use the nearest wrist roll instead of a half turn across the cuff.
+	var wrist:=Basis(toward,turn)*q
+	if hero:
+		var knuckle:=wrist*Vector3.BACK
+		var forward:=(rot*Vector3.BACK).slide(toward).normalized()
+		if forward.length_squared()>.01:
+			var twist:=knuckle.slide(toward).normalized().signed_angle_to(forward,toward)
+			wrist=Basis(toward,twist*(.38 if id==20 and side==-1 else .81))*wrist
+	bone(tip,pos(tip),wrist)
 
 func segment(n:String,child:String,origin:Vector3,target:Vector3)->Basis:
 	var span:=rest(child)-rest(n)
@@ -235,7 +262,7 @@ func hands()->void:
 	match id:
 		0:
 			grip(-1,h,r,Vector3(.15,.83,-.22),-1.42)
-			grip(1,Vector3(.335,1.153,.155)*reach,l,up,1.12)
+			grip(1,Vector3(.345,1.151,.155)*reach,l,up,1.12)
 		1:
 			grip(-1,item*Vector3(-.29,-.06,.105),r,Vector3(.61,-.3,1.),-.91)
 			grip(1,item*Vector3(.29,-.06,.105),l,Vector3(-.6,.1,1.),.86)
@@ -259,22 +286,22 @@ func hands()->void:
 			grip(1,h,Vector3(.81,-.77,.04),up,.53)
 		8:
 			grip(-1,h,r,Vector3(.75,.2,.8),-1.23)
-			grip(1,Vector3(.181,1.124,.179)*reach,l,Vector3(-.2,.9,-.2),.84)
+			grip(1,Vector3(.194,1.113,.124)*reach,l,Vector3(-.21,.9,-.2),.84)
 		9,19:
 			grip(-1,h,r,right if id==9 else Vector3(.26,-.53,.81),-.82)
-			grip(1,head+direction*Vector3(.164,.236,.163),Vector3(1.1,-.68,.22),Vector3(-.52,.62,-.54),1.1)
+			grip(1,head+direction*Vector3(.134,.238,.166),Vector3(1.1,-.68,.22),Vector3(-.52,.62,-.54),1.1)
 		10:
 			grip(-1,Vector3(.088,.88,.205)*reach,r,Vector3(.57,-.77,.2),-.78)
 			grip(1,Vector3(.052,.873,.239)*reach,l,Vector3(-.53,-.68,.17),1.05)
 		11:
-			grip(-1,Vector3(-.214,.894,.211)*reach,r,Vector3(-.19,-.46,.92),-.81)
+			grip(-1,Vector3(-.214,.894,.249)*reach,r,Vector3(-.19,-.46,.92),-.81)
 			grip(1,h,Vector3(1.,-1.,-.47),Vector3(.93,.05,.22),-1.28)
 		12:
 			grip(-1,h,r,right,-.79)
 			grip(1,Vector3(.182,.82,.127)*reach,l,Vector3(-.2,-1.,-.62))
 		13:
 			grip(-1,h,r,Vector3(.15,1.,.0),-.34)
-			grip(1,Vector3(.385,1.169,.121)*reach,l,Vector3(.94,.5,.1),-1.3)
+			grip(1,Vector3(.435,1.245,.113)*reach,l,Vector3(.94,.5,.1),-1.3)
 		14:
 			grip(-1,item*Vector3(-.112,-.046,.026),r,Vector3(.59,.87,.0),-.95)
 			grip(1,item*Vector3(.112,-.046,.026),l,Vector3(-.6,.77,.1),1.13)
@@ -291,8 +318,8 @@ func hands()->void:
 			grip(-1,Vector3(-.161,.823,.151)*reach,r,Vector3(.38,-.88,-.08),-.7)
 			grip(1,h,l,Vector3(-.23,-.76,.11),.88)
 		20:
-			grip(-1,Vector3(-.412,1.361,.138),Vector3(-.8,-1.,-.18),Vector3(-.81,.59,.22),-1.95)
-			grip(1,Vector3(.121,1.238,.119),l,Vector3(-.26,.97,-.23),.51)
+			grip(-1,Vector3(-.424,1.352,.176),Vector3(-.8,-1.,-.18),Vector3(-.93,.19,.18),-.31)
+			grip(1,Vector3(.149,1.268,.189),l,Vector3(-.26,.97,-.23),.51)
 		22:
 			grip(-1,Vector3(-.115,1.017,.125),r,Vector3(.51,-.89,-.42),-.55)
 			grip(1,head+direction*Vector3(.202,.208,.112),Vector3(1.,-.61,.18),Vector3(-.9,.33,-.43),-.95)

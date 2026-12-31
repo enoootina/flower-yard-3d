@@ -40,7 +40,7 @@ class Workshop:
 			indices.append_array(PackedInt32Array([a,b,a+n,b,b+n,a+n]))
 
 	# Turn a sequence of (height, half width, half depth) sections.
-	# Higher squareness gives flat faces with smoothly rolled corners.
+	# A lower exponent gives flat faces with smoothly rolled corners.
 	func turn(p:Vector3,rows:Array,c:Color,n:=24,square:=1.)->void:
 		for j in rows.size():
 			var prev=rows[maxi(0,j-1)]
@@ -153,7 +153,17 @@ static func make(slot:int)->Node3D:
 			18:helmet(a)
 			19:cane(a)
 			20:shears(a)
-		cache[slot]=a.finish()
+		var surface:=a.finish()
+		if slot in [2,5,6,7,17,18,19,20]:
+			var finish:=surface.surface_get_material(0).duplicate() as StandardMaterial3D
+			finish.roughness=.29 if slot in [5,7] else .55
+			finish.metallic_specular=.46 if slot in [5,7] else .37
+			if slot in [5,7]:
+				finish.rim_enabled=true
+				finish.rim=.21
+				finish.rim_tint=.35
+			surface.surface_set_material(0,finish)
+		cache[slot]=surface
 	var piece:=MeshInstance3D.new()
 	piece.mesh=cache[slot]
 	root.add_child(piece)
@@ -172,7 +182,12 @@ static func peony(a:Workshop,p:Vector3,r:float,aim:Vector3,phase:float)->void:
 	var v:=aim.normalized()
 	a.ball(p-v*r*.32,Vector3(1.54,1.,1.26)*r,Color("#4b6725"))
 	Peonies.leaves(a,p-v*r*.25,phase,r)
+	var first:=a.verts.size()
 	Peonies.flower(a,p,aim,r,phase,true)
+	for i in range(first,a.verts.size()):
+		# Shift freshly cut blooms toward the cool pink of the stalls.
+		var c:Color=a.colors[i]
+		a.colors[i]=Color(minf(1.,c.r*1.052),c.g*.993,minf(1.,c.b*1.083))
 
 static func sprig(a:Workshop,p:Vector3,aim:Vector3,r:float,count:int)->void:
 	var v:=aim.normalized()
@@ -228,15 +243,15 @@ static func rattan(a:Workshop,slot:int,size:Vector3,bottom:float)->void:
 				var mid:=j in [1,2]
 				var col:=wood.lerp(LIGHT,.081+.093*wave+.078*sin(angle*8.+3.*row)+.107*t)
 				var offset:float=(.005 if mid else .001)+wave*.002
-				var normal:=out+Vector3.UP*(.33 if j>=2 else -.56)+Vector3(-z,0,x)*sin(16.*angle)*flip*.24
-				a.vertex(p+out*offset,normal,col if mid else col.darkened(.29))
+				var normal:=out+Vector3.UP*(.284 if j>=2 else -.43)+Vector3(-z,0,x)*sin(16.*angle)*flip*.24
+				a.vertex(p+out*offset,normal,col if mid else col.darkened(.187))
 				if row==8 and j==3:edge.append(p)
 			if j:a.bridge(a.verts.size()-2*n,n)
 	# Tilt a thin upright strip over every other course. Edge shadows
 	# on the crossings distinguish cane from a stack of clay rings.
 	for k in 32:
 		for j in 10:
-			var t:=j/9.
+			var t:=.049+j*.103
 			var u:=1.-flare*(1.-t)+.018*sin(t*PI)
 			for ix in 3:
 				var angle:=TAU*k/32.+(ix-1)*.067
@@ -247,8 +262,8 @@ static func rattan(a:Workshop,slot:int,size:Vector3,bottom:float)->void:
 				var out:=Vector3(signf(x)*pow(absf(x),2.-square),-.13,signf(z)*pow(absf(z),2.-square)).normalized()
 				var p:=Vector3(signf(x)*pow(absf(x),square)*w*u,bottom+t*h,signf(z)*pow(absf(z),square)*d*u)
 				var pattern:=1. if (k+j)%2==0 else -.42
-				var offset:=.004+.005*pattern
-				var color:=wood.lerp(LIGHT,.26+.068*pattern) if ix==1 else wood.darkened(.29)
+				var offset:=.003+.004*pattern
+				var color:=wood.lerp(LIGHT,.163+.068*pattern) if ix==1 else wood.darkened(.145)
 				a.vertex(p+out*offset,out+Vector3.UP*(.33*pattern),color)
 				if j and ix:
 					var v:=a.verts.size()-1
@@ -340,7 +355,7 @@ static func crate(a:Workshop)->void:
 	for i in 3:
 		peony(a,Vector3(-.173+.102*i,.135+.069*(i%2),.039-.083*(i%2)),.109,Vector3(-.19,1.,.52),i*1.84)
 	sprig(a,Vector3(.145,.183,-.021),Vector3(.43,1.,.57),.113,7)
-	sprig(a,Vector3(.201,.133,.085),Vector3(.39,.68,1.),.087,5)
+	sprig(a,Vector3(.201,.156,.085),Vector3(.39,.68,1.),.087,5)
 
 static func bouquet(a:Workshop)->void:
 	var axis:=Basis(Vector3.BACK,-.344)
@@ -444,11 +459,25 @@ static func map_leaf(a:Workshop)->void:
 static func preserves(a:Workshop)->void:
 	var jam:=Color("#8b102a")
 	var glass:=Color("#e79b8d")
-	a.turn(Vector3.ZERO,[[-.103,.0001,.0001],[-.102,.098,.098,glass],[-.096,.111,.111],[-.078,.119,.119],[.051,.119,.119],[.077,.107,.107],[.089,.099,.099],[.102,.101,.101],[.104,.001,.001]],jam,28)
-	for i in 25:
-		var theta:=i*2.39
-		var berry:=Color("#c31531").lerp(Color("#ee5356"),.37+.24*sin(i*2.17))
-		a.ball(Vector3(.102*cos(theta),-.065+.108*i/24.,.102*sin(theta)),Vector3(.056,.05,.054),berry)
+	# Place the cherries behind the glass by carrying their colour
+	# around a smooth cylindrical wall. The outside stays perfectly round.
+	var profile:=[[-.103,.0001,.0001],[-.102,.098,.098,glass],[-.096,.111,.111]]
+	for row in 19:profile.append([-.081+.008*row,.119,.119])
+	profile.append_array([[.077,.107,.107],[.089,.099,.099],[.102,.101,.101],[.104,.001,.001]])
+	a.turn(Vector3.ZERO,profile,jam,72)
+	for i in range(72*3,72*22):
+		var p:Vector3=a.verts[i]
+		var angle:=atan2(p.x,p.z)
+		var hue:=jam.darkened(.17)
+		for j in 3:
+			var u:=angle*11./TAU+.57*j
+			var x:=(u-roundf(u))*2.4
+			var z:=(p.y+.054-.048*j-.006*sin(4.3*roundf(u)+j))/.024
+			var cherry:=Color("#ce2541").lerp(Color("#90122f"),.35+.24*sin(roundf(u)+j))
+			var light:=1.-smoothstep(.0,.56,Vector2(x+.29,z-.28).length())
+			var depth:=1.-smoothstep(.58,1.08,Vector2(x,z).length())
+			hue=hue.lerp(cherry.lightened(.39*light+.042*z),depth)
+		a.colors[i]=hue.lerp(glass,.073*absf(sin(angle*3.)))
 	for y in [-.092,-.083,.059]:
 		a.rim(Vector3(0,y,0),.114,.114,.0036,glass)
 	var lid:=a.verts.size()
@@ -465,8 +494,8 @@ static func preserves(a:Workshop)->void:
 	a.rim(Vector3.UP*.096,.12,.12,.008,Color("#bd7137"))
 	a.bow(Vector3(.033,.098,.118),METAL,.54)
 	for s in [-1,1]:
-		a.ball(Vector3(s*.094,.0,.089),Vector3(.009,.096,.008),glass)
-		a.bead(Vector3(s*.093,.046,.085),.014,IVORY)
+		a.ball(Vector3(s*.09,.0,.079),Vector3(.007,.112,.006),glass)
+		a.bead(Vector3(s*.09,.046,.079),.014,IVORY)
 
 static func comb(a:Workshop)->void:
 	var wax:=Color("#ffc842")
@@ -490,19 +519,20 @@ static func comb(a:Workshop)->void:
 			a.line(Vector3(-.149,s*.111,.03*face),Vector3(.149,s*.111,.03*face),.003,LIGHT)
 
 static func perfume(a:Workshop)->void:
-	var tint:=Color("#bb399b")
-	var pink:=Color("#f9a4c9")
+	var tint:=Color("#8b376f")
+	var pink:=Color("#d68fa9")
 	a.turn(Vector3(0,.049,0),[[-.067,.001,.001],[-.061,.042,.038,pink],[-.053,.056,.048],[-.027,.073,.061,pink],[.014,.076,.064,tint],[.041,.059,.053,pink],[.062,.026,.025],[.064,.017,.017]],tint,20)
 	a.rim(Vector3.UP*.013,.067,.058,.004,METAL)
-	a.cord([Vector3(-.052,.025,.044),Vector3(-.056,.046,.043),Vector3(-.049,.067,.048),Vector3(-.041,.083,.045)],.0046,Color("#ffe6fa"))
-	a.bead(Vector3(-.038,.087,.044),.012,CREAM)
+	a.cord([Vector3(-.054,.031,.042),Vector3(-.055,.046,.043),Vector3(-.051,.062,.047),Vector3(-.042,.078,.045)],.0026,Color("#fbd4da"))
+	a.bead(Vector3(-.038,.083,.045),.009,IVORY)
 	a.turn(Vector3.ZERO,[[.102,.033,.033],[.109,.035,.035],[.116,.024,.024],[.137,.023,.023],[.144,.031,.031,LIGHT]],METAL,16)
 	var stopper:=a.verts.size()
 	a.turn(Vector3.ZERO,[[.14,.017,.017],[.166,.047,.047],[.177,.043,.043,CREAM],[.194,.024,.024],[.197,.002,.002,IVORY]],Color("#dab8ff"),9)
 	for i in range(stopper,a.verts.size()):
 		a.colors[i]=[Color("#b076b9"),Color("#e7b6ff"),Color("#b8c5fb"),CREAM][(i%9)%4]
 	a.rim(Vector3.UP*.168,.045,.045,.0032,CREAM)
-	a.bead(Vector3(-.018,.178,.038),.017,CREAM)
+	a.bead(Vector3(-.018,.178,.038),.012,CREAM)
+	a.sweep(0,Basis.from_scale(Vector3(.9,.95,.9)))
 
 static func shears(a:Workshop)->void:
 	var start:=a.verts.size()
@@ -723,13 +753,14 @@ static func cane(a:Workshop)->void:
 static func garnish(slot:int)->Node3D:
 	var root:=Node3D.new()
 	root.name="HoneyBee" if slot==21 else "SeasonalStems"
-	if not cache.has(root.name+str(slot)):
+	var key:="garnish_%d"%slot
+	if not cache.has(key):
 		var a:=Workshop.new()
 		if slot==21:bee(a)
 		else:stems(a,slot==20)
-		cache[root.name+str(slot)]=a.finish()
+		cache[key]=a.finish()
 	var mesh:=MeshInstance3D.new()
-	mesh.mesh=cache[root.name+str(slot)]
+	mesh.mesh=cache[key]
 	root.add_child(mesh)
 	return root
 
