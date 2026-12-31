@@ -531,6 +531,7 @@ func _process(dt: float) -> void:
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()
+	market.daylife.behind_shop()
 	market.fit_fixed_signs()
 	# Refresh the ticket before culling so a turn of the camera or a change
 	# of destination can bring a hidden label back on the very next frame.

@@ -294,6 +294,7 @@ func add_site(n:int,at:Vector3,opened:bool)->void:
 		dynamic.append({"node":spray,"motion":"spray","rate":1.55})
 	if n in [15,26]:
 		var vessel:=Art.instance(house,Fleet.part("boat" if n==15 else "barge"),Vector3(-1.17,-.15,-4.95))
+		vessel.rotation.y=-PI*.5
 		dynamic.append({"node":vessel,"motion":"bob","rate":1.24})
 	if n==33 and stamp(n)>=6:Art.instance(house,Art.detail("manager"),Vector3(-3.39,0.,1.98))
 	if n in [20,21,28,30] or n==31 and build_step(31)>=2:
@@ -318,6 +319,7 @@ func lake()->void:
 	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wall(Vector3(0,0,-15.58),55,9.23)
 	var boat:=Art.instance(tile,Fleet.part("boat" if zone==2 else "ship"))
+	boat.rotation.y=-PI*.5
 	dynamic.append({"node":boat,"motion":"ferry","rate":2.09 if zone==2 else 1.65})
 	for i in 4:
 		var duck:=Art.instance(tile,Art.detail("duck"))
@@ -326,11 +328,13 @@ func lake()->void:
 func rail()->void:
 	wall(Vector3(0,0,-16.),55,8.35)
 	var train:=Art.instance(tile,Fleet.part("express"))
+	train.rotation.y=-PI*.5
 	dynamic.append({"node":train,"motion":"rail","rate":.68})
 
 func airstrip()->void:
 	wall(Vector3(0,0,17.42),55,6.41)
 	var jet:=Art.instance(tile,Fleet.part("plane"))
+	jet.rotation.y=-PI*.5
 	dynamic.append({"node":jet,"motion":"fly","rate":1.})
 
 func decorate(season:int)->void:
@@ -365,7 +369,9 @@ func decorate(season:int)->void:
 			wall(at,4.19,3.62)
 	# Keep the main street empty of fixed obstacles, with two broad footpaths.
 	var wagon:=Art.instance(tile,Fleet.part("haul",zone%6))
-	wagon.scale=Vector3(1.,.72,1.31)
+	wagon.scale=Vector3.ONE*.806
+	wagon.rotation.y=-PI*.5
+	Fleet.Motor.wheels(wagon,Fleet.PAINTS[zone%6])
 	dynamic.append({"node":wagon,"motion":"avenue","rate":3.55})
 	for i in (3 if low_detail() else 6):
 		var body:=Person.new()
@@ -405,13 +411,8 @@ func sightline(dt:float)->void:
 		if item.cut>0.:
 			if not mesh.material_override:
 				var ink:=ShaderMaterial.new()
-				var surface:=mesh.mesh.surface_get_material(0) as ShaderMaterial
-				if surface and surface.shader==Folio.PAINT:
-					ink.shader=preload("res://shaders/district_folio_cut.gdshader")
-					ink.set_shader_parameter("atlas",surface.get_shader_parameter("atlas"))
-				else:
-					ink.shader=preload("res://shaders/roof_cutaway.gdshader")
-					ink.set_shader_parameter("painted",true)
+				ink.shader=preload("res://shaders/roof_cutaway.gdshader")
+				ink.set_shader_parameter("painted",true)
 				mesh.material_override=ink
 			mesh.material_override.set_shader_parameter("cut",item.cut)
 		else:mesh.material_override=null
@@ -620,13 +621,14 @@ func move_features(dt:float)->void:
 				var lift:=smoothstep(4.8,8.8,cycle)
 				var rolling:=clampf((cycle-1.4)/9.,0.,1.)
 				n.position=Vector3(14.-72.*rolling*rolling,.044+1.88*lift+7.82*lift*lift,17.11)
-				n.rotation.z=-sin(lift*PI)*.21
+				n.rotation.x=-sin(lift*PI)*.21
 				if cycle>11.:n.position=Vector3(54.-40.*smoothstep(11.,16.,cycle),.044,17.11)
 			"avenue":
 				var gap:=n.position.x-p.x
 				var distance:float=item.get("distance",39.)
 				if not calm and not (absf(p.z-.26)<1.17 and gap>0. and gap<2.8):
 					distance+=rate*dt
+					Fleet.Motor.roll(n,rate*dt/(.806*.378))
 				item.distance=distance
 				n.position=Vector3(41.-fposmod(distance,82.),.064,.26)
 				n.visible=n.position.distance_to(p)>1.65
@@ -689,7 +691,7 @@ func motor(dt:float)->void:
 		packet.position.y=.27+maxf(y,0.)+.094*sin(ride_clock*4.+i)
 		if absf(d)<.91 and absf(packet.position.x-car_x)<1.02:
 			packet.reparent(car,false)
-			packet.position=Vector3((boxes%2-.5)*.51,[.91,.73,.85,1.39][road_mode]+floori(boxes*.5)*.44,[.63,-1.13,1.04,.69][road_mode])
+			packet.position=Vector3((boxes%2-.5)*.51,[1.154,1.038,.85,1.39][road_mode]+floori(boxes*.5)*.44,[.709,-1.13,1.04,.69][road_mode])
 			packet.scale=Vector3.ONE*.57
 			boxes+=1
 			g.market.audio.cue("coin")

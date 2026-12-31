@@ -2,6 +2,7 @@ extends RefCounted
 ## Separate a chassis from its unsprung axles. Decorations stay attached to
 ## the visible body, while each tyre rolls the distance of its own turn.
 const Paint=preload("res://scripts/lakeside_art.gd")
+const Motor=preload("res://scripts/motor28.gd")
 const Part=preload("res://scripts/machine_art.gd")
 static var glow_mesh:PlaneMesh
 static var beam_mesh:Mesh
@@ -53,20 +54,21 @@ func attach(chassis:MeshInstance3D,kind:int)->void:
 	ride_phase=0.
 	suspension=0.
 	for axle in [-1,1]:
-		var r:=.378 if not tractor else (.474 if axle>0 else .673)
+		var r:=.378 if not tractor else (.277 if axle>0 else .414)
 		for s in [-1,1]:
 			var knuckle:=Node3D.new()
 			body.add_child(knuckle)
 			knuckle.position=Vector3(.774*s,r,.902*axle)
-			var rim:=Part.instance(knuckle,Part.model("wheel"))
-			rim.scale=Vector3(.9,2.*r,2.*r)
+			if tractor:knuckle.position=Vector3(.49*s,r,.845) if axle>0 else Vector3(.614*s,r,-.23)
+			var rim:=Part.instance(knuckle,Motor.part(12,8) if tractor else Motor.rim(false))
+			if tractor:rim.scale=Vector3.ONE*2.*r
 			tyres.append({"axis":knuckle,"front":axle>0,"wheel":rim,"size":r,"side":s})
-	headlamps=lamps(body,.536,.782,1.494)
+	headlamps=lamps(body,.366,.865,1.289) if tractor else lamps(body,.594,.783,1.517)
 
 func update(dt:float,wheel_angle:float,lights:bool,calm:bool)->void:
 	if not is_instance_valid(body):return
 	var ground:=body.position*Vector3(1.,0.,1.)
-	var ds:=0. if not previous.is_finite() else ground.distance_to(previous)
+	var ds:=0. if not previous.is_finite() else ground.distance_to(previous)/body.scale.x
 	previous=ground
 	# On a road loop, a wrap to the next lap is not tyre travel.
 	if ds>2. or calm:ds=0.

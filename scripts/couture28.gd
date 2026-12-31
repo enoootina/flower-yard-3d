@@ -140,7 +140,7 @@ static func face(a,role:String,variant:int,skin:Color,mood:String,blink:bool)->v
 # the side seams, keeping skin, carried goods and the backdrop off the model.
 const STAFF_TOP:=[
 	Vector4(209,171,262,229),Vector4(567,120,670,178),Vector4(941,183,992,217),Vector4(1271,130,1356,232),
-	Vector4(203,646,224,676),Vector4(581,644,619,690),Vector4(933,629,973,697),Vector4(1346,658,1368,684)]
+	Vector4(203,646,224,676),Vector4(581,644,619,690),Vector4(933,629,973,697),Vector4(1314,644,1354,662)]
 const GUEST_TOP:=[
 	Vector4(371,115,436,200),Vector4(866,149,963,230),Vector4(634,141,687,211),Vector4(153,169,208,201),
 	Vector4(1160,123,1216,223),Vector4(1381,246,1427,315),Vector4(92,611,160,658),Vector4(348,695,374,724),

@@ -1,19 +1,20 @@
 extends "res://scripts/district15_art.gd"
 # Static meshes are shared with the district background vehicles.
+const Motor=preload("res://scripts/motor28.gd")
 const PAINTS:=[0,4,5,6,1,2]
 static var fleet:={}
 
 static func part(key:String,n:=0)->Mesh:
 	match key:
-		"truck":return DistrictFolio.model(13,0,2.64)
-		"haul":return DistrictFolio.model(13,PAINTS[clampi(n,0,5)],2.64)
-		"boat":return DistrictFolio.model(21,1,3.54)
-		"ship":return DistrictFolio.model(22,4,7.44)
-		"barge":return DistrictFolio.model(22,8,5.51)
-		"express":return DistrictFolio.model(22,2,7.13)
-		"loader":return DistrictFolio.model(22,2,4.52)
-		"plane":return DistrictFolio.model(22,7,6.11)
-		"fly":return DistrictFolio.model(22,7,4.04)
+		"truck":return Motor.part(13,0,false,Color.TRANSPARENT,false)
+		"haul":return Motor.part(13,PAINTS[clampi(n,0,5)],false,Color.TRANSPARENT,false)
+		"boat":return Motor.part(21,1)
+		"ship":return Motor.part(22,4)
+		"barge":return Motor.part(22,8)
+		"express":return Motor.part(22,2)
+		"loader":return Motor.fitted(Motor.part(22,2),4.52,0.,true)
+		"plane":return Motor.part(22,7)
+		"fly":return Motor.fitted(Motor.part(22,7),4.04)
 	var id:="%s-%d"%[key,n]
 	if not fleet.has(id):
 		var a=load("res://scripts/district15_fleet.gd").new()
@@ -29,12 +30,11 @@ static func build_car(parent:Node3D,n:int)->Node3D:
 	var chassis:=Node3D.new()
 	parent.add_child(chassis)
 	var body:=instance(chassis,part(["truck","boat","loader","fly"][n]))
-	if n:body.rotation.y=-PI*.5 if n==2 else -.87
+	body.rotation.y=PI
 	if n==1:body.position.y=.163
 	if n==0:
-		# The painted nose points left, while the truck frame advances along -Z.
-		body.rotation.y=-PI*.5
-		body.scale=Vector3(1.,.72,1.31)
+		body.scale=Vector3.ONE*.806
+		Motor.wheels(body,0)
 	if n==2:
 		body.position=Vector3(0,.122,-1.52)
 		instance(chassis,part("arm"),Vector3(0,.565,1.04))
@@ -47,7 +47,10 @@ static func spin(car:Node3D,n:int,s:float,dt:float,t:float)->void:
 		0:
 			# Suspension and lean use the steering signal of the original rig.
 			body.position.y=.021+.019*sin(21.*t)
-			body.rotation.y=-PI*.5-.038*s
+			body.rotation.y=PI-.038*s
+			var prior:float=body.get_meta("last_motion",t)
+			Motor.roll(body,maxf(0.,t-prior)*17.)
+			body.set_meta("last_motion",t)
 			body.rotation.x=.021*s+.006*sin(13.*t)
 		1:body.rotation.z=.042*sin(t*4.4)
 		2:

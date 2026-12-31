@@ -7,7 +7,10 @@ func run()->void:
 	await spawn(true)
 	g.set_process(false)
 	check(c.guild.cleared()==7,"level eight")
-	c.day=49.
+	c.day=13.
+	m.daylife.previous_day=c.day
+	c.lots["ramp"]=true
+	m.build_annex()
 	c.weather="Ясно"
 	m.daylife.state.days=2
 	g.climate.plant()
@@ -22,11 +25,15 @@ func run()->void:
 		m.shops[i].stock=4
 		m.stocks[i].sync(4,false)
 	m.district_tick()
-	g.player.position=m.stall(0)+Vector3(-.25,0,-1.23)
-	g.focus=g.player.position
+	g.player.position=m.stall(0)+Vector3(-.565,0,-2.222)
+	g.focus=g.player.position+Vector3(.05,.65,-1.15)
 	g.player.look.rotation.y=-.25
 	m.refresh_status()
+	ui.refresh()
 	g.position_camera()
+	m.fit_fixed_signs()
+	m.fit_manifest()
+	m.daylife.behind_shop()
 	g.player.reset_physics_interpolation()
 	g.camera.reset_physics_interpolation()
 	var f:Node3D=m.shop_views[0].get_child(0)
@@ -50,8 +57,12 @@ func run()->void:
 	await shoot("cab",p,t,11.02,52.,0.,-.987)
 	await shoot("tail",p,t,10.64,68.,0.,1.937)
 	await shoot("shop",p,m.stall(0)+Vector3(.0,1.202,.0),7.82,58.,0.,.17)
-	await shoot("aisle",p,m.stall(0)+Vector3(1.63,.98,-.21),12.92,163.,.4,-.01)
+	g.player.position=m.stall(0)+Vector3(-.25,0,-1.23)
+	m.daylife.behind_shop()
+	await shoot("aisle",g.player.position,m.stall(0)+Vector3(1.63,.98,-.21),12.92,163.,.4,-.01)
 	m.goods=[7,4,9,1,1,1,1,2]
+	g.player.position=m.DOCK
+	m.daylife.behind_shop()
 	m.room_art.inspect_stock(m.goods,m.LIMIT[m.storage_tier])
 	m.stock25.sync(m.goods,m.LIMIT[m.storage_tier])
 	g.wildlife.set_process(false)

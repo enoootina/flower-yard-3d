@@ -78,10 +78,10 @@ func bottle(r:int,k:int)->void:
 	flare(Vector3(.0,.36,.49),.138,c.darkened(.16))
 
 func canopy_point(x:float,t:float,v:float)->Vector3:
-	var h:=2.741-.426*t*t-.051*sin(PI*t)
-	var z:=-.394+1.092*t
+	var h:=2.658-.258*t*t-.036*sin(PI*t)
+	var z:=-.475+.91*t
 	if flavour==7:
-		h+=.484*sqrt(maxf(.0,1.-pow(x/1.351,2)))*(1.-t*t)
+		h+=.228*sqrt(maxf(.0,1.-pow(x/1.351,2)))*(1.-t*t)
 	return Vector3(x,h+.027*sin(v*PI),z)
 
 func pelmet()->void:
@@ -110,18 +110,18 @@ func pelmet()->void:
 			prev=line
 		cord(hem,.016,GOLD if flavour in [7,2,6] else IVORY)
 		if region==2 and j in [0,1,n-1]:
-			shape("round",Vector3((j+.5)*w-1.33,2.4,.613),Vector3(.435,.134,.337),ICE,Vector3(.45,0,0))
+			shape("round",Vector3((j+.5)*w-1.33,2.417,.388),Vector3(.435,.134,.337),ICE,Vector3(.45,0,0))
 
 func gable()->void:
 	for i in range(-9,10):
 		var x:=i*.141
-		var h:=.271+.338*exp(-x*x*2.7)
+		var h:=.271+.47*exp(-x*x*2.7)
 		soft(Vector3(x,2.634+h*.5,-.436),Vector3(.149,h,.289),timber.lightened(.038*posmod(i,3)),.023)
 	for j in 3:
 		var arc:=PackedVector3Array()
 		for i in range(-16,17):
 			var x:=i*.081
-			var h:=2.90+.35*exp(-x*x*2.7)+.035*pow(x/1.3,8)
+			var h:=2.919+.464*exp(-x*x*2.7)+.035*pow(x/1.3,8)
 			arc.append(Vector3(x,h+(.054 if j==2 else .0),-.416+j*.118))
 		cord(arc,[.103,.073,.031][j], [timber.darkened(.273),timber,GOLD][j],8)
 		if j==0 and region==2:
@@ -132,13 +132,13 @@ func gable()->void:
 		for j in 19:
 			var a:=j*.324
 			var r:=.209-.009*j
-			curl.append(Vector3(s*(.636-r*cos(a)),2.768+r*sin(a),-.235))
+			curl.append(Vector3(s*(.636-r*cos(a)),2.824+r*sin(a),-.205))
 		cord(curl,.033,GOLD)
 		shape("round",Vector3(1.225*s,3.073,-.372),Vector3.ONE*.175,GOLD)
 	for z in [-.159,-.103,-.042]:
-		disk(Vector3(0,2.864,z),.495-(z+.16)*.51,.122,SHADE if z<-.14 else (GOLD if z<-.07 else INK),FACE,28)
-	enamel(Vector3(0,2.864,.022),.398,MARKS[region][flavour],38.)
-	shape("round",Vector3(0,3.399,-.095),Vector3.ONE*.149,GOLD)
+		disk(Vector3(0,2.995,z+.138),.495-(z+.16)*.51,.122,SHADE if z<-.14 else (GOLD if z<-.07 else INK),FACE,28)
+	enamel(Vector3(0,2.995,.16),.398,MARKS[region][flavour],38.)
+	shape("round",Vector3(0,3.53,.031),Vector3.ONE*.149,GOLD)
 
 func casework(r:int,k:int)->void:
 	region=r
@@ -147,9 +147,9 @@ func casework(r:int,k:int)->void:
 	timber=Color(Color(["ac592b","cb7c25","915038"][r]),.5)
 	for j in 11:
 		soft(Vector3((j-5)*.216,1.432,-.873),Vector3(.211,2.48,.113),timber.darkened(.19+.067*(j%3)),.016)
-	for y in [.244,1.02,1.342,2.376]:
-		soft(Vector3(0,y,-.378),Vector3(2.42,.131,.93 if y<1.2 else .65),timber.lightened(.128),.036)
-		soft(Vector3(0,y+.021,-.131),Vector3(2.37,.029,.193),GOLD,.009)
+	for y in [.244,1.02,1.189,2.428]:
+		soft(Vector3(0,y,-.304),Vector3(2.42,.131,.93 if y<1.2 else .65),timber.lightened(.128),.036)
+		soft(Vector3(0,y+.021,-.058),Vector3(2.37,.029,.193),GOLD,.009)
 	for s in [-1,1]:
 		for z in [-.794,-.076]:
 			var p:=Vector3(s*1.125,0,z)
@@ -159,8 +159,8 @@ func casework(r:int,k:int)->void:
 		var x:float=s*1.172
 		bar(Vector3(x,2.049,-.085),Vector3(x,2.475,.441),.085,timber)
 		if s<0 or k==7:
-			bar(Vector3(x,2.321,.559),Vector3(x,2.05,.559),.033,GOLD)
-			lamp28(Vector3(x,1.877,.559),1.142)
+			bar(Vector3(x,2.321,.376),Vector3(x,2.17,.376),.033,GOLD)
+			lamp28(Vector3(x,1.966,.376),1.142)
 		if s>0 or region:
 			for j in 10:
 				var p:=Vector3(x+s*(.038+.075*sin(j*1.24)),2.702-j*.106,.086+cos(j*.51)*.121)
@@ -174,20 +174,70 @@ func casework(r:int,k:int)->void:
 	gable()
 	var goods=load("res://scripts/folio.gd")
 	for i in 3:
-		var p:=Vector3((i-1)*.612,1.407,-.374)
+		var p:=Vector3((i-1)*.612,1.254,-.217)
 		if k<3:
 			turned(p,[.143,0.,.176,.016,.211,.228,.239,.237,.239,.287,0.,.287],Color("c47035"),Vector3.ZERO,10)
 			disk(p+Vector3.UP*.207,.219,.035,BUTTER,Vector3.ZERO,10)
-			p.y+=.239
-		var part:Mesh=goods.model(26,r*8+k,.543 if k<4 else .454)
+			p.y+=.229
+			if r==0:
+				var flora=load("res://scripts/corolla27.gd")
+				for j in 3:
+					var v:=p+Vector3((j-1)*.153,.203+.068*(j%2),.098-.098*(j%2))
+					bar(p,v,.023,MOSS)
+					join(flora.bloom(k,.336 if k!=1 else .27),v,Basis(Vector3.RIGHT,1.146)*Basis(Vector3.BACK,(1-j)*.49))
+					herb(p+Vector3((j-1)*.13,.027,0),.682)
+				continue
+		var part:Mesh=goods.model(26,r*8+k,.614 if k<4 else .501)
 		var b:=part.get_aabb()
-		var f:=minf(1.,(.94-(p.y-1.407))/b.size.y)
+		var f:=minf(1.,(.94-(p.y-1.254))/b.size.y)
 		join(part,p,Basis(Vector3.UP,.27*(1-i)).scaled(Vector3.ONE*f),k<4)
 
 func parks(slot:int)->void:
 	var art=load("res://scripts/heirloom.gd")
-	if slot in [0,2,3,8]:
-		join(art.piece(["gate","","fountain","bench","","","","","fence"][slot]))
+	if slot==0:
+		for s in [-1,1]:
+			var p:=Vector3(1.141*s,0,0)
+			soft(p+Vector3.UP*.796,Vector3(.326,1.58,.347),IVORY.darkened(.173),.049)
+			for y in [.126,1.535]:
+				soft(p+Vector3.UP*y,Vector3(.434,.231,.439),IVORY)
+			var b:=Basis(Vector3.UP,s*.65)
+			for j in 4:
+				var pos:=p+b*Vector3(-s*(.299+j*.174),.709,0)
+				soft(pos,Vector3(.167,1.244,.084),BLUE.darkened(.085*(j%3)),.021,b.get_euler())
+			for h in [.161,1.242]:
+				soft(p+b*Vector3(-.571*s,h,.071),Vector3(.71,.073,.064),MAPLE,.026,b.get_euler())
+			bar(p+b*Vector3(-.216*s,.184,.076),p+b*Vector3(-.903*s,1.203,.076),.073,MAPLE)
+			shape("round",p+b*Vector3(-.827*s,.61,.138),Vector3.ONE*.121,GOLD)
+			lamp28(p+Vector3(-s*.36,1.701,.137),.912)
+			bar(p+Vector3(-s*.36,1.913,.137),p+Vector3(-s*.36,2.185,.0),.035,GOLD)
+			herb(p+Vector3(.29*s,.16,0),1.743)
+			flare(p+Vector3(.251*s,.219,.182),.173,ROSE)
+		for j in 2:
+			var arc:=PackedVector3Array()
+			for i in 37:
+				var a:=PI*i/36.
+				var p:=Vector3(cos(a)*(1.072+.151*j),1.604+(.889+.151*j)*sin(a),-.023*j)
+				arc.append(p)
+				if j:
+					shape("petal",p+Vector3(.031*sin(i),.046*sin(i*2.),.051),Vector3(.233,.341,.29),MOSS.darkened(.084*(i%4)),Vector3(.0,0,a+.314))
+					if i%3==1:flare(p+Vector3.BACK*.173,.126,[ROSE,IVORY,CORAL][(i/3)%3])
+			cord(arc,.074,timber if j else SHADE,8)
+		return
+	if slot==8:
+		join(art.piece("fence"),Vector3.ZERO,Basis(Vector3.UP,-PI/2))
+		for j in 9:
+			var p:=Vector3((j-4)*.224,.274,-.241)
+			shape("round",p,Vector3(.483,.691+.176*sin(j),.529),MOSS.lightened(.053*(j%3)))
+			if j%2:
+				herb(p+Vector3(.0,-.17,.423),1.34)
+				flare(p+Vector3(.0,.004,.473),.106,ROSE if j%3 else IVORY)
+		return
+	if slot in [2,3]:
+		join(art.piece("fountain" if slot==2 else "bench"))
+		var p:=Vector3(-1.12 if slot==3 else 1.24,0,.24)
+		turned(p,[.141,0.,.208,.085,.217,.252,.166,.346,.228,.378,.218,.44,.0,.44],COPPER)
+		disk(p+Vector3.UP*.357,.209,.029,GOLD)
+		join(load("res://scripts/corolla27.gd").decorate(26,3,.54),p+Vector3.UP*.356)
 		return
 	if slot==4:
 		var pole:=Vector3(-.244,0,0)
@@ -242,6 +292,44 @@ func appliance(r:int,k:int)->void:
 		if c.r>c.g*1.17 and c.g>c.b*1.3:c.a=.15 if c.r>.92 else .49
 		elif c.b>c.r*1.16:c.a=.65
 		colors[i]=c
+	var stem=load("res://scripts/corolla27.gd")
+	if k==0:
+		for side in [-1,1]:
+			soft(Vector3(side*.818,1.589,-.438),Vector3(.106,1.184,.121),SHADE)
+			var p:=Vector3(side*.98,.0,.261)
+			turned(p,[.0,.0,.151,0.,.193,.067,.219,.386,.168,.454,.204,.492,.0,.492],Color(.527,.332,.243,.5),Vector3.ZERO,10)
+			join(stem.decorate(26,r*8+int(side>0),.514),p+Vector3.UP*.409)
+		var beam:=PackedVector3Array()
+		for j in 16:beam.append(Vector3((j-7.5)*.117,2.131+.126*sin(j*PI/15.),-.426))
+		cord(beam,.092,timber,9)
+		bar(Vector3(-.713,1.92,-.418),Vector3(.713,1.92,-.418),.039,GOLD)
+		for j in 5:
+			var p:=Vector3((j-2)*.186,1.927,-.418)
+			disk(p,.121,.121,Color(TONES[r][j]),Vector3(0,0,PI*.5))
+			soft(p+Vector3(0,-.13,.124),Vector3(.106,.231,.019),Color(TONES[r][j]))
+		lamp28(Vector3(-.887,1.834,-.227),.932)
+		bar(Vector3(-.887,2.054,-.227),Vector3(-.814,2.151,-.431),.036,GOLD)
+		join(stem.decorate(26,r*8,.411),Vector3(-.776,2.143,-.382))
+	elif k==1:
+		for j in 5:
+			soft(Vector3(.608,1.277+j*.168,-.303),Vector3(.38,.151,.312),Color("aa5032").lightened(.061*(j%2)),.017)
+		soft(Vector3(.608,2.021,-.303),Vector3(.441,.13,.361),Color("854429"),.021)
+		for i in 4:
+			shape("petal",Vector3((i-1.5)*.107,.344,.453),Vector3(.094,.16+.063*sin(i),.07),GLOW)
+		join(stem.decorate(26,r*8+2,.353),Vector3(-.61,.841,.096))
+	elif k in [2,3,4]:
+		for s in [-1,1]:
+			var p:=Vector3(s*.911,.047,.516)
+			herb(p,.871)
+			flare(p+Vector3.UP*.079,.091,IVORY if k==2 else ROSE)
+	elif k==5:
+		for i in 2:
+			var p:=Vector3(.57*(i-.5),0,.546)
+			for j in 3:
+				var dir:=Vector3(cos(TAU*j/3.),0,sin(TAU*j/3.))
+				bar(p+dir*.177,p+dir*.12+Vector3.UP*.427,.041,OAK)
+			disk(p+Vector3.UP*.414,.202,.048,GOLD)
+			disk(p+Vector3.UP*.461,.195,.076,BLUE)
 
 func showground(slot:int)->void:
 	disk(Vector3.UP*.158,2.8,.294,OAK)

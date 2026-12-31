@@ -4,7 +4,6 @@ const Petals=preload("res://scripts/corolla27.gd")
 const Wagon=preload("res://scripts/motor28.gd")
 const Studio=preload("res://scripts/boutique28.gd")
 const Wings=preload("res://scripts/quays28.gd")
-const PAINT=preload("res://shaders/folio.gdshader")
 const PREMISES:={20:[8,9,10,11,22,12,13,17,19],21:[14,0,20,21,16,18,30,33],22:[23,24,0,26,0,27,29,0,0],23:[28,31,32,34],24:[14,12,19,10,21,18]}
 static var surfaces:={}
 

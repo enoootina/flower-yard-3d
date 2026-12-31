@@ -22,6 +22,6 @@ func _init()->void:
 	if bounds.position.x< -12.02 or bounds.end.z>2.27 or body.get_node("RoadWheels").get_child_count()!=10:success=false
 	for i in 8:
 		var pos:=vessel.position+Motor.crate_offset(i)
-		if absf(bounds.end.y-pos.y)>.04:success=false
+		if absf(vessel.position.y+.013+2.5265*Motor.TRUCK_SCALE-pos.y)>.014:success=false
 	vessel.free()
 	quit(0 if success else 1)

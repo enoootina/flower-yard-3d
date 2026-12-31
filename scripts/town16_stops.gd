@@ -64,8 +64,7 @@ func build()->void:
 	for i in 2:
 		var shape:=Art.new()
 		if i==0:bus(shape)
-		else:shape.vehicle(0,0,false)
-		var body:=Art.instance(self,shape.finish())
+		var body:=Art.instance(self,shape.finish() if i==0 else Ride.Motor.road(0,0,false))
 		body.rotation.y=PI*.5
 		var ride:=Ride.new()
 		ride.attach(body,0)

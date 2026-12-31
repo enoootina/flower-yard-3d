@@ -133,10 +133,12 @@ func blade(p:Vector3,a:float,length:float,width:float,rise:float,dye:Color,style
 	var twist:=.11*sin(2.71*a+length*4.)
 	var arch:=width*.82
 	if style==1:arch=width*.46
-	if style==2:arch=width*.85
+	if style==2:arch=width*.68
 	if style==3:arch=length*.273
 	if style==4:arch=length*.18
 	var rows:int=[3,5,7][detail]
+	if style==2 and detail==2:rows=13
+	if style==4 and detail==2:rows=10
 	var columns:=5 if detail==2 else 3
 	var first:=verts.size()
 	for j in range(rows+1):
@@ -149,18 +151,20 @@ func blade(p:Vector3,a:float,length:float,width:float,rise:float,dye:Color,style
 		var w:=maxf(.015,sin(PI*t))
 		match style:
 			1:w=pow(w,.45)*(1.26-.57*t)
-			2:w*=1.+.28*sin(t*PI*6.)
+			2:w*=1.+.346*sin(t*PI*5.)
 			3:w=pow(w,.67)*(1.48-.79*t)
-			4:w=pow(w,.51)
+			4:w=pow(w,.55)*(1.066+.289*cos(j*PI))
 			_:w=pow(w,.78)
 		var skew:=roll+.139*sin(a*7.+t)
-		var tone:=dye.darkened(.369*near_tip).lerp(TIP,smoothstep(.312,1.,t)*.27)
+		var tone:=dye.darkened(.309*near_tip).lerp(TIP,smoothstep(.124,1.,t)*.326)
+		if dye.b>.81:tone=dye.lerp(Color.WHITE,.347*t).darkened(.166*near_tip)
 		for i in columns:
 			var u:=2.*i/(columns-1)-1.
 			var ridge:=-absf(u)*.261-u*u*.112
 			var v:=mid+across*w*width*u+Vector3.UP*w*width*(ridge+skew*u)
 			if style==1:v+=along*absf(u)*length*.095*(t-.636)
-			if style==2 or style==4:v+=along*absf(u)*length*.073*sin(t*PI*5.-.7)
+			if style==2:v+=along*absf(u)*length*.079*sin(t*PI*5.-.7)
+			if style==4:v+=along*absf(u)*length*.073*cos(j*PI)
 			var n:=Vector3.UP-along*slope/length+across*(.669*u-skew)
 			var shade:=tone.lightened(.033*(1.-absf(u))).darkened(absf(u)*.092)
 			point(v,n,shade,BLADE,u,t)
@@ -175,24 +179,24 @@ func cup(p:Vector3,b:Basis,r:float,hue:Color,layers:int,closed:=false)->void:
 	var rim:=hue.lerp(Color("#fff7e2"),.746)
 	if hue.b>hue.r:rim=hue.lerp(Color("#fff1ff"),.81)
 	var rows:int=[2,4,6][quality]
-	var cols:int=[4,5,7][quality]
+	var cols:int=[4,5,9][quality]
 	for layer in layers:
 		var t:=float(layer)/maxi(1,layers-1)
-		var n:=maxi(4,(5 if closed else [6,8,10][quality])-roundi(t*3.))
+		var n:=maxi(4,(5 if closed else [6,7,9][quality])-roundi(t*3.))
 		var radius:=r*lerpf(1.,.31 if not closed else .43,t)
-		var height:=r*lerpf(.434,1.,t)
+		var height:=r*lerpf(.341,1.,t)
 		if closed:height=r*lerpf(1.48,1.72,t)
 		for i in n:
 			var a:=float(i)*TAU/n+layer*2.4
-			var ripple:=.071*sin(a*3.274+2.01*t)
+			var ripple:=.098*sin(a*3.274+2.01*t)
 			var start:=verts.size()
-			var lip:=hue.lerp(rim,.77-.19*t+.059*sin(i*3.9))
-			var core:=hue.lerp(inner,.142*t+.062)
+			var lip:=hue.lerp(rim,.887-.239*t+.096*sin(i*3.9))
+			var core:=hue.lerp(inner,.193*t+.028)
 			for j in range(rows+1):
 				var s:=float(j)/rows
-				var w:=PI/n*(.216+1.156*pow(sin(s*2.04),.41))
+				var w:=PI/n*(.291+1.071*pow(sin(s*2.56),.43))
 				# At the bud stage the petal tip bends all the way over the heart.
-				var arch:=s*(1.585+t*.605+(.629 if closed else .0))
+				var arch:=s*(1.238+t*.864+(.858 if closed else .0))
 				var radial:=.051+.976*sin(arch)
 				var slope:=cos(arch)*1.76
 				var rise:=pow(s,1.484-.421*t)
@@ -201,19 +205,20 @@ func cup(p:Vector3,b:Basis,r:float,hue:Color,layers:int,closed:=false)->void:
 					var angle:=a+w*u+.108*s
 					var d:=b*axis(angle)
 					var across:=b*axis(angle+PI*.5)
-					var notch:=.048*cos(u*TAU+ripple*4.8)
-					var shoulder:=1.+.056*u-.268*pow(absf(u),2.65)+ripple-notch
+					var notch:=.034*cos(u*TAU+ripple*4.8)
+					var shoulder:=1.+.157*u-.279*pow(absf(u),2.55)+ripple-notch
 					var h:=height*rise*shoulder
-					var rad:=radius*radial*(1.-.067*u-.088*u*u+.035*sin(PI*u))
+					var rad:=radius*radial*(1.-.084*u-.201*pow(absf(u),2.674)+.038*sin(PI*u)+.632*ripple)
+					if closed:rad=radius*radial*(1.-.07*u-.047*u*u+.426*ripple)
 					var v:=p+d*rad+b.y*h
-					var normal:=b.y*(.46+slope*.54)-d*(.28+s*.83)+across*(.21*u-.14)
+					var normal:=b.y*(.34+slope*.54)-d*(.187+s*.734)+across*(.51*u-.14)
 					if t>.75:normal+=b.y*.39
 					var col:=inner.lerp(core,smoothstep(.06,.68,s))
-					col=col.lerp(lip,pow(s,4.55)).darkened(absf(u)*.087)
+					col=col.lerp(lip,pow(s,4.75)).darkened(absf(u)*.136)
 					point(v,normal,col,PETAL,u,s)
 					if j and k:quad(start+(j-1)*cols+k-1,cols)
 	if closed:
-		bead(p+b.y*r*.916,Vector3(.716,.83,.716)*r,hue,7,4,b,PETAL,rim)
+		bead(p+b.y*r*.916,Vector3(.584,.674,.584)*r,hue,9,5,b,PETAL,hue.lightened(.38))
 		for k in 5:
 			var d:=b*axis(TAU*k/5.)
 			var w:=b.y.cross(d)*r*.39
@@ -263,9 +268,9 @@ func pollen(p:Vector3,b:Basis,r:float,poppy:bool)->void:
 func petals(p:Vector3,b:Basis,r:float,hue:Color,style:int,number:int,start_ang:=.0)->void:
 	var high:=hue.lerp(Color("#fff2df"),.586)
 	var throat:=hue.darkened(.41)
-	var rows:int=[3,4,7][quality]
-	var cols:int=[3,5,7][quality]
-	var width:float=[.427,.58,.285,.354,.438,.27][style]
+	var rows:int=[3,5,13][quality]
+	var cols:int=[3,5,9][quality]
+	var width:float=[.398,.552,.318,.402,.438,.27][style]
 	if style==1:throat=Color("#400d2c")
 	if style==4:throat=Color("#df5276")
 	if style==2 and hue.b>hue.r:throat=Color("#ffa428")
@@ -285,22 +290,22 @@ func petals(p:Vector3,b:Basis,r:float,hue:Color,style:int,number:int,start_ang:=
 			var w:=maxf(.013,sin(PI*t))
 			match style:
 				0:
-					w=pow(w,.58)*(.42+t*1.1)
-					if i==1:w*=1.23
+					w=pow(w,.59)*(.47+t*.896)
+					if i==1:w*=1.091
 				1:
-					w=pow(w,.386)*(.59+.73*t)
-					x=sin(t*1.42)
-					y=.746*pow(t,1.81)
-					slope=t*1.67
+					w=pow(w,.441)*(.59+.777*t)
+					x=sin(t*1.413)
+					y=.88*pow(t,1.81)
+					slope=t*1.996
 				2:
 					w=pow(w,.738)
-					x=sin(t*1.794)
-					y=.46*sin(2.567*t)+.079*t
-					slope=1.167*cos(2.567*t)
+					x=sin(t*1.999)
+					y=.527*sin(3.43*t)+.107*t
+					slope=1.694*cos(3.43*t)
 				3:
-					w=pow(w,.47)*(.37+t*1.17)
-					y=.363*sin(3.12*t)
-					slope=1.02*cos(3.12*t)
+					w=pow(w,.53)*(.31+t*1.09)
+					y=.235*sin(4.06*t)
+					slope=.894*cos(4.06*t)
 				4:
 					w=pow(w,.624)*(.686+t*.659)
 					y=.233*t*t
@@ -310,17 +315,21 @@ func petals(p:Vector3,b:Basis,r:float,hue:Color,style:int,number:int,start_ang:=
 					slope=t*.94
 			for k in cols:
 				var u:=float(k)*2./(cols-1)-1.
-				var crinkle:=.019*sin(u*8.46+wave)*t*t
-				if style==1 or style==3:crinkle*=3.42
+				var crinkle:=.011*sin(u*8.46+wave)*t*t
+				if style==1 or style==3:crinkle*=3.936
 				var across:=w*u*span
-				var dip:=.106*absf(u)*w+crinkle
-				var tip:=y+t*.046*wave+dip
+				var dip:=.061*absf(u)*w+crinkle
+				var tip:=y+t*.088*wave+dip
 				if style==3:tip+=sin(t*4.7+u*5.31)*t*.07
-				var offset:=x+u*t*.049-absf(u)*w*.043
+				var offset:=x+u*t*.029-absf(u)*w*.043
+				if style==1:offset+=.087*sin(u*6.28+.5)*t*t
+				if style==3:offset+=.037*sin(u*9.69+t*5.49)
 				var v:=p+d*extent*offset+side*across+b.y*tip*r
-				var n:=b.y-d*slope-side*(u*.47+crinkle)
+				var n:=b.y-d*slope-side*(u*.376+crinkle*6.09)
 				var c:=throat.lerp(hue,smoothstep(.04,.54,t))
-				c=c.lerp(high,(.16+.54*smoothstep(.77,1.,t))*(.74+.26*wave))
+				c=c.lerp(high,(.16+.54*smoothstep(.63,1.,t))*(.74+.26*wave))
+				if style==1:c=c.lerp(high,.211*smoothstep(.776,1.,t))
+				if style==2:c=c.lerp(high,.262*absf(u))
 				if style in [0,3] and absf(u)<.1 and t<.69:
 					c=c.lerp(CREAM,.63*(1.-t))
 				point(v,n,c,PETAL,u,t)
@@ -346,10 +355,10 @@ func blossom(kind:int,p:Vector3,b:Basis,r:float,hue:Color,closed:=false)->void:
 			var normal:=b*axis(j*PI*.5)
 			var base:=p+(normal*.445+b.y*.886)*r
 			var frame:=b*Basis(Vector3.UP,-j*PI*.5)*Basis(Vector3.BACK,-.086)
-			var dye:=LEAF1 if kind==2 or j%3==0 else PLUM
-			bead(base,Vector3(.241,1.,.52)*r,dye,5,3,frame,PETAL)
+			var dye:=LEAF1 if kind==2 and j in [0,2] else hue.lightened(.102*(j%3))
+			bead(base,Vector3(.346,.994,.63)*r,dye,5,3,frame,PETAL)
 		if kind==1:
-			bead(p+b.y*r*1.746,Vector3(.763,.624,.763)*r,hue,7,3,b,PETAL)
+			bead(p+b.y*r*1.69,Vector3(.697,.523,.697)*r,hue,7,3,b,PETAL)
 
 func foliage(kind:int,basal:bool)->void:
 	var count:int=[11,14,12][kind]
@@ -392,6 +401,8 @@ func cluster(kind:int,closed:bool,with_base:bool)->void:
 		else:
 			bud=closed or i>=4
 			y+=.149*sin(i*4.2)
+			if i in [0,3,4,5]:y+=.173
+			if i==0:spread=.234
 		if bud:
 			if kind==0:r=minf(r,.148)
 			else:r*=.343
@@ -400,7 +411,12 @@ func cluster(kind:int,closed:bool,with_base:bool)->void:
 		var root:=d*spread*.46+Vector3.UP*.055
 		var stem:=p-root
 		var bent:=root+stem*.7+d*.046
-		var reach:=d*(.16+.666*spread)+Vector3.UP+Vector3.BACK*.156
+		var reach:=d*(.16+.666*spread)+Vector3.UP+Vector3.BACK*.231
+		if not closed and kind==2 and i in [0,2]:
+			var capsule:=p+Vector3(.182,.011,-.081)
+			branch(bent,capsule,.015,.012,LEAF1)
+			bead(capsule,Vector3(.053,.081,.056),TIP,7,4)
+			bead(capsule+Vector3.UP*.067,Vector3(.051,.014,.051),Color("#744d21"),7,3)
 		if bud and kind>0:
 			var fin:=p+d*.067+Vector3.UP*.045
 			p+=d*.109-Vector3.UP*.036
@@ -422,54 +438,66 @@ func stemmed(kind:int,closed:bool)->void:
 	for j in n:
 		var d:=axis(.19+j*2.399)
 		var start:=Vector3(-.082,.0,.061)
-		var head:=Vector3(.061,.55,.0)
-		if closed:head=d*.317+Vector3.UP*(.479+.116*cos(j*3.4))
-		elif j:head+=d*.389-Vector3.UP*.144
+		var head:=Vector3(.061,.692,.0)
+		if closed:head=d*.317+Vector3.UP*(.513+.112*cos(j*3.4))
+		elif j:head+=Vector3(.456,-.211,.107)
 		var middle:=start.lerp(head,.468)-Vector3(.071,.0,.017)
-		var frame:=aim(Vector3(.147,.75,.832))
+		var frame:=aim(Vector3(.007,.815,.698))
 		var droops:bool=kind!=0 and (closed or j>0)
 		if droops:
+			d=d if closed else Vector3.RIGHT
 			var bend:=head+d*.048+Vector3.UP*.052
-			branch(middle,bend,.024,.016,STALK)
+			var last:=middle
+			for i in 7:
+				var t:=(i+1.)/7.
+				var tip:=middle.lerp(bend,t)+Vector3.UP*(.14*sin(t*PI))
+				branch(last,tip,.023-.006*t,.022-.006*t,STALK)
+				last=tip
 			head=bend+d*.081-Vector3.UP*.073
 			frame=aim(d*.336+Vector3.DOWN)
 			branch(bend,head,.016,.012,STALK)
-		else:branch(middle,head,.025,.02,STALK)
+		else:
+			var last:=middle
+			for i in 5:
+				var t:=(i+1.)/5.
+				var tip:=middle.lerp(head,t)-Vector3.RIGHT*(.034*sin(t*PI))
+				branch(last,tip,.024-.003*t,.024-.003*t,STALK)
+				last=tip
 		branch(start,middle,.026,.023,LEAF1)
 		for i in (3 if closed else 5):
 			var a:=2.399*i+1.116*j+.359
 			var base:=start.lerp(middle,.56+.139*i)
-			blade(base,a,.497-.046*j,.157,.075+.068*cos(i*2.61),LEAF1.lerp(LEAF0,.183*i),kind,quality)
+			blade(base,a,.487-.076*j,.157,.063+.084*cos(i*2.61),LEAF1.lerp(LEAF0,.183*i),kind,quality)
 		blossom(kind,head,frame,.121 if droops or closed else .435,hue,closed or droops)
 
 func hybrid(slot:int)->void:
 	var tint:Color=[Color("#ff8f1c"),Color("#ff5578"),Color("#7329c8"),Color("#ffaf0c"),Color("#ff5e43"),Color("#acbaff")][slot]
-	var head:=Vector3(.0,.581,.0)
-	var n:=aim(Vector3(.041,.676,.841))
+	var head:=Vector3(.0,.861,.0)
+	var n:=aim(Vector3(.013,.762,.691))
 	for i in 24:
 		var a:=i*2.39996
 		var p:=axis(a)*(.043+.06*(i%3))+Vector3.UP*.027
-		var height:=.173+.239*(i%3)+.112*sin(3.*a)
+		var height:=.131+.115*(i%3)+.09*sin(3.*a)
 		var hue:=LEAF0.lerp(LEAF1,.166*(i%6))
 		if slot==5:hue=hue.lerp(Color("#225689"),.396)
-		blade(p,a,.736-.082*(i%3),.172,height,hue,2 if slot==4 else 0,quality)
+		blade(p,a,.913-.114*(i%3),.176,height,hue,2 if slot==4 else 0,quality)
 	branch(Vector3.ZERO,head,.064,.043,LEAF0)
 	hinge=head
 	match slot:
 		0,5:
-			petals(head,n,.819,tint,2,7)
+			petals(head,n,.827,tint,2,7)
 			cup(head+n.y*.093,n,.554,tint,4)
 			for j in 6:
 				var p:=head+n*axis(TAU*j/6.)*.096+n.y*.516
 				bead(p,Vector3.ONE*.037,CREAM,5,3)
 		1:
-			cup(head,n,.769,tint,6)
+			cup(head,n,.704,tint,6)
 		2:
 			petals(head,n,.886,tint,3,3,1.54)
 			for i in 3:
 				var a:float=TAU*i/3.+.491
-				var frame:=n*Basis(Vector3.UP,-a)*Basis(Vector3.BACK,1.029)
-				petals(head,frame,.721,tint.lightened(.214),3,1)
+				var frame:=n*Basis(Vector3.UP,-a)*Basis(Vector3.BACK,.737)
+				petals(head,frame,.701,tint.lightened(.079),3,1)
 			pollen(head+n.y*.127,n,.462,false)
 		3:
 			petals(head,n,.822,tint,2,6)
@@ -484,7 +512,7 @@ func hybrid(slot:int)->void:
 			blossom(2,head,n,.695,tint)
 	for i in 3:
 		var a:float=[.171,2.71,4.68][i]
-		var pos:=axis(a)*.637+Vector3.UP*(.532+.189*cos(i*3.77))
+		var pos:=axis(a)*.783+Vector3.UP*(.686+.181*cos(i*3.77))
 		var frame:=aim(axis(a)*.163+Vector3.UP+Vector3.BACK*.226)
 		branch(axis(a)*.189,pos,.021,.013,LEAF1)
 		if slot in [2,3] and i<2:blossom(1,pos,frame,.217,tint)

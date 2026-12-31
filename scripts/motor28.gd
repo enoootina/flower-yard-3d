@@ -48,18 +48,33 @@ static func drive(vessel:Node3D,previous_x:float)->void:
 	var x:=vessel.position.x
 	vessel.position.y=.163*smoothstep(-10.,-11.68,x)*(1.-smoothstep(-13.33,-15.58,x))
 
+static func produce_box()->Mesh:
+	if not stock.has("freight"):
+		var g=new()
+		g.panel(UP*.051,Vector3(.504,.086,.434),WOOD,.019,TIMBER)
+		for s in [-1,1]:
+			for j in 2:
+				var y:=.124+j*.109
+				g.panel(Vector3(.232*s,y,0),Vector3(.04,.102,.434),HONEY if j else WOOD,.013,TIMBER)
+				g.panel(Vector3(0,y,.194*s),Vector3(.491,.102,.043),HONEY if j else WOOD,.013,TIMBER)
+			for k in [-1,1]:
+				g.panel(Vector3(.223*s,.153,.187*k),Vector3(.073,.283,.071),GOLD,.018,METAL)
+				g.pin(Vector3(.222*s,.22,.228*k),Z,.018,.02,IVORY,METAL,6)
+		stock["freight"]=g.finish()
+	return stock["freight"]
+
 static func crate_offset(i:int)->Vector3:
 	# Two rows, both sitting directly on the roof rack over the trailer.
 	return Vector3(.935+.469*((i%4)-1.5),1.766,.393*(floori(i/4.)-.5))
 
-static func part(sheet:int,slot:int,complete:=true,tint:Color=Color.TRANSPARENT)->Mesh:
-	var id:="%d:%d:%s:%s"%[sheet,slot,complete,tint.to_html()]
+static func part(sheet:int,slot:int,complete:=true,tint:Color=Color.TRANSPARENT,loaded:=true)->Mesh:
+	var id:="%d:%d:%s:%s:%s"%[sheet,slot,complete,tint.to_html(),loaded]
 	if not stock.has(id):
 		var g=new()
 		match sheet:
 			13:
 				if slot==3:g.bicycle(complete)
-				else:g.truck(slot,complete,tint)
+				else:g.truck(slot,complete,tint,loaded)
 			12:g.equipment(slot,complete,tint)
 			22:
 				match slot:
@@ -117,24 +132,105 @@ func fender(pos:Vector3,r:float,w:float,c:Color)->void:
 				var k:=v.size()-1
 				face(k-9,k-8,k,k-1)
 
-func truck(slot:int,complete:bool,tint:Color)->void:
+func cab(c:Color,paint:Color,z:float,length:float,floor_y:float,roof:float,big:bool,jeep:bool,flat:bool)->void:
+	var h:=roof-floor_y
+	var glass_h:=h-(.168 if big else .14)
+	var front:=z+length*.5
+	var mid_height:=floor_y+h*.483
+	var start:=v.size()
+	# Window trim and glass share the exact same rake as the cab. The roof
+	# flares very slightly over the upper gasket at the front and sides.
+	if jeep:
+		panel(Vector3(0,mid_height,front-.047),Vector3(1.411,h+.106,.142),c,.068)
+	else:
+		panel(Vector3(0,mid_height,z),Vector3(1.468,h+.201,length+.026),paint,.179)
+		for s in [-1,1]:
+			var p:=Vector3(.696*s,mid_height,z-.017)
+			var span:=length-.236
+			panel(p,Vector3(.151,glass_h+.036,span+.048),SHADE,.074,MATTE)
+			panel(p+X*.017*s,Vector3(.144,glass_h-.008,span),GLASS,.069,WINDOW)
+			if flat or big:
+				panel(p+Vector3(.094*s,0,-.214),Vector3(.019,glass_h-.018,.029),SUN,.009,METAL)
+		panel(Vector3(0,mid_height,z-length*.5+.039),Vector3(1.106,glass_h-.069,.151),GLASS,.072,WINDOW)
+	var windscreen:=Vector3(0,mid_height,front-.008)
+	panel(windscreen,Vector3(1.348,glass_h+.047,.178),SHADE,.084,MATTE)
+	panel(windscreen+Z*.018,Vector3(1.285,glass_h-.014,.175),GLASS,.086,WINDOW)
+	if big:panel(windscreen+Z*.116,Vector3(.03,glass_h,.044),GOLD,.014,METAL)
+	for s in [-1,1]:
+		var pivot:=windscreen+Vector3(.471*s,-glass_h*.509,.124)
+		var upper:=pivot+Vector3(-.171*s,.155,0)
+		ball(pivot,Vector3.ONE*.064,SUN,METAL,Basis.IDENTITY,6)
+		rod(pivot,upper,.019,GOLD)
+		rod(upper+X*.096*s,upper-X*.234*s+UP*.03,.016,TYRE,MATTE)
+	if not jeep:
+		var hood:=Vector3(0,roof+.047,z)
+		var lid:=v.size()
+		panel(hood,Vector3(1.574,.334,length+.226),paint,.166)
+		# A broad, crowned bubble roof with a rolled drip rail.
+		for i in range(lid,v.size()):
+			var q:=v[i]-hood
+			if q.y>0.:
+				var fall:=.063*q.x*q.x+.091*q.z*q.z
+				v[i].y+=(.087-fall)*q.y/.167
+				ns[i]=(ns[i]+Vector3(.126*q.x,0,.182*q.z)*ns[i].y).normalized()
+		if big:
+			panel(Vector3(0,roof-.078,front+.066),Vector3(1.56,.082,.437),IVORY,.041,METAL)
+			panel(Vector3(0,roof-.041,front+.068),Vector3(1.572,.083,.423),TEAL,.04)
+			panel(Vector3(0,roof+.253,z-.097),Vector3(1.317,.447,length-.126),TEAL,.222)
+			daisy(Vector3(0,roof+.321,front-.126),Vector3(0,.419,.908).normalized(),.156)
+		if big or flat or c==PALETTE[5]:
+			for k in range(-2,3) if big else [-1,1]:
+				var marker:=Vector3(k*(.244 if big else .462),roof+.223,front+.018)
+				ball(marker,Vector3(.127,.131,.173),GOLD,METAL)
+				ball(marker+Z*.044,Vector3(.092,.086,.117),SUN,LIGHT)
+	# Taper and slope the windscreen. Transform normals by the inverse
+	# transpose so the horizon reflection crosses the seam continuously.
+	var slope:=.25 if jeep else (.147 if big else .231)
+	for i in range(start,v.size()):
+		var p:=v[i]
+		var n:=ns[i]
+		var height:float=p.y-floor_y
+		var sx:=1.-height*.048
+		var sz:=1.-height*slope*.359
+		v[i]=Vector3(p.x*sx,p.y,z+(p.z-z)*sz-height*slope*.815)
+		ns[i]=Vector3(n.x/sx,n.y+n.x*p.x*.048/sx+n.z*slope*(.815+.359*(p.z-z))/sz,n.z/sz).normalized()
+	if jeep:
+		for k in [-1,0,1]:lamp(Vector3(k*.333,roof+.135,z-.427),.129)
+		pin(Vector3(0,roof,z-.427),X,.055,1.228,SUN)
+		for s in [-1,1]:
+			var corner:=Vector3(.619*s,roof-.033,z-.427)
+			ball(corner,Vector3.ONE*.129,GOLD,METAL)
+			rod(corner,corner-UP*.839,.058,GOLD)
+			var seat:=Vector3(s*.327,floor_y+.077,z-.197)
+			panel(seat,Vector3(.538,.521,.169),WOOD,.082,TIMBER,Basis(X,-.089))
+			for j in range(-2,3):panel(seat+Vector3(.09*j,0,.068),Vector3(.083,.425,.092),HONEY,.041,TIMBER)
+		loop(Vector3(.321,floor_y+.151,z+.205),Vector3(0,.671,-.741).normalized(),.142,.022,SHADE,MATTE)
+	else:
+		panel(Vector3(0,floor_y,z),Vector3(1.535,.06,length+.147),c.lightened(.09),.028)
+
+func truck(slot:int,complete:bool,tint:Color,loaded:bool)->void:
 	var c:Color=PALETTE[slot] if tint.a==0 else tint
 	var big:=slot==7
 	var jeep:=slot==2
 	var flat:=slot==4
 	var nose:=3.038 if big else 1.484
-	var z:=1.363 if big else (.42 if flat else .295)
-	var floor_y:=1.302 if big else 1.074
+	var z:=1.363 if big else (.658 if flat else .295)
+	var floor_y:=1.369 if big else (1.185 if flat else 1.074)
 	var roof:=2.244 if big else 1.86
 	if flat:roof=2.008
-	var length:=1.115 if big or flat else .987
+	var length:=1.115 if big else (1.574 if flat else .987)
 	var front:=z+length*.5
 	var grille_top:=1.543 if big else 1.125
 	var grille_bottom:=.46 if big else .416
 	var track:=.732 if big else .774
 	var radius:=.411 if big else .378
 	var paint:Color=IVORY if slot==1 else c
-	panel(UP*.503,Vector3(1.253,.356,nose*1.946),SHADE,.067,MATTE)
+	panel(UP*.532,Vector3(1.185,.289,nose*1.939),SHADE,.094,MATTE)
+	if big:
+		panel(Vector3(0,.771,-1.202),Vector3(1.371,.358,3.719),TEAL.darkened(.41),.067)
+		for side in [-1,1]:
+			panel(Vector3(.628*side,.68,-1.13),Vector3(.213,.362,.771),TEAL,.075)
+			for k in [-1,1]:panel(Vector3(.738*side,.68,-1.13+.207*k),Vector3(.054,.344,.061),IVORY,.023,METAL)
 	for axle in (AXLES if big else [-.902,.902]):
 		pin(Vector3(0,radius,axle),X,.099,track*2.,TREAD,MATTE,8)
 		for s in [-1,1]:
@@ -142,65 +238,61 @@ func truck(slot:int,complete:bool,tint:Color)->void:
 			if complete:stamp(rim(big,jeep),hub)
 			if axle>1. or not big:fender(hub,radius+.09,.406,IVORY if jeep else c)
 	panel(Vector3(0,(floor_y+.545)*.5,z),Vector3(1.518,floor_y-.545+.2,length+.169),c,.144)
-	# Inset curved glazing, ivory gasket, central split windshield and sun visor.
-	var glass_h:=roof-floor_y
-	panel(Vector3(0,floor_y+glass_h*.5,z),Vector3(1.403,glass_h,length),GLASS,.114,WINDOW)
-	panel(Vector3(0,floor_y,z),Vector3(1.517,.083,length+.14),SUN,.039,METAL)
-	if not jeep:
-		panel(Vector3(0,roof,z),Vector3(1.539,.213,length+.216),paint,.102)
-		panel(Vector3(0,roof-.086,front-.011),Vector3(1.496,.047,.36),IVORY,.02,METAL)
-		for k in range(-2,3) if big else [-1,1]:
-			ball(Vector3(k*(.256 if big else .442),roof+.106,front-.078),Vector3(.126,.108,.174),GOLD,LIGHT)
-	else:
-		for k in [-1,0,1]:lamp(Vector3(k*.333,roof+.138,z-.427),.129)
-		panel(Vector3(0,roof,z-.427),Vector3(1.373,.081,.09),SUN,.04,METAL)
-		panel(Vector3(0,roof,front),Vector3(1.387,.081,.09),c,.04)
-	if big:panel(Vector3(0,(roof+floor_y)*.5,front),Vector3(.049,glass_h,.058),IVORY,.018,METAL)
+	cab(c,paint,z,length,floor_y,roof,big,jeep,flat)
 	for s in [-1,1]:
-		for t in [-1,1]:
-			var pillar:=Vector3(.662*s,(floor_y+roof)*.5,z+t*(length*.5-.057))
-			panel(pillar,Vector3(.134,glass_h+.013,.142),c if t==1 or not jeep else GOLD,.061)
 		var at:=Vector3(.747*s,(floor_y+.537)*.5,z)
 		panel(at,Vector3(.055,floor_y-.44,length*.823),c.darkened(.4),.026)
 		panel(at+X*.017*s,Vector3(.058,floor_y-.478,length*.785),c,.027)
 		panel(Vector3(.787*s,floor_y-.114,z-.227),Vector3(.061,.053,.206),SUN,.026,METAL)
 		panel(Vector3(.776*s,.379,z-.145),Vector3(.328,.108,.857),IVORY,.052,METAL)
 		if not big:daisy(Vector3(.81*s,.817,z-.017),X*s,.149)
-		var mirror:=Vector3(.947*s,floor_y+.223,front-.183)
+		var mirror:=Vector3(.942*s,floor_y+.218,front-.124)
 		rod(mirror,Vector3(.688*s,floor_y+.065,front-.19),.033,GOLD)
-		ball(mirror,Vector3(.124,.256,.194),SUN,METAL)
+		ball(mirror,Vector3(.188,.238,.16),GOLD,METAL)
+		ball(mirror-Z*.047,Vector3(.146,.186,.098),GLASS,WINDOW)
 		if not flat:
 			panel(Vector3(.638*s,.958 if big else .789,(nose+front)*.5),Vector3(.36,.445,nose-front-.032),c,.129)
-			if big:panel(Vector3(.82*s,1.052,(nose+front)*.5),Vector3(.026,.085,nose-front-.063),SUN,.011,METAL)
+			if big:
+				panel(Vector3(.541*s,1.304,(nose+front)*.5),Vector3(.049,.129,nose-front-.104),IVORY,.021,METAL)
+				panel(Vector3(.793*s,1.276,z+.063),Vector3(.066,.09,length-.205),IVORY,.03,METAL)
+				for k in 3:pin(Vector3(.562*s,1.324,nose-.227-k*.115),X,.022,.042,GOLD)
+				pin(Vector3(.799*s,1.15,z+.287),X,.05,.077,GOLD)
 		lamp(Vector3(.594*s,.943 if big else .783,nose-.068),.174 if big else .15)
 		for t in [0,1]:ball(Vector3(.648*s,.436 if t==0 else .652,-nose+.032),Vector3(.126,.116,.085),RUBY,LIGHT)
 	# Hood, radiator, enamel bumper and inset headlamps.
 	if not flat:
 		var depth:=nose-front+.166
-		panel(Vector3(0,(grille_top+.566)*.5,nose-depth*.5),Vector3(1.067,grille_top-.486,depth),c,.193)
-		rod(Vector3(0,grille_top+.041,front),Vector3(0,grille_top+.041,nose-.141),.022,SUN)
+		var bonnet:=v.size()
+		panel(Vector3(0,(grille_top+.566)*.5,nose-depth*.5),Vector3(1.067,grille_top-.486,depth),c,.217)
+		for i in range(bonnet,v.size()):
+			if v[i].y>grille_top-.177:
+				v[i].y+=.038-.15*v[i].x*v[i].x
+				ns[i]=(ns[i]+X*.3*v[i].x*ns[i].y).normalized()
+		rod(Vector3(0,grille_top+.077,front),Vector3(0,grille_top+.077,nose-.141),.022,SUN)
 	else:
-		panel(Vector3(0,.847,1.143),Vector3(1.524,.787,.699),c,.16)
-		panel(Vector3(0,1.563,1.179),Vector3(1.401,.672,.606),GLASS,.142,WINDOW)
-		panel(Vector3(0,1.956,1.136),Vector3(1.546,.197,.902),c,.092)
-		for side in [-1,1]:panel(Vector3(.661*side,1.579,1.383),Vector3(.137,.79,.162),c,.055)
+		daisy(Vector3(0,1.021,nose+.071),Z,.161)
 		grille_top=.805
 	var h:=grille_top-grille_bottom
 	var mid:=Vector3(0,grille_bottom+h*.5,nose)
 	panel(mid,Vector3(.864,h,.155),IVORY,.075,METAL)
 	panel(mid+Z*.064,Vector3(.741,h-.108,.084),SHADE,.039,MATTE)
-	if big or jeep:
-		for i in range(-4,5):panel(mid+Vector3(i*.077,0,.104),Vector3(.032,h-.117,.033),SUN if jeep else IVORY,.012,METAL)
+	if jeep:
+		for i in range(-3,4):panel(mid+Vector3(i*.107,0,.104),Vector3(.039,h-.117,.037),c,.017)
 	else:
-		for i in range(-1,2):panel(mid+Vector3(0,i*(h-.098)*.267,.111),Vector3(.751,.05,.058),SUN,.023,METAL)
+		var n:=9 if big else (2 if flat else 3)
+		for i in n:
+			panel(mid+Vector3(0,((i+.5)/n-.5)*(h-.107),.109),Vector3(.747,.044 if big else .05,.048),SUN,.02,METAL)
+		if big:panel(mid+Z*.137,Vector3(.047,h-.071,.036),IVORY,.016,METAL)
 	panel(Vector3(0,.37,nose+.02),Vector3(1.674,.224,.258),IVORY,.099,METAL)
 	for side in [-1,1]:
 		panel(Vector3(side*.554,.376,nose+.126),Vector3(.123,.333,.132),GOLD,.05,METAL)
-	daisy(Vector3(0,grille_top+.103,nose-.08),Vector3(0,.669,.743).normalized(),.156)
+	if not flat:
+		var crest:=Vector3(0,grille_top+.046,nose-.117) if not jeep else Vector3(0,grille_top+.082,nose-.347)
+		daisy(crest,UP if jeep else Vector3(0,.769,.639).normalized(),.146)
 	if big:semi()
 	elif slot in [5,6]:box_van(slot,c)
 	elif jeep:jeep_back(c)
-	else:pickup(slot,c)
+	else:pickup(slot,c,loaded)
 
 func semi()->void:
 	# Twin brass exhausts with turned tips, fuel tanks and boarding steps.
@@ -219,14 +311,14 @@ func semi()->void:
 	# Separate trailer with twin green coachlines, riveted gilded cornice,
 	# embossed medallions on both sides, a hinged pair of locking rear doors.
 	var center:=Vector3(0,1.731,-1.351)
-	panel(center,Vector3(1.843,1.502,3.431),IVORY,.112)
+	panel(center,Vector3(1.843,1.502,3.431),Color("ffe7c0"),.196)
 	for side in [-1,1]:
 		for t in [-1,1]:
-			panel(center+UP*t*.652,Vector3(1.866,.066,3.447),GOLD,.031,METAL)
+			if side==1:panel(center+UP*t*.621,Vector3(1.853,.066,3.426),GOLD,.031,METAL)
 			panel(center+Vector3(side*.919,t*.087,0),Vector3(.027,.109,3.324),TEAL,.01)
 			panel(center+Vector3(side*.885,0,t*1.664),Vector3(.091,1.385,.106),GOLD,.041,METAL)
 			for j in 10:
-				ball(center+Vector3(side*.933,t*.647,(j-4.5)*.331),Vector3(.063,.082,.082),SUN,METAL,Basis.IDENTITY,6)
+				ball(center+Vector3(side*.929,t*.622,(j-4.5)*.331),Vector3(.063,.082,.082),SUN,METAL,Basis.IDENTITY,6)
 		var badge:Vector3=center+X*.948*side
 		pin(badge,X*side,.44,.066,GOLD,METAL,28)
 		pin(badge+X*.035*side,X*side,.397,.036,TEAL,0,28)
@@ -236,15 +328,25 @@ func semi()->void:
 		rod(door+Vector3(-.25*side,-.58,-.06),door+Vector3(-.25*side,.58,-.06),.033,GOLD)
 		for y in [-.435,.435]:panel(door+Vector3(.344*side,y,-.041),Vector3(.174,.089,.056),SUN,.021,METAL)
 	# Reinforced rack panels are part of the shell. Crates sit on these planks.
-	for k in range(-2,3):panel(Vector3(0,2.493,-1.351+k*.619),Vector3(1.352,.065,.601),WHITE,.015)
+	panel(Vector3(0,2.47,-1.351),Vector3(1.445,.113,3.021),Color("f7dfb3"),.056)
+	for s in [-1,1]:rod(Vector3(.675*s,2.532,-2.794),Vector3(.675*s,2.532,.083),.023,GOLD)
+	for s in [-1,1]:
+		for t in [-1,1]:
+			var corner:=center+Vector3(.855*s,.589*t,-1.629)
+			ball(corner,Vector3(.146,.197,.193),SUN,METAL)
+		panel(Vector3(.523*s,.783,-3.066),Vector3(.614,.247,.206),TEAL,.092)
+		for j in [-1,1]:pin(Vector3(.523*s+j*.127,.786,-3.173),Z,.073,.047,RUBY if j==-1 else SUN,LIGHT)
+		for z in [-2.667,-1.814,-.399,.454]:
+			panel(Vector3(.71*s,.417,z-.436),Vector3(.339,.445,.049),TREAD,.026,MATTE)
+	panel(Vector3(0,.424,-3.1),Vector3(1.617,.121,.133),IVORY,.054,METAL)
 
 func box_van(slot:int,c:Color)->void:
 	var cooler:=slot==6
 	var p:=Vector3(0,1.475,-.897)
 	panel(p,Vector3(1.484,1.212,1.496),c if cooler else IVORY,.156)
 	if cooler:
-		panel(Vector3(0,2.008,.492),Vector3(1.038,.311,.624),IVORY,.071)
-		for j in [-1,0,1]:panel(Vector3(0,2.008+j*.073,.811),Vector3(.84,.039,.034),SHADE,.012)
+		panel(Vector3(0,2.191,.492),Vector3(1.038,.311,.624),IVORY,.071)
+		for j in [-1,0,1]:panel(Vector3(0,2.191+j*.073,.811),Vector3(.84,.039,.034),SHADE,.012)
 	else:
 		for i in 4:
 			var a:=p+Z*(i-1.5)*.374
@@ -268,12 +370,12 @@ func jeep_back(c:Color)->void:
 		panel(Vector3(k*.571,1.025,-.918),Vector3(.125,.512,1.012),IVORY,.061)
 	stamp(rim(false,true),Vector3(0,1.119,-1.496),Basis(UP,PI*.5))
 
-func pickup(slot:int,c:Color)->void:
+func pickup(slot:int,c:Color,loaded:bool)->void:
 	var p:=Vector3(0,.984,-.865)
 	panel(p-UP*.097,Vector3(1.517,.487,1.3),c,.113)
-	crate(p+UP*.123,Vector3(1.438,.447,1.123),slot==0)
+	crate(p+UP*.123,Vector3(1.438,.447,1.123),slot==0,loaded)
 
-func crate(p:Vector3,size:Vector3,apples:=false)->void:
+func crate(p:Vector3,size:Vector3,apples:=false,loaded:=true)->void:
 	var a:=size.x*.5
 	var b:=size.z*.5
 	var h:=size.y
@@ -286,7 +388,7 @@ func crate(p:Vector3,size:Vector3,apples:=false)->void:
 		for s in [-1,1]:
 			panel(p+Vector3(a*side,h*.5,b*s),Vector3(.115,h+.042,.113),GOLD,.031,METAL)
 			for y in [.23,.76]:ball(p+Vector3((a+.061)*side,y*h,b*s),Vector3.ONE*.056,IVORY,METAL,Basis.IDENTITY,6)
-	bouquet(p+UP*h,minf(a,b)*1.038,apples)
+	if loaded:bouquet(p+UP*h,minf(a,b)*1.038,apples)
 
 func bouquet(p:Vector3,r:float,apples:=false)->void:
 	for i in 9:
@@ -351,9 +453,9 @@ func bicycle(complete:bool)->void:
 	bouquet(Vector3(0,.993,.65),.221)
 	lamp(Vector3(0,.728,.802),.086)
 
-static func road(kind:int,paint:int,complete:bool)->Mesh:
+static func road(kind:int,paint:int,complete:bool,loaded:=true)->Mesh:
 	var c:Color=PALETTE[[0,4,5,1,2][clampi(paint,0,4)]]
-	if kind==0:return part(13,1,complete,c)
+	if kind==0:return part(13,1,complete,c,loaded)
 	return part(12,9,complete,c)
 
 func equipment(slot:int,complete:bool,tint:Color)->void:

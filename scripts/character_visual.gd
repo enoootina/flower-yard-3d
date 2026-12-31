@@ -408,7 +408,7 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	Couture.jacket(a,bodice,sitter(),variant)
 	a.form(Vector3.ZERO,[[1.136,.129,.125],[1.212,.118,.12],[1.288,.108,.107],[1.368,.107,.109]],tone,14)
 	if role in ["seller","jam","mill","gatherer"] or role=="customer" and variant in [2,8]:
-		a.form(Vector3.ZERO,[[1.116,.233,.199],[1.134,.236,.206],[1.174,.202,.191],[1.202,.13,.137]],shirt,20)
+		a.form(Vector3.ZERO,[[1.126,.238,.21],[1.14,.263,.224],[1.171,.221,.199],[1.202,.13,.137]],shirt,20)
 	var hem_tone:=BOOTS if not skirt else shade.darkened(.23)
 	a.form(Vector3.ZERO,[[.684,.306,.242],[.693,.313,.251],[.731,.306,.246],[.741,.292,.232]],hem_tone,22)
 	if role!="customer":
@@ -421,6 +421,10 @@ func build_suit(sk:Skeleton3D)->Mesh:
 			a.puff(Vector3(.028,1.107,.197),Vector3(.084,.204,.062),TOMATO,.371)
 			a.puff(Vector3(.089,1.133,.182),Vector3(.073,.197,.064),TOMATO,.841)
 			a.puff(Vector3(-.121,1.033,.216),Vector3(.097,.098,.05),GOLD)
+		if role=="perfume":
+			a.puff(Vector3(0,1.128,.223),Vector3(.128,.129,.054),GOLD)
+			a.puff(Vector3(0,1.13,.24),Vector3(.079,.086,.049),Color("#672973"))
+			a.shape("petal",Vector3(-.011,1.146,.262),Vector3(.029,.03,.021),IVORY)
 		if role in ["jam","kettle","perfume"]:
 			a.form(Vector3.ZERO,[[1.145,.162,.141],[1.169,.213,.184],[1.216,.164,.149]],IVORY,18)
 	elif variant in [1,3,5,6,11]:

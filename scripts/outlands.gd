@@ -2,6 +2,7 @@ extends Node3D
 ## The three districts share a ledger, never a scene. Time only advances
 ## through Valley.passive. A road crossing or a cast is never saved mid-action.
 const Art=preload("res://scripts/lakeside_art.gd")
+const Motor=preload("res://scripts/motor28.gd")
 const Person=preload("res://scripts/character_visual.gd")
 const GOODS:=["Яблоки","Груши","Вишни","Сок","Орхидеи"]
 const BASE:=[8,9,10,46,74]
@@ -216,10 +217,9 @@ func display_car()->void:
 	if moving.has("vehicle"):
 		moving.vehicle.hide()
 		moving.vehicle.queue_free()
-	var a:=Art.new()
 	var kind:=maxi(0,d.vehicle)
-	a.vehicle(kind,d.color[kind])
-	sprout("vehicle",a,Vector3(12.65,.161,-8.39)).rotation.y=-.578
+	moving.vehicle=Art.instance(self,Motor.road(kind,d.color[kind],true),Vector3(12.65,.161,-8.39))
+	moving.vehicle.rotation.y=-.578
 func update_props()->void:
 	if moving.is_empty() or riding:return
 	if v.zone==3:
@@ -597,9 +597,8 @@ func go(dest:int)->void:
 	var road:=Art.new()
 	road.avenue()
 	sprout("",road,Vector3.ZERO)
-	var motorcar:=Art.new()
-	motorcar.vehicle(d.vehicle,d.color[d.vehicle],false)
-	sprout("vehicle",motorcar,Vector3(0,.067,0)).rotation.y=PI
+	moving.vehicle=Art.instance(self,Motor.road(d.vehicle,d.color[d.vehicle],false,false),Vector3(0,.067,0))
+	moving.vehicle.rotation.y=PI
 	suspension.attach(moving.vehicle,d.vehicle)
 	for j in 5:
 		var a:=Art.new()
@@ -636,7 +635,7 @@ func motor(dt:float)->void:
 		if absf(item.position.x-x)<1.32:
 			item.reparent(moving.vehicle,false)
 			item.scale=Vector3.ONE*.398
-			item.position=Vector3((bonus%3-(1. if bonus<3 else .5))*.443,.946+.267*(bonus/3),-1.23)
+			item.position=Vector3((bonus%3-(1. if bonus<3 else .5))*.429,.901+.267*(bonus/3),-1.05) if d.vehicle else Vector3((bonus%3-(1. if bonus<3 else .5))*.429,1.219,-1.084+.428*(bonus/3))
 			bonus+=1
 			m.audio.cue("coin")
 		last_bag+=1

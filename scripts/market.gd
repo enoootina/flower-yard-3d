@@ -492,7 +492,7 @@ func open_booth(k:int)->void:
 	mark_queue(k)
 	var lamp:=Models.new()
 	lamp.shape("round",Vector3.ZERO,Vector3(.22,.31,.22),Color("#ffe3a2"))
-	var lantern:=Models.instance(self,lamp.finish(),at+Vector3(-.900,1.366,.436))
+	var lantern:=Models.instance(self,lamp.finish(),at+Vector3(-.900,1.39,.293))
 	var mat:=StandardMaterial3D.new()
 	mat.albedo_color=Color("#ffdd8a")
 	mat.emission=Color("#ffb85b")
@@ -526,19 +526,14 @@ func mark_queue(k:int)->void:
 		marks.top_level=true
 		marks.global_transform=Transform3D(Basis.IDENTITY,stall(k))
 		marks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var painter:=Models.new()
+	var painter:=preload("res://scripts/hedge28.gd").new()
 	# A small sandstone forecourt grows with the open lanes.
 	var apron_width:float=1.48+1.15*(shops[k].width-1)
 	# One planted edge frames the queue. The other side is the exit aisle.
 	for i in LANE_CAPACITY:
 		var z:=1.65+LINE_GAP*i
 		var x:float=-apron_width*.5-.16-.22*pow(float(i)/(LANE_CAPACITY-1),2.)
-		painter.slab(Vector3(x,.21,z),.31,.86,.16,.07,Color("#b68656"),Color("#976d47"))
-		painter.slab(Vector3(x,.42,z),.37,.91,.22,.11,Color("#94bb64"),Color("#54824d"))
-		painter.slab(Vector3(x,.21,z+LINE_GAP*.35),.32,LINE_GAP*.72,.16,.07,Color("#a98155"),Color("#826244"))
-		painter.shape("round",Vector3(x,.35,z+.42),Vector3(.49,.31,.84),Color("#69985b"))
-		for j in 3:
-			painter.shape("round",Vector3(x+.045*sin(i+j),.44,z+(j-1)*.20),Vector3(.12,.085,.12),booth_tints[k].lightened(.28))
+		painter.section(x,z,LINE_GAP,i,booth_tints[k])
 	var slot_mesh:=Models.new()
 	slot_mesh.slab(Vector3(0,.084,0),.64,.63,.025,.13,Color("#d4c997"),Color("#caba90"))
 	for side in [-1,1]:slot_mesh.shape("round",Vector3(side*.11,.10,0),Vector3(.09,.014,.17),Color("#b9b08a"))
@@ -556,9 +551,8 @@ func mark_queue(k:int)->void:
 		layer.multimesh=positions
 		marks.add_child(layer)
 		positions.visible_instance_count=mini(LANE_CAPACITY,shops[k].lanes[lane].size())
-	if campaign.shelves.has(k):
-		painter.slab(Vector3(2.42,.06,Roads.exit_z(pitch(k))-stall(k).z),1.10,.82,.05,.15,Color("#d9caae"),Color("#a39476"))
-	marks.mesh=painter.finish()
+	var step:=Vector3(2.42,.06,Roads.exit_z(pitch(k))-stall(k).z)
+	marks.mesh=painter.row(step,campaign.shelves.has(k))
 	if pavement and pavement_sector==campaign.sector and pavement_region==campaign.region:lay_paths()
 
 func update_stock(k:int,customer:Node3D=null)->void:
@@ -1631,10 +1625,10 @@ func dress_districts()->void:
 			Models.instance(fixtures.pier,District.mesh_for("harbour"))
 			Models.instance(fixtures.pier,District.mesh_for("islandwalk"),Vector3(0,0,1.6))
 		for i in 8:
-			var crate:=Models.instance(self,District.mesh_for("crate"))
+			var crate:=Models.instance(self,District.mesh_for("crate") if campaign.region==1 else preload("res://scripts/motor28.gd").produce_box())
 			if campaign.region!=1:
-				var label:=Models.instance(crate,District.goods(self,0),Vector3(0,.026,.249))
-				label.scale=Vector3.ONE*.695
+				var label:=Models.instance(crate,District.goods(self,0),Vector3.UP*.152)
+				label.scale=Vector3.ONE*1.082
 			freight_crates.append(crate)
 	for id in ["hive","perfume","freight"]:
 		if (freight_open() if id=="freight" else workshop_built(id)) and not fixtures.has("path_"+id):

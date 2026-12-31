@@ -143,8 +143,8 @@ func setup(g)->void:
 	Library.wind(meadow)
 	meadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var at:=GLOW-Vector3.UP*1.57
-	var pole:=Folio.place(self,9,4,1.36,at,.1)
-	pole.scale.y=1.265
+	var pole:=Folio.place(self,9,4,.923,at-Vector3(.285,0,0),.1)
+	pole.scale.y=1.57/(1.724*.923/1.113)
 	lamp=Builder.instance(self,Wildlife.model("lantern"),at)
 	halos=Builder.instance(self,g.climate.lighting26.halo_mesh,GLOW)
 	halos.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

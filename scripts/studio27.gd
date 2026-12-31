@@ -53,14 +53,24 @@ func _ready()->void:
 	env.background_color=Color.TRANSPARENT
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	camera.environment=env
-	key_light=sun(Vector3(-31,-22,0),Color("#fff1da"))
+	key_light=sun(Vector3(-43,-32,0),Color("#fff1da"))
+	key_light.shadow_enabled=true
+	key_light.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+	key_light.directional_shadow_max_distance=9.
+	key_light.shadow_bias=.046
+	key_light.shadow_normal_bias=.93
+	key_light.shadow_blur=1.6
+	camera.far=11.
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white=4.5
+	env.tonemap_exposure=1.046
 	fill_light=sun(Vector3(-24,43,0),Color("#eaf5ff"))
 	rim_light=sun(Vector3(-35,162,0),Color("#ffe9c4"))
 	plinth(1.154,-.165,.108,Color("#174c47"))
 	plinth(1.18,-.099,.044,Color("#efb657"))
 	plinth(1.153,-.055,.052,Color("#216952"))
-	plinth(1.135,-.025,.022,Color("#ffda83"))
-	plinth(1.087,-.008,.016,Color("#82b687"))
+	plinth(1.135,-.025,.022,Color("#e3a650"))
+	plinth(1.087,-.008,.016,Color("#447e6c"))
 	screen.texture=stage.get_texture()
 	screen.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	screen.mouse_filter=Control.MOUSE_FILTER_STOP
@@ -112,11 +122,11 @@ func light_model()->void:
 	# Skin, straw and the white linen already carry soft painted highlights.
 	# Keep some headroom on those materials while preserving the rim light.
 	var portrait:=sheet<=4
-	camera.environment.ambient_light_color=Color("#fff9f5") if portrait else Color("#fff5ec")
-	camera.environment.ambient_light_energy=.575 if portrait else .81
-	key_light.light_energy=.9 if portrait else 1.02
-	fill_light.light_energy=.43 if portrait else .61
-	rim_light.light_energy=.72 if portrait else .93
+	camera.environment.ambient_light_color=Color("#e4e6f4") if portrait else Color("#ceddf6")
+	camera.environment.ambient_light_energy=.492 if portrait else .349
+	key_light.light_energy=1.151 if portrait else 1.243
+	fill_light.light_energy=.278 if portrait else .203
+	rim_light.light_energy=.69 if portrait else .57
 
 func plinth(radius:float,y:float,h:float,paint:Color)->void:
 	var disk:=MeshInstance3D.new()

@@ -149,19 +149,19 @@ func daisy(p:Vector3,axis:Vector3,r:float,c:=WHITE)->void:
 	for i in 7:
 		var u:=base.rotated(axis,TAU*i/7.)
 		ball(p+u*.57*r,r*Vector3(.92,.56,.336),c,MATTE,Basis(u,axis.cross(u),axis),6)
-	ball(p+axis*.183*r,r*Vector3(.84,.84,.84),SUN,METAL)
+	ball(p+axis*.121*r,r*Vector3(.776,.776,.448),SUN,METAL,Basis(base,axis.cross(base),axis))
 
 func wheel(r:float,w:float,terrain:=false)->void:
 	var q:=w*.5
 	lathe(Vector3.ZERO,X,PackedVector2Array([Vector2(-q*.77,r*.44),Vector2(-q,r*.69),Vector2(-q*.93,r*.9),Vector2(-q*.66,r),Vector2(q*.66,r),Vector2(q*.93,r*.9),Vector2(q,r*.69),Vector2(q*.77,r*.44)]),TYRE,MATTE,24)
-	pin(Vector3.ZERO,X,r*.563,w*.997,IVORY,0,20)
+	pin(Vector3.ZERO,X,r*.614,w*1.047,IVORY,0,24)
 	for side in [-1,1]:
 		var d:Vector3=X*side
-		pin(d*q,d,r*.475,w*.13,GOLD,METAL,18)
-		pin(d*q*1.06,d,r*.361,w*.11,WOOD,METAL,16)
-		ball(d*q*1.18,Vector3(w*.39,r*.534,r*.534),SUN,METAL,Basis.IDENTITY,10)
+		pin(d*q*1.037,d,r*.456,w*.129,GOLD,METAL,18)
+		pin(d*q*1.106,d,r*.341,w*.107,WOOD,METAL,16)
+		ball(d*q*1.211,Vector3(w*.361,r*.49,r*.49),SUN,METAL,Basis.IDENTITY,10)
 		for i in 6:
-			ball(d*q*1.2+UP.rotated(X,i*TAU/6.)*r*.32,Vector3.ONE*r*.097,IVORY,METAL,Basis.IDENTITY,6)
+			ball(d*q*1.21+UP.rotated(X,i*TAU/6.)*r*.32,Vector3.ONE*r*.097,IVORY,METAL,Basis.IDENTITY,6)
 	if terrain:
 		for i in 16:
 			var a:=TAU*i/16.
