@@ -240,9 +240,25 @@ func mill()->void:
 		soft(Vector3(.789*s,.469,.404),Vector3(.145,.912,.125),sage.lightened(.18))
 	soft(Vector3(0,.91,0),Vector3(1.912,.154,.98),BUTTER,.071)
 	soft(Vector3(0,.157,.396),Vector3(1.54,.085,.082),sage.lightened(.19))
-	ribbon(Vector3(0,.514,.478),.315,ROSE)
+	# Stained cabinet panels, brass pulls and a striped, oiled worktop.
+	for s in [-1,1]:
+		var at:=Vector3(.353*s,.509,.422)
+		soft(at,Vector3(.676,.57,.047),INK,.023)
+		soft(at+Vector3.BACK*.019,Vector3(.636,.536,.053),OAK,.021)
+		soft(at+Vector3.BACK*.042,Vector3(.519,.419,.038),sage.darkened(.096),.018)
+		for j in 2:
+			var pin:=at+Vector3(.181*s,.102*j-.051,.09)
+			shape("petal",pin,Vector3(.096,.093,.083),BRASS)
+		bar(at+Vector3(.181*s,.051,.098),at+Vector3(.181*s,-.051,.098),.039,MAPLE)
+		shape("box",Vector3(.79*s,.805,.481),Vector3(.153,.061,.037),BRASS)
+	for j in 9:
+		shape("box",Vector3((j-4)*.201,.988,.122),Vector3(.197,.013,.645),MAPLE.lerp(BUTTER,.20+.156*(j%3)))
+	ribbon(Vector3(0,.514,.513),.315,ROSE)
 	soft(Vector3(0,1.262,-.416),Vector3(1.792,.617,.131),sage)
 	soft(Vector3(0,1.34,-.359),Vector3(1.892,.12,.391),sage.lightened(.28))
+	soft(Vector3(0,1.332,-.154),Vector3(1.861,.072,.054),OAK,.022)
+	disk(Vector3(0,1.492,-.315),.151,.066,OAK,FACE)
+	Nursery.daisy(self,Vector3(0,1.488,-.242),.13,IVORY)
 	for s in [-1,1]:thermos(Vector3(.43*s,1.399,-.325),ROSE if s==-1 else IRIS)
 	for j in 2:
 		disk(Vector3(.629,1.021+j*.218,.128),.121,.063,MAPLE)
@@ -277,6 +293,17 @@ func jam()->void:
 		shape("round",Vector3(x,.341,.456),Vector3(.087,.245-absf(x)*.53,.042),SUN if x==0. else CORAL)
 	for s in [-1,1]:
 		disk(Vector3(s*.416,.529,.412),.075,.088,BRASS,FACE)
+	# Twin ceramic dials and copper seams on the preserving stove.
+	for s in [-1,1]:
+		var dial:=Vector3(s*.416,.529,.462)
+		disk(dial,.058,.018,IVORY,FACE,10)
+		shape("box",dial+Vector3.BACK*.015,Vector3(.017,.086,.016),INK,Vector3(0,0,.49*s))
+		soft(Vector3(.664*s,.465,.397),Vector3(.068,.492,.048),COPPER,.021)
+		for j in 2:
+			shape("petal",Vector3(.664*s,.277+j*.369,.426),Vector3(.054,.054,.041),BRASS)
+		for j in 3:
+			soft(Vector3(s*.437,.307+j*.045,.409),Vector3(.189,.026,.023),INK,.011)
+	soft(Vector3(0,.713,.411),Vector3(1.539,.048,.045),BRASS,.017)
 	disk(Vector3.UP*.873,.404,.085,INK)
 	disk(Vector3.UP*.925,.27,.078,BRASS)
 	turned(Vector3.ZERO,[.23,.936,.35,.955,.416,1.022,.443,1.284,.455,1.318,.403,1.325,.395,1.221],COPPER)
@@ -291,6 +318,10 @@ func jam()->void:
 	jar(Vector3(.69,.846,-.14),syrup,true)
 	var basket:=Vector3(-.649,.849,.076)
 	turned(basket,[.104,0.,.157,.19,.175,.21,.17,.24,0.,.24],MAPLE)
+	for y in [.071,.203]:
+		disk(basket+Vector3.UP*y,.122+y*.31,.028,COPPER,Vector3.ZERO,10)
+	for j in 5:
+		shape("petal",basket+Vector3(.059*(j-2),.295,.067),Vector3(.128,.061,.221),MOSS.lightened(.038*j),Vector3(.417,.483*(j-2),0))
 	for i in 7:
 		shape("round",basket+Vector3(.095*sin(i),.25+.085*(i%2),.098*cos(i)),Vector3.ONE*.142,enamel.lightened(0.08*(i%3)))
 

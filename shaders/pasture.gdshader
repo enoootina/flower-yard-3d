@@ -34,7 +34,7 @@ void fragment(){
 	ALBEDO*=mix(vec3(.865,.918,.925),vec3(1.053,1.039,.987),patches);
 	ALBEDO*=(.858+.265*blades26)*(1.-.54*ao.r);
 	ALBEDO*=1.-.18*max(yard_wet26,wet);
-	vec3 glow=ao.g*yard_dusk26*vec3(.62,.205,.034)*(.63+.46*blades26);
+	vec3 glow=ao.g*yard_dusk26*vec3(.43,.147,.025)*(.63+.46*blades26)*(1.-.62*ao.r);
 	EMISSION=OUTPUT_IS_SRGB?sqrt(glow)*.64:glow;
 	ROUGHNESS=mix(.97,.64,wet);
 	if(island){

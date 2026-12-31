@@ -46,7 +46,7 @@ void fragment() {
 	vec3 atlas=patina(p);
 	float mottling=texture(turf_noise,p*.25).r;
 	float grit=texture(turf_noise,p*2.35).r;
-	float pool=smoothstep(.555,.638,mottling+.11*(grit-.5)+.12*(k-.5))*wet*(1.-line);
+	float pool=smoothstep(.511,.683,mottling+.11*(grit-.5)+.12*(k-.5))*wet*(1.-line);
 	float edge_light=smoothstep(.36,.56,texture(turf_noise,p*.041+vec2(.2,.3)).r);
 	float penumbra=mix(1.,.907,edge_light*(1.-yard_dusk26));
 	tint*=penumbra*(.86+.15*mottling+.125*grit)*(1.-.48*atlas.r);

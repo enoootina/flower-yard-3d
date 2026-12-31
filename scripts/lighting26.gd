@@ -41,7 +41,9 @@ func rebuild(g)->void:
 		if is_instance_valid(b) and b.visible:stamp(b.position,1.28,1.11,.774)
 	stamp(m.DOCK+Vector3.FORWARD*1.52,2.93,2.38,1.)
 	stamp(m.TREASURY,1.46,1.04,.88)
-	stamp(m.DOCK+Vector3(-1.49,0,.4),1.32,.68,.67)
+	stamp(m.DOCK+Vector3(-1.49,0,.4),1.32,.68,.91)
+	stamp(m.DOCK+Vector3(1.87,0,-1.45),.97,1.66,.86)
+	stamp(m.DOCK+Vector3(0,0,-.225),1.7,.78,.85)
 	stamp(m.WELL,1.45,1.47,.94)
 	stamp(m.DOCK+Vector3.BACK*.14,2.55,2.72,0.,.86,.52)
 	stamp(m.DOCK+Vector3.BACK*1.87,1.29,1.73,0.,.16,.83)
@@ -95,6 +97,8 @@ func update(a)->void:
 	var g=a.g
 	var c=a.c
 	var detail:int=g.graphics_level()
+	if g.living15 and g.living15.reduction>0:
+		detail=mini(detail,g.living15.quality)
 	var warm:float=a.daylight
 	var night:float=a.night
 	var damp:float=c.stone_wet26(a.m.daylife.dampness)

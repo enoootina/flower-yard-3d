@@ -302,6 +302,10 @@ func make_light() -> void:
 	sun.light_color=Color("#ffdeb1")
 	sun.light_energy=1.04
 	sun.shadow_enabled=true
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.shadow_bias=.046
+	sun.shadow_normal_bias=.85
+	sun.shadow_opacity=.78
 	sun.directional_shadow_max_distance=58
 	sun.shadow_blur=1.8
 	add_child(sun)
@@ -330,6 +334,10 @@ func position_camera() -> void:
 	camera.position=focus+boom
 	camera.look_at(focus)
 	book.apply()
+	# Limit orthographic depth to the portion of the ground that can be seen.
+	# Keep stable bands during pinch zoom so shadow texels do not crawl.
+	var depth:=radius+camera.size*.5+12.
+	camera.far=56. if depth<=56. else (96. if depth<=96. else maxf(176.,depth))
 
 func _physics_process(dt: float) -> void:
 	if market.region_menu and market.region_menu.modal.visible and market.region_menu.page in ["Настройки","Экспедиции","Новый сезон","С возвращением"]:

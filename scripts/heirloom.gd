@@ -167,6 +167,14 @@ func counter(r:int,k:int,lanes:int)->void:
 		soft(Vector3(-.27+edge*.937,1.104,.097),.073,.208,.87,.032,wood)
 	for i in 3:
 		soft(Vector3(-.27,1.+i*.052,.526),1.90,.052,.044,.014,wood.lightened(i*.085))
+	Market26.side_garden(self,r,k)
+	# Slatted wood and brass corner guards show even with an empty tray.
+	for j in 8:
+		shape("box",Vector3(-.27+(j-3.5)*.216,1.043,.288),Vector3(.206,.016,.421),wood.darkened(.22+.054*(j%3)))
+	for s in [-1,1]:
+		shape("box",Vector3(-.27+s*.887,1.081,.562),Vector3(.092,.187,.041),GOLD)
+		for h in [.157,.822]:
+			shape("box",Vector3(.77*s,h,.805 if h>.7 else .758),Vector3(1.11,.04,.034),DARK)
 	# Keep till and parcel lane open on the right, even on the first tier.
 	for lane in lanes:
 		Market26.checkout(self,Vector3(1.,1.05,.26-.397*lane))

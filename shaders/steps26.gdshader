@@ -10,7 +10,7 @@ void fragment(){
 	vec3 stone=OUTPUT_IS_SRGB?COLOR.rgb:pow(COLOR.rgb,vec3(2.2));
 	vec3 atlas=patina(at.xz);
 	float grain=texture(turf_noise,at.xz*.53).r;
-	float pool=smoothstep(.58,.68,grain+.24*(texture(turf_noise,at.xz*1.7).r-.5))*top*yard_wet26;
+	float pool=smoothstep(.54,.72,grain+.24*(texture(turf_noise,at.xz*1.7).r-.5))*top*yard_wet26;
 	ALBEDO=stone*(.91+.14*grain)*(1.-.39*atlas.r)*(1.-.28*yard_wet26);
 	ROUGHNESS=mix(.88,.31,yard_wet26)-.17*pool;
 	SPECULAR=.24+.31*yard_wet26;

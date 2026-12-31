@@ -115,15 +115,15 @@ func socket(sk:Skeleton3D,bone:String)->BoneAttachment3D:
 
 func dress(job:String,outfit:=-1)->void:
 	role=job
-	if OS.has_feature("mobile"):
-		if not shadow_mesh:
-			shadow_mesh=PlaneMesh.new()
-			shadow_mesh.size=Vector2(.86,.61)
-			var ink:=ShaderMaterial.new()
-			ink.shader=preload("res://shaders/contact_shadow.gdshader")
-			shadow_mesh.material=ink
-		var shadow:=Models.instance(self,shadow_mesh,Vector3(0,.10,0))
-		shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A short contact shadow also works with low detail or software previews.
+	if not shadow_mesh:
+		shadow_mesh=PlaneMesh.new()
+		shadow_mesh.size=Vector2(.86,.61)
+		var ink:=ShaderMaterial.new()
+		ink.shader=preload("res://shaders/contact_shadow.gdshader")
+		shadow_mesh.material=ink
+	var shadow:=Models.instance(self,shadow_mesh,Vector3(0,.10,0))
+	shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rig:Node3D=CIVILIAN.instantiate()
 	for piece in rig.find_children("*","MeshInstance3D",true,false):piece.free()
 	add_child(rig)

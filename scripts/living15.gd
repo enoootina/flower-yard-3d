@@ -30,7 +30,6 @@ var prints:MultiMeshInstance3D
 var stamps:=[]
 var previous:=Vector3.INF
 var track_color:=-1
-var sun_step:=-1
 
 func setup(game)->void:
 	g=game
@@ -195,11 +194,6 @@ func tick(dt:float)->void:
 		visible_faces(place)
 		detail_clock=.24
 		last_place=place
-		var minute:=int(c.day*2.)
-		if minute!=sun_step:
-			sun_step=minute
-			var arc:float=sin((c.day-11.)*TAU/240.)
-			g.sun.rotation_degrees=Vector3(-39.-9.*arc,-48.+14.*cos(c.day*TAU/240.),0)
 	for face in faces:
 		if is_instance_valid(face):
 			var phase:=float(face.get_instance_id()%349)*.01

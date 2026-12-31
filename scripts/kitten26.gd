@@ -15,6 +15,13 @@ func _ready()->void:
 	Art.instance(fur,Art.part("tail",0),Vector3(0,.31,-.302))
 	for k in 4:
 		Art.instance(fur,Art.part("leg",0),Vector3(.138*(-1 if k%2 else 1),.213,(.177 if k<2 else -.177)))
+	var patch:=PlaneMesh.new()
+	patch.size=Vector2(.59,.98)
+	var shadow:=ShaderMaterial.new()
+	shadow.shader=preload("res://shaders/contact_shadow.gdshader")
+	patch.material=shadow
+	var foot:=Art.instance(self,patch,Vector3(0,.01,0))
+	foot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	scale=Vector3.ONE*.84
 
 func tick(game,dt:float,tier:int,calm:bool)->void:

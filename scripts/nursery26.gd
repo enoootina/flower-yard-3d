@@ -262,6 +262,14 @@ static func shop_awning(a,r:int,k:int,color:Color,small:bool)->void:
 	var rise:=.121 if small else .217
 	if r==1:cloth=cloth.lerp(Color("#edb04c"),.157)
 	canvas(a,base,span,depth,cloth,CREAM if r!=2 else Color("#e6f4f4"),7 if small else 9,rise)
+	# Vines curl around the two outer ends of the awning, leaving the
+	# central sign and shopkeeper visible at the normal camera angle.
+	for side in [-1,1]:
+		var edge:=base+Vector3(side*(span*.5-.072),-.04 if small else .078,depth+(.019 if small else -.129))
+		for j in 6:
+			var p:=edge+Vector3(side*(.049*sin(j*1.53)-.061*j),.037*j-.065*sin(j*.76),.018)
+			a.shape("petal",p,Vector3(.197,.096,.131),Color("#43814d").lightened(.059*(j%3)),Vector3(-.457,0,side*(.67 if j%2 else -.65)))
+			if j==1 or j==4:daisy(a,p+Vector3.BACK*.057,.091,CREAM if j==1 else cloth.lightened(.28))
 	if r==2:
 		for i in 7:
 			var x:=span*(i-3)*.14
@@ -283,3 +291,28 @@ static func checkout(a,p:Vector3)->void:
 	for i in 5:
 		a.shape("petal",p+Vector3((i-2)*.059,.175,.1),Vector3(.043,.029,.047),CREAM)
 	a.shape("petal",p+Vector3(0,-.004,.193),Vector3(.071,.041,.046),BRASS)
+
+# Painted wildflowers grow out of the side pot and trail along the awning.
+# The separate sales tray is never used for these permanent decorations.
+static func daisy(a,p:Vector3,r:float,c:Color)->void:
+	var face:=Basis(Vector3.RIGHT,-.65)
+	for j in 5:
+		var t:=TAU*j/5.
+		var rot:=face*Basis(Vector3.BACK,t)
+		a.shape("petal",p+rot.x*.54*r,Vector3(.98,.68,.44)*r,c.lightened(.065*(j%3)),rot.get_euler())
+	a.shape("petal",p+face.z*.21*r,Vector3(.79,.79,.53)*r,BRASS,face.get_euler())
+
+static func side_garden(a,r:int,k:int)->void:
+	var pot:=Vector3(-1.342,1.005,-.083)
+	var blossom:Color=[Color("#ff8395"),Color("#ffe093"),Color("#dd91aa")][r]
+	if k%2:blossom=Color("#b28cf6")
+	a.shape("post",pot+Vector3.UP*.123,Vector3(.243,.256,.243),RIM)
+	a.shape("post",pot+Vector3.UP*.231,Vector3(.299,.087,.299),OAK)
+	a.shape("post",pot+Vector3.UP*.272,Vector3(.236,.027,.236),DARK)
+	for j in 7:
+		var t:=j*TAU/7.
+		var axis:=Vector3(cos(t),0,sin(t))
+		a.shape("petal",pot+axis*.127+Vector3.UP*.319,Vector3(.292,.113,.124),Color("#367346").lightened(.068*(j%3)),Vector3(0,-t,.332))
+	for j in 3:
+		var x:=(j-1)*.119
+		daisy(a,pot+Vector3(x,.395+.085*(j%2),.089*cos(j*2.5)),.122 if j==1 else .098,CREAM if j==2 else blossom)

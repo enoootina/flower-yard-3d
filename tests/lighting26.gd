@@ -12,6 +12,32 @@ func run()->void:
 	g.focus=m.DOCK
 	weather.light()
 	var day_angle:Vector3=g.sun.rotation_degrees
+	# Exercise the world detail tick between light updates, as in live play.
+	for mode in [false,true]:
+		c.profile.dusk26=mode
+		var anchor:=Vector3.ZERO
+		for t in [10.,66.,124.,185.,227.]:
+			c.day=t
+			weather.light()
+			var expected:Vector3=g.sun.rotation_degrees
+			if t==10.:anchor=expected
+			g.living15.tick(.26)
+			check(g.sun.rotation_degrees.is_equal_approx(expected),"Detail tick must not overwrite lighting at "+str(t))
+			if mode:check(expected.is_equal_approx(anchor),"Locked dusk at "+str(t))
+			check(c.day==t and c.evening()==(t>=150.),"Sun override must not change the market clock")
+	c.profile.dusk26=false
+	c.day=65.
+	weather.light()
+	for size in [8.,18.,30.,72.,110.]:
+		g.camera.size=size
+		g.overview=size>30.
+		g.position_camera()
+		var distance:float=g.camera.position.distance_to(g.focus)
+		check(g.camera.far>=distance+size*.5+4.,"Ground inside orthographic range at "+str(size))
+	g.overview=false
+	g.camera.size=18.
+	g.position_camera()
+	check(g.camera.far<=96.,"Close view has a bounded shadow volume")
 	var old_atlas:ImageTexture=lighting.atlas
 	var bakes:int=lighting.bake_count
 	check(old_atlas and old_atlas.get_size()==Vector2(256,192),"Footprint texture")
@@ -32,6 +58,14 @@ func run()->void:
 	weather.light()
 	check(day_angle.distance_to(g.sun.rotation_degrees)>11.,"Moving sun")
 	for light in lighting.lamps:check(light.visible and light.light_energy>.9,"Illuminated doorway")
+	g.living15.quality=0
+	g.living15.reduction=2
+	weather.light()
+	for light in lighting.lamps:check(not light.visible,"Adaptive quality disables local lights")
+	g.living15.reduction=0
+	g.living15.quality=2
+	weather.light()
+	for light in lighting.lamps:check(light.visible,"Local lights recover with quality")
 	c.profile.battery=true
 	weather.light()
 	for light in lighting.lamps:check(not light.visible,"Battery mode")
