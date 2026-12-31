@@ -71,7 +71,8 @@ static func show_work(ui,id:String)->void:
 	else:ui.show_page("Кампания")
 
 static func select(ui,b:Button,id:String,index:int)->void:
-	if ui.page!=PAGE or not ui.modal.visible or not b.is_visible_in_tree():return
+	if not ui.modal.visible or not b.is_visible_in_tree() or not ui.body.is_ancestor_of(b):return
+	if ui.page not in [PAGE,"На ферме"] or not ui.body.has_node("Chain_"+id):return
 	if index<0:show_work(ui,id);return
 	var m=ui.market
 	var k:=ingredient(m,id,index)
@@ -204,7 +205,8 @@ static func note(m,id:String)->String:
 
 static func choose(ui,n:int)->void:
 	var c=ui.c
-	if ui.page!=PAGE or c.level<4 or not c.structures.has("kettle"):return
+	if ui.page not in [PAGE,"На ферме"] or not ui.modal.visible or not ui.body.has_node("Chain_kettle"):return
+	if c.level<4 or not c.structures.has("kettle"):return
 	c.alternate=n==2
 	if n<2:c.recipe=n
 	ui.market.save_game()

@@ -253,22 +253,15 @@ func recipe(ui,id:String)->void:
 
 func station(ui,id:String)->void:
 	var m=ui.market
-	var label:String=m.growth.title(id)
-	if id=="coffee":ui.tip17(label,"Помогает работникам быстрее отдохнуть.",WORK[id])
+	if id=="coffee":
+		ui.tip17(m.growth.title(id),"Помогает работникам быстрее отдохнуть.",WORK[id])
+		walk(ui,m.CAFE,"Подойти к зданию","Показать здание")
 	else:
-		var head:=Paper.note(ui,label," ",WORK[id])
-		var line:Label=head.get_child(0).get_child(1).get_child(1)
-		var hint:=live(ui)
-		ui.task_readouts.append(func():
-			var parts:=PackedStringArray()
-			for i in (1 if id in ["hive","jam"] else 2):
-				parts.append(Chain.item(m,Chain.ingredient(m,id,i))+" × %d"%Chain.quantity(id))
-			line.text=" + ".join(parts)+" → "+Chain.item(m,Chain.product(m,id))
-			hint.text=Chain.note(m,id))
-		ui.primary17("Где взять сырьё   ›",recipe.bind(ui,id))
+		Chain.panel(ui,id)
+		ui.info("Нажмите на ингредиент, чтобы узнать, где его взять.",25)
 	m.growth.offer(ui,id)
 	if m.ARTISAN_NAMES.has(id):purchase(ui,"hire_"+id,m.ARTISAN_NAMES[id])
-	walk(ui,m.CAFE if id=="coffee" else m.workshop_location(id),"Подойти к зданию","Показать здание")
+	if id!="coffee":more(ui,{"Запасы":"Запасы","Производство":"Все мастерские"})
 
 func freight(ui)->void:
 	var m=ui.market

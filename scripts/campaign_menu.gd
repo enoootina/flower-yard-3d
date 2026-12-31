@@ -863,7 +863,9 @@ func operations()->void:
 	if page=="Производство":
 		FarmPages.workshop(self)
 		if market.florist and (c.level>=4 or c.structures.has("perfume")):
-			button(body,("Для %s   ·   По 2 × %s / %s   ·   "%[market.TYPES[7],market.TYPES[3],market.TYPES[market.perfume_honey()]])+("вкл" if c.reserve else "выкл"),toggle_policy.bind("reserve"))
+			var product:String=["духов","эликсира","бальзама"][c.region]
+			var reserve_label:="Откладывать для %s   ·   %s\n%s × 2   +   %s × 2"%[product,"Вкл" if c.reserve else "Выкл",market.TYPES[3],market.TYPES[market.perfume_honey()]]
+			button(body,reserve_label,toggle_policy.bind("reserve"))
 		if c.structures.has("hive"):
 			button(body,"Медоносная полоса · "+("сохранить цветы ✓" if c.meadow else "отдать пчёлам 6 кустов"),toggle_policy.bind("meadow"))
 		market.game.machines.lines_menu(self)

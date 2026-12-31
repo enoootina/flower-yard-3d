@@ -131,10 +131,21 @@ func advanced()->void:
 		check(ui.page=="На ферме","Return to card")
 	for id in ["mill","jam","hive","kettle","perfume"]:
 		if await inspect(m.workshop_location(id)+Vector3(0,1.,-.53),"production",id):
-			await visible_tap(named("Где взять"))
-			check(ui.page=="Производство" and ui.body.has_node("Chain_"+id),"Correct recipe "+id)
-			await tap(ui.back_button)
-			check(ui.page=="На ферме" and ctx.selected==id,"Return to selected workshop")
+			var panel:Control=ui.body.get_node_or_null("Chain_"+id)
+			check(panel and ui.scroll.get_global_rect().encloses(panel.get_global_rect()),"Full recipe immediately visible "+id)
+			if id=="kettle":
+				await visible_tap(ui.body.find_child("BrewMode1",true,false))
+				check(c.recipe==1 and not c.alternate and ui.page=="На ферме","Change honey on the card")
+				await visible_tap(ui.body.find_child("BrewMode0",true,false))
+			if id=="perfume":
+				await visible_tap(ui.body.find_child("Source_perfume_0",true,false))
+				check(ui.page=="Производство" and ui.body.has_node("Chain_mill"),"Missing bouquet opens florist")
+				await tap(ui.back_button)
+				check(ui.page=="На ферме" and ctx.selected==id,"Return to selected workshop")
+			if id=="mill":
+				await visible_tap(ui.body.find_child("Source_mill_0",true,false))
+				check(not ui.modal.visible and nav.target.is_finite(),"One tap on missing flower navigates")
+				nav.stop()
 	if await inspect(m.pads.hire_mill.position+Vector3.UP*.29,"pad","hire_mill"):
 		await visible_tap(ui.body.get_node("Hire"))
 		check(m.artisans.has("mill"),"Direct hire from workplace")

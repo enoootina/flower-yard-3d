@@ -4,6 +4,8 @@ func shot(id:String)->void:
 	await settle()
 	await settle()
 	if DisplayServer.get_name()=="headless":return
+	m.fit_fixed_signs()
+	g.signs25.display(g)
 	await RenderingServer.frame_post_draw
 	var pic:=root.get_texture().get_image()
 	check(pic and pic.save_png("res://build/menu25-"+id+".png")==OK,id)
