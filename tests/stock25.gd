@@ -35,6 +35,8 @@ func run()->void:
 		check(rack.find_children("*","CollisionObject3D",true,false).is_empty(),"no new obstacles")
 		check(rack.levels==[2,0,1,1,0,1,0,1],"actual stock restored")
 		var nodes:int=rack.get_child_count()
+		check(not rack.tools.visible,"no tools over existing shelf items")
+		check(rack.tools.mesh.get_surface_count()==1,"one batch for wrapping supplies")
 		var last_edge:=-1.172
 		for k in 5:
 			var item:MeshInstance3D=rack.products[k]
@@ -56,6 +58,7 @@ func run()->void:
 			m.light_clock=0.
 			m.world_tick(.016)
 			check(rack.harvest[0].visible_instance_count==ceili(20./capacity),"updated tier")
+			check(rack.tools.visible,"raw flowers do not occupy pantry shelf")
 			for count in [0,1,capacity/2,capacity]:
 				m.goods.fill(count)
 				var amounts:Array=m.goods.duplicate()
@@ -66,6 +69,7 @@ func run()->void:
 					check(rack.boxes[k].visible==(count>0),"bin visibility")
 					check(rack.harvest[k].instance_count==4 and rack.harvest[k].visible_instance_count==ceili(4.*count/capacity),"stock level")
 				for item in rack.products:check(item.visible==(count>0),"product visibility")
+				check(rack.tools.visible==(count==0),"tools only on empty shelf")
 		barn.approach(true,false,1.)
 		check(barn.progress>.99 and barn.right.rotation.y>1.5,"loading doors")
 		game.free()

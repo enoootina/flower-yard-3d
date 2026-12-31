@@ -76,7 +76,7 @@ jobs:
           "$tools/apksigner" verify --print-certs build/flower-yard-3d.apk > "$RUNNER_TEMP/release-cert.txt"
           diff <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/apk-cert.txt") <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/release-cert.txt")
           "$tools/aapt" dump badging build/flower-yard-3d.apk > "$RUNNER_TEMP/badging.txt"
-          grep "^package: name='com.enoootina.floweryard3d' versionCode='61' versionName='0.26.3'" "$RUNNER_TEMP/badging.txt"
+          grep "^package: name='com.enoootina.floweryard3d' versionCode='62' versionName='0.26.4'" "$RUNNER_TEMP/badging.txt"
           if grep -Fq application-debuggable "$RUNNER_TEMP/badging.txt"; then exit 1; fi
           sha256sum build/flower-yard-3d.apk
       - uses: actions/upload-artifact@v4
@@ -516,7 +516,7 @@ jobs:
           adb install -r before-release/flower-yard-3d.apk
           adb install -r release/flower-yard-3d.apk
           adb shell dumpsys package "$PKG" | grep versionName | tee result/version.txt
-          grep -F 'versionName=0.26.3' result/version.txt
+          grep -F 'versionName=0.26.4' result/version.txt
           python -m pip -q install Pillow
           cat >"$RUNNER_TEMP/yard-frame.py" <<'PY'
           from PIL import Image
@@ -617,7 +617,7 @@ jobs:
           done
           adb shell input tap 209 364
           sleep 10
-          adb exec-out screencap -p >result/return.png
+          wait_panel return farm
           adb logcat -d -s godot:V AndroidRuntime:E >result/game.log
           if grep -Eq 'FATAL EXCEPTION|SCRIPT ERROR|SHADER ERROR|USER ERROR|QueuePresentKHR failed|Program linking failed' result/game.log; then cat result/game.log; exit 1; fi
       - uses: actions/upload-artifact@v4

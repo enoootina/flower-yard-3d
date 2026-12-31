@@ -95,8 +95,13 @@ func stick_value() -> Vector2:
 
 func _input(e: InputEvent) -> void:
 	if market!=null and market.game.book.porch_arrived:
-		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed:
-			market.game.book.reset_view()
+		# A touch and its emulated click may arrive in the same frame.
+		# Keep the world covered until release so neither press reaches a building.
+		if e is InputEventScreenTouch or e is InputEventMouseButton:
+			get_viewport().set_input_as_handled()
+			if not e.pressed and not e.canceled:
+				market.game.book.reset_view()
+		elif e is InputEventScreenDrag or e is InputEventMouseMotion:
 			get_viewport().set_input_as_handled()
 		return
 	if market!=null:

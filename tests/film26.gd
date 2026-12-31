@@ -42,7 +42,7 @@ func run()->void:
 		Input.flush_buffered_events()
 		await process_frame
 	for i in 33:await process_frame
-	check(g.controls.get_parent().visible and not c.porch_light,"Tap back to play")
+	check(g.controls.get_parent().visible and not c.porch_light and not g.controls.modal_open(),"Tap back to play")
 	print("Reel ends ",Engine.get_process_frames()," checks ",checks," failures ",bad)
 	if bad==0:print("PASS: live farm reel")
 	quit(1 if bad else 0)

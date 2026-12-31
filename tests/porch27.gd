@@ -48,16 +48,24 @@ func run()->void:
 		g.climate.light()
 		if late:g.pause_menu.back()
 		else:
-			var contact:=InputEventScreenTouch.new()
-			contact.index=0
-			contact.position=Vector2(470,900)
-			contact.pressed=true
-			Input.parse_input_event(contact)
-			Input.flush_buffered_events()
-			await process_frame
-			contact.pressed=false
-			Input.parse_input_event(contact)
-			Input.flush_buffered_events()
+			# Android can deliver press, mouse emulation and release before
+			# the camera moves. Hit the doorway directly, as in the emulator.
+			for pressed in [true,false]:
+				var contact:=InputEventScreenTouch.new()
+				contact.index=0
+				contact.position=Vector2(root.size)*Vector2(209./432.,364./768.)
+				contact.pressed=pressed
+				Input.parse_input_event(contact)
+				Input.flush_buffered_events()
+				var mouse:=InputEventMouseButton.new()
+				mouse.device=-1
+				mouse.button_index=MOUSE_BUTTON_LEFT
+				mouse.position=contact.position
+				mouse.pressed=pressed
+				Input.parse_input_event(mouse)
+				Input.flush_buffered_events()
+				if pressed:check(g.book.porch_arrived and g.controls.finger==-1,"No duplicate press")
+			check(not g.controls.modal_open() and g.controls.finger==-1,"No tap through the hidden controls")
 		check(g.controls.get_parent().visible,"Restore controls on tap or Back")
 		for k in 50:await process_frame
 		check(not c.porch_light and not g.book.free and g.book.zoom==0. and g.camera.size>14.,"Return to normal view")

@@ -12,6 +12,53 @@ var harvest:Array[MultiMesh]=[]
 var products:Array[MeshInstance3D]=[]
 var levels:=[-1,-1,-1,-1,-1,-1,-1,-1]
 
+var tools:MeshInstance3D
+
+static func kraft_set()->Mesh:
+	if fixtures.has(30):return fixtures[30]
+	var a:=Art.new()
+	var spool:=Vector3(-.535,0,.411)
+	var berry:=Color("#e63362")
+	var teal:=Color("#18928b")
+	for j in 2:
+		var at:=spool+Vector3(.32*j,0,-.041*j)
+		var h:=.246-.078*j
+		var dye:=berry if j==0 else teal
+		a.shape("post",at+Vector3.UP*h*.5,Vector3(.249,h,.249),dye)
+		for y in [.017,h-.017]:
+			a.shape("post",at+Vector3.UP*y,Vector3(.291,.035,.291),dye.darkened(.41))
+			a.shape("post",at+Vector3.UP*(y+.017),Vector3(.283,.01,.283),Art.MAPLE)
+		a.shape("post",at+Vector3.UP*h,Vector3(.115,.046,.115),Art.BUTTER)
+		a.shape("post",at+Vector3.UP*(h+.024),Vector3(.072,.009,.072),Art.INK)
+	a.shape("box",Vector3(-.416,.013,.555),Vector3(.463,.016,.095),berry)
+	# Tied kraft paper with a visible rolled end.
+	var scroll:=Vector3(.491,.087,.305)
+	var turn:=Vector3(0,.27,PI*.5)
+	var axis:=Basis.from_euler(turn).y
+	a.shape("post",scroll,Vector3(.171,.66,.171),Art.MAPLE,turn)
+	a.shape("post",scroll,Vector3(.183,.091,.183),teal,turn)
+	a.shape("post",scroll+axis*.332,Vector3(.111,.008,.111),Art.OAK,turn)
+	a.shape("post",scroll+axis*.337,Vector3(.063,.008,.063),Art.INK,turn)
+	# Open finger bows and crossed shears, visible from above.
+	var pivot:=Vector3(.31,.035,.509)
+	for s in [-1,1]:
+		var centre:=pivot+Vector3(-.142,0,.055*s)
+		a.turned(centre,[.035,-.016,.057,-.016,.066,0.,.057,.016,.035,.016,.035,-.016],Art.BRASS,Vector3.ZERO,10)
+		a.bar(centre+Vector3.RIGHT*.046,pivot,.028,Art.BRASS)
+		a.shape("box",pivot+Vector3(.104,.006*s,-.04*s),Vector3(.233,.019,.032),Art.IVORY,Vector3(0,.345*s,0))
+	a.shape("post",pivot,Vector3(.055,.058,.055),Art.BRASS)
+	fixtures[30]=a.finish()
+	return fixtures[30]
+
+static func oak_inserts()->Mesh:
+	if fixtures.has(31):return fixtures[31]
+	var a:=Art.new()
+	for side in [-1,1]:
+		for j in 5:
+			a.shape("box",Vector3(.589*side+.135*(j-2),.859,.593),Vector3(.127,.014,.594),Art.OAK.darkened(.256+.042*((j+1)%3)))
+	fixtures[31]=a.finish()
+	return fixtures[31]
+
 static func box_mesh(region:int,k:int)->Mesh:
 	var id:=10+region*3+k
 	if fixtures.has(id):return fixtures[id]
@@ -65,6 +112,15 @@ func setup(m)->void:
 	name="Stock25"
 	m.room_art.add_child(self)
 	install_lights()
+	no_shadow(Art.instance(self,oak_inserts()))
+	tools=Art.instance(self,kraft_set(),Vector3.UP*DISPLAY_Y)
+	no_shadow(tools)
+	var varnish:=StandardMaterial3D.new()
+	varnish.vertex_color_use_as_albedo=true
+	varnish.vertex_color_is_srgb=true
+	varnish.roughness=.327
+	varnish.metallic_specular=.689
+	tools.material_override=varnish
 	var region:int=m.campaign.region
 	for k in 3:
 		var box:=Art.instance(self,box_mesh(region,k),Vector3(1.805,BOX_Y,.55*(k-1)))
@@ -111,3 +167,4 @@ func sync(amounts:Array,capacity:int)->void:
 			boxes[k].visible=level>0
 			harvest[k].visible_instance_count=level
 		else:products[k-3].visible=level>0
+	tools.visible=levels[3]+levels[4]+levels[5]+levels[6]+levels[7]==0
