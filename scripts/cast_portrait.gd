@@ -17,7 +17,7 @@ const SCULPTS:={
 	"porter":[Vector4(1.13,1.30,7,5),Vector4(.78,.66,-1,8.5),Vector4(1.37,.68,2.4,6),"533425","301b1b"],
 	"seller":[Vector4(1.04,1.03,-4,2),Vector4(.98,1.01,4,5.3),Vector4(1.16,.94,2.8,5),"512819","27141b"],
 	"driver":[Vector4(1.01,1.20,13,12),Vector4(.72,.66,-2,7.6),Vector4(1.22,.50,-1.2,3),"5b4233","af8978"],
-	"mill":[Vector4(.96,.88,4,-2),Vector4(.95,.68,5,4.4),Vector4(.89,.71,-2.5,1),"67321a","2e1d20"],
+	"mill":[Vector4(.96,.88,4,-2),Vector4(.942,.786,2.4,4.4),Vector4(.89,.71,-2.5,1),"67321a","2e1d20"],
 	"jam":[Vector4(1.15,1.27,-4,4),Vector4(.78,.67,2,4.5),Vector4(1.17,.77,1.4,10),"62381a","926653"],
 	"kettle":[Vector4(1.1,1.25,8,7),Vector4(.81,.69,1,7.7),Vector4(1.27,.83,2.,5),"603313","412018"],
 	"perfume":[Vector4(.96,.915,7,3),Vector4(.94,.78,3,4.3),Vector4(.95,.69,2.1,1),"653d25","452017"],
@@ -37,7 +37,7 @@ const SCULPTS:={
 # bouquet, the perfumer studies her flask, the postman looks over the letter.
 const LOOK:={
 	"gatherer":Vector2(3.2,-2.8),"porter":Vector2(-1.,1.),"seller":Vector2(-2.,.4),
-	"driver":Vector2(-.8,1.3),"mill":Vector2(3.8,-3.3),"jam":Vector2(.6,1.),
+	"driver":Vector2(-.8,1.3),"mill":Vector2(4.6,-4.55),"jam":Vector2(.6,1.),
 	"kettle":Vector2(-.5,1.7),"perfume":Vector2(5.7,3.8),"post":Vector2(2.4,1.8),
 	"tiara":Vector2(2.8,1.5),"beret":Vector2(3.5,1.6),"gardener":Vector2(2.8,3.1),
 	"rain":Vector2(3.4,2.9),"scholar":Vector2(2.,2.),"child":Vector2(3.7,4.0),

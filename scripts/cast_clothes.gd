@@ -532,13 +532,13 @@ static func braces(a,id:String,side:int,shade:Color)->void:
 	var points:=[]
 	var back:=[.735,.785,.848,.923,.99,1.048,1.11,1.156] if leather else [.745,.82,.955,1.076,1.156]
 	for y in back:
-		var inset:=.043 if leather else .018
+		var inset:=.03 if leather else .018
 		var flare:=.479 if leather else .831
 		points.append(on_cloth(JACKET,(PI-lerpf(.369,flare,smoothstep(.745,1.156,y)))*side,y,inset))
 	if leather:
-		points.append(Vector3(.136*side,1.176,-.183))
-		points.append(Vector3(.143*side,1.208,-.139))
-		points.append(Vector3(.151*side,1.23,-.072))
+		points.append(Vector3(.136*side,1.176,-.176))
+		points.append(Vector3(.143*side,1.203,-.132))
+		points.append(Vector3(.151*side,1.224,-.067))
 	else:
 		points.append(Vector3(.171*side,1.194,-.087))
 	if id=="summer":
@@ -550,7 +550,7 @@ static func braces(a,id:String,side:int,shade:Color)->void:
 		points.append(Vector3(.184*side,1.201,.093))
 		points.append(Vector3(.188*side,1.18,.144))
 	elif leather:
-		points.append(Vector3(.159*side,1.241,.0))
+		points.append(Vector3(.159*side,1.235,.0))
 		points.append(Vector3(.164*side,1.233,.074))
 		points.append(Vector3(.164*side,1.211,.141))
 		points.append(Vector3(.164*side,1.178,.177))
@@ -565,6 +565,12 @@ static func braces(a,id:String,side:int,shade:Color)->void:
 		var angle:=lerpf(.547,.823,smoothstep(.995,1.157,y))+.091*(1.-smoothstep(.751,.97,y))
 		if leather:
 			angle=lerpf(.556,.549,smoothstep(.995,1.157,y))
+			if id=="porter":
+				# Keep the leather outside the folded collar. The yoke
+				# tapers faster than the shoulders above the buckle.
+				var blend:=smoothstep(1.072,1.157,y)
+				angle+=.059*blend
+				inset+=.009*blend
 		elif id=="summer":
 			angle=lerpf(.396,.578,smoothstep(.988,1.157,y))
 			inset=lerpf(.03,.057,smoothstep(.99,1.148,y))
@@ -622,7 +628,10 @@ static func neckline(a,id:String,shirt:Color)->void:
 			band(a,top,neck,edge,.008,5)
 			band(a,top,roll,edge,.015,5)
 		stud(a,on_cloth(top,.0,1.112,.011),HONEY,.029)
-	elif not porter:
+	elif porter:
+		# Ribbing bends back to meet the neck above the undershirt.
+		a.form(Vector3.ZERO,[[1.191,.125,.133],[1.211,.136,.157],[1.22,.136,.156],[1.23,.114,.117],[1.232,.101,.101]],Color("#edc197"),24)
+	else:
 		a.form(Vector3.ZERO,[[1.18,.19,.166],[1.192,.191,.162],[1.206,.155,.152],[1.217,.119,.122]],main.darkened(.077),18)
 
 static func tunic_pockets(a,shade:Color)->void:
@@ -762,8 +771,8 @@ static func suit_trim(a,id:String,shade:Color)->void:
 			elif id=="porter":
 				band(a,JACKET,Color("#f1c99b"),[[1.024,-.016,.016],[1.066,-.114,.114],[1.122,-.259,.259],[1.177,-.371,.371],[1.198,-.426,.426],[1.218,-.491,.491]],.041,7)
 				for s in [-1,1]:
-					side_band(a,shade.darkened(.276),[[1.023,.024,.054],[1.081,.132,.368],[1.115,.187,.563],[1.163,.298,.606],[1.19,.338,.611]],s,.036,5)
-					side_band(a,shade.lightened(.193),[[1.062,.383,.409],[1.125,.201,.576],[1.168,.288,.621],[1.192,.353,.612],[1.211,.401,.552]],s,.049,5,true)
+					side_band(a,shade.darkened(.276),[[1.023,.024,.054],[1.081,.132,.343],[1.115,.187,.409],[1.163,.298,.469],[1.19,.338,.557]],s,.034,5)
+					side_band(a,shade.lightened(.193),[[1.067,.342,.368],[1.104,.263,.401],[1.136,.235,.429],[1.168,.288,.469],[1.192,.353,.553],[1.211,.401,.552]],s,.044,5,true)
 				buttons(a,.0,Color("#d0b386"),3,.084,.962)
 			elif id=="seller":
 				band(a,JACKET,shade.lightened(.18),[[1.038,-.625,.625],[1.055,-.634,.634]],.019,12)
