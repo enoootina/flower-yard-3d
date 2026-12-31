@@ -285,7 +285,7 @@ func make_light() -> void:
 	env.fog_density=.0019
 	env.fog_sky_affect=.46
 	env.tonemap_white=4.0
-	env.ssao_enabled=not OS.has_feature("mobile")
+	env.ssao_enabled=RenderingServer.get_current_rendering_method()=="forward_plus" and not OS.has_feature("mobile")
 	env.ssao_radius=.88
 	env.ssao_intensity=1.62
 	env.ssao_detail=.35

@@ -1,5 +1,6 @@
 shader_type spatial;
 // Use local positions on the single district surface, including its painted kerbs.
+#define DISTRICT26
 #include "res://shaders/stone26.gdshaderinc"
 uniform float lanterns=0.;
 uniform float wet=0.;

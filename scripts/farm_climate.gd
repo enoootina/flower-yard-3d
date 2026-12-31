@@ -18,8 +18,8 @@ const GRASS:=[
 	["#ebdb9f","#edc881","#f5b670","#dbe4c8"],
 	["#d5e5c7","#badfc6","#f2dec0","#e7f2fa"]]
 const DUSK:=Color("#ff9853")
-const MOON:=Color("#829cfa")
-const COOL:=Color("#839de6")
+const MOON:=Color("#9db2ff")
+const COOL:=Color("#a1baeb")
 const HEAT_CHANCE:=[.4,.78,.08,.28]
 const RAIN_CHANCE:=[.4,.22,.82,.78]
 var g
@@ -164,7 +164,7 @@ func bed_tick(dt:float)->void:
 
 func light()->void:
 	if not g:return
-	var t:float=c.day
+	var t:float=c.light_time26()
 	var wet:bool=c.weather=="Дождь" or c.weather=="Снег"
 	var dawn:=1.-smoothstep(0.,37.,t)+smoothstep(219.,240.,t)
 	var sunset:=smoothstep(122.,155.,t)*(1.-smoothstep(155.,185.,t))
@@ -173,7 +173,7 @@ func light()->void:
 	var noon:=Color("#ffe0a6") if c.weather=="Зной" else (Color("#daecff") if index()==3 else Color("#fff0d6"))
 	var morning:=noon.lerp(Color("#ffc390"),dawn*.57)
 	g.sun.light_color=morning.lerp(DUSK,sunset).lerp(MOON,night)
-	g.sun.light_energy=maxf(.21,1.02-.31*sunset-.665*night-.125*dawn-(.087 if wet else 0.))
+	g.sun.light_energy=maxf(.21,1.0-.328*sunset-.639*night-.125*dawn-(.087 if wet else 0.))
 	var sky:Environment=g.get_world_3d().environment
 	if sky:
 		var air:=Color("#b7cfd6") if wet or c.region==2 else Color("#ffe6cf")
@@ -181,7 +181,7 @@ func light()->void:
 		haze=.00155+.00175*dawn+.00125*float(wet)
 		sky.fog_light_color=air.lerp(Color("#ffd9c6"),dawn).lerp(Color("#e89a8e"),sunset).lerp(Color("#293770"),night)
 		sky.ambient_light_color=base.lerp(Color("#d1aac2"),sunset).lerp(COOL,night)
-		sky.ambient_light_energy=.345-.068*night+.021*dawn+.035*float(wet)
+		sky.ambient_light_energy=.331-.035*night+.021*dawn+.035*float(wet)
 		sky.tonemap_exposure=.875+.066*night-.032*sunset
 		sky.fog_density=haze
 	ground_tones()

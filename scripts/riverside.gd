@@ -78,9 +78,11 @@ func cottage(n:int)->void:
 	var panel:=Color("#ffe7ba") if n%2==0 else Color("#f5d894")
 	soft(Vector3(0,.12,0),4.18,.24,3.54,.12,BEAM)
 	soft(Vector3(0,1.39,0),3.97,2.48,3.38,.13,panel)
+	var architect=preload("res://scripts/eaves26.gd")
+	architect.roof(self,Vector3(0,2.582,0),4.724,4.24,1.239,col)
+	architect.plinth(self,Vector3(0,.176,1.761),4.06,9,.267)
 	for side in [-1,1]:
-		soft(Vector3(.0,3.17,side*1.01),4.74,.24,2.57,.14,col,Vector3(.55*side,0,0))
-		for k in 10:soft(Vector3(-2.16+.48*k,3.29,side*1.01),.11,.10,2.58,.045,col.lightened(.22),Vector3(.55*side,0,0))
+		architect.sconce(self,Vector3(side*.53,1.544,1.945))
 		for x in [-1.89,1.89]:soft(Vector3(x,1.33,side*1.651),.17,2.55,.18,.01,BEAM)
 		var a:=Vector3(side*1.983,2.45,-1.88)
 		var b:=Vector3(side*1.983,3.82,0)
@@ -99,17 +101,17 @@ func cottage(n:int)->void:
 			var p:=Vector3(x-.43+i*.21,1.01,1.94)
 			orb(p,.23,.21,.24,LEAF)
 			orb(p+Vector3.UP*.114,.154,.147,.165,RUBY if i%2 else DAWN)
-	soft(Vector3(0,3.91,0),4.83,.24,.31,.095,col.darkened(.19))
+	if n<2:
+		architect.seal(self,Vector3(0,2.146,1.751),.226,col)
+		for s in [-1,1]:
+			rod(Vector3(s*1.891,2.081,1.764),Vector3(s*1.466,2.509,1.779),.093,BEAM)
 	soft(Vector3(-1.27,3.54,-.46),.50,1.41,.56,.05,Color("#bd7452"))
 	soft(Vector3(-1.27,4.27,-.46),.68,.22,.71,.041,DAWN)
 	soft(Vector3(0,1.,1.745),.88,1.79,.16,.067,col.darkened(.23))
 	orb(Vector3(.265,1.02,1.86),.128,.128,.128,GOLD)
 	soft(Vector3(0,.1,1.97),1.32,.19,.53,.04,WOOD)
 	if n>=2:
-		for i in 11:
-			var hue:=DAWN if i%2 else col
-			soft(Vector3(-1.92+i*.384,2.21,2.05),.384,.104,.92,.032,hue,Vector3(.365,0,0))
-			orb(Vector3(-1.92+i*.384,2.,2.46),.389,.349,.16,hue)
+		architect.valance(self,Vector3(0,2.081,1.632),4.226,.828,col,11)
 		soft(Vector3(0,2.96,1.82),1.29,.89,.16,.14,BEAM)
 		if n==2:
 			soft(Vector3(0,2.93,1.93),.66,.41,.13,.06,DAWN)

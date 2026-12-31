@@ -15,10 +15,24 @@ global uniform float yard_calm26;
 varying float height_tint;
 varying vec3 blade;
 varying float leaf;
+varying vec3 blade_normal;
 
 void vertex() {
+	// The underside of a turning petal transmits light. Interpolate the
+	// same curved normal over both sides of each thin sheet.
+	vec3 n=normalize(MODEL_NORMAL_MATRIX*NORMAL);
+	if (vertex_paint) n=normalize(mix(n,vec3(0.,1.,0.),.21));
+	blade_normal=mat3(VIEW_MATRIX)*n;
 	blade=VERTEX;
 	leaf=smoothstep(.018,.103,COLOR.g-COLOR.r);
+	// Keep a consistent colour family within each plant. Higher blue in
+	// a red petal distinguishes pink peonies from poppies and pollen.
+	if (vertex_paint) {
+		float variation=.5+.5*sin(dot(MODEL_MATRIX[3].xz,vec2(4.14,2.38)));
+		float pink=smoothstep(.15,.26,COLOR.r-COLOR.b)*smoothstep(.015,.096,COLOR.b-COLOR.g);
+		COLOR.rgb=mix(COLOR.rgb,vec3(1.,.817,.715)*COLOR.r,pink*.65*smoothstep(.38,.93,variation));
+		COLOR.rgb*=mix(vec3(1.),mix(vec3(.83,.94,1.),vec3(1.11,1.05,.89),variation),leaf);
+	}
 	// Authored mesh colours are sRGB. Compatibility already shades in sRGB.
 	// Forward+ and Mobile need the linear colour before interpolation.
 	if (vertex_paint && !OUTPUT_IS_SRGB) {
@@ -45,6 +59,7 @@ void fragment() {
 	if (paint.a < alpha_cut) { discard; }
 	// Blooms stay velvety. Wetness sits on the leaf surface and is
 	// anchored to local coordinates, following each blade through the wind.
+	if (vertex_paint) NORMAL=normalize(blade_normal);
 	float wet=leaf*yard_wet26;
 	float edge=1.-abs(dot(NORMAL,VIEW));
 	vec3 sky=mix(vec3(.81,.94,1.),vec3(.4,.69,.97),yard_dusk26);
@@ -53,7 +68,7 @@ void fragment() {
 	ROUGHNESS=mix(roughness,.235,wet);
 	SPECULAR=.2+.29*wet;
 	vec3 rim=sky*edge*edge*(.012+.085*wet);
-	EMISSION=rim+paint.rgb*((1.-leaf)*(.059+.094*yard_dusk26));
+	EMISSION=rim+paint.rgb*mix(.104+.091*yard_dusk26,.038+.045*yard_dusk26,leaf);
 	if (wet>.12 && yard_quality26>.5) {
 		vec2 uv=(blade.xz+blade.y*vec2(.21,.17))*8.;
 		vec2 cell_id=floor(uv);

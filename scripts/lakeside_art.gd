@@ -1,5 +1,6 @@
 extends "res://scripts/riverside.gd"
 ## New district scenery uses one vertex-coloured mesh per rigid assembly.
+const Eaves26=preload("res://scripts/eaves26.gd")
 const BRINE:=Color("#236481")
 const WIND:=Color("#8cd9d6")
 const IRON:=Color("#34494e")
@@ -140,10 +141,8 @@ func juice_bar()->void:
 	for j in 9:soft(Vector3(1.11+.28*(j-4),.653,1.79),.189,.967,.073,.02,TERRA)
 	soft(Vector3(1.11,1.23,1.31),3.12,.12,1.075,.05,DAWN)
 	for j in 4:preserve(0,4,Vector3(.22+j*.58,1.33,1.41),.66)
-	for s in [-1,1]:
-		soft(Vector3(0,3.21,s*1.07),6.2,.25,2.62,.08,TERRA,Vector3(.541*s,0,0))
-		for j in 12:soft(Vector3((j-5.5)*.51,3.32,s*1.07),.13,.13,2.71,.035,RUBY.lightened(.22),Vector3(.541*s,0,0))
-	soft(Vector3(0,3.94,0),6.31,.21,.31,.06,TERRA.darkened(.32))
+	Eaves26.roof(self,Vector3(0,2.626,0),6.2,4.381,1.227,TERRA)
+	Eaves26.valance(self,Vector3(-1.478,2.431,1.46),2.42,.693,RUBY,7)
 	soft(Vector3(1.17,3.02,2.14),1.33,1.23,.17,.21,DARK)
 	orchard_fruit(Vector3(1.17,2.91,2.32),0,1.87)
 	for j in 3:crate(Vector3((j-1)*1.2,0,2.36),j)
@@ -162,7 +161,16 @@ func gear_wheel()->void:
 
 func glasshouse()->void:
 	soft(Vector3(0,.26,0),6.48,.51,4.04,.21,TERRA)
-	var glass:=Color("#8bd6d1")
+	var glass:=Color("#72b3bd")
+	Eaves26.plinth(self,Vector3(0,.246,2.034),6.37,12,.351)
+	for side in [-1,1]:
+		Eaves26.sconce(self,Vector3(side*.754,1.995,2.061),1.21)
+		var upper:=Vector3(0,3.885,0)
+		var bottom:=Vector3(0,2.596,side*2.081)
+		rod(upper+Vector3.RIGHT*3.13,bottom+Vector3.RIGHT*3.13,.098,Eaves26.CAP)
+		rod(upper+Vector3.LEFT*3.13,bottom+Vector3.LEFT*3.13,.098,Eaves26.CAP)
+		for x in [-1.513,1.513]:
+			rod(Vector3(x,3.925,0),Vector3(x,2.575,side*2.188),.077,TILES)
 	for s in [-1,1]:
 		for x in [-3.1,-1.93,-.75,.75,1.93,3.1]:
 			soft(Vector3(x,1.52,s*1.91),.101,2.47,.103,.02,DAWN)
@@ -182,7 +190,8 @@ func glasshouse()->void:
 			rod(p,p+Vector3.UP*1.4,.069,LEAF)
 			rosette(1,p+Vector3.UP*(1.47+.21*cos(j)),.75)
 	soft(Vector3(0,1.51,-1.88),6.08,2.13,.09,.04,glass)
-	soft(Vector3(0,4.,0),6.45,.15,.27,.055,TILES)
+	soft(Vector3(0,3.966,0),6.45,.169,.241,.067,Eaves26.CAP)
+	for side in [-1,1]:orb(Vector3(3.21*side,3.961,0),.24,.249,.249,GOLD)
 	soft(Vector3(0,.25,2.17),1.18,.44,.49,.083,BEAM)
 	for s in [-1,1]:
 		soft(Vector3(1.97*s,.424,2.18),1.8,.767,.52,.112,WOOD)
@@ -231,11 +240,9 @@ func trading_hall()->void:
 		for i in 3:
 			var width:=6.48-i*1.63
 			soft(Vector3(0,3.23+i*.448,2.04*j),width,.57,.158,.068,DAWN)
-		soft(Vector3(1.69*j,3.92,0),3.94,.253,4.72,.085,TILES,Vector3(0,0,-.478*j))
-		for k in 10:soft(Vector3(1.69*j,4.03,.47*(k-4.5)),3.97,.1,.093,.027,TILES.lightened(.19),Vector3(0,0,-.478*j))
-	soft(Vector3(0,4.842,0),.32,.19,4.82,.095,TILES)
-	shape("post",Vector3(0,3.675,2.216),Vector3(1.22,.21,1.22),GOLD,Vector3(PI*.5,0,0))
-	rosette(0,Vector3(0,3.675,2.398),.86)
+		Eaves26.sconce(self,Vector3(.874*j,2.134,2.224),1.357)
+	Eaves26.roof(self,Vector3(0,3.055,0),4.70,6.899,1.666,TILES,true)
+	Eaves26.seal(self,Vector3(0,3.695,2.188),.583,TILES)
 	rod(Vector3.UP*4.86,Vector3.UP*6.,.08,BEAM)
 	soft(Vector3(.56,5.673,0),1.14,.533,.049,.015,RUBY)
 
@@ -283,11 +290,7 @@ func kiosk(n:int)->void:
 	for s in [-1,1]:
 		for z in [-1.22,1.196]:
 			soft(Vector3(2.19*s,1.44,z),.181,2.711,.169,.054,BEAM)
-	for j in 10:
-		var col:=DAWN if j%2 else dye
-		var x:=.556*(j-4.5)
-		soft(Vector3(x,2.87,.11),.562,.218,3.913,.06,col,Vector3(.166,0,0))
-		orb(Vector3(x,2.436,2.),.594,.419,.171,col)
+	Eaves26.valance(self,Vector3(0,2.717,-1.767),5.562,3.744,dye,11)
 	soft(Vector3(0,3.09,1.163),1.184,1.1,.218,.14,dye.darkened(.21))
 	orchard_fruit(Vector3(0,3.071,1.37),n,1.6)
 	for i in 3:crate(Vector3(1.29*(i-1),1.233,1.127),i)

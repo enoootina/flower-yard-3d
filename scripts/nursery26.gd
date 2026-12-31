@@ -157,8 +157,7 @@ static func barn(a)->void:
 			a.shape("petal",p+Vector3.BACK*.146,Vector3.ONE*.083,BRASS)
 
 static func greenhouse(a)->void:
-	# A glass lean-to mounted outside the sliding stock trays. The shipping
-	# cart still fits underneath the rack at warehouse levels one through five.
+	# The glazing protects the three inventory planters on the east wall.
 	for j in 4:
 		var z:=-.851+.565*j
 		if j<3:a.soft(Vector3(1.812,.129,z+.2825),Vector3(.792,.235,.556),STONE.lightened(.07*(j%3)),.023)
@@ -172,11 +171,15 @@ static func greenhouse(a)->void:
 		for s in [-1,1]:
 			a.soft(Vector3(x,1.131,s*.848),Vector3(.049,1.77,.042),SAGE,.009)
 	a.soft(Vector3(1.859,1.956,-.006),Vector3(.046,.063,1.762),SAGE,.013)
-	for j in 2:
-		var p:=Vector3(1.818,.251,-.656+j*.38)
-		a.turned(p,[0.,0.,.098,0.,.144,.203,.146,.271,0.,.272],WOOD,Vector3.ZERO,8)
-		a.herb(p+Vector3.UP*.31,.89)
-		a.peony(p+Vector3.UP*.439,.138,Color("#f67f99") if j%2 else CREAM)
+	for j in 3:
+		var p:=Vector3(1.805,.257,(j-1)*.551)
+		a.turned(p,[0.,0.,.157,0.,.213,.247,.233,.251,.235,.309,0.,.316],Color("#bb5d39"),Vector3.ZERO,12)
+		a.disk(p+Vector3.UP*.287,.237,.035,RIM,Vector3.ZERO,12)
+		a.disk(p+Vector3.UP*.316,.211,.024,DARK,Vector3.ZERO,12)
+		a.herb(p+Vector3.UP*.389,.88)
+		for i in 6:
+			var angle:=TAU*i/6.
+			a.shape("petal",p+Vector3(.158*cos(angle),.422,.158*sin(angle)),Vector3(.149,.079,.261),Color("#679441").darkened(.115*(i%3)),Vector3(-.69,.5*PI-angle,0))
 
 static func lamp(a)->void:
 	a.turned(Vector3.ZERO,[0.,-.19,.096,-.149,.123,-.115,.143,.137,.139,.149,0.,.156],Color("#ffe4a0"),Vector3.ZERO,8)

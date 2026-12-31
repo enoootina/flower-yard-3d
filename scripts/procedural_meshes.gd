@@ -117,10 +117,23 @@ func finish(folds:=PackedVector2Array(),rhythm:=PackedVector2Array()) -> ArrayMe
 	mesh.surface_set_material(0,surface_material)
 	return mesh
 
+# Surface slots keep the default material accessible to the roof cutaway,
+# growth, seasonal and cloth systems. Only opaque rigid batches are treated.
+static var finishes26:ShaderMaterial
+static func varnish(item:MeshInstance3D)->void:
+	var model:=item.mesh
+	if not model is ArrayMesh or not surface_material or model.get_surface_count()!=1:return
+	if model.surface_get_material(0)!=surface_material or model.get_aabb().size.length_squared()<.84:return
+	if not finishes26:
+		finishes26=ShaderMaterial.new()
+		finishes26.shader=preload("res://shaders/finishes26.gdshader")
+	item.set_surface_override_material(0,finishes26)
+
 static func instance(parent: Node3D, model: Mesh, pos := Vector3.ZERO) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
 	item.mesh = model
 	item.position = pos
+	varnish(item)
 	parent.add_child(item)
 	return item
 

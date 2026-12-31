@@ -8,6 +8,7 @@ global uniform float yard_wet26;
 global uniform float yard_dusk26;
 varying vec3 paint;
 varying float dew;
+varying vec3 face_normal;
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
 	float height = VERTEX.y - base.y;
@@ -18,6 +19,11 @@ void vertex() {
 	VERTEX.xz += vec2(1.,.52) * (gust * force * wind * (.73+.46*patch_tone));
 	vec3 dye = COLOR.rgb;
 	float leaf = smoothstep(.011,.082,dye.g - dye.r);
+	// Thin painted blades share their upward lighting normal on both sides.
+	// An automatic back-face flip at a bent knee made the lower half black.
+	vec3 up=vec3(0.,1.,0.);
+	vec3 lit=grove ? NORMAL : normalize(mix(NORMAL,up,.60));
+	face_normal=mat3(VIEW_MATRIX)*lit;
 	float top = grove ? smoothstep(1.7,5.3,height) : smoothstep(.015,.23,height);
 	// The underside of the crown and roots stay cool, the tips catch sunlight.
 	vec3 shade = mix(vec3(.63,.76,.80),vec3(1.09,1.06,1.),top);
@@ -39,8 +45,9 @@ void vertex() {
 	paint = OUTPUT_IS_SRGB ? dye : pow(max(dye,vec3(0.)),vec3(2.2));
 }
 void fragment(){
+	NORMAL=normalize(face_normal);
 	ALBEDO=paint*mix(vec3(1.),vec3(.77,.85,.93),dew);
 	ROUGHNESS=mix(.88,.43,dew);
 	SPECULAR=.16+.25*dew;
-	EMISSION=paint*vec3(.02,.05,.10)*yard_dusk26;
+	EMISSION=paint*(vec3(.02,.05,.10)*yard_dusk26+vec3(grove ? .018 : .066));
 }

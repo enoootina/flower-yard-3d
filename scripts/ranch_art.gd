@@ -1,6 +1,7 @@
 extends "res://scripts/heirloom.gd"
 ## Fixed scenery is baked once per species or recipe. Animals hinge their heads
 ## at the base of the neck and rotate opposite pairs of feet independently.
+const Eaves26=preload("res://scripts/eaves26.gd")
 const INK:=Color("#453432")
 const FUR:=Color("#fff5db")
 const PEACH:=Color("#f49781")
@@ -33,6 +34,7 @@ static func asset(key:String,k:=0,lv:=0)->Mesh:
 			"feed":a.feed()
 			"heart":a.heart()
 		ranch_meshes[id]=a.finish()
+		if key in ["awning","counter"]:Market26.glaze(ranch_meshes[id])
 	return ranch_meshes[id]
 
 func animal_body(k:int,shade:=Color.WHITE,young:=false)->void:
@@ -159,9 +161,7 @@ func shelter(k:int,lv:int)->void:
 	for side in [-1,1]:
 		for back in [-1,1]:
 			shape("box",anchor+Vector3(1.11*side,.665,.57*back),Vector3(.135,1.33,.135),DARK)
-		soft(anchor+Vector3(.661*side,1.5,0),1.564,.124,1.565,.04,tint,Vector3(0,0,-.389*side))
-		for j in 4:
-			shape("box",anchor+Vector3(.661*side,1.58,-.715+j*.48),Vector3(1.56,.055,.047),tint.lightened(.22),Vector3(0,0,-.389*side))
+	Eaves26.roof(self,anchor+Vector3.UP*1.201,1.562,2.714,.579,tint,true)
 	shape("box",anchor+Vector3(0,.61,-.58),Vector3(2.23,1.19,.10),WOOD)
 	for j in lv:
 		orb(anchor+Vector3((j-.5*(lv-1))*.363,1.38,.67),.243,.245,.173,GOLD)
@@ -307,15 +307,8 @@ func storefront(k:int,dye:Color,front:float,half:float)->void:
 	var ridge_z:float=-.971+.5*front
 	var width:float=half*2.+.838
 	var depth:float=(1.34+.5*front)/cos(pitch)
-	for side in [-1.,1.]:
-		var ang:=Vector3(side*pitch,0,0)
-		var center:=Vector3(0,2.042+sin(pitch)*depth*.5,ridge_z+side*cos(pitch)*depth*.5)
-		soft(center,width,.221,depth+.11,.064,dye,ang)
-		for j in 3:
-			var t:=Vector3(0,.135,(j-1)*depth*.342).rotated(Vector3.RIGHT,ang.x)
-			shape("box",center+t,Vector3(width,.068,depth*.311),dye.lightened(.039*j),ang)
-		shape("box",center+Vector3(0,-.117,side*depth*.496).rotated(Vector3.RIGHT,ang.x),Vector3(width,.142,.135),FUR,ang)
-	soft(Vector3(0,2.145+sin(pitch)*depth,ridge_z),width+.071,.207,.324,.067,dye.darkened(.23))
+	Eaves26.roof(self,Vector3(0,2.033,ridge_z),width,depth*cos(pitch)*2.,sin(pitch)*depth,dye)
+	Eaves26.plinth(self,Vector3(0,.284,front+.066),half*2.,9,.314)
 	for side in [-1,1]:
 		var apex:=Vector3(side*half,2.053+depth*sin(pitch),ridge_z)
 		var rear:=Vector3(side*half,1.96,-2.)
@@ -328,11 +321,8 @@ func storefront(k:int,dye:Color,front:float,half:float)->void:
 	var chimney:=Vector3(-1.6,2.67,-1.66)
 	soft(chimney,.438,1.035,.446,.048,BRICK)
 	soft(chimney+Vector3.UP*.49,.531,.144,.554,.044,FUR)
-	for j in 11:
-		var x:float=(j-5)*.388
-		var paint:=FUR if j%2==0 else dye.lightened(.2)
-		soft(Vector3(x,1.903,front+.478),.398,.097,.811,.02,paint,Vector3(.28,0,0))
-		orb(Vector3(x,1.777,front+.868),.42,.258,.115,paint)
+	Eaves26.valance(self,Vector3(0,1.788,front+.052),4.251,.802,dye,11)
+	for side in [-1,1]:Eaves26.sconce(self,Vector3(half*side,1.567,front+.244),.996)
 	# Oversized sculpted shop sign.
 	shape("post",Vector3(0,2.372,front+.41),Vector3(1.223,.169,1.223),FUR,Vector3(PI*.5,0,0))
 	shape("post",Vector3(0,2.372,front+.534),Vector3(1.105,.126,1.105),dye.darkened(.37),Vector3(PI*.5,0,0))

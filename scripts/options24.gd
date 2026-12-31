@@ -31,6 +31,15 @@ static func toggle(ui,key:String)->void:
 	ui.queue_redraw()
 	ui.rebuild()
 
+static func evening26(ui)->void:
+	var g=ui.market.game
+	ui.c.profile["dusk26"]=not ui.c.profile.get("dusk26",false)
+	g.climate.light()
+	g.paving.material_override.set_shader_parameter("wet",ui.c.stone_wet26(ui.market.daylife.dampness))
+	g.wildlife.update_world(0.)
+	ui.market.save_game()
+	ui.rebuild()
+
 static func build(ui)->void:
 	var game=ui.market.game
 	var nav=game.expansion.nav
@@ -55,6 +64,8 @@ static func build(ui)->void:
 	if nav.at_team_desk():ui.button(ui.body,"Подбор товаров тележкой   ›",ui.show_page.bind("Моя тележка"))
 	var battery:bool=p.get("battery",false)
 	ui.info("Изображение и заряд",31)
+	choice(ui,ui.body,"Вечер после дождя",yn(p.get("dusk26",false)),evening26.bind(ui))
+	ui.info("Включает фонари и блеск дорожек. Время и погода на ферме идут своим ходом.",25)
 	choice(ui,ui.body,"Графика",["Низкая","Средняя","Высокая","Ультра"][game.graphics_level()],ui.cycle_detail,not battery)
 	choice(ui,ui.body,"Кадры в секунду",str(game.frame_limit()),ui.cycle_fps,not battery)
 	grid=pair_grid(ui)

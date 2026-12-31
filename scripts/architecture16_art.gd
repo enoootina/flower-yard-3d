@@ -17,6 +17,7 @@ static func details16(n:int,grade:int,dusk:=false)->Mesh:
 		if dusk:a.glass(n,grade)
 		else:a.style(n,grade)
 		facades[id]=a.finish()
+		if not dusk and grade>=4:Market26.glaze(facades[id])
 	return facades[id]
 
 func style(n:int,grade:int)->void:
@@ -130,10 +131,7 @@ func loft16(p:Vector3,w:float,tone:Color)->void:
 	# A dormer turned across the old roof, with a projecting sill.
 	soft(p+Vector3.UP*.431,w,1.04,1.36,.1,VANILLA)
 	window(p+Vector3(0,.551,.691),w*.658,.713,tone)
-	for s in [-1,1]:
-		var tilt:=Vector3(0,0,-.491*s)
-		block(p+Vector3(s*w*.25,.967+w*.132,0),w*.699,.178,1.69,tone,tilt)
-		block(p+Vector3(s*w*.25,.948+w*.132,.821),w*.686,.134,.119,SUN,tilt)
+	Eaves26.roof(self,p+Vector3.UP*.922,1.687,w*1.174,w*.298,tone,true)
 	var tip:=p+Vector3(0,.959+w*.258,.686)
 	var left:=p+Vector3(-.478*w,.902,.686)
 	var right:=p+Vector3(.478*w,.902,.686)
@@ -147,7 +145,9 @@ func crown16(p:Vector3,tone:Color,chime:bool)->void:
 	for i in 8:
 		var v:=TAU*i/8.
 		block(p+Vector3(.741*sin(v),.732,.741*cos(v)),.076,.65,.083,VANILLA,Vector3(0,v,0))
-	coin(p+Vector3.UP*1.072,.933,.174,SUN)
+	coin(p+Vector3.UP*1.072,.933,.174,Eaves26.CAP)
+	coin(p+Vector3.UP*.944,.884,.068,SUN)
+	if not chime:Eaves26.seal(self,p+Vector3(0,.644,.759),.296,tone)
 	if chime:
 		var c:=p+Vector3(0,.657,.815)
 		emblem(c,.564,.174,tone)

@@ -128,10 +128,10 @@ func update_world(dt:float)->void:
 			var target:Vector3=game.bushes[pick].position
 			if not beds[i].is_finite() or beds[i]==Vector3.ZERO:beds[i]=target
 			else:beds[i]=beds[i].move_toward(target,.282)
-	lamps.visible=c.evening() or c.celebration>0.
+	lamps.visible=c.light_time26()>=150. or c.celebration>0.
 	wet_plaza(rain,calm,tier)
-	fireflies(c.evening() and not rain and not calm and c.region!=2 and tier>0)
-	var flying:bool=not rain and not calm and not c.evening() and (c.region!=2 or c.heat>0.)
+	fireflies(c.light_time26()>=150. and not rain and not calm and c.region!=2 and tier>0)
+	var flying:bool=not rain and not calm and c.light_time26()<150. and (c.region!=2 or c.heat>0.)
 	for i in bugs.size():
 		var bug:=bugs[i]
 		bug.visible=flying and beds[i].is_finite() and (tier>0 or i%4 in [0,3]) and beds[i].distance_squared_to(game.focus)<169.
@@ -227,7 +227,7 @@ func add_families(tier:int)->void:
 		people.append(companion)
 
 func wet_plaza(rain:bool,calm:bool,tier:int)->void:
-	var damp:float=m.daylife.dampness if m.campaign.region!=2 else 0.
+	var damp:float=m.campaign.stone_wet26(m.daylife.dampness)
 	game.showers.visible=rain or damp>.035
 	if not game.showers.visible:return
 	if wet_material!=(tier>0):
@@ -297,15 +297,7 @@ static func model(id:String,k:=0)->Mesh:
 			for i in 13:
 				var x:=(i-6)*.213
 				a.orb(Vector3(x,2.545-.529*absf(x),1.061),.108,.109,.115,GOLD if i%2 else MILK)
-		"post":
-			a.rod(Vector3.ZERO,Vector3.UP*1.877,.098,INK)
-			a.soft(Vector3.UP*.217,.262,.438,.262,.041,BRASS)
-			a.soft(Vector3.UP*1.36,.41,.091,.41,.04,INK)
-			a.soft(Vector3.UP*1.789,.433,.095,.43,.042,INK)
-			for s in [-1,1]:
-				for z in [-1,1]:a.shape("post",Vector3(s*.152,1.571,z*.149),Vector3(.043,.431,.043),BRASS)
-			a.orb(Vector3.UP*1.92,.17,.221,.17,GOLD)
-			a.soft(Vector3.UP*1.57,.289,.341,.289,.038,Color("#ffe6b4"))
+		"post":preload("res://scripts/joinery26.gd").lamp(a)
 		"lantern":
 			a.soft(Vector3.UP*1.57,.299,.348,.299,.032,Color("#ffe485"))
 		"bulbs":

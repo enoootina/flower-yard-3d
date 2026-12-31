@@ -18,6 +18,7 @@ const INK:=Color("#432629")
 const DENIM:=Color("#33446a")
 const BOOTS:=Color("#76402a")
 static var garments:Dictionary={}
+static var portrait_material:ShaderMaterial
 static var shadow_mesh:PlaneMesh
 static var binds:Skin
 static var motions:AnimationLibrary
@@ -126,7 +127,7 @@ func dress(job:String,outfit:=-1)->void:
 	var rig:Node3D=CIVILIAN.instantiate()
 	for piece in rig.find_children("*","MeshInstance3D",true,false):piece.free()
 	add_child(rig)
-	rig.scale=Vector3(.768,.845,.781) if role=="farmer" else Vector3(.77,.82,.778)
+	rig.scale=Vector3(.733,.873,.756) if role=="farmer" else Vector3(.77,.82,.778)
 	if role=="customer":
 		variant=posmod(outfit,CUSTOMER_COLORS.size())
 		shade=Color(CUSTOMER_COLORS[variant])
@@ -215,7 +216,7 @@ func change_outfit(index:int)->void:
 	cap.mesh=garments[hat_key]
 
 func tilt_headpiece(node:Node3D,angle:float)->void:
-	var factor:=.858 if role=="farmer" else .928
+	var factor:=.84 if role=="farmer" else .923
 	node.scale=Vector3.ONE*factor
 	var pivot:=Vector3.UP*.255
 	node.rotation.x=-angle
@@ -284,9 +285,9 @@ func build_suit(sk:Skeleton3D)->Mesh:
 		a.puff(Vector3(x,.107,.041),Vector3(.319,.237,.436),boot)
 		a.puff(Vector3(x,.051,.041),Vector3(.32,.106,.445),boot.darkened(.29))
 		if role=="farmer":
-			a.puff(Vector3(x,.174,.141),Vector3(.256,.071,.089),boot.lightened(.23))
+			a.puff(Vector3(x,.157,.15),Vector3(.247,.079,.102),boot.lightened(.115))
 			for j in 2:
-				a.shape("box",Vector3(x,.193+j*.023,.174-j*.037),Vector3(.136,.028,.023),IVORY,Vector3(0,side*(j-.5)*.49,0))
+				a.shape("box",Vector3(x,.174+j*.014,.189-j*.029),Vector3(.133,.021,.019),boot.darkened(.23),Vector3(0,side*(j-.5)*.49,0))
 		a.bind_to(sk,"foot"+suffix)
 		a.puff(Vector3(.346*side,1.107,-.003),Vector3(.41,.341,.358),shirt)
 		a.puff(Vector3(.456*side,1.107,-.009),Vector3(.19,.317,.32),shirt.lightened(.15))
@@ -311,15 +312,15 @@ func build_suit(sk:Skeleton3D)->Mesh:
 		a.puff(Vector3(0,.736,-.289),Vector3(.48,.16,.094),shade.lightened(.2))
 		if role=="seller":a.bow(Vector3(0,.72,-.285),.92,TOMATO)
 	a.bind_to(sk,"hips")
-	a.form(Vector3.ZERO,[[.5,.247,.184],[.62,.35,.281],[.90,.344,.268],[1.08,.319,.238],[1.205,.234,.18],[1.24,0.,0.]],shirt)
+	a.form(Vector3.ZERO,[[.5,.247,.184],[.62,.318,.261],[.79,.312,.242],[.90,.306,.242],[1.08,.319,.238],[1.205,.234,.18],[1.24,0.,0.]],shirt)
 	if role!="customer":
 		var bib:=IVORY if role=="gatherer" else shade
 		if role=="gatherer":
 			a.puff(Vector3(0,.611,.281),Vector3(.676,.46,.188),bib)
-		a.form(Vector3.ZERO,[[.524,.275,.208],[.62,.363,.287],[.75,.36,.289],[.803,.35,.276]],shade)
-		a.slab(Vector3(0,.995,.246),.497,.109,.274,.035,shade,shade)
+		a.form(Vector3.ZERO,[[.524,.275,.208],[.62,.344,.274],[.752,.337,.266],[.797,.333,.261],[.804,.308,.249]],shade)
+		a.slab(Vector3(0,.995,.236),.483,.117,.274,.04,shade,shade)
 		if role!="farmer" or outfit_index<2:
-			a.puff(Vector3(0,.81,.288),Vector3(.28,.174,.071),shade.lightened(.14))
+			a.puff(Vector3(0,.795,.285),Vector3(.29,.181,.076),shade.lightened(.14))
 		for s in [-1,1]:
 			a.shape("box",Vector3(s*.207,1.071,.184),Vector3(.11,.321,.083),shade,Vector3(-.4,0,-.112*s))
 			a.puff(Vector3(s*.203,.986,.282),Vector3(.093,.093,.052),GOLD)
@@ -427,7 +428,12 @@ func expression(value:String)->void:
 func show_face()->void:
 	var key:="face_%d_%d_%s"%[variant,int(role=="farmer"),"far" if distant else ("blink" if blinking else mood)]
 	if not garments.has(key):garments[key]=build_face()
-	if not face:face=Models.instance(head_socket,garments[key])
+	if not face:
+		face=Models.instance(head_socket,garments[key])
+		if not portrait_material:
+			portrait_material=ShaderMaterial.new()
+			portrait_material.shader=preload("res://shaders/portrait26.gdshader")
+		face.material_override=portrait_material
 	else:face.mesh=garments[key]
 
 func build_face()->Mesh:
@@ -440,7 +446,7 @@ func build_face()->Mesh:
 		for side in [-1,1]:
 			a.shape("petal",Vector3(.178*side,.415,.434),Vector3(.124,.158,.069),INK)
 		return a.finish()
-	Atelier.portrait(a,variant,skin,hair,Color("#bc7639") if role=="farmer" else IRIS[variant%IRIS.size()],mood,blinking,role=="farmer")
+	Atelier.portrait(a,variant,skin,hair,Color("#d78a3b") if role=="farmer" else IRIS[variant%IRIS.size()],mood,blinking,role=="farmer")
 	return a.finish()
 
 func daisy(a:Tailor,center:Vector3,s:float)->void:

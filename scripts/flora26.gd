@@ -2,8 +2,8 @@ extends RefCounted
 ## Analytic fan-shaped petals, folded lanceolate leaves and meadow clumps.
 ## Each builder appends into the caller's single surface. The per-stem
 ## displacements encode the same hinge for all three whorls of a corolla.
-const ROOT := [Color("#ac294e"),Color("#513089"),Color("#802433")]
-const FACE := [Color("#fa6386"),Color("#9456d1"),Color("#f64232")]
+const ROOT := [Color("#cc345b"),Color("#513089"),Color("#802433")]
+const FACE := [Color("#ee5475"),Color("#9456d1"),Color("#f64232")]
 const LIP := [Color("#ffc4bf"),Color("#d0a6ff"),Color("#ff9071")]
 const CITRUS := Color("#ffc44d")
 
@@ -57,9 +57,9 @@ static func petal(b,k:int,p:Vector3,frame:Basis,a:float,ring:int,size:float,blus
 	var across:=frame*axis(a+PI*.5)
 	var up:=frame.y
 	var h:=sin(2.27*a+ring*3.)
-	var y_max:float=[.105+.052*ring,.05,.11][k]*size*(1.+.102*h)
-	var extent:float=[.275-.056*ring,.261,.295][k]*size*(1.+.059*h)
-	var span:float=[.133-.017*ring,.125,.158][k]*size
+	var y_max:float=[.099+.045*ring,.05,.11][k]*size*(1.+.102*h)
+	var extent:float=[.279-.057*ring,.261,.295][k]*size*(1.+.059*h)
+	var span:float=[.144-.023*ring,.125,.158][k]*size
 	var light:=Color("#ffe6c5") if k==0 else Color("#ffdade")
 	var pigment:Color=FACE[k].lerp(light,blush*.72+.068*(1.+h))
 	var edge:Color=LIP[k].lerp(light,blush)
@@ -69,7 +69,7 @@ static func petal(b,k:int,p:Vector3,frame:Basis,a:float,ring:int,size:float,blus
 	for row in rings:
 		var t:=row/float(rings-1)
 		var dy:=t*t*(1.-.16*ring)+t*.16*ring
-		var x:=t+sin(PI*t)*ring*.19
+		var x:=t+sin(PI*t)*ring*.119
 		var tone:=valley.lerp(pigment,smoothstep(.03,.63,t)).lerp(edge,.63*smoothstep(.72,1.,t))
 		for j in 5:
 			var u:float=(j-2)*.5
@@ -85,8 +85,9 @@ static func petal(b,k:int,p:Vector3,frame:Basis,a:float,ring:int,size:float,blus
 
 static func blossom(b,k:int,p:Vector3,size:float,frame:Basis,blush:=0.,solid:=false)->void:
 	var start:int=b.indices.size()
-	for layer in (3 if k==0 else 1):
-		var n:int=[9,7,5][layer] if k==0 else (5 if k==1 else 6)
+	var close_up:=size>1.3 and not solid
+	for layer in ((4 if close_up else 3) if k==0 else 1):
+		var n:int=([10,8,6,4] if close_up else [8,6,4])[layer] if k==0 else (5 if k==1 else 6)
 		for j in n:
 			petal(b,k,p,frame,j*TAU/n+layer*.53,layer,size,blush)
 	# In the yard the wind shader is two-sided. Basket icons and stalls have
@@ -97,7 +98,7 @@ static func blossom(b,k:int,p:Vector3,size:float,frame:Basis,blush:=0.,solid:=fa
 			b.indices.append(b.indices[i])
 			b.indices.append(b.indices[i+2])
 			b.indices.append(b.indices[i+1])
-	var centre:Vector3=p+frame.y*size*[.155,.054,.083][k]
+	var centre:Vector3=p+frame.y*size*[(.191 if close_up else .153),.054,.083][k]
 	var color:Color=Color("#442739") if k==2 else CITRUS
 	b.shape("petal",centre,Vector3(.126,.086,.126)*size,color,frame.get_euler())
 	if k!=1:
@@ -116,7 +117,7 @@ static func bud(b,k:int,at:Vector3,frame:Basis,s:float)->void:
 static func crown(b,k:int,closed:bool)->ArrayMesh:
 	var offsets:=PackedVector2Array()
 	var rhythm:=PackedVector2Array()
-	var count:int=[4,9,5][k]
+	var count:int=[5,9,5][k]
 	for i in count:
 		var a:=i*2.39996+k*.51
 		var spread:float=.77*sqrt((i+.29)/count)
@@ -130,7 +131,7 @@ static func crown(b,k:int,closed:bool)->ArrayMesh:
 			leaf(b,root+stem*(.59-.23*j),a+PI*j+.52,.35,.135,.118,Color("#6b9f47"))
 		var hinge:int=b.verts.size()
 		var frame:=Basis(Vector3.RIGHT,.16)*Basis(Vector3.UP,-a)*Basis(Vector3.BACK,.40*spread)
-		var s:float=[1.54-i*.25,.843,1.062][k]*(1.+.096*cos(i*3.94))
+		var s:float=[1.53-i*.19,.843,1.062][k]*(1.+.082*cos(i*3.94))
 		if closed or i==count-1:
 			bud(b,k,p,frame,1.42 if k==0 else .83)
 		else:
@@ -154,9 +155,9 @@ static func blade(b,p:Vector3,a:float,height:float,w:float)->Vector3:
 	var end:=p+(d*.65+Vector3.UP)*height
 	var ink:=Color("#70a142").lerp(Color("#b3c857"),.44+.36*sin(a))
 	for sign_value in [-1.,1.]:
-		point(b,p+side*w*sign_value,Vector3.UP*.54-d,ink.darkened(.42))
+		point(b,p+side*w*.58*sign_value,Vector3.UP*.73-d,ink.darkened(.29))
 	for sign_value in [-1.,1.]:
-		point(b,mid+side*w*.82*sign_value,Vector3.UP-d*.64+side*.31*sign_value,ink)
+		point(b,mid+side*w*sign_value,Vector3.UP-d*.43+side*.31*sign_value,ink)
 	point(b,end,Vector3.UP-d*.27,ink.lightened(.20))
 	cell(b,base,2)
 	b.indices.append_array(PackedInt32Array([base+2,base+4,base+3]))
@@ -228,3 +229,29 @@ static func tree(b,k:int)->void:
 			for n in 3:
 				leaf(b,tip,angle+(n-1)*1.11,.48*s,.147,.10*cos(angle*2.),tint.lightened(.071*n))
 			if k==1 and j==1:daisy(b,tip+Vector3.UP*.14,.215,Color("#ffe1d1"))
+
+
+# Lavender beside the distillery forms one tapered spray per waypoint.
+# The shared path uses a single-sided surface, so give the blade undersides
+# the same diffuse normal without creating a separate transparent material.
+static func lavender(b,p:Vector3)->void:
+	var angle:=p.x*3.57+p.z*1.72
+	var start:int=b.indices.size()
+	for i in 12:
+		var a:=i*2.39996+angle
+		var d:=axis(a)
+		var green:=Color("#487755").lerp(Color("#87af69"),.32+.25*cos(a))
+		leaf(b,p+Vector3.UP*.024+d*.035,a,.164+.058*cos(i),.041,.124+.074*sin(a*2.12),green)
+	var stop:int=b.indices.size()
+	for i in range(start,stop,3):
+		b.indices.append_array(PackedInt32Array([b.indices[i],b.indices[i+2],b.indices[i+1]]))
+	for i in 4:
+		var a:=i*2.39996+angle
+		var d:=axis(a)
+		var stem:=d*(.133 if i else .035)+Vector3.UP*(.284+.065*sin(a)+(.062 if i==0 else 0.))
+		var turn:=Basis(Quaternion(Vector3.UP,stem.normalized()))
+		b.shape("stalk",p+stem*.5,Vector3(.021,stem.length(),.021),Color("#628657"),turn.get_euler())
+		for j in 3:
+			var col:=Color("#8b60bb").lerp(Color("#d3b2fb"),.43*j)
+			var tip:=p+stem+turn.y*.043*j
+			b.shape("petal",tip,Vector3(.094,.082,.087)*(1.-.145*j),col,turn.get_euler())

@@ -37,6 +37,12 @@ func run()->void:
 			var crown:Mesh=Builder.new().bush_crown(k,bud)
 			shape_data(crown,3200,"Crop %d, bud %s"%[k,bud])
 			check(crown==Builder.new().bush_crown(k,bud),"Shared crown")
+			var scene:=Node3D.new()
+			var plant:=Builder.instance(scene,crown)
+			preload("res://scripts/model_library.gd").wind(plant)
+			var ink:=plant.get_active_material(0) as ShaderMaterial
+			check(ink!=null and ink.get_shader_parameter("vertex_paint")==true,"Wind preserves pigment over generic finish")
+			scene.free()
 			var bounds:=crown.get_aabb()
 			check(bounds.position.y>=0. and bounds.end.y<1.6 and bounds.size.x<2.8 and bounds.size.z<2.8,"Stay inside planting envelope")
 			if not bud:
@@ -52,6 +58,9 @@ func run()->void:
 						if phases[i].y>.05:ready=true
 				check(hinges.size()>=4 and ready,"Distinct unfolding centres")
 	shape_data(Builder.new().foliage(0),320,"Leaf whorls")
+	var herbs:=Builder.new()
+	Builder.Flora26.lavender(herbs,Vector3.ZERO)
+	shape_data(herbs.finish(),600,"Perfume lavender")
 	for k in 4:shape_data(Heritage.piece("oak",0,k),2650,"Grove %d"%k)
 	for daisies in [false,true]:
 		var b:=Builder.new()

@@ -4,7 +4,6 @@ extends RefCounted
 const SIZE:=Vector2i(256,192)
 const ORIGIN:=Vector2(-16,-18)
 const SCALE:=Vector2(4,4)
-const Detail=preload("res://scripts/heirloom.gd")
 var image:Image
 var atlas:ImageTexture
 var signature:=-1
@@ -12,9 +11,7 @@ var bake_count:=0
 var lamps:Array[OmniLight3D]=[]
 var light_spots:Array[Vector3]=[]
 var last_detail:=-1
-var last_sky:=Vector3.INF
 var halo_mesh:QuadMesh
-var brass:ShaderMaterial
 
 func stamp(at:Vector3,w:float,d:float,ao:float,light:=0.,bounce:=0.)->void:
 	var q:=((Vector2(at.x,at.z)-ORIGIN)*SCALE)-Vector2(.5,.5)
@@ -41,9 +38,10 @@ func rebuild(g)->void:
 	bake_count+=1
 	image=Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_RGBA8)
 	for b in g.bushes:
-		if is_instance_valid(b) and b.visible:stamp(b.position,1.30,1.13,.97)
+		if is_instance_valid(b) and b.visible:stamp(b.position,1.28,1.11,.774)
 	stamp(m.DOCK+Vector3.FORWARD*1.52,2.93,2.38,1.)
-	stamp(m.TREASURY,1.46,1.04,.93)
+	stamp(m.TREASURY,1.46,1.04,.88)
+	stamp(m.DOCK+Vector3(-1.49,0,.4),1.32,.68,.67)
 	stamp(m.WELL,1.45,1.47,.94)
 	stamp(m.DOCK+Vector3.BACK*.14,2.55,2.72,0.,.86,.52)
 	stamp(m.DOCK+Vector3.BACK*1.87,1.29,1.73,0.,.16,.83)
@@ -84,9 +82,9 @@ func setup(g)->void:
 			var light:=OmniLight3D.new()
 			light.light_color=Color("#ffb458")
 			light.shadow_enabled=false
-			light.omni_range=3.12
-			light.omni_attenuation=1.28
-			light.position=Vector3(0,-.045,.23)
+			light.omni_range=3.52
+			light.omni_attenuation=.934
+			light.position=Vector3(0,-.13,.436)
 			light.hide()
 			node.add_child(light)
 			lamps.append(light)
@@ -99,11 +97,11 @@ func update(a)->void:
 	var detail:int=g.graphics_level()
 	var warm:float=a.daylight
 	var night:float=a.night
-	var damp:float=0. if c.region==2 else a.m.daylife.dampness
+	var damp:float=c.stone_wet26(a.m.daylife.dampness)
 	RenderingServer.global_shader_parameter_set("yard_wet26",damp)
 	RenderingServer.global_shader_parameter_set("yard_dusk26",warm)
 	RenderingServer.global_shader_parameter_set("yard_calm26",1. if c.profile.calm else 0.)
-	var t:float=c.day
+	var t:float=c.light_time26()
 	var phase:=TAU*t/240.
 	# Cyclic sun path, slowly changing even during short days. The cool key
 	# fills the roof silhouette when the last sunlight leaves the garden.
@@ -114,7 +112,7 @@ func update(a)->void:
 	for lamp in lamps:
 		if not is_instance_valid(lamp):continue
 		lamp.visible=warm>.035 and detail>0 and g.focus.distance_squared_to(lamp.global_position)<121. and not g.estate.inside
-		lamp.light_energy=(1.87+.61*night)*warm
+		lamp.light_energy=(.91+.265*night)*warm
 	if detail!=last_detail:
 		last_detail=detail
 		RenderingServer.global_shader_parameter_set("yard_quality26",float(detail))

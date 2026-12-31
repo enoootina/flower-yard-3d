@@ -161,6 +161,11 @@ func panels(n:int)->void:
 		soft(Vector3(0,y,-3.49),7.8,.12,.18,.04,wood)
 	soft(Vector3(0,2.94,-3.53),8.09,.22,.5,.065,wood)
 	soft(Vector3(0,3.06,-3.52),8.24,.065,.51,.03,BRASS)
+	for s in [-1,1]:
+		Teahouse26.seal(self,Vector3(s*1.363,2.947,-3.24),.146,LAGOON)
+		for j in 4:
+			var p:=Vector3(s*(1.654+.614*j),2.82,-3.329)
+			rod(p+Vector3(0,.092,.063),p+Vector3(0,-.174,-.135),.079,CEDAR)
 	# Four motifs repeat at the top and beside the windows.
 	for x in range(-4,5):
 		for h in 2:

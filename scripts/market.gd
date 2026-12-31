@@ -1846,7 +1846,7 @@ func world_tick(dt:float)->void:
 	var ripple:Node3D=fixtures.well_ripple
 	ripple.visible=wet and not campaign.profile.calm
 	if ripple.visible:ripple.scale=Vector3.ONE*(.09+.9*fmod(campaign.day,1.))
-	game.paving.material_override.set_shader_parameter("wet",daylife.dampness)
+	game.paving.material_override.set_shader_parameter("wet",campaign.stone_wet26(daylife.dampness))
 	game.land.ground_mat.set_shader_parameter("wet",1. if campaign.weather=="Дождь" else 0.)
 	if campaign.gate_ready() and not pads.has("gate"):refresh_pads()
 	equity_clock+=dt
@@ -2267,10 +2267,7 @@ func build_landmark_path(id:String)->void:
 				art.slab(at+Vector3.UP*.088,1.16,.65,.055,.09,Color("#a59179"),Color("#806d57"))
 			elif id=="perfume":
 				at+=Vector3.FORWARD*.52
-				for stem in 4:
-					var pos:=at+Vector3(.09*stem,0,.045*(stem%2))
-					art.shape("post",pos+Vector3.UP*.18,Vector3(.024,.36,.024),Color("#557957"))
-					art.shape("round",pos+Vector3.UP*(.33+.045*sin(stem)),Vector3(.095,.21,.095),Color("#ac8ac5"))
+				Models.Flora26.lavender(art,at+Vector3.RIGHT*.135)
 			elif i%2==0:
 				at+=Vector3.BACK*.48
 				art.shape("post",at+Vector3.UP*.30,Vector3(.075,.6,.075),Color("#795a40"))

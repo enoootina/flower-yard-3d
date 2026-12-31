@@ -42,7 +42,7 @@ func run()->void:
 			check(bounds.position.y>1.94 and bounds.position.z>1.05 and bounds.end.z<1.38,"clear of door leaves")
 		for box:MeshInstance3D in rack.boxes:
 			var bounds:=box.transform*box.mesh.get_aabb()
-			check(bounds.position.x>1.45 and bounds.position.y>1.18 and bounds.end.z<.83 and bounds.end.x<2.1,"clear of cart, ramp and purchase pad %s"%bounds)
+			check(bounds.position.x>1.45 and bounds.position.y>.56 and bounds.end.y<1.17 and bounds.end.z<.83 and bounds.end.x<2.1,"contained in greenhouse below the glazing, clear of ramp and purchase pad %s"%bounds)
 		for tier in m.LIMIT.size():
 			var capacity:int=m.LIMIT[tier]
 			m.storage_tier=tier

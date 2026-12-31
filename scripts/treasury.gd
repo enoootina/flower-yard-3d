@@ -12,22 +12,7 @@ var signboard:Badge
 var label:Label3D
 
 func _ready() -> void:
-	var box:=Art.new()
-	box.slab(Vector3.UP*.13,1.58,1.13,.13,.10,Art.HONEY,Art.WALNUT)
-	box.slab(Vector3.UP*.19,1.50,1.06,.06,.09,Art.CREAM,Art.HONEY)
-	box.slab(Vector3.UP*.23,1.38,.94,.04,.07,Color("#34594b"),Art.WALNUT)
-	for side in [-1,1]:
-		box.shape("box",Vector3(.68*side,.31,0),Vector3(.10,.24,.98),Art.HONEY)
-		box.shape("box",Vector3(.68*side,.435,0),Vector3(.12,.035,.99),Art.CREAM)
-	box.shape("box",Vector3(0,.35,-.45),Vector3(1.38,.24,.10),Art.WALNUT)
-	box.shape("box",Vector3(0,.69,-.55),Vector3(1.46,.60,.10),Art.WALNUT,Vector3(-.27,0,0))
-	for x in [-.60,0,.60]:
-		box.shape("box",Vector3(x,.69,-.545),Vector3(.095,.63,.13),Art.HONEY,Vector3(-.27,0,0))
-	box.shape("box",Vector3(0,.26,.48),Vector3(1.40,.17,.10),Art.WALNUT)
-	box.shape("box",Vector3(0,.33,.54),Vector3(.22,.15,.046),Art.CREAM)
-	for wing in [-1,1]:
-		box.shape("round",Vector3(wing*.71,.35,.32),Vector3(.07,.12,.19),Art.HONEY)
-	Art.instance(self,box.finish())
+	Art.instance(self,preload("res://scripts/joinery26.gd").chest())
 	var brass:=StandardMaterial3D.new()
 	brass.albedo_color=Color("#ffd35a")
 	brass.metallic=.67

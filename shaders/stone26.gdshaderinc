@@ -1,13 +1,17 @@
 // One compact atlas for AO, indirect lantern light and elongated wet reflections.
+#ifndef DISTRICT26
 uniform sampler2D yard_atlas : filter_linear,repeat_disable,hint_default_black;
+#endif
 uniform sampler2D turf_noise : filter_linear_mipmap,repeat_enable;
 global uniform float yard_dusk26;
 global uniform float yard_wet26;
 global uniform float yard_quality26;
 global uniform float yard_calm26;
+#ifndef DISTRICT26
 vec3 patina(vec2 point) {
 	return texture(yard_atlas,(point+vec2(16.,18.))/vec2(64.,48.)).rgb;
 }
+#endif
 // Small raised variations in damp flagstones. The sky colour on puddles is
 // an analytic reflection, so the pavement needs no extra screen copy.
 vec3 glint26(vec2 p,vec3 atlas,float wet,float pool,float grain,float rough) {

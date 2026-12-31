@@ -397,7 +397,7 @@ func roof()->void:
 func extension(tier:int)->void:
 	# Hand cart, covered shipping annex, staged stock, roof clock and cupola.
 	if tier>=1:
-		var p:=Vector3(1.829,.242,.459)
+		var p:=Vector3(-1.805,.046,.362)
 		for s in [-1,1]:
 			disk(p+Vector3(.281*s,.156,0),.145,.086,INK,Vector3(0,0,PI/2))
 			disk(p+Vector3(.291*s,.156,0),.068,.095,BRASS,Vector3(0,0,PI/2))
@@ -411,10 +411,8 @@ func extension(tier:int)->void:
 			soft(Vector3(-2.187,.741,z),Vector3(.11,1.472,.121),MAPLE)
 		for i in 3:
 			soft(Vector3(-1.512-i*.307,1.857-i*.151,.105),Vector3(.421,.171,1.85),ICE if region==2 else lacquer.lightened(.04*(i%2)),.059,Vector3(0,0,.461))
-		crate(Vector3(-1.778,.073,.397),.632)
 		if tier>=3:
-			crate(Vector3(-1.798,.515,.347),.57)
-			crate(Vector3(-1.787,.082,-.235),.58)
+			crate(Vector3(-1.787,.082,-.39),.483)
 			# Raised dispatch sign and striped canvas above the shipping bay.
 			soft(Vector3(-1.816,1.474,.937),Vector3(.881,.22,.141),lacquer)
 			for i in 5:

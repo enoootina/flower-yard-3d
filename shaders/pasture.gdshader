@@ -17,7 +17,7 @@ void fragment(){
 	float fine=texture(turf_noise,land*.78).r;
 	float speck=texture(turf_noise,land*2.7).r;
 	float blades26=texture(turf_noise,land*vec2(6.7,2.3)+fine*.038).r;
-	float turf=smoothstep(.085,.91,broad*.63+fine*.22+speck*.16);
+	float turf=smoothstep(-.028,.913,broad*.52+fine*.27+speck*.16);
 	float patches=smoothstep(.295,.71,texture(turf_noise,land*.089+vec2(.028,.12)).r);
 	vec3 ao=patina(land);
 	vec3 grass=mix(meadow_dark,meadow_light,turf);
@@ -31,8 +31,8 @@ void fragment(){
 	float ruts=1.-smoothstep(.085,.202,abs(path-.514)+(fine-.5)*.084);
 	float blades=.5+.5*sin(land.x*2.39+land.y*1.61+broad*1.17);
 	ALBEDO*=1.-.109*ruts*trail-.047*blades*(1.-trail);
-	ALBEDO*=mix(vec3(.824,.886,.886),vec3(1.053,1.039,.987),patches);
-	ALBEDO*=(.838+.298*blades26)*(1.-.62*ao.r);
+	ALBEDO*=mix(vec3(.865,.918,.925),vec3(1.053,1.039,.987),patches);
+	ALBEDO*=(.858+.265*blades26)*(1.-.54*ao.r);
 	ALBEDO*=1.-.18*max(yard_wet26,wet);
 	vec3 glow=ao.g*yard_dusk26*vec3(.62,.205,.034)*(.63+.46*blades26);
 	EMISSION=OUTPUT_IS_SRGB?sqrt(glow)*.64:glow;

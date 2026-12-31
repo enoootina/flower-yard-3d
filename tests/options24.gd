@@ -52,6 +52,14 @@ func run()->void:
 	check(p.stick15==3 and g.controls.RADIUS==g.expansion.nav.JOY[3],"Select largest joystick directly")
 	await visible_tap(ui.body.get_node("DisplaySize").get_child(2))
 	check(p.ui15==2 and ui.page=="Настройки","Large interface in place")
+	var time:float=c.day
+	var weather:String=c.weather
+	var sales:bool=c.evening()
+	await change_option("Вечер после дождя")
+	check(c.day==time and c.weather==weather and c.evening()==sales and c.light_time26()==184.,"Lighting leaves game time intact")
+	check(g.climate.daylight>.9 and g.wildlife.lamps.visible and c.stone_wet26(0.)>.7,"After-rain look")
+	await change_option("Вечер после дождя")
+	check(c.light_time26()==c.day and c.stone_wet26(0.)==0.,"Return to live clock")
 	await change_option("Графика")
 	await change_option("Кадры в секунду")
 	check(g.graphics_level()==2 and g.frame_limit()==90,"Detail and fps")

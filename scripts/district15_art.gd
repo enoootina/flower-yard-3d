@@ -38,6 +38,7 @@ static func detail(key:String,n:=0)->Mesh:
 			"signal":a.railway_signal()
 			"manager":a.pennant(Vector3.ZERO,TURQUOISE,1.3)
 		neighbourhood[tag]=a.finish()
+		if key in ["home","manor","store"] or (key=="place" and n in [8,11,12,13,14,15,17,18,19,20,21,22,23,24,27,28,30,31,33]):Market26.glaze(neighbourhood[tag])
 	return neighbourhood[tag]
 
 func block(p:Vector3,w:float,h:float,d:float,tone:Color,turn:=Vector3.ZERO)->void:
@@ -326,30 +327,17 @@ func window(p:Vector3,w:float,h:float,frame:Color)->void:
 	block(p+Vector3(0,-h*.5-.043,.12),w+.315,.132,.292,frame)
 
 func pitched(p:Vector3,w:float,d:float,h:float,paint:Color)->void:
-	var angle:=atan2(h,d*.5)
-	var depth:=Vector2(h,d*.5).length()
+	Eaves26.roof(self,p,w,d,h,paint)
 	for side in [-1,1]:
-		var incline:=Vector3(angle*side,0,0)
-		var center:=p+Vector3(0,h*.5,d*.25*side)
-		block(center,w,.207,depth+.079,paint,incline)
-		for j in 15:
-			block(center+Vector3((j-7)*w/15.,.11,0),.092,.075,depth+.103,paint.lightened(.19),incline)
-		for j in 3:
-			block(center+Vector3(.0,h*.25*(1-j)+.103,d*.125*(j-1)*side),w-.085,.073,.105,paint.darkened(.135),incline)
 		var a:=p+Vector3(side*(w*.5-.261),-.161,-d*.5)
 		var b:=p+Vector3(side*(w*.5-.261),h-.063,0)
 		var c:=p+Vector3(side*(w*.5-.261),-.161,d*.5)
 		triangle(a,b,c,PALE)
 		triangle(c,b,a,PALE)
 		block(p+Vector3(0,-.11,side*d*.5),w,.176,.173,VANILLA)
-	soft(p+Vector3.UP*(h+.093),w+.122,.222,.266,.054,paint.darkened(.22))
 
 func awning15(at:Vector3,w:float,tone:Color)->void:
-	for j in 12:
-		var tint:=tone if j%2 else DAWN
-		var p:=at+Vector3((j-5.5)*w/12.,0,0)
-		block(p,w/12.+.001,.115,1.12,tint,Vector3(.36,0,0))
-		orb(p+Vector3(0,-.251,.542),w/12.+.035,.316,.171,tint)
+	Eaves26.valance(self,at+Vector3(0,-.139,-.532),w,1.052,tone,11)
 
 func factory(n:int)->void:
 	var tone:Color={13:BRINE,19:FIRE,23:TURQUOISE,27:NAVY}[n]
@@ -357,6 +345,11 @@ func factory(n:int)->void:
 	soft(Vector3(0,1.491,0),6.23,2.472,4.019,.096,VANILLA)
 	block(Vector3(0,2.477,0),6.294,.245,4.104,tone)
 	pitched(Vector3(0,2.91,0),6.91,4.74,1.251,tone)
+	Eaves26.plinth(self,Vector3(0,.204,2.195),6.436,11,.272)
+	for s in [-1,1]:
+		Eaves26.sconce(self,Vector3(s*.911,1.944,2.212),1.29)
+		block(Vector3(s*2.993,1.523,2.017),.13,2.275,.152,DARK)
+		block(Vector3(s*2.993,.577,2.063),.179,.262,.194,GOLD)
 	for side in [-1,1]:
 		window(Vector3(1.877*side,1.47,2.023),1.31,1.294,DARK)
 		block(Vector3(side*3.12,1.52,0),.1,1.36,2.443,SKY)
@@ -525,6 +518,13 @@ func pavilion(n:int,grade:int)->void:
 				block(p+Vector3.RIGHT*.106*s,.113,1.121,.078,DAWN)
 	for j in 3:block(Vector3(0,.235-.081*j,2.204+.216*j),2.392+.435*j,.148,.247,DAWN)
 	block(Vector3(0,1.203,2.014),1.722,2.01,.087,NAVY)
+	for side in [-1,1]:
+		block(Vector3(.421*side,1.304,2.069),.772,1.777,.068,tint.darkened(.219))
+		block(Vector3(.421*side,1.511,2.113),.611,.977,.034,BRINE)
+		block(Vector3(.421*side,1.51,2.143),.051,.971,.037,VANILLA)
+		block(Vector3(.421*side,1.464,2.143),.603,.051,.041,VANILLA)
+		orb(Vector3(.121*side,1.019,2.168),.113,.113,.09,GOLD)
+	if grand:Eaves26.seal(self,Vector3(0,2.507,2.151),.264,tint)
 	pitched(Vector3(0,top+.176,0),w+.68,4.65,1.216,tint)
 	if n in [20,21]:
 		awning15(Vector3(0,2.529,2.33),5.606,tint)

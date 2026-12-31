@@ -117,6 +117,10 @@ func unfold(opening:float)->void:
 
 func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 	kind = variety
+	# Vary the facing of repeated crowns without using the gameplay RNG.
+	# Sowing a replacement in the same custom bed keeps its original pose.
+	if not get_meta("custom",false):
+		rotation.y+=1.36*sin(3.21*position.x+4.26*position.z)
 	if not cut_stems:
 		var cuttings:=Models.new()
 		for i in 7:

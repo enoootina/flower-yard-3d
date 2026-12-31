@@ -770,10 +770,7 @@ func build_train()->void:
 
 func draw_trophies()->void:
 	for child in shelves.get_children():child.free()
-	var art:=Art.new()
-	art.slab(Vector3.UP*.72,1.75,.48,.10,.045,Art.HONEY,Art.WALNUT)
-	for x in [-.74,.74]:art.shape("post",Vector3(x,.36,0),Vector3(.1,.72,.10),Art.WALNUT)
-	Art.instance(shelves,art.finish())
+	Art.instance(shelves,preload("res://scripts/joinery26.gd").display_seat())
 	for k in state.trophies:
 		var obj:=Art.instance(shelves,District.goods(m,k),Vector3(-.63+.39*[3,4,5,6,7].find(k),.78,0))
 		obj.scale=Vector3.ONE*.78

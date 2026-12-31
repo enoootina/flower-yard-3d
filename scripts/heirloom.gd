@@ -227,13 +227,27 @@ func launch_boat()->void:
 	orb(Vector3(-.69,1.99,0),.119,.119,.119,GOLD)
 
 func fence(r:int,gate:=false)->void:
-	var c:Color=[Color("#f3bf80"),Color("#e19a54"),Color("#54988b")][r]
+	var c:Color=[Color("#d0a578"),Color("#d89556"),Color("#54988b")][r]
 	for i in 2:soft(Vector3(0,.28+.36*i,0),.14,.136,2.1,.035,c.darkened(.23))
 	for i in 6:
 		var z:=(i-2.5)*.35
 		var h:=.79+.1*cos(i*TAU/5.)
-		soft(Vector3(.045,h*.5,z),.152,h,.272,.072,c)
-		orb(Vector3(.045,h-.025,z),.167,.183,.272,SNOW if r==2 else c)
+		var stain:=c.darkened(.038*(i%3))
+		shape("box",Vector3(.045,h*.5,z),Vector3(.152,h,.272),stain)
+		for s in [-1,1]:
+			var top:=Vector3(.045+s*.076,h+.104,z)
+			var left:=Vector3(.045+s*.076,h,z-.136*s)
+			var right:=Vector3(.045+s*.076,h,z+.136*s)
+			triangle(right,top,left,stain)
+			var a:=Vector3(-.031,h,z-.136*s)
+			var b:=Vector3(.121,h,z-.136*s)
+			var l:=Vector3(-.031,h+.104,z)
+			var end_r:=Vector3(.121,h+.104,z)
+			var paint:=SNOW if r==2 else stain.lightened(.174)
+			if s>0:quad(a,b,end_r,l,paint)
+			else:quad(l,end_r,b,a,paint)
+		for y in [.28,.64]:
+			shape("box",Vector3(.045,y,z),Vector3(.162,.037,.037),c.darkened(.44))
 	if gate:rod(Vector3(.15,.16,-1.),Vector3(.15,.822,1.),.15,WOOD)
 
 func bench(r:int)->void:

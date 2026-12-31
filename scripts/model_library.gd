@@ -55,6 +55,7 @@ static func place(parent: Node3D, key: String, at := Vector3.ZERO, windy := fals
 		var k:=["canopy_oak","canopy_birch","tree_oak","tree_fir"].find(key)
 		var fresh:=MeshInstance3D.new()
 		fresh.mesh=yard.piece("oak" if k>=0 else key,yard.region_of(parent),maxi(0,k))
+		if k<0:MODELS.varnish(fresh)
 		model=fresh
 	elif scene:
 		model=scene.instantiate() as Node3D
@@ -85,6 +86,9 @@ static func wind(n: Node) -> void:
 	if n is MeshInstance3D and n.mesh:
 		for i in n.mesh.get_surface_count():
 			var base: Material=n.get_active_material(i)
+			# Procedural plants start with the shared rigid-surface finish.
+			# Read their original vertex-colour settings before adding wind.
+			if base and base==MODELS.finishes26:base=n.mesh.surface_get_material(i)
 			if not breezes.has(base):
 				var mat:=ShaderMaterial.new()
 				mat.shader=BREEZE

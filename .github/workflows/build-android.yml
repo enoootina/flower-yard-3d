@@ -110,10 +110,10 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --editor --import
-          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16 guide22 recovery22 continuity22 movement22 fleet22 touch22 quick23 growth23 repeat23 upgrade23 find24 options24 business24 farm24 explore24 context25 chain25 tutorial25 polish25 balance25 stock25; do
+          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16 guide22 recovery22 continuity22 movement22 fleet22 touch22 quick23 growth23 repeat23 upgrade23 find24 options24 business24 farm24 explore24 context25 chain25 tutorial25 polish25 balance25 stock25 flora26 nursery26 finery26 lighting26; do
             opts=()
             if [ "$suite" = startup ]; then opts+=(--verbose); fi
-            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]] || [[ "$suite" = *22 ]] || [[ "$suite" = *23 ]] || [[ "$suite" = *24 ]] || [[ "$suite" = *25 ]]; then opts+=(--fixed-fps 60); fi
+            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]] || [[ "$suite" = *22 ]] || [[ "$suite" = *23 ]] || [[ "$suite" = *24 ]] || [[ "$suite" = *25 ]] || [[ "$suite" = *26 ]]; then opts+=(--fixed-fps 60); fi
             timeout 120 godot --headless "${opts[@]}" --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
             # Godot 4.5.1's headless dummy renderer reports an empty mesh on disposal.
@@ -153,6 +153,9 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --editor --import
+          if ! compgen -G "/usr/share/vulkan/icd.d/lvp*json" > /dev/null; then
+            sudo apt-get -q install -y --no-install-recommends mesa-vulkan-drivers || echo "Using Mesa GL"
+          fi
           method=gl_compatibility
           if compgen -G "/usr/share/vulkan/icd.d/lvp*json" > /dev/null; then
             export VK_ICD_FILENAMES="$(ls /usr/share/vulkan/icd.d/lvp*json | head -1)"
@@ -410,6 +413,12 @@ jobs:
           run-id: ${{ needs.recheck-inputs.outputs.previous || '52866942581' }}
           name: flower-yard-3d-debug
           path: before
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.recheck-inputs.outputs.previous || '52866942581' }}
+          name: flower-yard-3d-release
+          path: before-release
       - name: Boot with 16 KiB pages and play the packaged build
         shell: bash
         run: |
@@ -480,6 +489,9 @@ jobs:
           # A deterministic previous-version fixture on a clean emulator.
           adb shell run-as "$PKG" mkdir -p files
           printf '[farm]\nmoney=437\nlayout_version=2\nreceipt_version=1\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
+          # Stage the original public-facing 0.25 binary after preparing data.
+          sha256sum before-release/*.apk | tee result/previous-sha.txt
+          adb install -r before-release/flower-yard-3d.apk
           adb install -r release/flower-yard-3d.apk
           adb shell dumpsys package "$PKG" | grep versionName | tee result/version.txt
           grep -F 'versionName=0.26.0' result/version.txt

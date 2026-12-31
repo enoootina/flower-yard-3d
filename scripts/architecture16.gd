@@ -110,7 +110,7 @@ func panel(ui,_page:String)->void:
 	ui.button(ui.body,"Карта районов",ui.show_page.bind("Районы"))
 
 func night()->bool:
-	return m.campaign.day>=145. and m.campaign.day<232.
+	return m.campaign.light_time26()>=145. and m.campaign.light_time26()<232.
 
 func light_part(parent:Node3D,model:Mesh)->void:
 	var lights:=parent.get_node_or_null("Lights16") as MeshInstance3D
@@ -159,10 +159,10 @@ func tune(land_mesh:MeshInstance3D,simple:bool)->void:
 		surface.shader=Ground
 		surface.set_shader_parameter("turf_noise",g.land.ground_mat.get_shader_parameter("turf_noise"))
 		land_mesh.material_override=surface
-	var day:float=m.campaign.day
+	var day:float=m.campaign.light_time26()
 	var intensity:=smoothstep(145.,162.,day)*(1.-smoothstep(220.,232.,day))
 	surface.set_shader_parameter("lanterns",intensity)
-	surface.set_shader_parameter("wet",maxf(.42 if m.campaign.weather=="Дождь" else 0.,m.daylife.dampness))
+	surface.set_shader_parameter("wet",m.campaign.stone_wet26(maxf(.42 if m.campaign.weather=="Дождь" else 0.,m.daylife.dampness)))
 
 func tick(dt:float)->void:
 	var w=x.world

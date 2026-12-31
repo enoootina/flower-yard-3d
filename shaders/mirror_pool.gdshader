@@ -18,7 +18,7 @@ void fragment() {
 	vec2 p=point.xz;
 	float wave=sin(p.x*11.+p.y*8.+water_time*2.7)*.0019;
 	float shimmer=smoothstep(.75,1.,sin(p.x*6.-p.y*8.+water_time+wave*144.));
-	vec3 sky=mix(vec3(.23,.58,.68),vec3(.45,.31,.51),dusk);
+	vec3 sky=mix(vec3(.25,.46,.54),vec3(.16,.196,.38),dusk);
 	vec3 water=mix(sky,vec3(.88,.96,1.),shimmer*.26);
 	// At an orthographic 45 degree angle the line through the feet is the
 	// mirror axis. Only sample above this line inside the player's silhouette.
@@ -27,6 +27,19 @@ void fragment() {
 	float along=dot(d,ray);
 	float across=abs(dot(d,vec2(ray.y,-ray.x)));
 	float mirror=(1.-smoothstep(.32,.68,across))*smoothstep(-.08,.12,along)*(1.-smoothstep(1.48,2.,along));
+	if(lake_wake.w<.5) {
+		float clouds=.5+.24*sin(p.x*3.47+sin(p.y*8.))+.16*cos(p.y*5.1-p.x*2.);
+		float light=smoothstep(.45,.91,clouds);
+		water=mix(water*.73,mix(vec3(.64,.74,.85),vec3(.87,.341,.13),dusk),light*.39);
+		if(drops>.5){
+			vec2 local=p*1.39;
+			float elapsed=fract(water_time*.91+fract(sin(dot(floor(local),vec2(65.3,17.4)))*812.34));
+			float d=length(fract(local)-.5)-elapsed*.44;
+			float glint=(1.-smoothstep(.007,.033,abs(d)))*(1.-elapsed);
+			water+=vec3(.31)*glint;
+			wave+=.009*glint;
+		}
+	}
 	if(lake_wake.w>.5) {
 		// Coordinates relative to the boat keep the V-shaped wake attached
 		// to the actual heading, independently of camera orbit.
@@ -51,5 +64,5 @@ void fragment() {
 	vec3 reflection=textureLod(backdrop,uv,0.).rgb;
 	water=mix(water,reflection,mirror*.77);
 	ALBEDO=OUTPUT_IS_SRGB?sqrt(water):water;
-	ALPHA=.46+.42*wetness;
+	ALPHA=lake_wake.w>.5?.46+.42*wetness:.27+.38*wetness;
 }

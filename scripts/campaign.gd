@@ -69,6 +69,14 @@ func season_price(n:int,season:int)->int:
 func challenge(n:int)->int:return season_price(n,prestige)
 func next_challenge(n:int)->int:return season_price(n,prestige+1)
 func evening()->bool:return day>=150.
+
+# Visual override is deliberately separate from sale, sleep and crop clocks.
+func light_time26()->float:
+	return 184. if profile.get("dusk26",false)==true else day
+
+func stone_wet26(actual:float)->float:
+	if region==2:return 0.
+	return maxf(.89,actual) if profile.get("dusk26",false)==true else actual
 func growth()->float:return (.75 if region==2 else 1.)*(2. if weather=="Дождь" else (.75 if weather=="Зной" else 1.))*(3. if boost>0 and boost_kind==1 else 1.)
 func traffic()->float:return RATE[level]*(1.5 if evening() else 1.)*(.75 if weather=="Дождь" else (1.4 if weather=="Зной" else 1.))
 func sale(n:int)->int:

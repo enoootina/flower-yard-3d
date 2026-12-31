@@ -6,7 +6,7 @@ const IVORY:=Color("#fff6e3")
 const GOLD:=Color("#ef9e31")
 const RED:=Color("#b92d32")
 const PROFILE:=[
-	[-.056,.012,.014],[.006,.213,.233],[.093,.361,.351],[.193,.446,.423],
+	[.012,.012,.014],[.053,.202,.232],[.11,.329,.328],[.193,.446,.423],
 	[.271,.477,.452],[.359,.483,.462],[.46,.485,.465],[.577,.462,.442],
 	[.694,.418,.381],[.79,.325,.28],[.874,.01,.01]]
 
@@ -31,12 +31,12 @@ static func join(a,first:int,n:int)->void:
 static func eye(a,side:int,iris:Color,grin:bool,blink:bool,lash:bool)->void:
 	var x:=.189*side
 	if grin or blink:
-		line(a,Vector2(x,.399),.174,.03 if grin else -.011,.024,INK,.019)
+		line(a,Vector2(x,.378),.174,.03 if grin else -.011,.024,INK,.019)
 		return
 	var first:int=a.verts.size()
 	for row in 7:
-		var width:float=[.003,.038,.049,.051,.067,.088,.096][row]
-		var height:float=[.003,.059,.069,.077,.089,.098,.109][row]
+		var width:float=[.0001,.033,.045,.049,.061,.084,.093][row]
+		var height:float=[.0001,.05,.061,.069,.084,.098,.108][row]
 		var offset:float=[.051,.051,.049,.044,.035,.025,.014][row]
 		for k in 16:
 			var u:=cos(TAU*k/16.)
@@ -44,22 +44,22 @@ static func eye(a,side:int,iris:Color,grin:bool,blink:bool,lash:bool)->void:
 			var dx:=u*width
 			var dy:=v*height
 			var px:=x+dx-.008*side
-			var py:=.403+dy+.011*side*u+(.009 if row<3 else 0.)
+			var py:=.381+dy+.011*side*u+(.009 if row<3 else 0.)
 			var color:Color=INK
 			if row in [2,3]:
-				color=iris.lerp(INK,clampf(.50+.49*v,0.,1.))
+				color=iris.lerp(INK,clampf(.39+.45*v,0.,1.))
 			if row==5:color=IVORY.lerp(Color("#c48f71"),clampf(v,0.,1.))
 			if row==6 and v<-.05:color=Color("#914d36")
 			a.verts.append(Vector3(px,py,depth(px,py)+offset))
 			a.normals.append(Vector3(px+.45*u,dy*4.,1.).normalized())
 			a.colors.append(color)
 		if row:join(a,first+(row-1)*16,16)
-	for spot in [Vector3(-.021,.034,.049),Vector3(.022,-.045,.02)]:
+	for spot in [Vector3(-.022,.031,.064),Vector3(.021,-.044,.027)]:
 		var px:float=x-.008*side+spot.x
-		var py:float=.403+spot.y
+		var py:float=.381+spot.y
 		a.shape("petal",Vector3(px,py,depth(px,py)+.057),Vector3(spot.z,spot.z,.023),Color.WHITE)
 	if lash:
-		a.puff(Vector3(side*.272,.473,depth(.272,.473)+.028),Vector3(.067,.026,.038),INK,side*.54)
+		a.puff(Vector3(side*.269,.451,depth(.269,.451)+.028),Vector3(.067,.026,.038),INK,side*.54)
 
 static func line(a,at:Vector2,w:float,bend:float,r:float,tone:Color,z:float,slope:=.0)->void:
 	var start:int=a.verts.size()
@@ -120,13 +120,14 @@ static func portrait(a,variant:int,skin:Color,hair:Color,iris:Color,mood:String,
 		if waves:
 			for n in 3:
 				var start:=Vector3(s*(.339+.028*n),.791,.159-.169*n)
-				var end:=Vector3(s*(.492-.051*n),.082-.042*n,.193-.182*n)
-				lock(a,start,end,.146+.008*n,.045*s,.166,hair.lightened(.026*(2-n)))
-			a.puff(Vector3(.433*s,.157,-.025),Vector3(.31,.271,.44),hair,.34*s)
+				var end:=Vector3(s*(.394-.042*n),.024-.017*n,.192-.202*n)
+				lock(a,start,end,.138+.009*n,.099*s,.163,hair.lightened(.026*(2-n)))
+			a.puff(Vector3(.433*s,.137,-.025),Vector3(.334,.261,.459),hair,.34*s)
+			lock(a,Vector3(.355*s,.585,.247),Vector3(.544*s,.048,.224),.076,.048*s,.091,hair.lightened(.041))
 		else:
 			a.puff(Vector3(.416*s,.509,.161),Vector3(.17,.359,.245),hair,-.2*s)
 		eye(a,s,iris,smile,blink,waves)
-		line(a,Vector2(.192*s,.544),.181,.026,.022,hair,.025,(-.044 if sad else -.008)*s)
+		line(a,Vector2(.192*s,.537),.164,.029,.019,hair,.025,(-.044 if sad else -.016)*s)
 		if variant in [1,4,8,11]:
 			for j in 3:
 				var x:=.207+j*.042
@@ -137,7 +138,7 @@ static func portrait(a,variant:int,skin:Color,hair:Color,iris:Color,mood:String,
 				var ang:=TAU*j/10.
 				a.shape("petal",Vector3(s*.184+.138*cos(ang),.414+.128*sin(ang),.502-.036*s*cos(ang)),Vector3(.11,.032,.041),INK,Vector3(0,0,ang+PI*.5))
 			a.puff(Vector3(0,.423,.498),Vector3(.125,.03,.044),INK)
-	a.puff(Vector3(0,.314,.455),Vector3(.084,.073,.073),skin.lerp(Color("#ffa071"),.3))
+	a.puff(Vector3(0,.292,.454),Vector3(.077,.067,.066),skin.lerp(Color("#ffa071"),.3))
 	a.puff(Vector3(-.19,.688,.347),Vector3(.526,.223,.236),hair.lightened(.044),.388)
 	a.puff(Vector3(.211,.68,.339),Vector3(.433,.198,.25),hair,-.363)
 	if waves:
@@ -146,12 +147,12 @@ static func portrait(a,variant:int,skin:Color,hair:Color,iris:Color,mood:String,
 	if variant in [4,5]:a.puff(Vector3(0,.266,.43),Vector3(.326,.081,.135),hair)
 	if sad:
 		line(a,Vector2(0,.174),.18,.042,.018,INK,.019)
+	elif smile:
+		a.puff(Vector3(0,.197,.409),Vector3(.201,.118,.098),Color("#8c3233"))
+		a.puff(Vector3(0,.173,.439),Vector3(.124,.048,.042),Color("#fa8371"))
 	else:
-		var size:=.116 if smile else .084
-		a.puff(Vector3(0,.198,.429),Vector3(.196 if smile else .164,size,.057),Color("#862728"))
-		a.puff(Vector3(0,.182,.449),Vector3(.127,size*.49,.032),Color("#ee7872"))
-		line(a,Vector2(0,.23),.156 if smile else .127,-.011,.013,IVORY,.032)
-		line(a,Vector2(0,.236),.224 if smile else .188,-.007,.009,INK,.045)
+		# A curved smile is still readable when the player is 80 px tall.
+		line(a,Vector2(0,.228),.218,-.044,.021,Color("#8a3330"),.029)
 
 # Curved straw brim in concentric woven rows. The ribbon and piping use
 # the same profile to avoid an extra material or transparent layer.
@@ -214,7 +215,24 @@ static func weave(a)->void:
 				a.normals.append(Vector3(nx,(row-1.6)*.41,nz).normalized())
 				a.colors.append(oak.lerp(rim,.36+.108*row+ripple*19.))
 			if row:join(a,first+(row-1)*48,48)
-	a.form(Vector3.ZERO,[[.54,.567,.345],[.506,.611,.366],[.541,.635,.393],[.589,.615,.374],[.59,.563,.326],[.546,.566,.335]],rim,28)
+	# Continuous inside wall, rolled rim and dark seams between willow strips.
+	var edge:int=a.verts.size()
+	var rim_rows:=[[.077,.4,.211],[.503,.523,.304],[.52,.565,.35],[.544,.599,.376],[.57,.602,.378],[.588,.585,.366],[.59,.544,.324],[.577,.519,.306],[.532,.503,.29],[.105,.381,.201]]
+	for n in rim_rows.size():
+		var row=rim_rows[n]
+		for k in 48:
+			var theta:=TAU*k/48.
+			var cx:=cos(theta)
+			var cz:=sin(theta)
+			var u:=signf(cx)*pow(absf(cx),.467)
+			var v:=signf(cz)*pow(absf(cz),.467)
+			var nx:=signf(cx)*pow(absf(cx),1.533)
+			var nz:=signf(cz)*pow(absf(cz),1.533)
+			var sense:float=[1.,1.,1.,1.,1.,.6,0.,-.66,-1.,-1.][n]
+			a.verts.append(Vector3(u*row[1],row[0],v*row[2]))
+			a.normals.append(Vector3(nx*sense,sqrt(1.-sense*sense),nz*sense).normalized())
+			a.colors.append(rim.darkened(.21 if k%4==0 else .015) if n in [3,4,5,6,7] else oak.darkened(.034*(k%4)))
+		if n:join(a,edge+(n-1)*48,48)
 	for s in [-1,1]:
 		a.shape("box",Vector3(s*.23,.44,.353),Vector3(.095,.68,.082),oak,Vector3(.185,0,0))
 		a.shape("box",Vector3(s*.292,.298,-.329),Vector3(.089,.49,.065),oak,Vector3(-.184,0,0))

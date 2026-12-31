@@ -1,5 +1,6 @@
 extends "res://scripts/heirloom.gd"
 ## Miniatures for the spring garden, baked once per shape and colourway.
+const Teahouse26=preload("res://scripts/eaves26.gd")
 const LACQUER:=Color("#ce4033")
 const INDIGO:=Color("#264b58")
 const TEA:=Color("#74ac5d")
@@ -26,6 +27,7 @@ static func asset(id:String,v:=0)->Mesh:
 			"lamp":a.lamp()
 			"petals":a.drift()
 		library[key]=a.finish()
+		if id=="home":Market26.glaze(library[key])
 	return library[key]
 
 func puff(p:Vector3,w:float,h:float,d:float,tone:Color,turn:=Vector3.ZERO)->void:
@@ -195,15 +197,13 @@ func home(level:int)->void:
 			flower_mark(Vector3(s*2.19,2.77,1.21),.151,PALE)
 			orb(Vector3(s*2.19,3.51,1.08),.21,.24,.21,BRASS)
 func roof(at:Vector3,f:float)->void:
-	for j in range(-10,11):
-		var fringe:=pow(absf(j)/10.,3.)
-		var center:=at+Vector3(j*.247*f,.26*fringe*f,0)
-		for side in [-1,1]:
-			var col:=INDIGO.lightened(.058 if j%2==0 else .015)
-			soft(center+Vector3(0,.269,side*.80)*f,.28*f,.21*f,1.955*f,.068*f,col,Vector3(side*.384,0,0))
-			soft(center+Vector3(0,-.15,side*1.63)*f,.28*f,.121*f,.18*f,.031*f,LACQUER)
-	soft(at+Vector3.UP*.73*f,5.08*f,.207*f,.275*f,.06*f,INDIGO)
-	for s in [-1,1]:orb(at+Vector3(2.48*s,.79,0)*f,.218*f,.38*f,.218*f,BRASS)
+	Teahouse26.roof(self,at-Vector3.UP*.035*f,5.052*f,3.388*f,.629*f,INDIGO,false,.258*f)
+	for s in [-1,1]:
+		orb(at+Vector3(2.493*s,.974,0)*f,.192*f,.324*f,.192*f,BRASS)
+		var tip:=at+Vector3(s*2.348,.14,1.721)*f
+		rod(tip,tip-Vector3.UP*.187*f,.033*f,BRASS)
+		shape("petal",tip-Vector3.UP*.237*f,Vector3(.133,.178,.133)*f,LACQUER)
+
 func cluster(v:int)->void:
 	var color:=Color(VARIETIES[v])
 	for i in 7:
