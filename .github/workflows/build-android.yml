@@ -76,7 +76,7 @@ jobs:
           "$tools/apksigner" verify --print-certs build/flower-yard-3d.apk > "$RUNNER_TEMP/release-cert.txt"
           diff <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/apk-cert.txt") <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/release-cert.txt")
           "$tools/aapt" dump badging build/flower-yard-3d.apk > "$RUNNER_TEMP/badging.txt"
-          grep "^package: name='com.enoootina.floweryard3d' versionCode='64' versionName='0.28.0'" "$RUNNER_TEMP/badging.txt"
+          grep "^package: name='com.enoootina.floweryard3d' versionCode='65' versionName='0.29.0'" "$RUNNER_TEMP/badging.txt"
           if grep -Fq application-debuggable "$RUNNER_TEMP/badging.txt"; then exit 1; fi
           sha256sum build/flower-yard-3d.apk
       - uses: actions/upload-artifact@v4
@@ -110,10 +110,10 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --editor --import
-          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16 guide22 recovery22 continuity22 movement22 fleet22 touch22 quick23 growth23 repeat23 upgrade23 find24 options24 business24 farm24 explore24 context25 chain25 tutorial25 polish25 balance25 stock25 flora26 nursery26 finery26 lighting26 porch27 studio27 motor28 solid28; do
+          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16 guide22 recovery22 continuity22 movement22 fleet22 touch22 quick23 growth23 repeat23 upgrade23 find24 options24 business24 farm24 explore24 context25 chain25 tutorial25 polish25 balance25 stock25 flora26 nursery26 finery26 lighting26 porch27 studio27 motor28 solid28 hero29; do
             opts=()
             if [ "$suite" = startup ]; then opts+=(--verbose); fi
-            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]] || [[ "$suite" = *22 ]] || [[ "$suite" = *23 ]] || [[ "$suite" = *24 ]] || [[ "$suite" = *25 ]] || [[ "$suite" = *26 ]] || [[ "$suite" = *27 ]] || [[ "$suite" = *28 ]]; then opts+=(--fixed-fps 60); fi
+            if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]] || [[ "$suite" = *22 ]] || [[ "$suite" = *23 ]] || [[ "$suite" = *24 ]] || [[ "$suite" = *25 ]] || [[ "$suite" = *26 ]] || [[ "$suite" = *27 ]] || [[ "$suite" = *28 ]] || [[ "$suite" = *29 ]]; then opts+=(--fixed-fps 60); fi
             timeout 120 godot --headless "${opts[@]}" --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             grep -q '^PASS:' "$RUNNER_TEMP/$suite.log"
             # Godot 4.5.1's headless dummy renderer reports an empty mesh on disposal.
@@ -534,7 +534,7 @@ jobs:
           adb install -r before-release/flower-yard-3d.apk
           adb install -r release/flower-yard-3d.apk
           adb shell dumpsys package "$PKG" | grep versionName | tee result/version.txt
-          grep -F 'versionName=0.28.0' result/version.txt
+          grep -F 'versionName=0.29.0' result/version.txt
           python -m pip -q install Pillow
           cat >"$RUNNER_TEMP/yard-frame.py" <<'PY'
           from PIL import Image

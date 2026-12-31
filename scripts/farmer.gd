@@ -5,8 +5,8 @@ const Library = preload("res://scripts/model_library.gd")
 const Visual = preload("res://scripts/character_visual.gd")
 const CAPACITY := 15
 const Art = preload("res://scripts/market_art.gd")
-const BASKET_ORIGIN := Vector3(0,.566,-.431)
-const WILLOW_SCALE := Vector3(.618,.88,.674)
+const BASKET_ORIGIN := Visual.PACK_ORIGIN
+const WILLOW_SCALE := Visual.PACK_SCALE
 const BASE_MOVE_SPEED := 4.8
 signal harvested(kind:int)
 var speed_tier:=0
@@ -21,6 +21,10 @@ var motion_input := Vector2.ZERO
 var camera_yaw := 0.0
 var look := Node3D.new()
 var basket:MeshInstance3D
+var pack_rig:Skeleton3D
+var pack_bone:int
+var pack_inverse:Transform3D
+var pack_scale:Transform3D
 var foot_phase:=0.
 var body := Visual.new()
 var bundles: Array[Node3D] = []
@@ -95,10 +99,15 @@ func _ready() -> void:
 	add_child(look)
 	look.add_child(body)
 	body.dress("farmer")
+	body.field_gaze()
 	var rim:=Marker3D.new()
 	look.add_child(rim)
 	rim.position=BASKET_ORIGIN+Vector3(.44,.40,.22)*WILLOW_SCALE
 	var bones:Skeleton3D=body.find_children("*","Skeleton3D",true,false)[0]
+	pack_rig=bones
+	pack_bone=bones.find_bone("chest")
+	pack_scale=Transform3D(Basis.from_scale(Vector3.ONE*Visual.PLAYER_SCALE),Vector3.ZERO)
+	pack_inverse=(pack_scale*bones.get_bone_global_rest(pack_bone)).affine_inverse()
 	look.add_child(harvest_tip)
 	for side in ["l","r"]:
 		var arm:=SkeletonIK3D.new()
@@ -135,6 +144,7 @@ func grip_cart(value:bool)->void:
 	for i in 2:
 		var arm:=harvest_arms[i]
 		arm.stop()
+		arm.override_tip_basis=value
 		arm.target_node=arm.get_path_to(grips[i] if value else harvest_tip)
 		arm.interpolation=1.
 		if value:arm.start()
@@ -230,8 +240,12 @@ func _physics_process(dt: float) -> void:
 			if reach_time<=0.:arm.stop()
 	foot_phase=fmod(foot_phase+minf(6.,get_real_velocity().length())*dt*3.65,TAU)
 	var load_ratio:=float(bundles.size())/CAPACITY
-	basket.position=BASKET_ORIGIN+body.position+Vector3.UP*(.023*pace*sin(foot_phase)-.039*settle-.029*load_ratio)
-	basket.rotation.z=.036*pace*sin(foot_phase*.5)*cos(foot_phase*.5)
+	# Follow the chest in look space, including the lean during picking.
+	# Basket hooks and collected goods keep the same transform.
+	var carry:=body.transform*pack_scale*pack_rig.get_bone_global_pose(pack_bone)*pack_inverse
+	var swing:=.022*pace*sin(foot_phase)
+	var offset:=Vector3.UP*(.01*pace*sin(foot_phase)-.021*settle-.014*load_ratio)
+	basket.transform=carry*Transform3D(Basis(Vector3.BACK,swing).scaled(WILLOW_SCALE),BASKET_ORIGIN+offset)
 	var target := -get_real_velocity()*.058
 	spring_speed += ((target-deflection)*65.0-spring_speed*12.0)*dt
 	deflection += spring_speed*dt
@@ -244,7 +258,12 @@ func _physics_process(dt: float) -> void:
 		cut_arc.visible=shimmer<.78
 	for i in bundles.size():
 		var item:=bundles[i]
-		var rack:=basket.transform*Art.basket_slot(i,int(item.get_meta("kind")))
+		var slot:=Art.basket_slot(i,int(item.get_meta("kind")))
+		# Flare cut flowers outward over the smaller shoulder basket.
+		slot.x*=1.38
+		slot.z*=1.24
+		slot.y=.32+(slot.y-.32)*1.20
+		var rack:=basket.transform*slot
 		var home:=look.to_global(rack)-Vector3.UP*.105*settle
 		var layer:=float(i/5)
 		home+=deflection.limit_length(.20)*(.15+.30*layer)
@@ -282,7 +301,12 @@ func collect(kind: int, from: Vector3) -> bool:
 		cut_origin=harvest_tip.position
 		reach_time=.48
 	if driving=="" and not pushing:gather_bend=Vector2(reach.x,reach.z).limit_length(1.)*.32
-	var item:=Models.instance(get_parent(),District.goods(self,kind,true))
+	var pick:Mesh
+	if kind>=0 and kind<3:
+		pick=preload("res://scripts/folio.gd").model(26,8*District.region_of(self)+kind,.295)
+	else:
+		pick=District.goods(self,kind,true)
+	var item:=Models.instance(get_parent(),pick)
 	if kind==7:
 		var frame:=Art.new()
 		frame.slab(Vector3.UP*.018,.36,.28,.05,.035,Art.HONEY,Art.WALNUT)

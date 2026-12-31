@@ -1,0 +1,109 @@
+extends "res://tests/startup.gd"
+## Verify the model that ships, including the default outfit and the saved
+## combinations. The centre view on sheet 01 measures 870 px hat to soles.
+const Gallery=preload("res://scripts/showcase27.gd")
+const Visual=preload("res://scripts/character_visual.gd")
+
+func check_skin(v,rig:Skeleton3D)->void:
+	var arrays:Array=v.suit.mesh.surface_get_arrays(0)
+	var ids:PackedInt32Array=arrays[Mesh.ARRAY_BONES]
+	var weights:PackedFloat32Array=arrays[Mesh.ARRAY_WEIGHTS]
+	var count:int=arrays[Mesh.ARRAY_VERTEX].size()
+	check(count<8200 and ids.size()==count*4,"single skinned outfit")
+	for i in count:
+		var total:=0.
+		for k in range(4*i,4*i+4):
+			if ids[k]>=rig.get_bone_count() or ids[k]<0 or not is_finite(weights[k]):
+				check(false,"invalid skin binding")
+				return
+			total+=weights[k]
+		if absf(total-1.)>.0002:
+			check(false,"non-normalised skin")
+			return
+	var t:Vector3=v.suit.mesh.get_aabb().size
+	check(t.y>1.63 and t.y<1.67 and t.x<.79,"body bounds")
+
+func inspect()->void:
+	var holder:=Node3D.new()
+	root.add_child(holder)
+	var npc:=Visual.new()
+	holder.add_child(npc)
+	npc.dress("customer",3)
+	var model:=Gallery.build(holder,1,0)
+	var actor=model.get_child(0)
+	var rig:Skeleton3D=actor.head_socket.get_parent()
+	check(actor.suit.skin!=npc.suit.skin,"independent bind poses")
+	check(rig.get_bone_count()==17,"farmer joints")
+	check(actor.animator.get_animation_library(&"market")!=npc.animator.get_animation_library(&"market"),"independent strides")
+	var top:float=actor.cap.mesh.get_aabb().end.y+rig.get_bone_global_rest(rig.find_bone("head")).origin.y
+	var heel:float=actor.suit.mesh.get_aabb().position.y
+	var chin:float=rig.get_bone_global_rest(rig.find_bone("head")).origin.y+actor.face.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX][0].y
+	var ref:float=(top-chin)/(top-heel)
+	check(ref>.21 and ref<.227,"head to height ratio "+str(ref))
+	var band:=0.
+	var dots:=0
+	var points=actor.suit.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for p in points:
+		if p.y>1.15 and p.y<1.211:
+			band+=p.y
+			dots+=1
+	var belt:float=(top-band/maxi(dots,1))/(top-heel)
+	check(dots>100 and belt>.396 and belt<.42,"belt height")
+	print("hat to chin ",ref," belt ",belt," samples ",dots)
+	for outfit in 4:
+		actor.change_outfit(outfit)
+		check_skin(actor,rig)
+		check(actor.cap.mesh.get_aabb().end.y<.56,"scaled headwear")
+		actor.separate([outfit,outfit,outfit,outfit,outfit])
+		check_skin(actor,rig)
+		actor.separate([-1,-1,-1,-1,-1])
+	for key in [&"Idle",&"market/Walk",&"Running_A",&"Interact",&"Cheer"]:
+		var clip:Animation=actor.animator.get_animation(key)
+		actor.animator.play(key,.0)
+		for frame in 17:
+			actor.animator.seek(clip.length*frame/17.,true)
+			for i in rig.get_bone_count():
+				var g:=rig.get_bone_global_pose(i)
+				check(g.is_finite() and absf(g.basis.determinant()-1.)<.003,"rigid bone in "+String(key))
+	holder.free()
+
+func capture(view,label:String,viewport:=false)->void:
+	await settle(4)
+	await RenderingServer.frame_post_draw
+	var pic:Image=view.stage.get_texture().get_image() if viewport else root.get_texture().get_image()
+	check(pic and pic.save_png("res://build/hero29-"+label+".png")==OK,label)
+
+func run()->void:
+	inspect()
+	if DisplayServer.get_name()!="headless":
+		DirAccess.make_dir_recursive_absolute("res://build")
+		change_scene_to_file("res://scenes/title.tscn")
+		await settle()
+		current_scene.open_studio()
+		await settle()
+		var view=current_scene.popup
+		await capture(view,"gallery")
+		var actor=view.model.get_child(0)
+		actor.animator.play("Idle")
+		actor.animator.seek(.2,true)
+		actor.animator.pause()
+		for pose in [[17,4,"front"],[-73,4,"side"],[-137,4,"back"],[4,14,"portrait"]]:
+			view.yaw=deg_to_rad(pose[0])
+			view.pitch=deg_to_rad(pose[1])
+			view.frame_model()
+			await capture(view,pose[2],true)
+		view.reset_view()
+		for clip in [["market/Walk",.041,"walk"],["Running_A",.179,"run"],["Interact",.31,"pick"]]:
+			actor.animator.play(clip[0],.0)
+			actor.animator.seek(clip[1],true)
+			actor.animator.pause()
+			await capture(view,clip[2],true)
+		for i in 3:
+			view.sheet=2
+			view.slot=i
+			view.show_item()
+			await capture(view,"outfit"+str(i),true)
+		view.back()
+		await settle()
+	if failures==0:print("PASS: ",checks," checks, new farmer, wardrobe, locomotion and actions")
+	quit(1 if failures>0 else 0)

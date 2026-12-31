@@ -4,7 +4,10 @@ extends Node3D
 const A=preload("res://scripts/machine_art.gd")
 const OFFSET:=1.045
 const RADIUS:=.212
-const GRIP:=Vector3(.326,.655,.302)
+# Inverse kinematics tracks the wrist. The palm closes around the
+# wooden handle just below it, with clearance for the basket behind.
+const GRIP:=Vector3(.260,.955,.272)
+const PALM:=Vector3(-.028,-.071,.038)
 var wheels:Array[MeshInstance3D]=[]
 var body:MeshInstance3D
 var resting:MeshInstance3D
@@ -26,10 +29,10 @@ func build(heavy:=false)->void:
 			for z in [-.374,.374]:
 				a.soft(Vector3(.458*s,.571,z),.052,.296,.092,.012,a.DARK)
 				a.axle(.485*s,.635,z,.05,.024,a.PALE)
-			var grip:=Vector3(s*GRIP.x,GRIP.y,GRIP.z-OFFSET)
+			var grip:=(GRIP+PALM)*Vector3(s,1,1)-Vector3.BACK*OFFSET
 			a.rod(Vector3(s*.341,.39,-.27),grip+Vector3.BACK*.105,.078,a.DARK)
-			a.rod(grip+Vector3.BACK*.128,grip-Vector3.BACK*.126,.11,enamel)
-			a.rod(grip-Vector3.BACK*.122,grip-Vector3.BACK*.151,.12,a.GOLD)
+			a.rod(grip+Vector3.BACK*.128,grip-Vector3.BACK*.126,.084,enamel)
+			a.rod(grip-Vector3.BACK*.122,grip-Vector3.BACK*.151,.1,a.GOLD)
 		for z in [-.297,.297]:
 			a.axle(0,RADIUS,z,.088,1.044,a.IRON)
 			for s in [-1,1]:

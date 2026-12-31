@@ -42,6 +42,28 @@ static func item_name(sheet:int,slot:int)->String:
 	if sheet==26:return LABELS[[9,14,16][slot/8]].get_slice("|",slot%8)
 	return LABELS[sheet-1].get_slice("|",slot)
 
+# The gallery shows a full pack. Live inventory remains in the farmer's
+# fifteen real slots. Give each flower a complete back for the orbit camera.
+static var posy:Mesh
+static func peonies()->Mesh:
+	if posy:return posy
+	var flower=preload("res://scripts/flora26.gd")
+	var a:=Models.new()
+	for i in 7:
+		var az:=TAU*i/7.+.33
+		var d:=Vector3(cos(az),0,sin(az))
+		var p:=Vector3(.177*d.x,1.354+.034*cos(az*3.),-.257+.092*d.z)
+		var aim:=(Vector3.UP*1.28+d*.93).normalized()
+		var frame:=Basis(Quaternion(Vector3.UP,aim))
+		var size:=.312+.032*cos(az*3.)
+		a.shape("round",p+aim*.014,Vector3(.16,.132,.16),Color("#c14b61"))
+		for j in 3:
+			flower.leaf(a,p-Vector3.UP*.046,az+(j-1)*.91,.132,.047,.093,Color("#4f823e"))
+		flower.blossom(a,0,p,size,frame,.16*(i%3),true)
+	flower.blossom(a,0,Vector3(0,1.351,-.325),.324,Basis.IDENTITY,.09,true)
+	posy=a.finish()
+	return posy
+
 static func build(parent:Node3D,sheet:int,slot:int)->Node3D:
 	var root:=Node3D.new()
 	parent.add_child(root)
@@ -53,10 +75,12 @@ static func build(parent:Node3D,sheet:int,slot:int)->Node3D:
 		if sheet==4 and slot==2:actor.vip_attire(true)
 		if sheet==2:actor.change_outfit(slot+1)
 		if sheet<=2 or role=="gatherer":
-			var basket:=Models.instance(root,Visual.basket_model(),Vector3(0,.566,-.431))
-			basket.scale=Vector3(.618,.88,.674)
-			for i in 3:
-				Folio.place(root,8,(i%2)*3+1,.30,Vector3((i-1)*.177,.93+.05*(i%2),-.47),.42*(i-1))
+			var basket:=Models.instance(root,Visual.basket_model(),Visual.PACK_ORIGIN if sheet<=2 else Vector3(0,.566,-.431))
+			basket.scale=Visual.PACK_SCALE if sheet<=2 else Vector3(.618,.88,.674)
+			if sheet<=2:Models.instance(root,peonies(),Vector3.ZERO)
+			else:
+				for i in 3:
+					Folio.place(root,8,(i%2)*3+1,.30,Vector3((i-1)*.177,.93+.05*(i%2),-.47),.42*(i-1))
 		actor.locomotion(.0)
 		actor.animator.advance(.2)
 		# Turn the entire figure and any attached basket together. A slight

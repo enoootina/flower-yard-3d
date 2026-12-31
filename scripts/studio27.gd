@@ -262,8 +262,8 @@ func frame_model()->void:
 	if sheet<=4:
 		# Frame upright figures by height and leave enough room for turning
 		# the backpack and full brim through a side view on narrow phones.
-		target.y=.815 if sheet<=2 else .878
-		height=maxf(2.49 if sheet<=2 else 2.63,1.88*aspect)
+		target.y=.895 if sheet<=2 else .878
+		height=maxf(2.37,1.57*aspect) if sheet<=2 else maxf(2.63,1.88*aspect)
 		podium.scale=Vector3(.736,.85,.736)
 	else:
 		podium.scale=Vector3.ONE

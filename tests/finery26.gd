@@ -44,19 +44,19 @@ func model(role:String,variant:int)->void:
 	var regular:=v.face.mesh
 	for mood in ["sad","joy","smile"]:
 		v.expression(mood)
-		audit(v.face.mesh,4600)
+		audit(v.face.mesh,5700 if role=="farmer" else 4600)
 	v.blink(true)
 	check(v.face.mesh!=regular,"Blink")
 	v.blink(false)
 	check(v.face.mesh==regular,"Cached face")
 	audit(v.cap.mesh,4000)
-	audit(v.suit.mesh,5400)
+	audit(v.suit.mesh,8200 if role=="farmer" else 5400)
 	if role=="farmer":
 		for n in 4:
 			v.change_outfit(n)
 			v.separate([n,n,n,n,n])
 			audit(v.cap.mesh,4000)
-			audit(v.suit.mesh,5400)
+			audit(v.suit.mesh,8200 if role=="farmer" else 5400)
 		v.locomotion(.35)
 		check(v.animator.current_animation==&"market/Walk","Walk after changing")
 	if role=="customer":

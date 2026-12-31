@@ -1,7 +1,13 @@
 extends Node3D
-## The existing KayKit armature drives a single textured suit.
-## Faces and hats stay on the head socket so a change of mood or VIP status
-## never rebuilds an animation, a material or a whole character.
+## The farmer has her own skeleton and bind poses. The crowd shares a
+## separate animation library and keeps the original civilian dimensions.
+const HeroRig=preload("res://scripts/hero_rig.gd")
+const Portrait=preload("res://scripts/hero_portrait.gd")
+const Pattern=preload("res://scripts/hero_workwear.gd")
+const PLAYER_SCALE:=.936
+const PACK_ORIGIN:=Vector3(0,.981,-.246)
+const PACK_SCALE:=Vector3(.431,.595,.416)
+static var hero_binds:Skin
 const Couture=preload("res://scripts/couture28.gd")
 const Atelier=preload("res://scripts/finery26.gd")
 const Models=preload("res://scripts/procedural_meshes.gd")
@@ -137,10 +143,10 @@ func dress(job:String,outfit:=-1)->void:
 		shadow_mesh.material=ink
 	var shadow:=Models.instance(self,shadow_mesh,Vector3(0,.10,0))
 	shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var rig:Node3D=CIVILIAN.instantiate()
+	var rig:Node3D=HeroRig.make_rig() if role=="farmer" else CIVILIAN.instantiate()
 	for piece in rig.find_children("*","MeshInstance3D",true,false):piece.free()
 	add_child(rig)
-	rig.scale=Vector3(.633,.992,.654) if role=="farmer" else Vector3(.628,.884,.648)
+	rig.scale=Vector3.ONE*PLAYER_SCALE if role=="farmer" else Vector3(.628,.884,.648)
 	if role=="customer":
 		variant=posmod(outfit,CUSTOMER_COLORS.size())
 		shade=Color(CUSTOMER_COLORS[variant])
@@ -155,22 +161,14 @@ func dress(job:String,outfit:=-1)->void:
 		if role=="gatherer":rig.scale*=Vector3(1.,.96,1.)
 	phase=variant*.17
 	var sk:Skeleton3D=rig.find_children("*","Skeleton3D",true,false)[0]
-	if not binds:binds=sk.create_skin_from_rest_transforms()
-	# Only adjust pose translations without animation tracks. Joint names,
-	# original bind transforms, arms and hand socket offsets remain intact.
 	if role=="farmer":
-		rig.position.y=.205
-		for side in [".l",".r"]:
-			for joint in ["lowerleg","foot"]:
-				var id:=sk.find_bone(joint+side)
-				sk.set_bone_pose_position(id,sk.get_bone_pose_position(id)+Vector3.UP*(.108 if joint=="lowerleg" else .097))
-		var chest:=sk.find_bone("chest")
-		sk.set_bone_pose_position(chest,sk.get_bone_pose_position(chest)-Vector3.UP*.15)
+		if hero_binds==null:hero_binds=sk.create_skin_from_rest_transforms()
+	elif binds==null:binds=sk.create_skin_from_rest_transforms()
 	var key:="suit_%s_%d"%[role,variant]
 	if not garments.has(key):garments[key]=build_suit(sk)
 	suit=MeshInstance3D.new()
 	suit.name="WorkClothes"
-	suit.skin=binds
+	suit.skin=hero_binds if role=="farmer" else binds
 	suit.skeleton=NodePath("..")
 	suit.mesh=garments[key]
 	sk.add_child(suit)
@@ -181,16 +179,14 @@ func dress(job:String,outfit:=-1)->void:
 	if not garments.has(hat_key):garments[hat_key]=headwear()
 	cap=Models.instance(head_socket,garments[hat_key])
 	apply_cloth()
-	# Lift the chin towards the elevated camera; tilt the brim a little
-	# further so the farmer's eyes stay visible when facing the player.
-	tilt_headpiece(face,.207 if role=="farmer" else .196)
-	tilt_headpiece(cap,.335 if role=="farmer" else .306)
+	if role!="farmer":
+		tilt_headpiece(face,.196)
+		tilt_headpiece(cap,.306)
 	animator=rig.find_children("*","AnimationPlayer",true,false)[0]
-	if role=="farmer":relax_stance()
 	for clip in [&"Idle",&"Running_A",&"Interact",&"Cheer"]:
 		var animation:=animator.get_animation(clip)
 		animation.loop_mode=Animation.LOOP_LINEAR if clip in [&"Idle",&"Running_A"] else Animation.LOOP_NONE
-	if role in ["customer","farmer"]:
+	if role=="customer":
 		if not motions:
 			motions=AnimationLibrary.new()
 			motions.add_animation(&"Walk",walk_clip(false,false))
@@ -253,47 +249,21 @@ func change_outfit(index:int)->void:
 	cap.mesh=garments[hat_key]
 	apply_cloth()
 
-func tilt_headpiece(node:Node3D,angle:float)->void:
-	var factor:=.612 if role=="farmer" else .682
-	node.scale=Vector3.ONE*factor
-	node.scale.y*=.802 if role!="farmer" else 1.
-	if role=="farmer":
-		node.scale*=Vector3(.967,.728,1.038)
-		node.rotation.z=-.064
-	var pivot:=Vector3.UP*(-.074 if role=="farmer" else -.067)
-	node.rotation.x=-angle
-	node.position=pivot-node.basis*pivot-Vector3.UP*(.023 if role=="farmer" else .014)
+# The farm camera looks down past the brim. Tilt around the midpoint of
+# the head so that the gaze remains visible without shifting the chin off
+# the neck. In the orbit viewer keep the neutral portrait pose.
+func field_gaze()->void:
+	if role!="farmer":return
+	var pivot:=Vector3(0,.141,0)
+	for piece in [face,cap]:
+		piece.rotation.x=-.231 if piece==face else -.282
+		piece.position=pivot-piece.basis*pivot
 
-# Keep one local copy of Idle. All other clips retain the original arm
-# reaches, which are also used by the shop and picking hand targets.
-static var rest_library:AnimationLibrary
-func relax_stance()->void:
-	if rest_library==null:
-		var library:=animator.get_animation_library(&"")
-		rest_library=AnimationLibrary.new()
-		for name_key in library.get_animation_list():
-			var source:=library.get_animation(name_key)
-			if name_key!=&"Idle":
-				rest_library.add_animation(name_key,source)
-				continue
-			var clip:=source.duplicate(true) as Animation
-			for i in clip.get_track_count():
-				if clip.track_get_type(i)!=Animation.TYPE_ROTATION_3D:continue
-				var path:=clip.track_get_path(i)
-				if path.get_subname_count()!=1:continue
-				var joint:=String(path.get_subname(0))
-				var side:=1. if joint.ends_with(".r") else -1.
-				var relax:=.0
-				if joint.begins_with("upperarm."):relax=.19 if side>0. else .161
-				if joint.begins_with("upperleg."):relax=.079
-				if relax==0.:continue
-				var roll:=Quaternion(Vector3.BACK,relax*side)
-				for k in clip.track_get_key_count(i):
-					var rotation:Quaternion=clip.track_get_key_value(i,k)
-					clip.track_set_key_value(i,k,(roll*rotation).normalized())
-			rest_library.add_animation(name_key,clip)
-	animator.remove_animation_library(&"")
-	animator.add_animation_library(&"",rest_library)
+func tilt_headpiece(node:Node3D,angle:float)->void:
+	node.scale=Vector3(.682,.682*.802,.682)
+	var pivot:=Vector3.UP*(-.067)
+	node.rotation.x=-angle
+	node.position=pivot-node.basis*pivot-Vector3.UP*.014
 
 # Reuse one baked walk cycle for the whole queue. Smaller arm swings and
 # a steadier torso distinguish a stroll with a package from a running worker.
@@ -350,7 +320,7 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	var boot:=BOOTS if custom[3]<0 else Color(["#bb7431","#a581cc","#ef5641","#473e46"][custom[3]])
 	if role=="farmer":
 		var scarf:=Color(SCARF[outfit_index]) if custom[4]<0 else Color(["#fcb442","#f6edce","#b82946","#767dde"][custom[4]])
-		Atelier.workwear(a,sk,shade,shirt,Color("#884628") if custom[3]<0 else boot,scarf,outfit_index,custom)
+		Pattern.build(a,sk,shade,shirt,Color("#884628") if custom[3]<0 else boot,scarf,outfit_index,custom)
 		return a.posed()
 	var pants:=Color("#513727") if role=="porter" else DENIM
 	if role=="customer" and variant in [1,6,9,10,11]:pants=Color("#453b39") if variant==1 else Color("#845332")
@@ -530,6 +500,9 @@ func show_face()->void:
 
 func build_face()->Mesh:
 	var a:=Tailor.new()
+	if role=="farmer":
+		Portrait.face(a,mood,blinking)
+		return a.sewn()
 	var skin:=Couture.skin_color(sitter(),variant)
 	var hair:=Couture.hair_color(sitter(),variant)
 	if distant:
@@ -583,7 +556,7 @@ func headwear()->Mesh:
 			for side in [-1,1]:
 				a.puff(Vector3(-.426+.094*side,.564,-.491),Vector3(.139,.541,.11),shade,.32*side)
 		"farmer":
-			Atelier.straw(a)
+			Portrait.hat(a)
 		"gatherer":
 			Atelier.straw(a,"olive")
 			braids(a,hair,Color("#ef6b76"))
@@ -596,7 +569,7 @@ func headwear()->Mesh:
 			var felt:=shade if style!="driver" else Color("#36405c")
 			var visor:=felt.darkened(.36)
 			a.puff(Vector3(0,.687,.356),Vector3(.907,.107,.727),visor)
-			a.form(Vector3.ZERO,[[.687,.514,.473],[.714,.541,.494],[.769,.542,.501],[.836,.599,.579],[.906,.627,.605],[.99,.489,.461],[1.028,.229,.221],[1.034,.028,.021]],felt,24)
+			a.form(Vector3.ZERO,[[.687,.514,.473],[.714,.541,.494],[.769,.542,.501],[.836,.599,.579],[.906,.627,.605],[.99,.489,.461],[1.028,.229,.221],[1.034,.0001,.0001]],felt,24)
 			var band:=GOLD if style=="bill" else visor
 			a.form(Vector3.ZERO,[[.712,.547,.503],[.74,.547,.505],[.752,.545,.504]],band,24)
 			if style!="porter":
@@ -653,9 +626,7 @@ func headwear()->Mesh:
 			a.bow(Vector3(.041,.734,-.435),.84,shade)
 			if role=="perfume":daisy(a,Vector3(.308,.789,.294),.76)
 		"braids":
-			for side in [-1,1]:
-				for i in 3:a.puff(Vector3(side*(.395+.036*i),.515-.175*i,-.168),Vector3(.281,.357,.36),hair)
-				a.bow(Vector3(side*.475,.12,-.06),.46,shade)
+			braids(a,hair,shade)
 		"curls":
 			for j in 9:
 				var angle:=j*TAU/9.
@@ -668,6 +639,14 @@ func headwear()->Mesh:
 			a.puff(Vector3(-.101,.851,-.035),Vector3(1.245,.424,1.098),shade,.15)
 			a.puff(Vector3(-.134,1.061,-.023),Vector3(.14,.125,.129),GOLD)
 			if style=="beret":daisy(a,Vector3(-.373,.878,.356),.615)
+	if role=="farmer" and style!="farmer":
+		# The alternate hats were authored in the older millinery units.
+		var b:=Basis(Vector3.RIGHT,-.075).scaled(Vector3(.34,.35,.34))
+		var normal_basis:=b.inverse().transposed()
+		for i in a.verts.size():
+			a.verts[i]=b*a.verts[i]+Vector3.UP*(.006 if style=="bill" else .015)
+			a.normals[i]=(normal_basis*a.normals[i]).normalized()
+		if style=="braids":Portrait.braid_crown(a)
 	return a.sewn()
 
 func braids(a:Tailor,hair:Color,bow:Color)->void:
