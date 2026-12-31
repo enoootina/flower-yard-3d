@@ -1,7 +1,7 @@
 extends RefCounted
 ## Track one long press until the same finger lifts. The existing navigation
 ## graph and the farmer's regular gather radius still decide every pickup.
-const ZOOMS:=[.84,1.,1.14,1.29]
+const ZOOMS:=[.5,1.,1.14,1.29]
 const MODES:=["Вблизи","Обычная","Дальше","Панорама"]
 const HEIGHTS:=["Внизу","Выше","Ещё выше","Вверху зоны"]
 const SLOTS:=68

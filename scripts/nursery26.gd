@@ -179,12 +179,17 @@ static func barn(a)->void:
 		a.bar(Vector3(1.271*s,1.756,.92),Vector3(1.42*s,1.756,1.052),.049,DARK)
 		a.shape("round",Vector3(1.42*s,1.756,1.052),Vector3.ONE*.083,BRASS)
 	# Existing stock animation is aligned to the two loading crates.
-	a.soft(Vector3(0,1.149,-.098),Vector3(2.471,.113,1.084),OAK)
-	a.soft(Vector3(0,.729,-.103),Vector3(.108,.842,1.255),WOOD)
+	# A single shelf receives Stock25's five inventory-backed samples.
+	a.soft(Vector3(0,1.155,.0),Vector3(2.344,.102,1.231),OAK,.024)
+	a.shape("box",Vector3(0,1.123,.616),Vector3(2.308,.028,.021),WOOD)
+	a.shape("box",Vector3(0,1.188,.616),Vector3(2.308,.018,.023),OAK.lightened(.17))
 	for s in [-1,1]:
 		a.crate(Vector3(.589*s,.325,.593),.803)
-		for j in 3:
-			a.jar(Vector3((.221+j*.346)*s,1.208,.19),[Color("#c03f54"),Color("#e09129"),Color("#895aa7")][(j+int(s+1))%3],false)
+		a.soft(Vector3(1.109*s,.71,.196),Vector3(.095,.809,.153),WOOD,.019)
+		a.shape("petal",Vector3(1.073*s,1.156,.626),Vector3(.034,.034,.021),BRASS)
+	# The little side bell swings from this fixed bronze arm.
+	a.bar(Vector3(1.199,1.913,.851),Vector3(1.199,1.913,1.043),.038,DARK)
+	a.shape("post",Vector3(1.199,1.927,1.043),Vector3(.069,.064,.069),BRASS)
 	a.soft(Vector3(0,1.924,.777),Vector3(2.863,.157,.211),WOOD)
 	a.soft(Vector3(0,1.947,.889),Vector3(2.832,.085,.044),OAK,.017)
 	for d in [-1,1]:

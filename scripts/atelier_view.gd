@@ -86,8 +86,8 @@ func inspect_stock(goods:Array,limit:int)->void:
 		crates[i].visible=i%3<count
 
 func open_doors(f:float)->void:
-	left.rotation.y=lerpf(-.685,-1.968,smoothstep(.14,.921,f))
-	right.rotation.y=lerpf(.685,1.968,smoothstep(.212,1.,f))
+	left.rotation.y=lerpf(-.878,-1.968,smoothstep(.14,.921,f))
+	right.rotation.y=lerpf(.713,1.968,smoothstep(.212,1.,f))
 
 func approach(near_barn:bool,calm:bool,dt:float)->void:
 	var goal:=1. if near_barn or calm else .14

@@ -35,11 +35,15 @@ func run()->void:
 		check(rack.find_children("*","CollisionObject3D",true,false).is_empty(),"no new obstacles")
 		check(rack.levels==[2,0,1,1,0,1,0,1],"actual stock restored")
 		var nodes:int=rack.get_child_count()
+		var last_edge:=-1.172
 		for k in 5:
 			var item:MeshInstance3D=rack.products[k]
 			check(item.mesh==District.goods(m,k+3),"regional product")
 			var bounds:=item.transform*item.mesh.get_aabb()
-			check(bounds.position.y>1.94 and bounds.position.z>1.05 and bounds.end.z<1.38,"clear of door leaves")
+			check(absf(bounds.position.y-1.206)<.002 and bounds.end.y<1.55 and bounds.position.z>.27 and bounds.end.z<.61,"rests on the inner shelf behind the door leaves")
+			check(bounds.position.x>last_edge and bounds.end.x<1.172,"regional goods are spaced apart")
+			last_edge=bounds.end.x
+			check(game.effects.display[k+1]==item,"the pantry references the single live product")
 		for box:MeshInstance3D in rack.boxes:
 			var bounds:=box.transform*box.mesh.get_aabb()
 			check(bounds.position.x>1.45 and bounds.position.y>.56 and bounds.end.y<1.17 and bounds.end.z<.83 and bounds.end.x<2.1,"contained in greenhouse below the glazing, clear of ramp and purchase pad %s"%bounds)

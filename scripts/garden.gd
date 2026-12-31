@@ -295,7 +295,7 @@ func make_light() -> void:
 	env.adjustment_saturation=1.075
 	env.adjustment_contrast=1.042
 	env.glow_enabled=true
-	env.glow_intensity=.39
+	env.glow_intensity=.48
 	env.glow_hdr_threshold=.91
 	var world:=WorldEnvironment.new()
 	world.environment=env
@@ -333,8 +333,8 @@ func position_camera() -> void:
 	var size_now:float=book.zoom_draw if book.zoom_draw>0. and not has_meta("filming") else camera.size
 	var close:float=1.-smoothstep(8.06,14.01,size_now)
 	if estate.inside or overview or valley.editor.active or expansion.world.active:close=0.
-	var pitch:=deg_to_rad(lerpf(PITCH,29.0,close))
-	var yaw:=deg_to_rad(lerpf(YAW,12.0,close))+book.orbit
+	var pitch:=deg_to_rad(lerpf(PITCH,31.25,close))
+	var yaw:=deg_to_rad(lerpf(YAW,14.4,close))+book.orbit
 	player.camera_yaw=yaw
 	var radius:=64.0 if overview or valley.editor.active else maxf(19.,maxf(camera.size,book.zoom_draw)*.84)
 	var boom:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*radius

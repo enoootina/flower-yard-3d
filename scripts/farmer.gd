@@ -212,7 +212,7 @@ func _physics_process(dt: float) -> void:
 		var amount:=sin(t*PI)
 		if working<0:
 			var tuck:=smoothstep(.32,1.,t)
-			harvest_tip.position=cut_origin.lerp(BASKET_ORIGIN+Vector3(signf(cut_origin.x)*.39,.46,0),tuck)+Vector3.UP*.206*amount
+			harvest_tip.position=cut_origin.lerp(BASKET_ORIGIN+Vector3(signf(cut_origin.x)*.39,.46,0)*WILLOW_SCALE,tuck)+Vector3.UP*.206*amount
 			body.rotation.y=signf(cut_origin.x)*.22*amount
 		else:
 			if pace<.02:look.rotation.y=lerp_angle(look.rotation.y,pose_facing,1.-exp(-18.*dt))

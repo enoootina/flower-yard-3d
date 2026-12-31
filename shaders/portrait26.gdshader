@@ -22,7 +22,7 @@ void fragment() {
 	vec3 fill = vec3(.32,.213,.148)*dusk + vec3(.073,.063,.054);
 	vec3 bounce = vec3(.108,.083,.061)*rim*sun*(.45+dusk);
 	ALBEDO = paint*(.86+.14*diffuse);
-	EMISSION = paint*(lift*fill*front*diffuse+vec3(.04*rim + (garment?.085:.37)*gleam)) + bounce*lift;
+	EMISSION = paint*(lift*fill*front*diffuse+vec3(.04*rim + (garment ? .085 : .37)*gleam)) + bounce*lift;
 	SPECULAR = .155+.129*gleam;
 	ROUGHNESS = .773-.244*gleam;
 }

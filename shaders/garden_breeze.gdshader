@@ -32,7 +32,7 @@ void vertex() {
 		float variation=.5+.5*sin(dot(MODEL_MATRIX[3].xz,vec2(4.14,2.38)));
 		if (COLOR.a<.24) {
 			COLOR.rgb=mix(COLOR.rgb,vec3(1.,.705,.617)*COLOR.r,
-				.166*smoothstep(.35,.95,variation));
+				.107*smoothstep(.35,.95,variation));
 		}
 		COLOR.rgb*=mix(vec3(1.),mix(vec3(.84,.95,1.),vec3(1.09,1.04,.91),variation),leaf);
 	}
@@ -70,12 +70,14 @@ void fragment() {
 		if (COLOR.a<.24) {
 			peony=1.;
 			float h=clamp((COLOR.a-.022)/.19,0.,1.);
-			lip=smoothstep(.913,.995,h);
+			lip=smoothstep(.672,1.,h);
 			vec3 up=VIEW_MATRIX[1].xyz;
-			float back=1.-smoothstep(-.42,.154,dot(NORMAL,VIEW));
+			float back=1.-smoothstep(-.69,.294,dot(NORMAL,VIEW));
 			vec3 radial=NORMAL-up*dot(up,NORMAL);
-			NORMAL=normalize(NORMAL-radial*back*1.72+up*lip*.35);
-			paint.rgb*=mix(vec3(.81,.52,.62),vec3(1.,.96,.97),h);
+			NORMAL=normalize(NORMAL-radial*back*1.31+up*lip*.166);
+			// Soft diffuse shoulder and a pale, translucent rim. Preserve
+			// enough green and blue on a red petal under amber lighting.
+			paint.rgb*=mix(vec3(.735,.848,.867),vec3(.959,1.,1.),smoothstep(.15,.98,h));
 		} else {
 			float side=abs(COLOR.a-.56)/.3;
 			float aa=clamp(fwidth(COLOR.a)*3.3,.018,.34);
@@ -89,12 +91,12 @@ void fragment() {
 	vec3 sky=mix(vec3(.81,.94,1.),vec3(.4,.69,.97),yard_dusk26);
 	ALBEDO = paint.rgb * mix(vec3(.81,.87,.85), vec3(1.04,1.02,1.), height_tint);
 	ALBEDO *= mix(vec3(1.),vec3(.81,.9,.947),wet);
-	ROUGHNESS=mix(roughness,.514,leaf)-.238*wet+.08*vein;
-	SPECULAR=.163+.115*leaf+.21*wet;
+	ROUGHNESS=mix(roughness,.553,leaf)-.20*wet+.061*vein+.065*peony;
+	SPECULAR=.16+.095*leaf+.175*wet-.073*peony;
 	vec3 rim=sky*edge*edge*(.012+.033*leaf+.057*wet);
 	EMISSION=rim+paint.rgb*mix(.104+.091*yard_dusk26,.035+.052*yard_dusk26,leaf);
-	EMISSION+=peony*(paint.rgb*vec3(.123,.067,.085)+
-		vec3(1.,.489,.354)*lip*(.108+.133*edge));
+	EMISSION+=peony*(paint.rgb*vec3(.052,.126,.118)+
+		vec3(1.,.705,.622)*lip*(.052+.044*edge));
 	if (wet>.12 && yard_quality26>.5) {
 		vec2 uv=(blade.xz+blade.y*vec2(.21,.17))*8.;
 		vec2 cell_id=floor(uv);

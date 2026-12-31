@@ -2,7 +2,6 @@ extends Node3D
 ## Cosmetic only. World time, workshop outputs and inventory belong to Market.
 ## A single bounded batch carries every petal, splash and piece of confetti.
 const Art=preload("res://scripts/procedural_meshes.gd")
-const District=preload("res://scripts/district_art.gd")
 const Models=preload("res://scripts/heirloom.gd")
 const LIMIT:=76
 const GOLD:=Color("#e79b38")
@@ -48,45 +47,20 @@ func setup(game)->void:
 	layer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(layer)
 	barn()
-	update_shelf(0.,true)
 	footwear()
 
 func barn()->void:
-	var chest:=Art.new()
-	chest.slab(Vector3(0,1.21,.563),2.293,.469,.082,.043,Color("#ffc877"),WOOD)
-	for side in [-1,1]:
-		chest.shape("box",Vector3(1.09*side,1.266,.574),Vector3(.080,.13,.461),WOOD)
-		for j in 3:
-			chest.shape("petal",Vector3(side*(.23+.336*j),1.179,.801),Vector3(.089,.043,.017),CREAM)
-	Art.instance(m.room_art,chest.finish()).name="Pantry"
-	for k in range(2,8):
-		var mount:=Node3D.new()
-		m.room_art.add_child(mount)
-		mount.position=Vector3((-.249-.324*(k-2)) if k<5 else (.249+.324*(k-5)),1.221,.591)
-		mount.name="Stock%d"%k
-		var sample:=Art.instance(mount,District.goods(m,k))
-		var box:=sample.mesh.get_aabb()
-		var ratio:=minf(.311/maxf(box.size.x,box.size.z),.423/box.size.y)
-		sample.scale=Vector3.ONE*ratio
-		sample.position=-Vector3(box.get_center().x,box.position.y,box.get_center().z)*ratio
-		display.append(mount)
-	# The bell's pivot is the loop above the sliding load ramp.
-	var metal:=Art.new()
-	metal.shape("post",Vector3(0,-.077,0),Vector3(.04,.165,.04),WOOD)
-	metal.shape("round",Vector3(0,-.156,0),Vector3(.183,.18,.183),GOLD)
-	metal.shape("post",Vector3(0,-.206,0),Vector3(.227,.064,.227),CREAM)
-	metal.shape("petal",Vector3(0,-.255,0),Vector3.ONE*.083,BRASS)
-	bell=Art.instance(m.room_art,metal.finish(),Vector3(0,1.942,1.017))
+	# The conservatory and pantry are owned by Stock25. Share the actual
+	# nodes so the contents never appear twice and never outlive a sale.
+	display.append(m.stock25.boxes[2])
+	for item in m.stock25.products:display.append(item)
+	var metal:=preload("res://scripts/atelier.gd").new()
+	metal.shape("post",Vector3(0,-.045,0),Vector3(.029,.092,.029),WOOD)
+	metal.turned(Vector3.ZERO,[.083,-.18,.093,-.159,.062,-.143,.047,-.075,.019,-.051,.0,-.051],GOLD,Vector3.ZERO,10)
+	metal.disk(Vector3.DOWN*.171,.092,.022,BRASS,Vector3.ZERO,10)
+	metal.shape("petal",Vector3.DOWN*.196,Vector3.ONE*.059,WOOD)
+	bell=Art.instance(m.room_art,metal.finish(),Vector3(1.199,1.913,1.043))
 	bell.name="Doorbell"
-
-func update_shelf(dt:float,instant:=false)->void:
-	for index in display.size():
-		var item:=display[index]
-		var count:int=m.goods[index+2]
-		var goal:=0. if count==0 else .76+.24*minf(1.,float(count)/m.LIMIT[m.storage_tier])
-		var amount:=goal if instant or calm else move_toward(item.scale.y,goal,dt*4.)
-		item.visible=amount>.02
-		item.scale=Vector3.ONE*maxf(.015,amount)
 
 func ring(dt:float)->void:
 	var opening:float=m.room_art.progress
@@ -263,7 +237,6 @@ func tick(delta:float)->void:
 	detail=tier
 	calm=m.campaign.profile.calm
 	ring(dt)
-	update_shelf(dt)
 	footfall()
 	lean(dt)
 	steam()

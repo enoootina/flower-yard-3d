@@ -155,11 +155,12 @@ static func portrait(a,variant:int,skin:Color,hair:Color,iris:Color,mood:String,
 		else:smile26(a)
 		for j in range(first,a.verts.size()):
 			var p:Vector3=a.verts[j]
-			if p.z<.13 or absf(p.x)>.441 or p.y>=.281:continue
+			if p.y>=.281:continue
 			var taper:float=1.-smoothstep(.0,.281,p.y)
-			p.x*=1.-.37*taper
+			if j>=first+PROFILE.size()*44:taper*=smoothstep(.19,.331,p.z)*(1.-smoothstep(.245,.36,absf(p.x)))
+			p.x*=1.-.285*taper
 			p.z+=.073*taper
-			p.y+=.036*taper
+			p.y+=.025*taper
 			a.verts[j]=p
 		return
 	a.puff(Vector3(-.19,.688,.347),Vector3(.526,.223,.236),hair.lightened(.044),.388)
@@ -359,16 +360,15 @@ static func workwear(a,sk:Skeleton3D,denim:Color,linen:Color,shoe:Color,red:Colo
 static func wave(a,path:Array,width:float,d:float,hair:Color)->void:
 	var start:int=a.verts.size()
 	var sections:=(path.size()-1)*3
-	var side:=Vector3.RIGHT
 	for i in range(sections+1):
 		var t:=float(i)/sections
-		var j:=mini(i/3,path.size()-2)
+		var j:=mini(floori(i/3.),path.size()-2)
 		var prev:Vector3=path[maxi(0,j-1)]
 		var next:Vector3=path[mini(path.size()-1,j+2)]
 		var p:Vector3=path[j].cubic_interpolate(path[j+1],prev,next,i/3.-j)
 		var axis:Vector3=path[j].cubic_interpolate(path[j+1],prev,next,i/3.-j+.01)-p
 		var tangent:=axis.normalized()
-		side=tangent.cross(Vector3.BACK).normalized()
+		var side:=tangent.cross(Vector3.BACK).normalized()
 		var radius:=sqrt(maxf(.003,sin(PI*(.088+t*.912))))
 		for k in 10:
 			var angle:=TAU*k/10.

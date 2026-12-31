@@ -196,7 +196,57 @@ func cancel_pointers()->void:
 	mouse_turn=false
 	turning=false
 	twist=0.
+# The optional walk uses the same navigation, camera and lighting as play.
+# Neither the view nor the clock override is persisted in the farm profile.
+var porch_target:=Vector3.INF
+var porch_arrived:=false
+var porch_overview:=false
+func can_visit_porch()->bool:
+	return (g and g.first17.on_farm() and c.region==0 and not m.daylife.towing
+			and g.machines.active=="" and e.chosen<0 and not g.valley.editor.active
+			and c.profile.get("auto15",true) and m.daylife.departure_time<=0.)
+func relight()->void:
+	g.climate.light()
+	g.paving.material_override.set_shader_parameter("wet",c.stone_wet26(m.daylife.dampness))
+	g.wildlife.update_world(0.)
+func visit_porch()->void:
+	if not can_visit_porch():return
+	reset_view()
+	var destination:Vector3=m.DOCK+Vector3(-.485,0,1.578)
+	g.expansion.nav.go(destination)
+	if g.expansion.nav.target!=destination:return
+	porch_target=destination
+	porch_overview=g.overview
+	g.overview=false
+	c.porch_light=true
+	relight()
+func end_porch()->void:
+	if not porch_target.is_finite():return
+	if g.expansion.nav.target==porch_target:g.expansion.nav.stop()
+	porch_target=Vector3.INF
+	porch_arrived=false
+	g.overview=porch_overview
+	c.porch_light=false
+	relight()
+func porch_camera(dt:float)->void:
+	if not porch_target.is_finite():return
+	var p=g.player
+	if not can_visit_porch() or hud.modal_open() or gesture or g.expansion.nav.target!=porch_target and g.expansion.nav.target.is_finite():
+		reset_view()
+		return
+	if g.expansion.nav.target==porch_target:return
+	if p.position.distance_to(porch_target)>.79 or p.motion_input.length()>.05:
+		reset_view()
+		return
+	if not porch_arrived:
+		free=true
+		centre_cam=m.DOCK+Vector3(-.143,.74,.071)
+		porch_arrived=true
+	var view:=get_viewport_rect().size
+	zoom=maxf(8.06,4.40*view.y/maxf(view.x,1.))
+	p.look.rotation.y=lerp_angle(p.look.rotation.y,-.224,1. if c.profile.calm else 1.-exp(-7.*dt))
 func reset_view()->void:
+	end_porch()
 	free=false
 	zoom=0.
 	zoom_draw=0.
@@ -210,7 +260,7 @@ func _process(dt:float)->void:
 	launch.visible=not blocked
 	if blocked and (open or tray.visible):clear_panel()
 	if hud.modal_open() and not fingers.is_empty():cancel_pointers()
-	reset.visible=(zoom>0. or free or absf(bearing)>.001) and not open and not hud.modal_open() and e.chosen<0 and not indoors()
+	reset.visible=(porch_target.is_finite() or zoom>0. or free or absf(bearing)>.001) and not open and not hud.modal_open() and e.chosen<0 and not indoors()
 	if open or anim>0.:
 		anim=move_toward(anim,1. if open else 0.,1. if c.profile.calm else dt*6.8)
 		tray.visible=anim>.001
@@ -254,6 +304,7 @@ func gesture_input(event:InputEvent)->bool:
 			if indoors() or e.chosen>=0:return false
 			fingers[id]=event.position
 			if fingers.size()==2:
+				end_porch()
 				var both:=fingers.values()
 				anchor=(both[0]+both[1])*.5
 				distance=maxf(20.,both[0].distance_to(both[1]))
@@ -321,10 +372,11 @@ func clamp_centre()->void:
 	var hi:Vector3=origin+(Vector3(8.,.65,8.) if e.inside else Vector3(c.EAST[c.sector],.65,22.))
 	centre_cam=centre_cam.clamp(lo,hi)
 func tick_camera(dt:float)->void:
+	porch_camera(dt)
 	var current:int=4+g.valley.zone if g.valley.zone>=0 else 3 if indoors() else (2 if g.voyage.active else (1 if e.inside else 0))
 	if where!=current or g.valley.editor.active or g.has_meta("filming") or on_road():
 		where=current
-		if zoom>0 or free or absf(bearing)>.0001:reset_view()
+		if zoom>0 or free or absf(bearing)>.0001 or porch_target.is_finite():reset_view()
 		orbit=0.
 		drag_draw=Vector3.ZERO
 		return

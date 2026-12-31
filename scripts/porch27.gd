@@ -5,7 +5,7 @@ const Builder=preload("res://scripts/atelier.gd")
 const Flora=preload("res://scripts/flora26.gd")
 const Library=preload("res://scripts/model_library.gd")
 const Wildlife=preload("res://scripts/wildlife.gd")
-const GLOW=Vector3(-2.51,1.57,-1.47)
+const GLOW=Vector3(-2.365,1.57,-1.91)
 const PALE=Color("#fff6e2")
 const PEACH=Color("#ffb9a2")
 const GREEN=Color("#528633")
@@ -21,6 +21,7 @@ var halos:MeshInstance3D
 var light:OmniLight3D
 var front:OmniLight3D
 var glass:OmniLight3D
+var shelf:OmniLight3D
 
 static func spray(f,p:Vector3,r:float,hue:Color,turn:float)->void:
 	var frame:=Basis(Vector3.RIGHT,1.01)*Basis(Vector3.UP,turn)
@@ -37,10 +38,10 @@ static func planter(a,f,p:Vector3,s:float,col:Color)->void:
 	a.turned(p,profile,clay,Vector3.ZERO,28)
 	a.disk(p+Vector3.UP*.365*s,.215*s,.022*s,Color("#e79a54"),Vector3.ZERO,28)
 	a.disk(p+Vector3.UP*.403*s,.191*s,.028*s,Color("#39261c"))
-	for j in 18:
+	for j in 14:
 		var theta:=2.39996323*j
 		var b:=p+Vector3.UP*.422*s
-		Flora.leaf(f,b,theta,(.27+.11*sin(theta)) * s,.094*s,(.12+.099*cos(3.*theta))*s,GREEN.darkened(.06*(j%4)))
+		Flora.garden_leaf(f,b,theta,(.27+.11*sin(theta)) * s,.094*s,(.12+.099*cos(3.*theta))*s,GREEN.darkened(.06*(j%4)))
 		var dir:=Vector3(cos(theta),0,sin(theta))
 		var end:=b+dir*.19*s*sqrt(j/18.)+Vector3.UP*(.368-.009*j)*s
 		a.bar(b,end,.013*s,DARK)
@@ -53,15 +54,15 @@ static func build()->void:
 	var grass:=Builder.new()
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=895402
-	planter(a,f,Vector3(-.997,0,.389),.693,PEACH)
+	planter(a,f,Vector3(-1.029,0,.057),.693,PEACH)
 	# April blossom on an old, bent tree just behind the left-hand bench.
-	var root:=Vector3(-3.16,0,-1.96)
+	var root:=Vector3(-3.08,0,-1.55)
 	var elbow:=root+Vector3(.22,1.56,-.11)
 	var fork:=elbow+Vector3(-.192,1.01,.26)
 	a.bar(root,elbow,.363,BARK)
 	a.bar(elbow-Vector3.UP*.11,fork,.289,BARK)
-	for n in 5:
-		var b:=fork+Vector3(.62*n-.65,1.11+.28*sin(n*3.1),-.683+.42*cos(n*4.2))
+	for n in 4:
+		var b:=fork+Vector3(.62*n-.65,1.11+.28*sin(n*3.1),-.492+.42*cos(n*4.2))
 		var knee:=fork.lerp(b,.55)+Vector3(-.09,-.06,.124)
 		a.bar(fork,knee,.17,BARK)
 		a.bar(knee,b,.087,BARK)
@@ -71,13 +72,13 @@ static func build()->void:
 			for k in 9:
 				var angle:=j*1.6+k*2.39996
 				var tint:=DARK.lerp(Color("#93bc3a"),rng.randf_range(.04,.77))
-				Flora.leaf(f,p,angle,rng.randf_range(.213,.425),.104,rng.randf_range(-.229,.128),tint)
+				Flora.garden_leaf(f,p,angle,rng.randf_range(.213,.425),.104,rng.randf_range(-.229,.128),tint)
 			spray(f,p+Vector3(.11,-.113,.268),.123,Color("#f5b5c5"),.43*j)
 	# Staggered backyard pickets, posts and rails. A single shallow curve
 	# follows the existing paving on the far side of the barn.
 	for i in 25:
 		var x:=(i-14)*.295
-		var p:=Vector3(x,.0,-5.2+.034*x*x)
+		var p:=Vector3(x,.0,-5.86+.024*x*x)
 		var h:=.801+.055*sin(i*1.96)
 		var tone:=Color("#c79d74").lightened(.133*(i%3))
 		a.soft(p+Vector3.UP*h*.5,Vector3(.173,h,.121),tone,.026)
@@ -86,21 +87,21 @@ static func build()->void:
 			for y in [.21,.611]:
 				a.shape("box",p+Vector3(.143,y,-.089),Vector3(.341,.085,.081),Color("#af794f"),Vector3(0,-.068*x,0))
 		for k in 4:
-			var pos:=p+Vector3(.12*k,.195+.16*sin(k+i),-.38-.19*(k%2))
+			var pos:=p+Vector3(.12*k,.041+.016*sin(k+i),-.38-.19*(k%2))
 			Flora.leaf(f,pos,1.56+i*2.14+k*.71,.585,.19,.33,GREEN.darkened(.14*(k%3)))
-			if k==1:spray(f,pos+Vector3.UP*.275,.114,Color("#eb9bc0"),.4*i)
+			if k==1:spray(f,pos+Vector3.UP*.226,.114,Color("#eb9bc0"),.4*i)
 	# Tufts lie outside the stone walkway. Draw them as a single indexed
 	# mesh with a few bright tips and paler flowers in the shade.
-	for i in 615:
+	for i in 528:
 		var x:=rng.randf_range(-2.95,2.94)
 		var z:=rng.randf_range(-.65,5.62)
-		if absf(x+.36*z)<.77 or (z<0. and x> -1.7):continue
+		if absf(x+.36*z)<.921 or (z<0. and x> -1.7):continue
 		var p:=Vector3(x,.013,z)
-		var h:=rng.randf_range(.055,.179)
+		var h:=rng.randf_range(.037,.116)
 		for j in 6:
 			Flora.blade(grass,p+Vector3(.031*sin(j*3.1),0,.036*cos(j*2.7)),i*.42+2.39996*j,h*(.78+.115*j),h*.106)
 		if i%10==0:
-			Flora.daisy(grass,p+Vector3.UP*h*.88,.052+.021*(i%3),PALE if i%4==0 else PEACH)
+			Flora.daisy(grass,p+Vector3.UP*h*.82,.052+.021*(i%3),PALE if i%4==0 else PEACH)
 	rigid=a.finish()
 	orchard=f.finish()
 	turf=grass.finish()
@@ -136,7 +137,8 @@ func setup(g)->void:
 	halos=Builder.instance(self,g.climate.lighting26.halo_mesh,GLOW)
 	halos.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	light=source(GLOW,4.2,Color("#ffac58"))
-	front=source(Vector3(.51,2.991,4.32),5.98,Color("#ffcb8f"))
+	front=source(Vector3(-2.31,2.77,3.83),5.56,Color("#ffcf99"))
+	shelf=source(Vector3(-.14,1.23,-.27),2.13,Color("#ffbd71"))
 	glass=source(Vector3(1.784,1.13,-1.168),2.10,Color("#ffd781"))
 	refresh(g,g.graphics_level(),g.climate.daylight)
 
@@ -152,6 +154,8 @@ func refresh(g,q:int,dusk:float)->void:
 	light.visible=near and lamp.visible and q>0
 	light.light_energy=1.32*dusk
 	front.visible=near and q>=2 and dusk>.05
-	front.light_energy=1.63*dusk
+	front.light_energy=1.67*dusk
+	shelf.visible=near and q>0 and dusk>.05
+	shelf.light_energy=1.48*dusk
 	glass.visible=near and q>=2 and dusk>.05
-	glass.light_energy=.78*dusk
+	glass.light_energy=.97*dusk

@@ -317,53 +317,167 @@ func furnishing(n:int)->void:
 						soft(p+Vector3(0,height*.22,.187),.137,.031,.023,.009,SILK)
 
 func companion(n:int)->void:
+	if n==0:
+		tabby()
+		return
 	var fur:Color=COATS[n]
-	var patch:=Color("#ce612a") if n==0 else CHESTNUT
 	orb(Vector3(0,.31,-.02),.443,.446,.681,fur)
 	orb(Vector3(0,.273,.101),.404,.339,.505,PALE)
-	shape("post",Vector3(0,.422,.206),Vector3(.456,.092,.454),MARINE if n else LACQUER)
+	shape("post",Vector3(0,.422,.206),Vector3(.456,.092,.454),MARINE)
 	var p:=Vector3(0,.611,.247)
 	orb(p,.62,.537,.538,fur)
 	orb(p+Vector3(0,-.077,.059),.572,.363,.455,PALE)
 	for sign_x in [-1,1]:
-		if n==0:
-			cone(p+Vector3(sign_x*.189,.121,.005),.134,.236,fur)
-			cone(p+Vector3(sign_x*.189,.149,.061),.081,.169,CARMINE)
-			orb(p+Vector3(sign_x*.184,.176,.045),.192,.152,.113,fur)
-			for k in 2:
-				rod(p+Vector3(sign_x*.107,-.084,.283),p+Vector3(sign_x*.336,-.1+.048*k,.255),.011,PALE)
-				orb(p+Vector3(sign_x*.259,.004-.049*k,.092),.077,.038,.15,patch,Vector3(0,.4*sign_x,.14))
-		else:
-			orb(p+Vector3(sign_x*.245,.021,.01),.207,.428,.278,CHESTNUT,Vector3(0,0,.316*sign_x))
-			orb(p+Vector3(sign_x*.117,.106,.207),.094,.04,.055,PALE)
+		orb(p+Vector3(sign_x*.245,.021,.01),.207,.428,.278,CHESTNUT,Vector3(0,0,.316*sign_x))
+		orb(p+Vector3(sign_x*.117,.106,.207),.094,.04,.055,PALE)
 		var eye:=p+Vector3(sign_x*.118,.028,.235)
 		orb(eye,.085,.11,.067,Color("#4b3022"))
 		orb(eye+Vector3(-.011,.023,.032),.029,.032,.018,Color.WHITE)
 		orb(p+Vector3(sign_x*.055,-.068,.235),.16,.135,.149,PALE)
 		orb(p+Vector3(sign_x*.037,-.115,.281),.077,.021,.032,ASH,Vector3(0,0,.31*sign_x))
-	if n==0:
-		for k in [-1,0,1]:
-			orb(p+Vector3(.075*k,.193,.144-.014*absf(k)),.045,.173,.089,patch,Vector3(-.72,0,-.158*k))
-		for k in 3:
-			orb(Vector3(0,.457-.014*absf(k-1),-.013-.098*k),.357,.166,.061,patch)
-	else:orb(p+Vector3(0,-.132,.272),.073,.089,.056,CARMINE)
-	orb(p+Vector3(0,-.04,.308),.079,.057,.058,ASH if n else CARMINE)
+	orb(p+Vector3(0,-.132,.272),.073,.089,.056,CARMINE)
+	orb(p+Vector3(0,-.04,.308),.079,.057,.058,ASH)
 	orb(Vector3(0,.357,.413),.1,.105,.094,AMBER)
 	orb(Vector3(.011,.374,.453),.041,.039,.028,SILK)
 	orb(Vector3(0,.334,.454),.024,.029,.017,CHESTNUT)
 func tail_mesh(n:int)->void:
+	if n==0:
+		tabby_tail()
+		return
 	var previous:=Vector3.ZERO
 	for i in 7:
 		var theta:float=(i+1)/7.
 		var at:=Vector3(.046*sin(theta*3.3),theta*.533,-.243*sin(theta*2.66)-theta*.034)
-		var color:Color=PALE if i>=5 else (COATS[n] if n or i%2==0 else Color("#c95926"))
+		var color:Color=PALE if i>=5 else COATS[n]
 		var width:=.126-.026*theta
 		rod(previous,at,width,color)
 		shape("petal",at,Vector3.ONE*width*1.1,color)
 		previous=at
 func limb(n:int)->void:
+	if n==0:
+		tabby_paw()
+		return
 	rod(Vector3.ZERO,Vector3.DOWN*.144,.131,COATS[n])
 	orb(Vector3(0,-.156,.027),.16,.11,.184,PALE)
 	for k in [-1,0,1]:shape("petal",Vector3(k*.042,-.166,.091),Vector3(.061,.076,.084),PALE)
 func heart()->void:
 	for side in [-1,1]:orb(Vector3(side*.069,.079,0),.19,.259,.095,CARMINE,Vector3(0,0,-side*.61))
+
+# One continuous tabby coat. The stripes are colour gradients in the same
+# surface as the fur and follow the spine, cheeks and animated tail.
+const GINGER:=Color("#f5a657")
+const MARMALADE:=Color("#be5726")
+const MILK:=Color("#fff1d5")
+const WALNUT_EYE:=Color("#462320")
+func cat_ring(start:int,count:int)->void:
+	for i in count:
+		var j:=start+i
+		var m:=start+(i+1)%count
+		indices.append_array(PackedInt32Array([j,m,j+count,m,m+count,j+count]))
+
+func cat_coat(head:bool)->void:
+	var segments:=48 if head else 24
+	var rows:=28 if head else 30
+	var radius:=Vector3(.269,.217,.225) if head else Vector3(.202,.208,.371)
+	var center:=Vector3.ZERO if head else Vector3(0,.307,-.021)
+	for i in range(rows+1):
+		var angle:float=lerpf(-1.568,1.568,float(i)/rows)
+		var arc:=cos(angle)
+		for j in segments:
+			var t:=TAU*j/segments
+			var q:=Vector3(cos(t)*arc,sin(angle),sin(t)*arc)
+			if not head:q=Vector3(q.x,-q.z,q.y)
+			var col:=GINGER
+			var pale:=0.
+			var stripe:=0.
+			if head:
+				var u:=absf(q.x)
+				pale=smoothstep(-.046,.048,-q.y-.222+.506*exp(-33.*u*u))*smoothstep(-.412,.36,q.z)
+				var mark:=absf(u-.33*smoothstep(.22,.96,q.y))
+				stripe=(1.-smoothstep(.043,.112,minf(u,mark)))*smoothstep(.319,.688,q.y)*smoothstep(-.7,.45,q.z)
+				if u>.62:
+					var v:=absf(q.y-.138+.159*q.z)
+					stripe=maxf(stripe,(1.-smoothstep(.033,.119,absf(v-.135)))*smoothstep(.57,.84,u))
+			else:
+				pale=smoothstep(-.20,.04,-q.y-.416+.484*q.z)
+				var bar:=absf(fposmod(q.z+.163,.319)-.1595)
+				stripe=(1.-smoothstep(.039,.099,bar))*smoothstep(.042,.82,q.y)*smoothstep(-.888,-.66,q.z)*(1.-smoothstep(.138,.368,q.z))
+			col=col.lerp(MARMALADE,stripe).lerp(MILK,pale)
+			verts.append(center+q*radius)
+			normals.append((q/radius).normalized())
+			colors.append(col.darkened(.138*(1.-q.y)*.5))
+		if i:cat_ring(verts.size()-2*segments,segments)
+
+func tabby()->void:
+	cat_coat(false)
+	shape("round",Vector3(0,.339,.203),Vector3(.334,.348,.337),MILK)
+	shape("round",Vector3(0,.423,.204),Vector3(.423,.143,.43),Color("#c3282a"))
+	orb(Vector3(0,.357,.413),.1,.105,.094,AMBER)
+	orb(Vector3(.011,.374,.453),.041,.039,.028,SILK)
+	orb(Vector3(0,.334,.454),.024,.029,.017,CHESTNUT)
+	var first:=verts.size()
+	cat_coat(true)
+	for s in [-1,1]:
+		# Tapered ears with a rolled edge and a recessed rose lining.
+		for i in 10:
+			var f:=i/9.
+			var r:=pow(1.-f,.752)*(.42 if i==0 else 1.)
+			for k in 18:
+				var u:=cos(TAU*k/18.)
+				var v:=sin(TAU*k/18.)
+				var inward:=smoothstep(.63,.91,v)*(1.-smoothstep(.69,.92,f))*smoothstep(.23,.397,f)
+				verts.append(Vector3(s*(.143+.081*f)+u*.106*r,.052+.253*f,.015-.072*f+v*.097*r-.023*inward))
+				normals.append(Vector3(u,.41-.192*u*s,v+.15).normalized())
+				colors.append(GINGER.lerp(Color("#dd6f55"),inward).lightened(.098*f))
+			if i:cat_ring(verts.size()-36,18)
+		# Closed smiling eyes, curved along the same surface as the cheek.
+		for i in 13:
+			var f:float=(i-6)/6.
+			var x:float=.107*s+.059*f
+			var y:=.021+.031*(1.-f*f)
+			var r:=.014*sqrt(1.038-f*f)
+			for j in 6:
+				var t:=TAU*j/6.
+				var h:=y+sin(t)*r
+				var z:=.225*sqrt(1.-pow(x/.269,2)-pow(h/.217,2))
+				verts.append(Vector3(x,h,z+.006+cos(t)*r))
+				normals.append(Vector3(x,sin(t),cos(t)).normalized())
+				colors.append(WALNUT_EYE)
+			if i:cat_ring(verts.size()-12,6)
+		shape("round",Vector3(s*.056,-.061,.193),Vector3(.139,.102,.107),MILK)
+		for k in 2:
+			rod(Vector3(s*.081,-.06,.233),Vector3(s*.313,-.101+.074*k,.185),.007,MILK)
+		shape("round",Vector3(s*.028,-.081,.241),Vector3(.071,.014,.017),WALNUT_EYE,Vector3(0,0,.298*s))
+	shape("round",Vector3(0,-.091,.221),Vector3(.061,.047,.042),Color("#e87168"))
+	shape("round",Vector3(0,-.037,.241),Vector3(.069,.048,.048),Color("#9a3e38"))
+	var lift:=Basis(Vector3.RIGHT,-.297)
+	for i in range(first,verts.size()):
+		verts[i]=Vector3(0,.608,.261)+lift*verts[i]
+		normals[i]=lift*normals[i]
+
+func tabby_tail()->void:
+	for i in 31:
+		var t:=minf(1.,i/26.)
+		var arc:=2.56*t
+		var at:=Vector3(.034*sin(arc),.56*t,-.267*sin(arc)-.022*t)
+		var b:=Basis(Vector3.RIGHT,atan2(-.6835*cos(arc)-.022,.56))
+		var tip:=maxf(.0,(i-26)*PI/8.)
+		var color:=GINGER.lerp(MARMALADE,smoothstep(.04,.66,cos(6.*PI*t))).lerp(MILK,smoothstep(.748,.823,t))
+		for j in 14:
+			var a:=TAU*j/14.
+			var p:=Vector3(cos(a)*cos(tip),sin(tip),sin(a)*cos(tip))
+			verts.append(at+b*p*lerpf(.064,.074,t))
+			normals.append(b*p)
+			colors.append(color)
+		if i:cat_ring(verts.size()-28,14)
+
+func tabby_paw()->void:
+	for row in [[-.205,.019,.02],[-.186,.066,.059],[-.133,.075,.068],[-.114,.073,.072],[-.073,.075,.076],[.012,.088,.087],[.071,.068,.071],[.096,.01,.011]]:
+		for j in 14:
+			var angle:=TAU*j/14.
+			verts.append(Vector3(cos(angle)*row[1],row[0],sin(angle)*row[2]))
+			normals.append(Vector3(cos(angle),row[0]+.089,sin(angle)).normalized())
+			colors.append(MILK if row[0]<-.125 else GINGER)
+		if verts.size()>14:cat_ring(verts.size()-28,14)
+	shape("round",Vector3(0,-.15,.036),Vector3(.171,.125,.203),MILK)
+	for k in [-1,0,1]:shape("round",Vector3(k*.045,-.166,.098),Vector3(.074,.085,.097),MILK)

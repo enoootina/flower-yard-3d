@@ -510,8 +510,16 @@ func harvest_sample(sku:int)->void:
 	elif region==2 and sku==1:
 		herb(Vector3.DOWN*.06,.623)
 		for j in 3:shape("round",Vector3(.071*(j-1),.061*(j%2),.062),Vector3.ONE*.122,CORAL)
+	elif region==0:
+		# Tilt the layered corollas towards the door. Their origin sits
+		# just inside the crate rim, leaving room for the lifted lip.
+		var frame:=Basis(Vector3.RIGHT,.54)
+		for j in 5:
+			var angle:=j*TAU/5.+.14
+			Flora26.leaf(self,Vector3.DOWN*.036,angle,.181,.054,.072,Color("#4b9233").lightened(.067*(j%3)))
+		Flora26.blossom(self,sku,Vector3.UP*.014,.527 if sku==0 else .58,frame,.144,true)
 	else:
-		peony(Vector3.ZERO,.152,[ROSE,IRIS,CORAL][sku] if region==0 else ICE)
+		peony(Vector3.ZERO,.152,ICE)
 
 func drawers()->void:
 	# Two lateral trays flank a single working belt; the centre stays clear
