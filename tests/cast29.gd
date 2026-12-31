@@ -85,4 +85,45 @@ static func record(view,dir:String)->bool:
 					return false
 				await tree.process_frame
 			print("Cast ",prefix," ",slot,"  ",GALLERY.item_name(sheet,slot))
+	return await strides(view,dir+"strides/")
+
+# Keep the camera and timing fixed for the full loop. Rebuilding without
+# the portrait pose exercises the same shared skin and clips as the square.
+const STEPS:=16
+const WALK_SIZE:=Vector2i(336,420)
+static func strides(view,dir:String)->bool:
+	var tree:SceneTree=view.get_tree()
+	if DirAccess.make_dir_recursive_absolute(dir)!=OK:return false
+	for sheet in [2,3,4]:
+		view.sheet=sheet
+		for slot in GALLERY.count(sheet):
+			view.slot=slot
+			view.model.free()
+			view.model=GALLERY.build(view.rig,sheet,slot)
+			view.model.rotation.y=.0
+			view.light_model()
+			var actor=view.model.get_child(0)
+			if sheet==2:actor.field_gaze()
+			var clip:=&"Running_A" if sheet==3 else &"market/Walk"
+			actor.animator.play(clip,.0)
+			actor.animator.pause()
+			var period:float=actor.animator.get_animation(clip).length
+			var prefix:="look" if sheet==2 else ("crew" if sheet==3 else "guest")
+			view.stage.size=WALK_SIZE
+			view.yaw=deg_to_rad(-34.)
+			view.pitch=deg_to_rad(15.)
+			view.zoom=.99
+			view.centre_y=.035
+			view.frame_model()
+			await tree.process_frame
+			for i in STEPS:
+				actor.animator.seek(period*i/STEPS,true)
+				await RenderingServer.frame_post_draw
+				var shot:Image=view.stage.get_texture().get_image()
+				var path:=dir+"%s-%02d-%02d.png"%[prefix,slot,i]
+				if not shot or shot.get_size()!=WALK_SIZE or shot.save_png(path)!=OK:
+					push_error("Missing stride view "+path)
+					return false
+				await tree.process_frame
+			print("Stride ",prefix," ",slot,"  ",period)
 	return true
