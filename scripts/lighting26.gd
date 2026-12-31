@@ -116,10 +116,13 @@ func update(a)->void:
 	g.fill.rotation_degrees=Vector3(-46.,g.sun.rotation_degrees.y+169.,0.)
 	g.fill.light_color=Color("#c1dbff").lerp(Color("#91aeff"),night)
 	g.fill.light_energy=lerpf(.125,.216,night)
+	# Keep the two small facade lamps and the amber key in a close shot.
+	# Overall resolution, MSAA, shadow quality and other effects still adapt.
+	var local_walk:bool=c.porch_light and g.graphics_level()>0
 	g.porch27.refresh(g,detail,warm)
 	for lamp in lamps:
 		if not is_instance_valid(lamp):continue
-		lamp.visible=warm>.035 and detail>0 and g.focus.distance_squared_to(lamp.global_position)<121. and not g.estate.inside
+		lamp.visible=warm>.035 and (detail>0 or local_walk) and g.focus.distance_squared_to(lamp.global_position)<121. and not g.estate.inside
 		lamp.light_energy=(.92+.149*night)*warm
 	if detail!=last_detail:
 		last_detail=detail

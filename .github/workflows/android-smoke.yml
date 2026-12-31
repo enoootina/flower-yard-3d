@@ -163,7 +163,7 @@ jobs:
           cat result/version-before.txt result/version.txt
           # Actual button centres at 432x768. Retain the old layout for
           # explicit rechecks of an archived 0.16 APK.
-          if grep -Eq 'versionName=0[.]((1[789]|20)[.]0|21[.][012]|2[2345][.]0|26[.][012])[[:space:]]*$' result/version.txt; then
+          if grep -Eq 'versionName=0[.]((1[789]|20)[.]0|21[.][012]|2[2345][.]0|26[.][0123])[[:space:]]*$' result/version.txt; then
             paper=true
             declare -A taps=(
               [start]="216 631" [delivery]="307 305" [cart]="125 265"
@@ -183,7 +183,7 @@ jobs:
             echo "Missing tap coordinates for this Android release"
             exit 1
           fi
-          if grep -Eq 'versionName=0[.](2[45][.]0|26[.][012])' result/version.txt; then
+          if grep -Eq 'versionName=0[.](2[45][.]0|26[.][0123])' result/version.txt; then
             taps[districts]="216 542"
             taps[cart]="125 262"
           fi
@@ -214,7 +214,7 @@ jobs:
           bar=portion(pine,(78,164,107,191))>.045
           hud=portion((47,86,71),(15,19,88,24))>.08
           world=not header and not paused and hud and paper<.08
-          guided=open("result/version.txt").read().strip() in ("versionName=0.19.0","versionName=0.20.0","versionName=0.21.0","versionName=0.21.1","versionName=0.21.2","versionName=0.22.0","versionName=0.23.0","versionName=0.24.0","versionName=0.25.0","versionName=0.26.0","versionName=0.26.1","versionName=0.26.2")
+          guided=open("result/version.txt").read().strip() in ("versionName=0.19.0","versionName=0.20.0","versionName=0.21.0","versionName=0.21.1","versionName=0.21.2","versionName=0.22.0","versionName=0.23.0","versionName=0.24.0","versionName=0.25.0","versionName=0.26.0","versionName=0.26.1","versionName=0.26.2","versionName=0.26.3")
           summary=portion(pine,(15,46,93,67))>.14
           primary=portion(gold,(14,63,94,105))>.055
           progress=portion((225,239,217),(14,63,94,104))>.09
@@ -562,13 +562,13 @@ jobs:
           wait_panel level8-farm farm 31
           adb shell input tap $point
           wait_panel level8-menu home 6
-          if grep -Eq 'versionName=0[.](2[45][.]0|26[.][012])' result/version.txt; then
+          if grep -Eq 'versionName=0[.](2[45][.]0|26[.][0123])' result/version.txt; then
             adb shell input tap 104 $((647+panel_shift))
             wait_panel catalog catalog 6
             adb shell input keyevent 4
             wait_panel catalog-back home 6
           fi
-          if grep -Eq 'versionName=0[.](2[345][.]0|26[.][012])' result/version.txt; then
+          if grep -Eq 'versionName=0[.](2[345][.]0|26[.][0123])' result/version.txt; then
             # This disposable farm has four top shortcuts and five tabs.
             # Pay twice at one point, switch tabs once, and verify paid ranks
             # in app storage before using Android Back to return directly.
@@ -607,7 +607,7 @@ jobs:
           wait_panel sunny-gardens site 12
           tap_control enter
           wait_panel greenhouse workshop 5
-          if grep -Eq 'versionName=0[.]((19|20)[.]0|21[.][012]|2[2345][.]0|26[.][012])' result/version.txt; then
+          if grep -Eq 'versionName=0[.]((19|20)[.]0|21[.][012]|2[2345][.]0|26[.][0123])' result/version.txt; then
             # Only tap a fully rendered, full-width gold action on this
             # disposable level 8 fixture. The device insets vary by image.
             buy_y=$(python - <<'PY'

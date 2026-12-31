@@ -888,7 +888,7 @@ func transfer()->void:
 				shops[k].stock+=1
 				update_stock(k)
 				dirty=true
-	if player.position.distance_to(DOCK)<1.06 and not daylife.depot_lock and not hud.modal_open() and not daylife.towing:
+	if not campaign.porch_light and player.position.distance_to(DOCK)<1.06 and not daylife.depot_lock and not hud.modal_open() and not daylife.towing:
 		for k in TYPES.size():
 			if goods[k]<LIMIT[storage_tier] and player.unload(k,DOCK):
 				if k==7:daylife.move_jars(1,"basket","store")

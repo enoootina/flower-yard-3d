@@ -14,6 +14,8 @@ func run()->void:
 		var pref:bool=c.profile.get("dusk26",false)
 		var time:float=c.day
 		print("Start ",g.player.position-d," button ",which)
+		var bag:int=g.player.bundles.size()
+		var crop:int=c.collected[0]
 		if which:which.pressed.emit()
 		await physics_frame
 		check(c.porch_light and c.light_time26()==184.,"Dusk without changing market clock")
@@ -28,6 +30,22 @@ func run()->void:
 		check(g.book.porch_arrived and g.camera.size<11. and g.player.position.distance_to(d)<2.54,"Framed on foot")
 		check(g.player.position.distance_to(d)>1.05,"No unintended warehouse drop")
 		check(not g.controls.get_parent().visible,"Hide the HUD after the walk")
+		check(g.player.bundles.size()==bag and c.collected[0]==crop,"No incidental harvest on photo walk")
+		g.living15.quality=0
+		g.living15.reduction=2
+		g.climate.light()
+		for j in 145:g.wildlife.update_world(.05)
+		check(g.wildlife.tabby.visible and g.wildlife.tabby.position.distance_to(g.player.position)<1.7,"Keep cat under adaptive load")
+		check(g.porch27.front.visible and g.climate.lighting26.lamps[0].visible,"Keep key lights")
+		check(not g.porch27.glass.visible and not g.porch27.shelf.visible,"Still save extra lights")
+		c.profile.battery=true
+		g.climate.light()
+		g.wildlife.update_world(.03)
+		check(not g.porch27.front.visible and not g.wildlife.tabby.visible,"Battery takes priority")
+		c.profile.battery=false
+		g.living15.reduction=0
+		g.living15.quality=g.graphics_level()
+		g.climate.light()
 		if late:g.pause_menu.back()
 		else:
 			var contact:=InputEventScreenTouch.new()

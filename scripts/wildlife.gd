@@ -100,7 +100,10 @@ func update_world(dt:float)->void:
 		game.land.canopy_mat.set_shader_parameter("wind",wind)
 		game.land.blade_mat.set_shader_parameter("wind",wind)
 	if not calm:elapsed+=dt
-	tabby.tick(game,dt,tier,calm)
+	# Keep just the nearby kitten during the optional walk. Do not bring
+	# back offscreen crowds, rain effects or distant birds on slow devices.
+	var cat_level:int=1 if c.porch_light and game.graphics_level()>0 else tier
+	tabby.tick(game,dt,cat_level,calm)
 	slow_clock-=dt
 	if slow_clock<=0.:
 		slow_clock=.33

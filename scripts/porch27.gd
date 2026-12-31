@@ -145,15 +145,16 @@ func setup(g)->void:
 func refresh(g,q:int,dusk:float)->void:
 	if not is_inside_tree() or not twigs:return
 	var near:bool=g.focus.distance_squared_to(position)<132. and not g.estate.inside
+	var close_walk:bool=g.market.campaign.porch_light and g.graphics_level()>0
 	var green:bool=g.market.campaign.region==0 and g.climate.index()!=3
 	visible=g.market.campaign.region==0
 	twigs.visible=green
-	meadow.visible=green and near and q>=1
+	meadow.visible=green and near and (q>=1 or close_walk)
 	lamp.visible=dusk>.08
-	halos.visible=lamp.visible and q>0
+	halos.visible=lamp.visible and (q>0 or close_walk)
 	light.visible=near and lamp.visible and q>0
 	light.light_energy=1.32*dusk
-	front.visible=near and (q>=2 or (q>0 and g.market.campaign.porch_light)) and dusk>.05
+	front.visible=near and (q>=2 or close_walk) and dusk>.05
 	front.light_energy=1.67*dusk
 	shelf.visible=near and q>0 and dusk>.05
 	shelf.light_energy=.581*dusk

@@ -397,7 +397,7 @@ func _physics_process(dt: float) -> void:
 		market.daylife.clear_departure()
 	machines.tick(dt)
 	for patch in bushes:
-		if patch.visible:patch.advance(dt,player,machines.active=="" and not market.protected_patch(patch))
+		if patch.visible:patch.advance(dt,player,not market.campaign.porch_light and machines.active=="" and not market.protected_patch(patch))
 	market.tick(dt)
 	effects.tick(dt)
 	fair.tick(dt)

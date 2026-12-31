@@ -79,7 +79,7 @@ func _ready()->void:
 	if broken and not copies.is_empty():
 		play.text="Восстановить"
 		caption.text="Есть копии вашей фермы"
-	tagline=PanelUI.caption("v0.26.2",23,Color("#fff5d9"))
+	tagline=PanelUI.caption("v0.26.3",23,Color("#fff5d9"))
 	add_child(tagline)
 	resized.connect(reflow)
 	reflow()

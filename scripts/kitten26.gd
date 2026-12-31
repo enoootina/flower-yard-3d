@@ -49,7 +49,7 @@ func tick(game,dt:float,tier:int,calm:bool)->void:
 	elif near_house and position.z> -3.48:desired=Vector3(-9.38,.026,-3.57)
 	elif not near_house and position.z< -2.98:desired=Vector3(-9.38,.026,-2.91)
 	elif not near_house and position.z<.17:desired=Vector3(-9.75,.026,.29)
-	var motion:Vector3=(desired-position).limit_length(dt*(1.9 if near_house else 1.17))
+	var motion:Vector3=(desired-position).limit_length(dt*(2.45 if near_house else 1.17))
 	position+=motion
 	var speed:=minf(1.,motion.length()/maxf(dt*.68,.001))
 	step+=motion.length()*12.
