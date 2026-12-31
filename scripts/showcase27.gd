@@ -56,11 +56,12 @@ static func peonies()->Mesh:
 		var aim:=(Vector3.UP*1.28+d*.93).normalized()
 		var frame:=Basis(Quaternion(Vector3.UP,aim))
 		var size:=.312+.032*cos(az*3.)
-		a.shape("round",p+aim*.014,Vector3(.16,.132,.16),Color("#c14b61"))
-		for j in 3:
+		a.shape("round",p-aim*.012,Vector3(.144,.107,.144),Color("#743040"))
+		flower.peony_bud(a,p+aim*.046,frame,.317)
+		for j in 4:
 			flower.leaf(a,p-Vector3.UP*.046,az+(j-1)*.91,.132,.047,.093,Color("#4f823e"))
 		flower.blossom(a,0,p,size,frame,.16*(i%3),true)
-	flower.blossom(a,0,Vector3(0,1.351,-.325),.324,Basis.IDENTITY,.09,true)
+	flower.blossom(a,0,Vector3(0,1.38,-.325),.324,Basis.IDENTITY,.09,true)
 	posy=a.finish()
 	return posy
 
@@ -81,6 +82,7 @@ static func build(parent:Node3D,sheet:int,slot:int)->Node3D:
 			else:
 				for i in 3:
 					Folio.place(root,8,(i%2)*3+1,.30,Vector3((i-1)*.177,.93+.05*(i%2),-.47),.42*(i-1))
+		if sheet<=2:actor.get_node("ContactShadow").position.y=.006
 		actor.locomotion(.0)
 		actor.animator.advance(.2)
 		# Turn the entire figure and any attached basket together. A slight

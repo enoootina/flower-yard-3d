@@ -127,6 +127,13 @@ func light_model()->void:
 	key_light.light_energy=1.151 if portrait else 1.243
 	fill_light.light_energy=.278 if portrait else .203
 	rim_light.light_energy=.69 if portrait else .57
+	# Keep the eyes clear of the brim shadow in the wardrobe.
+	key_light.rotation_degrees=Vector3(-19,-29,0) if sheet<=2 else Vector3(-43,-32,0)
+	if sheet<=2:
+		var linear:=RenderingServer.get_current_rendering_method()!="gl_compatibility"
+		key_light.light_energy=.92 if linear else .65
+		fill_light.light_energy=.383 if linear else .292
+		rim_light.light_energy=.83 if linear else .55
 
 func plinth(radius:float,y:float,h:float,paint:Color)->void:
 	var disk:=MeshInstance3D.new()

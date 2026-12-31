@@ -142,6 +142,7 @@ func dress(job:String,outfit:=-1)->void:
 		ink.shader=preload("res://shaders/contact_shadow.gdshader")
 		shadow_mesh.material=ink
 	var shadow:=Models.instance(self,shadow_mesh,Vector3(0,.10,0))
+	shadow.name="ContactShadow"
 	shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rig:Node3D=HeroRig.make_rig() if role=="farmer" else CIVILIAN.instantiate()
 	for piece in rig.find_children("*","MeshInstance3D",true,false):piece.free()

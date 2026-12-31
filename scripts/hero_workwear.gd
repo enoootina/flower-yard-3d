@@ -72,7 +72,7 @@ static func denim_uv(p:Vector3,side:float,u:float,outfit:int)->Vector2:
 	var x:=815.+(p.x*435.)
 	if p.y<1.008:
 		var dx:=435.*(.099+.021*smoothstep(.22,.96,t))
-		var leg:=815.+side*dx+clampf(u,-1.,1.)*(21.+5.*(1.-t))
+		var leg:=815.+side*dx+clampf(u,-1.,1.)*(18.+7.*(1.-t))
 		x=lerpf(leg,x,smoothstep(.917,1.008,p.y))
 	if p.y>1.008:x=815.+(x-815.)*.90
 	return Vector2(clampf(x,738.,892.),clampf(913.-435.*p.y,409.,765.))
@@ -149,6 +149,28 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 		var normal:Vector3=(a.normals[i]+a.normals[k]).normalized()
 		a.normals[i]=normal
 		a.normals[k]=normal
+	if outfit!=1:
+		# Stitch rear pockets onto the seat, continuing around each hip.
+		for side in [-1,1]:
+			var first:int=a.verts.size()
+			var faces:int=a.indices.size()
+			for j in 9:
+				var t:=j*.125
+				for i in 11:
+					var u:float=(i-5)*.2
+					var x:float=.085*side+u*(.049-.005*t)
+					var y:float=1.008+.112*t+.02*absf(u)*(1.-t)+side*.004*u
+					var z:float=-surface(YOKE,x,y)-.005-.011*(1.-t)
+					var edge:bool=i in [0,10] or j in [0,8]
+					var thread:=tone.lerp(STITCH,.59 if edge else .0)
+					var uv:=Vector2(1300.+(28.*u-13.*t)*side,497.-t*49.-absf(u)*10.*(1.-t))
+					weave(a,Vector3(x,y,z),thread,uv,.42*coverage if outfit==0 else .0)
+					var last_i:int=a.verts.size()-1
+					if i and j:quad(a,last_i-12,last_i-11,last_i-1,last_i)
+			tailor_normals(a,first,faces)
+			a.bind_to(sk,"hips")
+			for i in range(first,a.verts.size()):
+				influence(a,i,sk.find_bone("spine"),smoothstep(1.024,1.175,a.verts[i].y))
 	for side in [-1,1]:
 		var first:int=a.verts.size()
 		a.form(Vector3(.127*side,0,-.013),ROLL,Color("#edcda6"),20)
