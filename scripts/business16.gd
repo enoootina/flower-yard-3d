@@ -88,6 +88,12 @@ func decorate(house:Node3D,n:int)->void:
 		var plaque:=Art.new()
 		plaque.soft(Vector3(0,0,-.146),3.29,.70,.19,.076,Color("#dca548"))
 		plaque.soft(Vector3(0,0,-.074),3.18,.59,.109,.045,Color("#1c443f"))
+		# Brace the projecting sign independently of each facade's depth.
+		var local:=badge.transform.affine_inverse()
+		for side in [-1,1]:
+			var foot:=Vector3(1.48*side,0,badge.position.z-.168)
+			plaque.rod(local*foot,local*(foot+Vector3.UP*badge.position.y),.087,Art.NAVY)
+			plaque.rod(local*foot,local*(foot+Vector3.UP*.194),.194,Art.SUN)
 		Art.instance(badge,plaque.finish(),Vector3.ZERO)
 		group.add_child(badge)
 	if n!=31 or d.garden==0:return

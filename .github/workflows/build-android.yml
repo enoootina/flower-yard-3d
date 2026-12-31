@@ -76,7 +76,7 @@ jobs:
           "$tools/apksigner" verify --print-certs build/flower-yard-3d.apk > "$RUNNER_TEMP/release-cert.txt"
           diff <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/apk-cert.txt") <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/release-cert.txt")
           "$tools/aapt" dump badging build/flower-yard-3d.apk > "$RUNNER_TEMP/badging.txt"
-          grep "^package: name='com.enoootina.floweryard3d' versionCode='62' versionName='0.26.4'" "$RUNNER_TEMP/badging.txt"
+          grep "^package: name='com.enoootina.floweryard3d' versionCode='63' versionName='0.27.0'" "$RUNNER_TEMP/badging.txt"
           if grep -Fq application-debuggable "$RUNNER_TEMP/badging.txt"; then exit 1; fi
           sha256sum build/flower-yard-3d.apk
       - uses: actions/upload-artifact@v4
@@ -110,7 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --editor --import
-          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16 guide22 recovery22 continuity22 movement22 fleet22 touch22 quick23 growth23 repeat23 upgrade23 find24 options24 business24 farm24 explore24 context25 chain25 tutorial25 polish25 balance25 stock25 flora26 nursery26 finery26 lighting26 porch27; do
+          for suite in startup start17 places17 first17 menu17 upgrade18 plan18 lesson18 district19 site19 route19 guided19 manual19 navigator20 orders20 delivery20 save20 garden_paths21 belt_routes21 input16 architecture16 town16 cargo16 menus handcart cargo panorama guild stage_one trade campaign touch_list season campaign_polish yard_life districts farm_day audit_regressions physical_access spicy_shipping market_stress customer_save courtyard_rewards orchard_hud character_qa atelier growth wildlife retreat interior machines avenues town_life life_update field_effects climate ranch voyage_farms valley society outlands expansion15 economy15 district15 living15 navigation15 chapter16 business16 guide22 recovery22 continuity22 movement22 fleet22 touch22 quick23 growth23 repeat23 upgrade23 find24 options24 business24 farm24 explore24 context25 chain25 tutorial25 polish25 balance25 stock25 flora26 nursery26 finery26 lighting26 porch27 studio27; do
             opts=()
             if [ "$suite" = startup ]; then opts+=(--verbose); fi
             if [ "$suite" = navigation15 ] || [ "$suite" = input16 ] || [[ "$suite" = *17 ]] || [[ "$suite" = *18 ]] || [[ "$suite" = *19 ]] || [[ "$suite" = *20 ]] || [[ "$suite" = *21 ]] || [[ "$suite" = *22 ]] || [[ "$suite" = *23 ]] || [[ "$suite" = *24 ]] || [[ "$suite" = *25 ]] || [[ "$suite" = *26 ]] || [[ "$suite" = *27 ]]; then opts+=(--fixed-fps 60); fi
@@ -184,10 +184,14 @@ jobs:
             method=mobile
           fi
           echo "Rendering $method"
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 155 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method "$method" --resolution 810x1440 --audio-driver Dummy --fixed-fps 30 --script res://tests/studio_shots27.gd 2>&1 | tee build/yard26-studio.log
+          grep -q '^PASS: live gallery' build/yard26-studio.log
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/yard26-studio.log; then exit 1; fi
+          test "$(find build -name 'yard26-studio-*.png' | wc -l)" -eq 10
           LIBGL_ALWAYS_SOFTWARE=1 timeout 610 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method "$method" --resolution 810x1440 --audio-driver Dummy --fixed-fps 30 --script res://tests/views26.gd 2>&1 | tee build/yard26-render.log
           grep -q '^PASS: live spring' build/yard26-render.log
           if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/yard26-render.log; then exit 1; fi
-          test "$(find build -name 'yard26-*.png' | wc -l)" -eq 6
+          test "$(find build -name 'yard26-*.png' ! -name 'yard26-studio-*' | wc -l)" -eq 6
       - uses: actions/upload-artifact@v4
         if: always() && contains(github.event.head_commit.message, '[nursery]')
         with:
@@ -387,7 +391,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52874346883'
+      previous: '52879844566'
 
   gate-check:
     needs: export
@@ -395,7 +399,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52874346883'
+      previous: '52879844566'
       gate_test: true
 
   belt-check:
@@ -404,7 +408,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52874346883'
+      previous: '52879844566'
       belt_test: true
 
   pages-check:
@@ -432,13 +436,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ needs.recheck-inputs.outputs.previous || '52874346883' }}
+          run-id: ${{ needs.recheck-inputs.outputs.previous || '52879844566' }}
           name: flower-yard-3d-debug
           path: before
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ needs.recheck-inputs.outputs.previous || '52874346883' }}
+          run-id: ${{ needs.recheck-inputs.outputs.previous || '52879844566' }}
           name: flower-yard-3d-release
           path: before-release
       - name: Boot with 16 KiB pages and play the packaged build
@@ -507,16 +511,16 @@ jobs:
           wait_for_package_manager
           adb install before/flower-yard-3d-debug.apk
           adb shell dumpsys package "$PKG" | grep versionName | tee result/prior.txt
-          grep -F 'versionName=0.26.1' result/prior.txt
+          grep -F 'versionName=0.26.4' result/prior.txt
           # A deterministic previous-version fixture on a clean emulator.
           adb shell run-as "$PKG" mkdir -p files
           printf '[farm]\nmoney=437\nlayout_version=2\nreceipt_version=1\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
-          # Stage the original public-facing 0.25 binary after preparing data.
+          # Install the previous signed release after preparing data.
           sha256sum before-release/*.apk | tee result/previous-sha.txt
           adb install -r before-release/flower-yard-3d.apk
           adb install -r release/flower-yard-3d.apk
           adb shell dumpsys package "$PKG" | grep versionName | tee result/version.txt
-          grep -F 'versionName=0.26.4' result/version.txt
+          grep -F 'versionName=0.27.0' result/version.txt
           python -m pip -q install Pillow
           cat >"$RUNNER_TEMP/yard-frame.py" <<'PY'
           from PIL import Image

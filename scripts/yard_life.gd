@@ -208,6 +208,7 @@ func update_bins(id:String)->void:
 			kinds=[3,6 if market.daylife.state.spicy else 5];stock=[mini(1,market.daylife.amount(3)),mini(1,market.daylife.amount(kinds[1]))];out_kind=7;out_count=mini(6,c.available(7))
 	if not lines.has(id):
 		var line:=preload("res://scripts/packing_line.gd").new()
+		line.wrapping=id in ["mill","perfume"]
 		add_child(line)
 		line.position=market.workshop_location(id)+Vector3(0,0,-.365)
 		lines[id]=line
@@ -230,8 +231,7 @@ func update_bins(id:String)->void:
 	for i in kinds.size():
 		for j in mini(stock[i],3):
 			var k:int=kinds[i]
-			var load_mesh:Mesh=preload("res://scripts/atelier.gd").new().bake("sample",c.region,k) if k<3 else District.goods(self,k)
-			var prop:=Models.instance(cargo,load_mesh)
+			var prop:=Models.instance(cargo,District.goods(self,k))
 			prop.scale=Vector3.ONE*(.741 if k<3 else .547)
 			prop.position=Vector3(-.88+.224*i if kinds.size()>1 else -.77,.576+.043*j,.112-.119*j)
 	for j in mini(out_count,6):

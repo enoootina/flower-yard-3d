@@ -6,7 +6,6 @@ const Models=preload("res://scripts/procedural_meshes.gd")
 const Produce=preload("res://scripts/produce.gd")
 var kind:=0
 var restock_pause:=0.0
-static var bouquet:Mesh
 func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 	while get_child_count()<count:
 		var i:=get_child_count()
@@ -14,8 +13,8 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 		var layer:=floori(i/5.)
 		var column:int=[2,0,4,1,3][i%5]
 		var target:=Vector3((column-2)*.245,.045+.13*layer,.27-layer*.19)
-		var size:=1.03 if kind<3 else .72
-		if kind<=3 and District.region_of(self)==0:item.rotation=Vector3(-.54,(i%5-2)*.075+.13,0)
+		var size:=.921 if kind<3 else .778
+		if kind<=3 and District.region_of(self)==0:item.rotation=Vector3(-.185,(i%5-2)*.075+.13,0)
 		if kind==3:
 			target=Vector3((column-2)*.245,.045+layer*.13,.24-layer*.19)
 		elif kind>3:target=Vector3((column-2)*.245,.025+.13*layer,.24-layer*.19)
@@ -35,7 +34,7 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 			var flight:=item.create_tween()
 			flight.tween_method(func(t:float):
 				item.position=origin.lerp(target,t)+Vector3.UP*.47*sin(t*PI)
-				if kind<=3 and District.region_of(self)==0:item.rotation.x=-.54*t,0.,1.,.26)
+				if kind<=3 and District.region_of(self)==0:item.rotation.x=-.185*t,0.,1.,.26)
 			flight.tween_property(item,"rotation:z",.085 if kind>=4 else -.12,.085)
 			flight.tween_property(item,"rotation:z",0.,.16)
 			item.set_meta("entry",flight)
@@ -77,16 +76,4 @@ func sync(count:int,arrival:bool,customer:Node3D=null)->void:
 		delay+=.036
 
 func display_item()->Node3D:
-	if District.region_of(self)>0:return Models.instance(self,District.goods(self,kind))
-	if kind<3:return Models.instance(self,Art.model("sheaf%d"%kind))
-	if kind==3:
-		if not bouquet:
-			var art:=Art.new()
-			for i in 3:
-				var x:=(i-1)*.08
-				art.shape("post",Vector3(x*.5,.23,0),Vector3(.028,.47,.028),Color("#468556"),Vector3(0,0,-x))
-				art.flower_head(i,Vector3(x,.46,.046*(i%2)),.42)
-			art.shape("post",Vector3.UP*.19,Vector3(.18,.06,.12),Color("#ffce88"))
-			bouquet=art.finish()
-		return Models.instance(self,bouquet)
 	return Produce.place(self,kind)

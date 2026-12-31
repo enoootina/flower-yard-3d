@@ -23,6 +23,7 @@ var towing:=false:
 			var toward:Vector3=cart.position-player.position
 			if toward.length_squared()>.04:player.look.rotation.y=atan2(toward.x,toward.z)
 		towing=value
+		if cart:cart_pose()
 		auto_load=0.
 		clock=0.
 		m.game.player.grip_cart(value)
@@ -127,7 +128,10 @@ func fade_roof(r:MeshInstance3D,covered:bool)->void:
 			var base:Material=top if top else r.get_active_material(i)
 			var mat:=ShaderMaterial.new()
 			mat.shader=preload("res://shaders/roof_cutaway.gdshader")
-			if base is BaseMaterial3D:
+			if base is ShaderMaterial and base.shader==preload("res://shaders/folio.gdshader"):
+				mat.shader=preload("res://shaders/district_folio_cut.gdshader")
+				mat.set_shader_parameter("atlas",base.get_shader_parameter("atlas"))
+			elif base is BaseMaterial3D:
 				mat.set_shader_parameter("dye",base.albedo_color)
 				mat.set_shader_parameter("painted",base.vertex_color_use_as_albedo)
 				if base.albedo_texture:mat.set_shader_parameter("roof_print",base.albedo_texture)
@@ -170,7 +174,13 @@ func ensure_cart()->void:
 		var sample:=Art.instance(box,District.goods(m.game,0),Vector3.UP*.068)
 		sample.scale=Vector3.ONE*.65
 		cart_boxes.append(box)
+	cart_pose()
 	refresh_cart()
+
+func cart_pose()->void:
+	cart.park(not towing)
+	for i in cart_boxes.size():
+		cart_boxes[i].position=Vector3(0,.468+i*.231,0) if towing else Vector3(.10,.674+i*.231,-.028)
 
 func align_cart(distance:=0.,turn:=0.)->void:
 	if not towing or not cart:return

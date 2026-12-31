@@ -55,10 +55,10 @@ func shot(id:int)->void:
 			m.goods=[8,4,0,0,0,0,0,0]
 			p.position=d.cart.position-Vector3.BACK*d.cart.OFFSET
 			d.towing=true
+			frame(7.)
 			var h:Vector3=p.position.direction_to(m.loading_point())
 			departure=Vector2(h.x,h.z).rotated(p.camera_yaw)
 			g.controls.get_parent().hide()
-			frame(7.)
 		5:
 			print("Crates ",d.state.cart.size()," towing ",d.towing)
 			if not d.towing or d.state.cart.size()!=12:quit(1)

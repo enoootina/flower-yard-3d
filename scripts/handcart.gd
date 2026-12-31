@@ -6,6 +6,8 @@ const OFFSET:=1.045
 const RADIUS:=.212
 const GRIP:=Vector3(.326,.655,.302)
 var wheels:Array[MeshInstance3D]=[]
+var body:MeshInstance3D
+var resting:MeshInstance3D
 static var frames:={}
 
 func build(heavy:=false)->void:
@@ -33,12 +35,22 @@ func build(heavy:=false)->void:
 			for s in [-1,1]:
 				a.soft(Vector3(.297*s,.302,z),.087,.176,.094,.014,a.IRON)
 		frames[heavy]=a.finish()
-	A.instance(self,frames[heavy])
+	body=A.instance(self,frames[heavy])
 	for z in [-.297,.297]:
 		for s in [-1,1]:
 			var wheel:=A.instance(self,A.model("wheel"),Vector3(s*.47,RADIUS,z))
 			wheel.scale=Vector3.ONE*(2.*RADIUS)
 			wheels.append(wheel)
+
+# Raising the folded handle changes the outline when the cart is parked.
+# The same visible cargo nodes remain on the bed after it is set down.
+func park(idle:bool)->void:
+	if idle and not resting:
+		resting=preload("res://scripts/folio.gd").place(self,12,2,1.228,Vector3.ZERO,-.163)
+		resting.material_override=A.equipment_paint(true)
+	if resting:resting.visible=idle
+	body.visible=not idle
+	for wheel in wheels:wheel.visible=not idle
 
 func roll(distance:float,turn:float)->void:
 	for w in wheels:

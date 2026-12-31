@@ -291,8 +291,8 @@ func order_goods(k:int,stock:int,width:=1)->void:
 	order_view.show()
 	var bounds:=order_view.mesh.get_aabb()
 	var scale_factor:=minf((.254 if timed else .339)/maxf(.04,bounds.size.x),(.226 if timed else .261)/maxf(.04,(bounds.size.y+bounds.size.z)*.707))
-	order_view.global_basis=Basis.IDENTITY.scaled(Vector3.ONE*scale_factor)
-	order_view.global_position=anchor-right*w*.221+up*y+out*.26-bounds.get_center()*scale_factor
+	order_view.global_basis=cam.global_basis.scaled(Vector3.ONE*scale_factor)
+	order_view.global_position=anchor-right*w*.221+up*y+out*.26-order_view.global_basis*bounds.get_center()
 
 func tag(value:String,tint:Color,show_order:=false)->void:
 	if not show_order:

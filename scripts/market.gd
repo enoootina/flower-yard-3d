@@ -1,5 +1,6 @@
 extends Node3D
 const SaveSlots=preload("res://scripts/start17_slots.gd")
+const Facades=preload("res://scripts/market_folio.gd")
 const Kiosks=preload("res://scripts/heirloom.gd")
 const AtelierView=preload("res://scripts/atelier_view.gd")
 const Atelier=preload("res://scripts/atelier.gd")
@@ -451,7 +452,7 @@ func bought(pad)->void:
 		elif id.begins_with("lane"):
 			shops[k].width+=1
 			shop_views[k].scale.x=.768+.055*(shops[k].width-1)
-			shop_views[k].mesh=Kiosks.piece("base",campaign.region,k,shops[k].width)
+			shop_views[k].mesh=Facades.checkout(campaign.region,k,shops[k].width)
 			mark_queue(k)
 		else:
 			shops[k].seller=true
@@ -470,13 +471,11 @@ func open_booth(k:int)->void:
 	var offset:Vector3=game.player.position-at
 	if absf(offset.x)<1.40 and absf(offset.z)<1.0:
 		game.player.position=desk(k)
-	var model:=Models.instance(self,Kiosks.piece("base",campaign.region,k,shops[k].width),at)
+	var model:=Models.instance(self,Facades.checkout(campaign.region,k,shops[k].width),at)
 	model.scale=Vector3(.768+.055*(shops[k].width-1),.85,.78)
-	var canopy:=Models.instance(model,growth.Art.new().part("open%d"%k,campaign.region,1))
-	var badge:=Models.instance(model,Kiosks.piece("token",campaign.region,k),Vector3(-.39,2.388,-.477))
-	badge.scale=Vector3.ONE*.71
-	badge.rotation.x=-.28
-	badge.rotation.y=.27
+	var canopy:=Models.instance(model,Facades.facade(campaign.region,k,1),Vector3(0,.153,-.496))
+	canopy.name="Shopfront"
+	canopy.scale.y=2.946/maxf(.25,canopy.get_aabb().size.y)
 	canopy.add_to_group("yard_roof")
 	var circle:=Models.new()
 	for j in 12:
@@ -494,7 +493,7 @@ func open_booth(k:int)->void:
 	mark_queue(k)
 	var lamp:=Models.new()
 	lamp.shape("round",Vector3.ZERO,Vector3(.22,.31,.22),Color("#ffe3a2"))
-	var lantern:=Models.instance(self,lamp.finish(),at+Vector3(-.89,1.12,-.45))
+	var lantern:=Models.instance(self,lamp.finish(),at+Vector3(-.842,1.425,-.063))
 	var mat:=StandardMaterial3D.new()
 	mat.albedo_color=Color("#ffdd8a")
 	mat.emission=Color("#ffb85b")
@@ -514,7 +513,7 @@ func open_booth(k:int)->void:
 	add_child(display)
 	display.kind=k
 	display.rotation.y=model.rotation.y
-	display.position=at+Vector3(-.21,.86,.06).rotated(Vector3.UP,model.rotation.y)
+	display.position=at+Vector3(-.21,.86,.181).rotated(Vector3.UP,model.rotation.y)
 	stocks[k]=display
 	if campaign.shelves.has(k):add_sidecase(k)
 	display.sync(shops[k].stock,false)
@@ -1627,12 +1626,16 @@ var fair_display:Node3D
 var last_fair:=-2
 func dress_districts()->void:
 	if freight_open() and not fixtures.has("pier"):
+		if campaign.region!=1:Facades.delivery(game.truck)
 		fixtures["pier"]=Models.instance(self,District.mesh_for("pier" if campaign.region==1 else "dock"),Vector3(-11.74,0,2.1))
 		if campaign.region==1:
 			Models.instance(fixtures.pier,District.mesh_for("harbour"))
 			Models.instance(fixtures.pier,District.mesh_for("islandwalk"),Vector3(0,0,1.6))
 		for i in 8:
 			var crate:=Models.instance(self,District.mesh_for("crate"))
+			if campaign.region!=1:
+				var label:=Models.instance(crate,District.goods(self,0),Vector3(0,.026,.249))
+				label.scale=Vector3.ONE*.695
 			freight_crates.append(crate)
 	for id in ["hive","perfume","freight"]:
 		if (freight_open() if id=="freight" else workshop_built(id)) and not fixtures.has("path_"+id):
@@ -1702,8 +1705,13 @@ func district_tick()->void:
 			box.visible=floori(i/2.)<ceili(4.*loaded[sku]/float(freight_goal[sku]))
 		if box.visible:
 			var base:Vector3=boat.position if campaign.region==1 else game.truck.position
-			var x:=.48+(i%2)*.44 if campaign.region==1 else -1.05+(i%3)*.39
-			box.position=base+Vector3(x,(.56 if campaign.region==1 else .78)+floori(i/(4. if campaign.region==1 else 6.))*.32,(floori(i/(2. if campaign.region==1 else 3.))%2-.5)*.47)
+			if campaign.region==1:
+				box.position=base+Vector3(.48+(i%2)*.44,.56+floori(i/4.)*.32,(floori(i/2.)%2-.5)*.47)
+			else:
+				box.position=base+Vector3(-.372+(i%4)*.538,.45+floori(i/4.)*.32,.654)
+				if truck_pause<=0 and group<manifest_slots.size() and box.get_meta("sku",-1)!=manifest_slots[group]:
+					box.set_meta("sku",manifest_slots[group])
+					box.get_child(0).mesh=District.goods(self,manifest_slots[group])
 func loaded_crates()->int:
 	var units:=0
 	var requested:=0
@@ -2296,20 +2304,30 @@ func station_readout(id:String)->void:
 			if ghost:ghost.hide()
 			continue
 		if not ghost:
-			ghost=Models.instance(tray,Atelier.new().bake("sample",campaign.region,sku) if sku<3 else District.goods(self,sku))
+			ghost=Models.instance(tray,District.goods(self,sku))
 			ghost.set_meta("sku",sku)
 			ghost.name="Hint%d"%i
 			ghost.position=Vector3(-.885+.221*i,.552,.07)
 			ghost.scale=Vector3.ONE*.57
-			ghost.material_override=missing_material()
+			ghost.material_override=missing_material(sku)
 			ghost.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if ghost.get_meta("sku",-1)!=sku:
-			ghost.mesh=Atelier.new().bake("sample",campaign.region,sku) if sku<3 else District.goods(self,sku)
+			ghost.mesh=District.goods(self,sku)
+			ghost.material_override=missing_material(sku)
 			ghost.set_meta("sku",sku)
 		ghost.show()
 
 var ghost_ink:StandardMaterial3D
-func missing_material()->Material:
+var ghost_product:StandardMaterial3D
+func missing_material(sku:=8)->Material:
+	if sku<8:
+		if not ghost_product:
+			ghost_product=StandardMaterial3D.new()
+			ghost_product.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+			ghost_product.albedo_texture=Facades.Folio.ink(26).get_shader_parameter("atlas")
+			ghost_product.albedo_color=Color(1.,1.,1.,.51)
+			ghost_product.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		return ghost_product
 	if not ghost_ink:
 		ghost_ink=StandardMaterial3D.new()
 		ghost_ink.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA

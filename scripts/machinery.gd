@@ -1,6 +1,7 @@
 extends Node3D
 ## The regional ledger is authoritative. Tool models, sprayed water and belt
 ## loads are disposable views. Each inventory transfer commits exactly once.
+const Folio=preload("res://scripts/folio.gd")
 const Art=preload("res://scripts/machine_art.gd")
 const District=preload("res://scripts/district_art.gd")
 const CAPACITY:=32
@@ -39,6 +40,7 @@ var next_splash:=0.
 var spray_time:=0.
 var paint_phase:=0.
 var last_hint:=""
+var parked:={}
 
 func setup(g)->void:
 	game=g
@@ -63,7 +65,22 @@ func setup(g)->void:
 	refresh_freight()
 	if state.driving in ["tractor","mower"] and owned(state.driving):
 		activate(state.driving)
-	else:state.driving=""
+	else:
+		state.driving=""
+		refresh_parking()
+
+func refresh_parking()->void:
+	# The static display with the raised handles and coupled floral trailer
+	# gives way to the rig with working axles as soon as the farmer mounts.
+	for id in ["tractor","mower"]:
+		if not owned(id):continue
+		if not parked.has(id):
+			var tractor:bool=id=="tractor"
+			var at:=Vector3(-5.62,.023,-10.193) if tractor else Vector3(-4.054,.023,-8.698)
+			var body:=Folio.place(self,12,0 if tractor else 1,2.81 if tractor else 1.029,at,-.167 if tractor else .184)
+			body.name="Parked"+id.capitalize()
+			parked[id]=body
+		parked[id].visible=active!=id
 
 func owned(id:String)->bool:
 	return state.has("purchases") and bool(state.purchases.get(id,false))
@@ -109,6 +126,7 @@ func buy(id:String)->bool:
 	else:
 		state.purchases[id]=true
 		if id in LINES:refresh_tracks()
+		if id in ["tractor","mower"]:refresh_parking()
 		if id=="sprinklers":next_splash=0.
 	m.audio.cue("craft")
 	c.announce(title(id)+(" · уровень "+str(state.freight+1) if id=="freight" else " · готово"))
@@ -137,7 +155,7 @@ func refresh_freight()->void:
 	freight_rank=state.freight
 	for i in range(1,freight_rank):
 		var side:=1. if i==1 else -1.
-		Art.instance(cargo_rack,Art.model("light"),Vector3(-.43,1.435,side*.374) if c.region==1 else Vector3(.465*side,1.793,.824))
+		Art.instance(cargo_rack,Art.model("light"),Vector3(-.43,1.435,side*.374) if c.region==1 else Vector3(-.847,1.222,.435+1.109*side))
 
 # The trailer is a separate inventory. Stored goods never use the basket's slots.
 func drive(id:String)->bool:
@@ -167,6 +185,7 @@ func activate(id:String)->void:
 	active=id
 	state.driving=id
 	p.driving=id
+	refresh_parking()
 	p.velocity=Vector3.ZERO
 	p.body.position=Vector3.ZERO
 	p.basket.position=p.BASKET_ORIGIN
@@ -510,8 +529,9 @@ func irrigate()->void:
 				near=true
 				break
 		if near:continue
-		var stand:=Art.instance(self,Art.model("sprinkler"),bed.position+Vector3(.51,0,.446))
-		var nozzle:=Art.instance(stand,Art.model("water"),Vector3.UP*.817)
+		var stand:=Folio.place(self,12,3,1.018,bed.position+Vector3(.51,0,.446))
+		stand.material_override=Art.equipment_paint(false)
+		var nozzle:=Art.instance(stand,Art.model("water"),Vector3.UP*.569)
 		sprayers.append({"stand":stand,"nozzle":nozzle})
 	spray_time=.92
 func tick(dt:float)->void:

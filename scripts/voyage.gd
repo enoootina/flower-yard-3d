@@ -2,6 +2,7 @@ extends Node3D
 ## Passport, hero and wallet travel together. The work in progress belongs to
 ## the local farm, including unfinished deliveries on the alpine cableway.
 const Landscape=preload("res://scripts/voyage_landscape.gd")
+const Folio=preload("res://scripts/folio.gd")
 const Art=preload("res://scripts/route_art.gd")
 const NAMES:=["Прованс","Голландия","Альпы","Оазис","Светящийся лес"]
 const PLANTS:=[["Лаванда","Шалфей","Белая лаванда"],["Алый тюльпан","Золотой тюльпан","Пионовидный тюльпан"],["Эдельвейс","Горечавка","Альпийская роза"],["Гибискус","Жасмин","Лилия пустыни"],["Лунник","Звёздный мак","Сон-трава"]]
@@ -276,7 +277,11 @@ func build()->void:
 	add_child(tile)
 	tile.position=ORIGIN
 	Art.instance(tile,Art.get_piece("base",region))
-	Art.instance(tile,Art.get_piece("roof",region),WORK+Vector3.FORWARD*.94)
+	if region==3:
+		# The oasis landmark belongs at the well, away from the workbench.
+		Art.instance(tile,Art.get_piece("roof",region),WORK+Vector3.FORWARD*1.68)
+	else:
+		Folio.place(tile,27,region,4.14,WORK+Vector3.FORWARD*1.51)
 	landscape.build(self)
 	for i in 42:
 		var a:=TAU*i/42.
@@ -291,7 +296,6 @@ func build()->void:
 		for i in 5:
 			var palm:=Art.instance(tile,Art.get_piece("tree",region,i%2),Vector3(14.81,0,-6.84+3.887*i))
 			palm.scale=Vector3.ONE*(.67+.12*sin(i*1.82))
-	if region==1:rotor=Art.instance(tile,Art.get_piece("sails",region),WORK+Vector3(0,2.77,.41))
 	var t:=Time.get_unix_time_from_system()
 	for j in 4:
 		for i in 6:

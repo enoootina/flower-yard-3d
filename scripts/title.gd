@@ -12,6 +12,7 @@ var play:Button
 var new_game:Button
 var settings:Button
 var games:Button
+var models:Button
 var help:Button
 var popup
 var text:Label
@@ -79,7 +80,15 @@ func _ready()->void:
 	if broken and not copies.is_empty():
 		play.text="Восстановить"
 		caption.text="Есть копии вашей фермы"
-	tagline=PanelUI.caption("v0.26.4",23,Color("#fff5d9"))
+	models=PanelUI.make_button("3D-модели",open_studio,false,37)
+	models.name="Models"
+	var cube:=Image.new()
+	cube.load_svg_from_string('<svg width="61" height="61" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><g stroke="#fff1bc" stroke-width="2.8" stroke-linejoin="round"><path fill="#ffc957" d="M32 6L55 18L32 30L9 18Z"/><path fill="#52b592" d="M9 18L32 30V56L9 43Z"/><path fill="#2b7569" d="M32 30L55 18V43L32 56Z"/></g></svg>')
+	models.icon=ImageTexture.create_from_image(cube)
+	models.add_theme_constant_override("h_separation",12)
+	models.custom_minimum_size.y=99.
+	add_child(models)
+	tagline=PanelUI.caption("v0.27.0",23,Color("#fff5d9"))
 	add_child(tagline)
 	resized.connect(reflow)
 	reflow()
@@ -133,6 +142,9 @@ func layout()->void:
 	var art_height:=art_width*float(COVER.get_height())/COVER.get_width()
 	picture.size=Vector2(art_width,art_height)
 	picture.position=Vector2(0,maxf(0.,(h-art_height)*.29))
+	# Keep the preview link in the sky between the logo and the barn.
+	var mw:=maxf(334.,models.get_combined_minimum_size().x+43.)
+	place(models,art_width-mw-34.,picture.position.y+art_height*.253,mw,103.)
 	var space:=w-split if wide else w
 	var center:=w-space*.5
 	var bw:=minf(956.,space*.921)
@@ -183,6 +195,12 @@ func _draw()->void:
 		draw_rect(Rect2(Vector2.ZERO,Vector2(size.x,picture.position.y+2)),Color("#1cb7dc"))
 		var y:=minf(size.y,picture.position.y+picture.size.y)
 		if y<size.y:draw_rect(Rect2(0,y-1,size.x,size.y-y+1),Color("#759432"))
+func open_studio()->void:
+	if busy or is_instance_valid(popup):return
+	# Load the gallery and its catalogue only on explicit entry.
+	popup=load("res://scripts/studio27.gd").new()
+	add_child(popup)
+
 func instructions()->void:
 	if busy or is_instance_valid(popup):return
 	popup=PanelUI.new()
@@ -202,7 +220,7 @@ func enter()->void:
 		dialog("broken" if copies.is_empty() else "list")
 		return
 	busy=true
-	for b in bottom+[play,games]:b.disabled=true
+	for b in bottom+[play,games,models]:b.disabled=true
 	play.text="Загрузка…"
 	play.icon=null
 	await get_tree().process_frame
@@ -211,7 +229,7 @@ func enter()->void:
 	if prepare_play() and get_tree().change_scene_to_packed(ready_farm)==OK:return
 	text.text="Не удалось загрузить ферму"
 	play.text="Повторить"
-	for b in bottom+[play,games]:b.disabled=false
+	for b in bottom+[play,games,models]:b.disabled=false
 	busy=false
 	layout()
 func back()->void:

@@ -80,7 +80,7 @@ static var glass_material:StandardMaterial3D
 static var glass_mesh:Mesh
 static var lamp_mesh:Mesh
 
-func install_lights()->void:
+func install_lights(regional:bool)->void:
 	if lamp_mesh==null:
 		var frame=Art.new()
 		Art.Nursery.lamp(frame)
@@ -93,6 +93,7 @@ func install_lights()->void:
 		holder.name="BarnLampL" if side<0 else "BarnLampR"
 		holder.add_to_group("yard_lamp26")
 		no_shadow(holder)
+	if regional:return
 	if glass_material==null:
 		var panes=Art.new()
 		Art.Nursery.panes(panes)
@@ -111,7 +112,7 @@ func install_lights()->void:
 func setup(m)->void:
 	name="Stock25"
 	m.room_art.add_child(self)
-	install_lights()
+	install_lights(m.campaign.region!=0)
 	no_shadow(Art.instance(self,oak_inserts()))
 	tools=Art.instance(self,kraft_set(),Vector3.UP*DISPLAY_Y)
 	no_shadow(tools)
@@ -142,14 +143,10 @@ func setup(m)->void:
 		fruit.multimesh=batch
 		box.add_child(fruit)
 		no_shadow(fruit)
-	# Glass lids catch the same highlights as the brass door fittings.
-	var gloss:=ShaderMaterial.new()
-	gloss.shader=preload("res://shaders/barn_stock27.gdshader")
-	gloss.set_shader_parameter("preserve",true)
+	# The display now uses the same textured catalogue objects as the shop.
 	for k in range(3,8):
 		var item:=Art.instance(self,District.goods(m,k))
 		no_shadow(item)
-		item.material_override=gloss
 		var bounds:=item.mesh.get_aabb()
 		var unit:=minf(.324/bounds.size.y,.286/maxf(bounds.size.z,bounds.size.x))
 		item.scale=Vector3.ONE*unit

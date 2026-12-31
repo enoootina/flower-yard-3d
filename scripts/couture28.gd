@@ -1,0 +1,164 @@
+extends RefCounted
+## Atlas regions stay in source pixels. The same geometry can be turned and
+## animated freely. Each mesh only ever samples one of the four original sheets.
+const SHEETS:=[
+	preload("res://art/folio/01.webp"),preload("res://art/folio/02.webp"),
+	preload("res://art/folio/03.webp"),preload("res://art/folio/04.webp")]
+static var swatches:Dictionary={}
+
+static func material(page:int)->ShaderMaterial:
+	if not swatches.has(page):
+		var m:=ShaderMaterial.new()
+		m.shader=preload("res://shaders/couture28.gdshader")
+		m.set_shader_parameter("folio",SHEETS[page-1])
+		swatches[page]=m
+	return swatches[page]
+
+# Left and right eye centres give each sitter their own axis and scale.
+# The guest order keeps the postman and baker in the saved game slots 0 and 1.
+const CREW:={"gatherer":0,"porter":1,"seller":2,"driver":3,"mill":4,"jam":5,"kettle":6,"perfume":7}
+const STAFF:=[
+	Vector4(274,86,301,98),Vector4(568,62,594,54),Vector4(936,92,967,83),Vector4(1282,62,1307,54),
+	Vector4(209,573,237,583),Vector4(569,587,595,577),Vector4(933,565,959,557),Vector4(1311,572,1336,557)]
+const GUESTS:=[
+	Vector4(387,74,409,68),Vector4(872,84,895,78),Vector4(644,84,666,76),Vector4(162,119,186,109),
+	Vector4(1148,71,1170,64),Vector4(1404,117,1426,108),Vector4(117,554,141,544),Vector4(379,625,404,617),
+	Vector4(617,565,641,557),Vector4(880,550,902,542),Vector4(1134,565,1159,556),Vector4(1366,560,1388,550)]
+const CREW_HAIR:=["8d391e","392326","301923","c29b80","2c2026","e6c6b0","573026","4b261d"]
+const GUEST_HAIR:=["512e1d","301b14","8e3d1a","c4a48c","341e1c","271e28","735448","743422","602d19","38231d","492416","f5d9b7"]
+const CREW_SKIN:=["ffa678","ee9463","c46a3e","f6a378","f99c72","f8a780","e78d62","f7ae7b"]
+const GUEST_SKIN:=["ffb17a","ffb588","ffb48c","ffb17a","b66641","ffaf81","eda773","ffb290","ffac81","e39063","ffae80","ffb785"]
+
+static func hair_color(role:String,variant:int)->Color:
+	if role=="farmer":return Color("#49271a")
+	if role=="customer":return Color(GUEST_HAIR[variant])
+	return Color(CREW_HAIR[CREW.get(role,0)])
+
+static func skin_color(role:String,variant:int)->Color:
+	if role=="farmer":return Color("#ffb489")
+	if role=="customer":return Color(GUEST_SKIN[variant])
+	return Color(CREW_SKIN[CREW.get(role,0)])
+
+# Height, half width, depth radius. A forward chin and a shallow eye socket
+# make a continuous curved cheek right through the nose, brow and temples.
+const PROFILE:=[
+	[.018,.006,.008],[.033,.079,.094],[.06,.165,.161],[.104,.244,.234],
+	[.142,.3,.28],[.175,.343,.332],[.206,.379,.372],[.237,.405,.397],
+	[.266,.422,.416],[.291,.431,.427],[.319,.439,.435],[.35,.446,.441],
+	[.385,.45,.444],[.422,.452,.445],[.455,.451,.445],[.491,.448,.444],
+	[.525,.444,.437],[.558,.435,.428],[.598,.42,.411],[.65,.396,.385],
+	[.714,.346,.333],[.79,.245,.238],[.861,.01,.01]]
+
+static func offset(x:float,y:float)->float:
+	var bridge:=Vector2(x/.061,(y-.314)/.106)
+	var nose:=Vector2(x/.064,(y-.256)/.039)
+	var eye:=Vector2((absf(x)-.19)/.125,(y-.385)/.086)
+	return .028*exp(-bridge.length_squared())+.051*exp(-nose.length_squared())-.016*exp(-eye.length_squared())
+
+static func chin(y:float)->float:
+	return .256*pow(1.-smoothstep(-.05,.26,y),1.33)
+
+static func depth(x:float,y:float)->float:
+	for k in range(1,PROFILE.size()):
+		var h=PROFILE[k]
+		if y>h[0]:continue
+		var l=PROFILE[k-1]
+		var t:=inverse_lerp(l[0],h[0],y)
+		var width:=lerpf(l[1],h[1],t)
+		return chin(y)+offset(x,y)+lerpf(l[2],h[2],t)*sqrt(maxf(.003,1.-x*x/(width*width)))
+	return .0
+
+static func face(a,role:String,variant:int,skin:Color,mood:String,blink:bool)->void:
+	var farmer:=role=="farmer"
+	var eyes:=Vector4(806,166,856,172)
+	if role=="customer":eyes=GUESTS[variant]
+	elif not farmer:eyes=STAFF[CREW.get(role,0)]
+	var mid:=Vector2((eyes.x+eyes.z)*.5,(eyes.y+eyes.w)*.5)
+	var axis:=Vector2(eyes.z-eyes.x,eyes.w-eyes.y)
+	var down:=Vector2(-axis.y,axis.x)
+	var scale_y:=3.22
+	if role=="customer":
+		scale_y=[4.58,4.87,3.98,3.53,3.93,4.28,4.62,3.59,3.61,4.46,3.89,4.17][variant]
+	elif not farmer:scale_y=[3.78,4.03,3.55,3.87,3.24,3.57,3.59,3.27][CREW.get(role,0)]
+	var count:=56 if farmer else 36
+	var closed:=blink or mood=="joy"
+	var sad:=mood=="sad"
+	var first:int=a.verts.size()
+	a.form(Vector3.ZERO,PROFILE,skin,count)
+	for i in range(first,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var x:=absf(p.x)
+		var y:=p.y
+		var front:=smoothstep(.097,.254,p.z)
+		var px:=p.x/.392
+		var py:=(.385-y)*(scale_y if y<.385 else minf(scale_y,3.42))
+		if not farmer:px+=.092*signf(-axis.y)*smoothstep(.0,.79,py)
+		var fade:=front*(1.-smoothstep(.327,.412,x))*(1.-smoothstep(.546,.649,y))*smoothstep(.036,.104,y)
+		if not farmer:
+			# The other sittings are three-quarter views. Ease in the far cheek.
+			var far:=p.x*(1. if axis.y<0. else -1.)
+			fade*=1.-smoothstep(.246,.357,far)
+		var flush:=Vector2((x-.278)/.138,(y-.269)/.09)
+		var dye:=skin.lerp(Color("#ed6550"),front*.38*exp(-flush.length_squared()))
+		# Fade only the eye or mouth patch. Preserve brows, nose and cheek
+		# colour as the eyelids close or the corners of the smile drop.
+		if closed:
+			var lid:=Vector2((x-.193)/.155,(y-.389)/.11)
+			fade*=smoothstep(.87,1.31,lid.length())
+		if sad:
+			var lip:=Vector2(x/.193,(y-.153)/.108)
+			fade*=smoothstep(.91,1.36,lip.length())
+		if p.z>0.:
+			p.z+=offset(p.x,y)*front
+			if front>.63 and y>.117 and y<.647:
+				var dx:=depth(p.x+.003,y)-depth(p.x-.003,y)
+				var dy:=depth(p.x,y+.003)-depth(p.x,y-.003)
+				a.normals[i]=Vector3(-dx,-dy,.006).normalized()
+		p.z+=chin(y)
+		a.verts[i]=p
+		a.colors[i]=dye.darkened(.13*clampf(.46-y,0.,1.))
+		a.paint(i,mid+axis*clampf(px,-1.,1.)+down*clampf(py,-.984,1.26),fade,front)
+
+# Each rectangle contains just the stitched cloth. Sampling tapers around
+# the side seams, keeping skin, carried goods and the backdrop off the model.
+const STAFF_TOP:=[
+	Vector4(209,171,262,229),Vector4(567,120,670,178),Vector4(945,155,993,219),Vector4(1271,130,1356,232),
+	Vector4(203,646,224,676),Vector4(581,644,619,690),Vector4(933,629,973,697),Vector4(1332,632,1368,673)]
+const GUEST_TOP:=[
+	Vector4(371,115,436,200),Vector4(866,149,963,230),Vector4(634,141,687,211),Vector4(153,169,208,201),
+	Vector4(1160,123,1216,223),Vector4(1381,246,1427,315),Vector4(92,611,160,658),Vector4(346,683,376,722),
+	Vector4(588,633,632,691),Vector4(874,615,964,716),Vector4(1110,611,1181,713),Vector4(1360,613,1436,736)]
+const STAFF_SKIRT:=[
+	Vector4(220,267,284,360),Vector4.ZERO,Vector4(905,272,999,410),Vector4.ZERO,
+	Vector4(152,754,245,888),Vector4(544,766,662,889),Vector4.ZERO,Vector4(1303,757,1373,888)]
+const GUEST_SKIRT:={2:Vector4(586,253,689,460),3:Vector4(168,313,232,409),7:Vector4(347,800,430,851),8:Vector4(532,752,606,914)}
+const STAFF_LEGS:=[
+	Vector4(205,375,243,412),Vector4(520,329,575,405),Vector4.ZERO,Vector4(1259,350,1299,422),
+	Vector4(157,906,187,941),Vector4.ZERO,Vector4(902,858,946,915),Vector4.ZERO]
+const GUEST_LEGS:=[
+	Vector4(407,290,430,396),Vector4(841,354,884,427),Vector4.ZERO,Vector4.ZERO,
+	Vector4(1170,283,1203,391),Vector4(1417,345,1437,385),Vector4(151,766,188,889),Vector4(387,862,405,899),
+	Vector4.ZERO,Vector4(938,758,973,874),Vector4(1147,762,1178,900),Vector4(1409,764,1438,910)]
+
+static func sample_region(a,first:int,rect:Vector4,center:float,width:float,top:float,bottom:float,strength:float,front:=true)->void:
+	if rect==Vector4.ZERO:return
+	for i in range(first,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var u:=clampf(.5+.5*(p.x-center)/width,0.,1.)
+		var v:=clampf((p.y-top)/(bottom-top),0.,1.)
+		var fade:=smoothstep(.032,.169,p.z) if front else 1.
+		if top>1.:fade*=smoothstep(.64,.713,p.y)
+		var px:=Vector2(lerpf(rect.x,rect.z,u),lerpf(rect.y,rect.w,v))
+		a.paint(i,px,strength*fade)
+
+static func calf(a,first:int,x:float,role:String,variant:int)->void:
+	var rect:Vector4=GUEST_LEGS[variant] if role=="customer" else STAFF_LEGS[CREW.get(role,0)]
+	sample_region(a,first,rect,x,.157,.528,.208,.71,false)
+
+static func jacket(a,first:int,role:String,variant:int)->void:
+	var rect:Vector4=GUEST_TOP[variant] if role=="customer" else STAFF_TOP[CREW.get(role,0)]
+	sample_region(a,first,rect,0.,.26,1.174,.707,.915 if role=="customer" else .82)
+
+static func skirting(a,first:int,hem:float,role:String,variant:int)->void:
+	var rect:Vector4=GUEST_SKIRT.get(variant,Vector4.ZERO) if role=="customer" else STAFF_SKIRT[CREW.get(role,0)]
+	sample_region(a,first,rect,0.,.32,.702,hem+.018,.954)

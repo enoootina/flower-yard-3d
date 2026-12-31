@@ -11,9 +11,14 @@ const AMBER:=Color("#ffd35d")
 const ASH:=Color("#414252")
 const WALLS:=[Color("#f8dea0"),Color("#ffe0d9"),Color("#bddecd"),Color("#f7d8af")]
 const LACQUERS:=[Color("#813f2e"),Color("#7e3e52"),Color("#265b5b"),Color("#5e514e")]
+const Pelt27=preload("res://scripts/pelt27.gd")
 const COATS:=[Color("#ed9758"),Color("#905236")]
 static var room_pieces:={}
+const INLAYS:={0:[8,1.51],1:[9,.91],2:[5,1.08],5:[7,1.26]}
 static func part(key:String,n:=0)->Mesh:
+	if key=="piece" and n in INLAYS:
+		var props:Array=INLAYS[n]
+		return HanamiFolio.model(19,props[0],props[1])
 	var code:=key+str(n)
 	if not room_pieces.has(code):
 		var a=load("res://scripts/tea_room_art.gd").new()
@@ -29,6 +34,7 @@ static func part(key:String,n:=0)->Mesh:
 			"tail":a.tail_mesh(n)
 			"heart":a.heart()
 		room_pieces[code]=a.finish()
+		if key in ["pet","tail","leg"]:Pelt27.outfit(room_pieces[code],-1-n,0 if key=="pet" else 1)
 	return room_pieces[code]
 
 func courtyard()->void:
@@ -156,7 +162,6 @@ func panels(n:int)->void:
 			soft(frame+Vector3(0,(j-1.5)*.465,.17),1.85,.044,.05,.01,wood)
 		soft(frame+Vector3(0,-.83,.14),2.10,.12,.43,.045,WOOD)
 		rod(Vector3(side*3.47,2.8,-3.03),Vector3(side*3.47,2.44,-3.03),.046,BRASS)
-		lampion(Vector3(side*3.47,1.75,-3.03),1.13)
 	for y in [.13,.59,2.76]:
 		soft(Vector3(0,y,-3.49),7.8,.12,.18,.04,wood)
 	soft(Vector3(0,2.94,-3.53),8.09,.22,.5,.065,wood)
@@ -220,42 +225,6 @@ func award(n:int)->void:
 
 func furnishing(n:int)->void:
 	match n:
-		0: # Tea service on an oval lacquer table
-			soft(Vector3.UP*.43,1.56,.14,1.01,.22,CHESTNUT)
-			soft(Vector3.UP*.508,1.55,.032,.99,.21,BRASS)
-			soft(Vector3.UP*.53,1.49,.035,.94,.2,LACQUER)
-			for side in [-1,1]:
-				for back in [-1,1]:rod(Vector3(side*.53,.04,back*.31),Vector3(side*.53,.41,back*.31),.125,CHESTNUT)
-				var cup:=Vector3(side*.46,.566,.14)
-				shape("post",cup,Vector3(.32,.048,.32),INDIGO)
-				shape("post",cup+Vector3.UP*.092,Vector3(.199,.14,.199),PALE)
-				shape("post",cup+Vector3.UP*.166,Vector3(.154,.015,.154),CHESTNUT)
-			var pot:=Vector3(0,.74,-.08)
-			orb(pot,.49,.43,.48,MARINE)
-			orb(pot+Vector3.UP*.176,.32,.11,.32,PALE)
-			orb(pot+Vector3.UP*.256,.085,.085,.085,BRASS)
-			rod(pot+Vector3(.14,0,0),pot+Vector3(.35,.17,0),.128,MARINE)
-			for i in 6:
-				var a:=i*PI/6.
-				var b:=(i+1)*PI/6.
-				rod(pot+Vector3(-.14-.21*sin(a),.145*cos(a),0),pot+Vector3(-.14-.21*sin(b),.145*cos(b),0),.063,CHESTNUT)
-		1: # Layered floor cushion
-			soft(Vector3.UP*.097,.88,.17,.89,.16,ROSEWOOD)
-			soft(Vector3.UP*.186,.91,.06,.91,.17,BRASS)
-			soft(Vector3.UP*.265,.87,.13,.89,.16,CARMINE)
-			orb(Vector3.UP*.338,.135,.06,.135,SILK)
-		2: # Bonsai and a bronze pot
-			soft(Vector3.UP*.137,.85,.267,.61,.12,MARINE)
-			soft(Vector3.UP*.259,.89,.044,.65,.085,BRASS)
-			soft(Vector3.UP*.282,.80,.026,.55,.084,TEA)
-			var trunk:=Vector3(-.113,.671,0)
-			rod(Vector3(.104,.25,0),trunk,.153,CHESTNUT)
-			for i in 3:
-				var branch:Vector3=[Vector3(-.281,.859,.067),Vector3(.219,1.086,-.076),Vector3(-.032,1.33,.07)][i]
-				rod(trunk,branch,.111,CHESTNUT)
-				for k in 6:
-					var a:=k*2.39
-					puff(branch+Vector3(.152*sin(a),.018*k,.112*cos(a)),.418,.27,.39,PINE.lightened(.045*k+.04*i))
 		3: # Moon lantern
 			soft(Vector3.UP*.08,.635,.151,.616,.074,CHESTNUT)
 			rod(Vector3.UP*.131,Vector3.UP*1.14,.11,CEDAR)
@@ -272,13 +241,6 @@ func furnishing(n:int)->void:
 			soft(Vector3(0,.53,-.747),1.073,.245,.452,.115,SILK)
 			for j in 4:
 				puff(Vector3((j-1.5)*.371,.526,.21),.296,.036,.185,GLASS,Vector3(0,.62,0))
-		5: # Chest of flower seeds
-			soft(Vector3.UP*.48,1.252,.94,.706,.067,CEDAR)
-			soft(Vector3.UP*.999,1.334,.104,.732,.046,CHESTNUT)
-			for i in 3:
-				soft(Vector3(0,.18+i*.292,.352),1.143,.25,.063,.029,WOOD)
-				for side in [-1,1]:orb(Vector3(.255*side,.18+i*.292,.407),.105,.124,.084,BRASS)
-			for i in 3:preserve(0,4+i,Vector3(.372*(i-1),1.06,0),1.)
 		6: # Low two-seat sofa
 			soft(Vector3.UP*.243,1.792,.426,.962,.111,CHESTNUT)
 			soft(Vector3(0,.65,-.374),1.86,.887,.234,.098,ROSEWOOD)
@@ -324,19 +286,7 @@ func companion(n:int)->void:
 	orb(Vector3(0,.31,-.02),.443,.446,.681,fur)
 	orb(Vector3(0,.273,.101),.404,.339,.505,PALE)
 	shape("post",Vector3(0,.422,.206),Vector3(.456,.092,.454),MARINE)
-	var p:=Vector3(0,.611,.247)
-	orb(p,.62,.537,.538,fur)
-	orb(p+Vector3(0,-.077,.059),.572,.363,.455,PALE)
-	for sign_x in [-1,1]:
-		orb(p+Vector3(sign_x*.245,.021,.01),.207,.428,.278,CHESTNUT,Vector3(0,0,.316*sign_x))
-		orb(p+Vector3(sign_x*.117,.106,.207),.094,.04,.055,PALE)
-		var eye:=p+Vector3(sign_x*.118,.028,.235)
-		orb(eye,.085,.11,.067,Color("#4b3022"))
-		orb(eye+Vector3(-.011,.023,.032),.029,.032,.018,Color.WHITE)
-		orb(p+Vector3(sign_x*.055,-.068,.235),.16,.135,.149,PALE)
-		orb(p+Vector3(sign_x*.037,-.115,.281),.077,.021,.032,ASH,Vector3(0,0,.31*sign_x))
-	orb(p+Vector3(0,-.132,.272),.073,.089,.056,CARMINE)
-	orb(p+Vector3(0,-.04,.308),.079,.057,.058,ASH)
+	Pelt27.face(self,true)
 	orb(Vector3(0,.357,.413),.1,.105,.094,AMBER)
 	orb(Vector3(.011,.374,.453),.041,.039,.028,SILK)
 	orb(Vector3(0,.334,.454),.024,.029,.017,CHESTNUT)
@@ -415,45 +365,7 @@ func tabby()->void:
 	orb(Vector3(0,.357,.413),.1,.105,.094,AMBER)
 	orb(Vector3(.011,.374,.453),.041,.039,.028,SILK)
 	orb(Vector3(0,.334,.454),.024,.029,.017,CHESTNUT)
-	var first:=verts.size()
-	cat_coat(true)
-	for s in [-1,1]:
-		# Tapered ears with a rolled edge and a recessed rose lining.
-		for i in 10:
-			var f:=i/9.
-			var r:=pow(1.-f,.752)*(.42 if i==0 else 1.)
-			for k in 18:
-				var u:=cos(TAU*k/18.)
-				var v:=sin(TAU*k/18.)
-				var inward:=smoothstep(.63,.91,v)*(1.-smoothstep(.69,.92,f))*smoothstep(.23,.397,f)
-				verts.append(Vector3(s*(.143+.081*f)+u*.106*r,.052+.253*f,.015-.072*f+v*.097*r-.023*inward))
-				normals.append(Vector3(u,.41-.192*u*s,v+.15).normalized())
-				colors.append(GINGER.lerp(Color("#dd6f55"),inward).lightened(.098*f))
-			if i:cat_ring(verts.size()-36,18)
-		# Closed smiling eyes, curved along the same surface as the cheek.
-		for i in 13:
-			var f:float=(i-6)/6.
-			var x:float=.107*s+.059*f
-			var y:=.021+.031*(1.-f*f)
-			var r:=.014*sqrt(1.038-f*f)
-			for j in 6:
-				var t:=TAU*j/6.
-				var h:=y+sin(t)*r
-				var z:=.225*sqrt(1.-pow(x/.269,2)-pow(h/.217,2))
-				verts.append(Vector3(x,h,z+.006+cos(t)*r))
-				normals.append(Vector3(x,sin(t),cos(t)).normalized())
-				colors.append(WALNUT_EYE)
-			if i:cat_ring(verts.size()-12,6)
-		shape("round",Vector3(s*.056,-.061,.193),Vector3(.139,.102,.107),MILK)
-		for k in 2:
-			rod(Vector3(s*.081,-.06,.233),Vector3(s*.313,-.101+.074*k,.185),.007,MILK)
-		shape("round",Vector3(s*.028,-.081,.241),Vector3(.071,.014,.017),WALNUT_EYE,Vector3(0,0,.298*s))
-	shape("round",Vector3(0,-.091,.221),Vector3(.061,.047,.042),Color("#e87168"))
-	shape("round",Vector3(0,-.037,.241),Vector3(.069,.048,.048),Color("#9a3e38"))
-	var lift:=Basis(Vector3.RIGHT,-.297)
-	for i in range(first,verts.size()):
-		verts[i]=Vector3(0,.608,.261)+lift*verts[i]
-		normals[i]=lift*normals[i]
+	Pelt27.face(self,false)
 
 func tabby_tail()->void:
 	for i in 31:
