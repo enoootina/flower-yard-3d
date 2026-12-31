@@ -109,5 +109,10 @@ func run()->void:
 	await shoot("bloom",Vector3(-6.48,0,.23),Vector3(-5.65,.65,-.64),7.4,68.,0.)
 	await cleanup()
 	await make_walk()
+	# Retire the last readback and all queued mesh destructions before
+	# tearing down the Vulkan window on a software-rendered CI host.
+	if DisplayServer.get_name()!="headless":
+		for i in 6:await RenderingServer.frame_post_draw
+		await process_frame
 	if bad==0:print("PASS: live spring, wet dusk, shops, workstations and flowers")
 	quit(1 if bad else 0)

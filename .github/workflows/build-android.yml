@@ -203,7 +203,7 @@ jobs:
             method=mobile
           fi
           export MESA_SHADER_CACHE_DISABLE=true
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 610 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method "$method" --resolution 810x1440 --audio-driver Dummy --fixed-fps 30 --disable-vsync --verbose --script res://tests/views26.gd 2>&1 | tee build/yard26-render.log
+          LP_NUM_THREADS=3 LIBGL_ALWAYS_SOFTWARE=1 timeout 480 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method "$method" --resolution 810x1440 --audio-driver Dummy --fixed-fps 30 --disable-vsync --render-thread safe --verbose --script res://tests/views26.gd 2>&1 | tee build/yard26-render.log
           grep -q '^PASS: live spring' build/yard26-render.log
           if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/yard26-render.log; then exit 1; fi
           test "$(find build -name 'yard26-*.png' ! -name 'yard26-studio-*' | wc -l)" -eq 6
@@ -559,7 +559,9 @@ jobs:
           bar=portion(pine,(78,164,107,191))>.045
           hud=portion((47,86,71),(15,19,88,24))>.08
           checks={"title":portion(pine,(10,155,97,181))>.2,
-                  "farm":not header and not paused and hud and paper<.08 and bar}
+                  "farm":not header and not paused and hud and paper<.08 and bar,
+                  "porch":not header and not paused and not hud and paper<.08 and
+                          len(im.getcolors(108*192))>800 and portion(pine,(10,155,97,181))<.2}
           raise SystemExit(0 if checks[sys.argv[2]] else 1)
           PY
           wait_panel() {
@@ -631,11 +633,22 @@ jobs:
           sleep 5
           adb exec-out screencap -p >result/choice.png
           adb shell input tap 212 458
-          for n in 1 2 3 4 5 6 7 8; do
+          # Wait for the controls to actually disappear before capturing
+          # the unobstructed garden. The emulator renders some frames slowly.
+          for n in $(seq 1 24); do
             sleep 7
             adb shell pidof "$PKG" >/dev/null
-            adb exec-out screencap -p >"result/camera-$n.png"
+            adb exec-out screencap -p >"result/approach-$n.png"
+            if python "$RUNNER_TEMP/yard-frame.py" "result/approach-$n.png" porch; then
+              echo "$SECONDS  porch  porch" | tee -a result/confirmed-panels.txt
+              cp "result/approach-$n.png" result/camera-1.png
+              break
+            fi
           done
+          test -s result/camera-1.png
+          sleep 17
+          adb exec-out screencap -p >result/camera-8.png
+          python "$RUNNER_TEMP/yard-frame.py" result/camera-8.png porch
           adb shell input tap 209 364
           sleep 10
           wait_panel return farm

@@ -17,6 +17,9 @@ var last:=Vector2.ZERO
 var stage:=SubViewport.new()
 var screen:=TextureRect.new()
 var camera:=Camera3D.new()
+var key_light:DirectionalLight3D
+var fill_light:DirectionalLight3D
+var rim_light:DirectionalLight3D
 var rig:=Node3D.new()
 var model:Node3D
 var podium:=Node3D.new()
@@ -49,12 +52,10 @@ func _ready()->void:
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color.TRANSPARENT
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("#fff5ec")
-	env.ambient_light_energy=.81
 	camera.environment=env
-	sun(Vector3(-31,-22,0),Color("#fff1da"),1.02)
-	sun(Vector3(-24,43,0),Color("#eaf5ff"),.61)
-	sun(Vector3(-35,162,0),Color("#ffe9c4"),.93)
+	key_light=sun(Vector3(-31,-22,0),Color("#fff1da"))
+	fill_light=sun(Vector3(-24,43,0),Color("#eaf5ff"))
+	rim_light=sun(Vector3(-35,162,0),Color("#ffe9c4"))
 	plinth(1.154,-.165,.108,Color("#174c47"))
 	plinth(1.18,-.099,.044,Color("#efb657"))
 	plinth(1.153,-.055,.052,Color("#216952"))
@@ -100,12 +101,22 @@ func reflow()->void:
 	if not get_tree().process_frame.is_connected(layout):
 		get_tree().process_frame.connect(layout,CONNECT_ONE_SHOT)
 
-func sun(angles:Vector3,color:Color,power:float)->void:
+func sun(angles:Vector3,color:Color)->DirectionalLight3D:
 	var light:=DirectionalLight3D.new()
 	stage.add_child(light)
 	light.rotation_degrees=angles
 	light.light_color=color
-	light.light_energy=power
+	return light
+
+func light_model()->void:
+	# Skin, straw and the white linen already carry soft painted highlights.
+	# Keep some headroom on those materials while preserving the rim light.
+	var portrait:=sheet<=4
+	camera.environment.ambient_light_color=Color("#fff9f5") if portrait else Color("#fff5ec")
+	camera.environment.ambient_light_energy=.575 if portrait else .81
+	key_light.light_energy=.9 if portrait else 1.02
+	fill_light.light_energy=.43 if portrait else .61
+	rim_light.light_energy=.72 if portrait else .93
 
 func plinth(radius:float,y:float,h:float,paint:Color)->void:
 	var disk:=MeshInstance3D.new()
@@ -204,6 +215,7 @@ func layout()->void:
 func show_item()->void:
 	if model:model.free()
 	model=Collection.build(rig,sheet,slot)
+	light_model()
 	selectors[0].subtitle.text="Раздел %d из %d"%[sheet,SHEETS]
 	selectors[0].value.text=Collection.title(sheet)
 	selectors[1].subtitle.text="Модель %d из %d"%[slot+1,Collection.count(sheet)]
@@ -235,9 +247,19 @@ func reset_view()->void:
 
 func frame_model()->void:
 	var target:=Vector3(0,.88,0)
+	var aspect:=float(stage.size.y)/maxf(1.,stage.size.x)
+	var height:=2.73*maxf(1.,aspect)
+	if sheet<=4:
+		# Frame upright figures by height and leave enough room for turning
+		# the backpack and full brim through a side view on narrow phones.
+		target.y=.815 if sheet<=2 else .878
+		height=maxf(2.49 if sheet<=2 else 2.63,1.88*aspect)
+		podium.scale=Vector3(.736,.85,.736)
+	else:
+		podium.scale=Vector3.ONE
 	camera.position=target+Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*6.
 	camera.look_at(target)
-	camera.size=2.73*maxf(1.,float(stage.size.y)/maxf(1.,stage.size.x))/zoom
+	camera.size=height/zoom
 
 func clear_drag()->void:
 	fingers.clear()

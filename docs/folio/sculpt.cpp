@@ -80,6 +80,18 @@ void classify(){
   if(mask[k]&&q.size()<64)for(int i:q)mask[i]=false;
   if(!mask[k]&&q.size()<670)for(int i:q)mask[i]=true;
  }
+ // Separate the two wheel contact patches from the pool of reflected
+ // light. Preserve each spoke and the pedal at their original coordinates.
+ if(id==13){
+  for(int y=147;y<376;y++)for(int x=0;x<380;x++){
+   int i=(y+105)*W+x+1156;
+   auto [r,g,b]=pixels[i];
+   float f=(x-73.f+.11f*(y-254))/60, t=(y-254)/84.f;
+   float u=(x-276.f+.14f*(y-225))/55, v=(y-225)/80.f;
+   if(y>274 && f*f+t*t>1.035 && u*u+v*v>1.039 && !(x>=179&&x<=214&&y<=297))mask[i]=false;
+   if((f*f+t*t<.62 || u*u+v*v<.62) && b>g+19 && g>r-7 && r<116)mask[i]=false;
+  }
+ }
  for(int i=0;i<N;i++){
   auto [r,g,b]=pixels[i];atlas[i]={r,g,b,uc(mask[i]?255:0)};
  }
@@ -121,7 +133,7 @@ void sculpt(Rect box,int slot){
  bool small=id==6||id==26||id==8||id==28;
  bool vehicle=id==13||(id==22&&(slot==2||slot==4||slot>=7));
  bool animal=id==5||id==6;
- int res=(id==7?68:(small?(id==8?16:19):id==5?38:29));
+ int res=(id==7?68:(small?(id==8?16:id==26?19:25):id==5?38:29));
  int nx=max(10,int(res*sqrt(float(w)/h))),ny=max(11,int(res*sqrt(float(h)/w)));
  float thick=(botanical?.224f:vehicle?.18f:animal?.242f:.246f)*min(1.0f,h*1.35f/w);
  if(id==9&&slot==8)thick=.071;
@@ -150,9 +162,13 @@ void sculpt(Rect box,int slot){
    float zf=z+bead*(botanical?.079f:.038f);
    float zb=-z*.93f;
    float y0=height*1.048f;
-   float yf=max(0.f,y0+(zf-thick*.60f)*.51f);
-   float yb=max(0.f,y0-.08f*profile);
-   if(v>.9f)yf*=min(1.f,(1.f-v)*10.f);
+   // Back-project the plate onto the front and back at its original
+   // elevation. A displaced relief must not push the far rim up through
+   // fur or petals. Let the volume meet the floor in a continuous curve.
+   float foot=min(1.f,y0/(.34f*thick));
+   zf*=foot; zb*=foot;
+   constexpr float tilt=.30573068f; // tan(17 degrees)
+   float yf=y0+tilt*zf, yb=y0+tilt*zb;
    if(id==9&&slot==7){yf=yb=.012f;zf=.511-v;zb=zf-.015f;yb=0;}
    pts.push_back({x0,yf,zf});pts.push_back({x0,yb,zb});
    for(int k=0;k<2;k++){uv.push_back((l+.5f+u*w)/W);uv.push_back((t+.5f+v*h)/H);}
@@ -175,37 +191,53 @@ void sculpt(Rect box,int slot){
    if(!full(i,j-1))side(a,b0);
    if(!full(i,j+1))side(c,d);
  }
- // Close the inner rim where the grid ends outside a thin alpha edge.
- // A second inset section has continuous physical thickness even at a
- // grazing angle, with UVs offset into the painted part.
+ // The alpha contour usually falls between grid points. Join both
+ // skins along that contour using the same two triangles as the surface.
+ // This keeps whiskers, sloping roofs and small petals from growing
+ // squared-off blocks when viewed from above.
  if(!(id==9 && slot==7)){
- vector<int> core((nx+1)*(ny+1),-1);
- auto inside=[&](int i,int j)->bool{
-  return i>=0&&i<nx&&j>=0&&j<ny&&dista[(t+int(h*(j+.5)/ny))*W+l+int(w*(i+.5)/nx)]>2;
- };
- auto lip=[&](int i,int j,int cx,int cy){
-  int &v=core[j*m+i]; if(v>=0)return v;
-  int base=vertex(i,j);
-  v=pts.size();
-  int x=l+int(w*(cx+.5)/nx),y=t+int(h*(cy+.5)/ny);
-
-  for(int k=0;k<2;k++){
-   Vec p=pts[base+k];
-   p.z=p.z*.74f+(k==0?1:-1)*thick*(animal||botanical?.05f:.175f);
-   float ox=(float(i)/nx-.5f);
-   p.x=ox*.986f;
-   p.y*=.99f;
-   pts.push_back(p);
-   uv.push_back((x+.5f)/W);uv.push_back((y+.5f)/H);
+  std::map<pair<int,int>,int> ring;
+  auto sample=[&](int a){
+   int px=clamp(int(uv[2*a]*W),l,r),py=clamp(int(uv[2*a+1]*H),t,b);
+   return dista[py*W+px];
+  };
+  auto section=[&](int a,int b){
+   if(sample(a)<sample(b))swap(a,b);
+   pair<int,int> key={a,b};
+   auto got=ring.find(key);if(got!=ring.end())return got->second;
+   float lo=0.f,hi=1.f;
+   auto blend=[](float x,float y,float k){return x+(y-x)*k;};
+   for(int step=0;step<7;step++){
+    float m=(lo+hi)*.5f;
+    int x=clamp(int(blend(uv[2*a],uv[2*b],m)*W),l,r);
+    int y=clamp(int(blend(uv[2*a+1],uv[2*b+1],m)*H),t,b);
+    if(dista[y*W+x]>=4)lo=m;else hi=m;
+   }
+   int q=pts.size();
+   for(int k=0;k<2;k++){
+    Vec a0=pts[a+k],a1=pts[b+k];
+    float x=blend(a0.x,a1.x,lo),y=blend(a0.y,a1.y,lo),z=blend(a0.z,a1.z,lo);
+    pts.push_back({x,y,z});
+    float inside=lo*.92f;
+    uv.push_back(blend(uv[a*2],uv[b*2],inside));
+    uv.push_back(blend(uv[a*2+1],uv[b*2+1],inside));
+   }
+   ring.emplace(key,q);
+   return q;
+  };
+  auto contour=[&](int a,int b,int c){
+   int first=-1,last=-1;
+   auto edge=[&](int i,int j){
+    if(sample(i)>=4 && sample(j)<4)first=section(i,j);
+    if(sample(i)<4 && sample(j)>=4)last=section(j,i);
+   };
+   edge(a,b);edge(b,c);edge(c,a);
+   if(first>=0 && last>=0 && first!=last)side(first,last);
+  };
+  for(int j=0;j<ny;j++)for(int i=0;i<nx;i++)if(full(i,j)){
+   int a=vertex(i,j),b0=vertex(i+1,j),c=vertex(i+1,j+1),d=vertex(i,j+1);
+   contour(a,b0,d);contour(d,b0,c);
   }
-  return v;
- };
- for(int j=0;j<ny;j++)for(int i=0;i<nx;i++)if(inside(i,j)){
-  if(!inside(i-1,j))side(lip(i,j+1,i,j),lip(i,j,i,j));
-  if(!inside(i+1,j))side(lip(i+1,j,i,j),lip(i+1,j+1,i,j));
-  if(!inside(i,j-1))side(lip(i,j,i,j),lip(i+1,j,i,j));
-  if(!inside(i,j+1))side(lip(i+1,j+1,i,j),lip(i,j+1,i,j));
- }
  }
  norm.resize(pts.size());
  for(int i=0;i<int(indices.size());i+=3){

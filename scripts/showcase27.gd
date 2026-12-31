@@ -59,6 +59,9 @@ static func build(parent:Node3D,sheet:int,slot:int)->Node3D:
 				Folio.place(root,8,(i%2)*3+1,.30,Vector3((i-1)*.177,.93+.05*(i%2),-.47),.42*(i-1))
 		actor.locomotion(.0)
 		actor.animator.advance(.2)
+		# Turn the entire figure and any attached basket together. A slight
+		# three-quarter pose shows the brim, hair and silhouette of the load.
+		root.rotation.y=deg_to_rad(17. if sheet<=2 or role=="gatherer" else 10.)
 		root.scale=Vector3.ONE*(.976 if sheet<=2 else 1.061)
 	elif sheet==7:
 		var house:=Barn.new()
