@@ -188,7 +188,22 @@ jobs:
           grep -q '^PASS: live gallery' build/yard26-studio.log
           if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/yard26-studio.log; then exit 1; fi
           test "$(find build -name 'yard26-studio-*.png' | wc -l)" -eq 10
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 610 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method "$method" --resolution 810x1440 --audio-driver Dummy --fixed-fps 30 --script res://tests/views26.gd 2>&1 | tee build/yard26-render.log
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[nursery]')
+        with:
+          name: studio-views
+          path: build/yard26-studio*
+      - name: Capture the mobile renderer and the real walk
+        if: contains(github.event.head_commit.message, '[nursery]')
+        run: |
+          set -euo pipefail
+          method=gl_compatibility
+          if compgen -G "/usr/share/vulkan/icd.d/lvp*json" > /dev/null; then
+            export VK_ICD_FILENAMES="$(ls /usr/share/vulkan/icd.d/lvp*json | head -1)"
+            method=mobile
+          fi
+          export MESA_SHADER_CACHE_DISABLE=true
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 610 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method "$method" --resolution 810x1440 --audio-driver Dummy --fixed-fps 30 --disable-vsync --verbose --script res://tests/views26.gd 2>&1 | tee build/yard26-render.log
           grep -q '^PASS: live spring' build/yard26-render.log
           if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/yard26-render.log; then exit 1; fi
           test "$(find build -name 'yard26-*.png' ! -name 'yard26-studio-*' | wc -l)" -eq 6
@@ -196,7 +211,9 @@ jobs:
         if: always() && contains(github.event.head_commit.message, '[nursery]')
         with:
           name: nursery-views
-          path: build/yard26-*
+          path: |
+            build/yard26-*
+            !build/yard26-studio*
       - name: Capture onboarding, farm interactions and recipes on a phone viewport
         if: contains(github.event.head_commit.message, '[action-views]')
         run: |
