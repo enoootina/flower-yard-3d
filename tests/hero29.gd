@@ -35,6 +35,17 @@ func inspect()->void:
 	var mount:=actor.find_child("PackMount",true,false) as Node3D
 	check(mount!=null and mount.get_parent() is BoneAttachment3D and mount.get_parent().bone_name=="chest","load follows chest")
 	check(mount.get_child_count()==2 and mount.get_child(0).position==Visual.PACK_ORIGIN,"basket and flowers share rest pose")
+	var wicker:MeshInstance3D=mount.get_child(0)
+	var posy:MeshInstance3D=mount.get_child(1)
+	var rim:float=(wicker.transform*wicker.mesh.get_aabb()).end.y
+	var flowers:AABB=posy.transform*posy.mesh.get_aabb()
+	check(flowers.position.y<rim and flowers.end.y>rim+.055 and flowers.end.y<rim+.19,"flowers rest on the rim")
+	check(actor.face.material_override.get_shader_parameter("gardener")==true and npc.face.material_override.get_shader_parameter("gardener")==false,"separate portrait materials")
+	var open:Mesh=actor.face.mesh
+	actor.blink(true)
+	check(actor.face.mesh!=open,"closed lids replace the open lashes")
+	actor.blink(false)
+	check(actor.face.mesh==open,"open eye geometry is cached")
 	check(actor.suit.skin!=npc.suit.skin,"independent bind poses")
 	check(rig.get_bone_count()==17,"farmer joints")
 	check(actor.animator.get_animation_library(&"market")!=npc.animator.get_animation_library(&"market"),"independent strides")

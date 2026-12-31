@@ -4,6 +4,7 @@ shader_type spatial;
 global uniform float yard_dusk26;
 uniform sampler2D folio : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool portrait_studio = false;
+uniform bool gardener = false;
 varying vec3 paint;
 varying vec3 local_point;
 
@@ -15,7 +16,28 @@ void vertex() {
 void fragment() {
 	float coverage = clamp(UV2.x,0.,1.);
 	float face = clamp(UV2.y,0.,1.);
-	vec3 dyed = mix(paint,texture(folio,UV).rgb,coverage);
+	vec3 dye = texture(folio,UV).rgb;
+	vec2 texel = vec2(1./1536.,1./1024.);
+	vec2 px = UV / texel;
+	float footprint = max(fwidth(px.x),fwidth(px.y));
+	// Resolve small painted catchlights only for a magnified face.
+	// Keep the mip chain untouched during play and for distant faces.
+	if (portrait_studio && face>.74 && coverage>.1 && footprint<1.) {
+		vec3 around = (textureLod(folio,UV+vec2(texel.x,.0),.0).rgb
+			+textureLod(folio,UV-vec2(texel.x,.0),.0).rgb
+			+textureLod(folio,UV+vec2(.0,texel.y),.0).rgb
+			+textureLod(folio,UV-vec2(.0,texel.y),.0).rgb)*.25;
+		dye = clamp(dye+.44*(dye-around)*(1.-smoothstep(.48,1.,footprint)),vec3(.012),vec3(1.));
+	}
+	vec3 dyed = mix(paint,dye,coverage);
+	if (gardener && face>.12) {
+		// The hat is open underneath and reflects warm light onto the
+		// cheeks. Preserve the dark pupil and the white of the eye.
+		float skin = smoothstep(.075,.24,dyed.r-dyed.b);
+		float turn = clamp(.48-.50*NORMAL.y+.32*NORMAL.x,.0,1.);
+		dyed*=mix(vec3(1.),vec3(.998,.992,1.012)-vec3(.09,.134,.084)*turn,skin);
+		dyed+=vec3(.019,.007,.012)*skin*(1.-turn);
+	}
 	float dusk = clamp(yard_dusk26,0.,1.);
 	float edge = 1.-clamp(dot(NORMAL,VIEW),0.,1.);
 	float light = clamp(.55-.35*NORMAL.x+.26*NORMAL.y,.02,1.);
@@ -40,13 +62,19 @@ void fragment() {
 		float reeding = .042*sin(dist*6.2831853)+.046*sin(circumference*6.2831853+row*2.15);
 		dyed*=.967+aa*(reeding-.247*seam-.228*stitch)*(1.-ribbon*.87);
 		dyed+=vec3(.066,.045,.013)*aa*(1.-smoothstep(.005,.135,abs(dist-.189)));
+		// The underside receives a warm reflection off the face and hair.
+		if (gardener && lengthwise<.875) {
+			float brim=smoothstep(.35,.8,lengthwise);
+			dyed+=vec3(.17,.085,.029)*brim;
+			fill+=.19*brim;
+		}
 		rim*=1.43;
 		rough=.734;
 	} else if (UV2.y < -.50) {
 		float strand = UV2.y*8.15;
 		float fine = 1.-smoothstep(.16,.72,fwidth(strand));
 		float ridge = .5+.5*sin(strand*6.2831853);
-		dyed *= 1.028+fine*(.17*ridge-.115+.084*sin(17.31*strand));
+		dyed *= 1.028+fine*(.17*ridge-.115+.084*sin(17.31*strand))*(gardener?.62:1.);
 		dyed += vec3(.038,.016,.005)*ridge*ridge*fine;
 		fill += .132;
 		rough=.525;
@@ -57,23 +85,37 @@ void fragment() {
 		vec2 grain = UV*vec2(1536.,1024.);
 		float phase = dot(grain,vec2(1.9,1.3));
 		float visible = 1.-smoothstep(1.23,3.98,fwidth(phase));
-		dyed *= 1.+visible*(.022*sin(phase)+.012*cos(grain.y*2.46));
+		dyed *= 1.+visible*(.022*sin(phase)+.012*cos(grain.y*2.46))*(gardener?.55:1.);
+		if (gardener) {
+			float linen=smoothstep(.54,.91,dyed.g)*smoothstep(.41,.78,dyed.b);
+			float denim=smoothstep(.02,.13,dyed.b-dyed.r);
+			float occlusion=clamp(.65-.47*NORMAL.y+.38*edge,.0,1.);
+			dyed*=1.-.145*occlusion*linen;
+			dyed=mix(dyed,dyed*vec3(1.08,1.043,1.021),denim);
+			rough=mix(rough,.64,denim);
+		}
 	}
 	// A strip light grazing the left edge of the studio softens the
 	// silhouette. Subtle cloth falloff keeps the painted details legible.
 	vec3 softbox = vec3(0.);
 	if (portrait_studio) {
 		float textile = 1.-smoothstep(.0,.45,face);
-		float facing = clamp(dot(NORMAL,vec3(-.875,.41,-.214)),.0,1.);
-		float contour = smoothstep(.16,.91,edge)*facing;
-		float glow = contour*(.26+.63*contour);
-		float warm = .095*facing*facing;
-		softbox = vec3(1.,.616,.285)*(glow+warm)*(OUTPUT_IS_SRGB?.78:1.55);
+		// A feathered warm strip reflects along the left outline,
+		// with a softer, narrower cold edge on the unlit side.
+		float facing = clamp(dot(NORMAL,vec3(-.905,.363,-.141)),.0,1.);
+		float contour = smoothstep(.12,.79,edge)*facing;
+		float glow = contour*(.41+.84*contour);
+		float warm = .058*facing*facing;
+		float back = smoothstep(.42,.93,edge)*max(.0,NORMAL.x);
+		float backlight = smoothstep(.08,.72,edge)*max(.0,NORMAL.y);
+		softbox = vec3(1.,.673,.352)*(glow+warm)*(OUTPUT_IS_SRGB?1.13:1.95);
+		softbox += vec3(.128,.118,.144)*back + vec3(.144,.108,.069)*backlight;
+		softbox*=1.-.53*face;
 		float occlusion = clamp(.956+.079*NORMAL.y-.082*edge,.71,1.);
 		dyed*=mix(1.,occlusion,textile);
 		if (UV2.y<-.50 && UV2.y>-1.90) {
-			dyed*=.842;
-			softbox*=1.24;
+			dyed*=.875;
+			softbox*=1.12;
 		}
 	}
 	ALBEDO = dyed*(1.-fill*.88);

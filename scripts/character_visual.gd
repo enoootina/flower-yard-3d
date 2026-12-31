@@ -5,7 +5,7 @@ const HeroRig=preload("res://scripts/hero_rig.gd")
 const Portrait=preload("res://scripts/hero_portrait.gd")
 const Pattern=preload("res://scripts/hero_workwear.gd")
 const PLAYER_SCALE:=.936
-const PACK_ORIGIN:=Vector3(0,.981,-.246)
+const PACK_ORIGIN:=Vector3(0,.947,-.246)
 const PACK_SCALE:=Vector3(.431,.595,.416)
 static var hero_binds:Skin
 const Couture=preload("res://scripts/couture28.gd")
@@ -499,10 +499,36 @@ func show_face()->void:
 		face.material_override=Couture.material(1 if role=="farmer" else (4 if role=="customer" else 3))
 	else:face.mesh=garments[key]
 
+# Six tapered lashes follow the upper lids. The free ends lift slightly
+# from the cheeks so they still read at a three-quarter angle. They belong
+# to the cached head surface and disappear completely during a blink.
+static func upper_lashes(a:Tailor)->void:
+	for side in [-1,1]:
+		for row in 3:
+			var x0:float=([.083,.080,.075][row] if side<0 else [.089,.085,.081][row])
+			var y0:float=[.153,.158,.163][row]
+			var start:=a.verts.size()
+			for i in 5:
+				var t:=float(i)*.25
+				var x:float=side*(x0+t*(.012-.002*row))
+				var y:=y0+t*(.005+.002*row)+.004*t*t
+				var z:=Portrait.surface(x,y)+.0023+t*(.006+.002*row)
+				var radius:=.0039*(1.-t)
+				for k in (1 if i==4 else 2):
+					var off:float=(k*2.-1.)*radius
+					a.verts.append(Vector3(x-side*.43*off,y+off,z))
+					a.colors.append(Color("#2e1515").lerp(Color("#502521"),t*.58))
+					a.normals.append(Vector3(.34*side,.22,.93).normalized())
+					a.paint(a.verts.size()-1,Vector2.ZERO,0.,.61)
+			for i in 7:
+				var j:=start+i
+				a.indices.append_array(PackedInt32Array([j,j+1,j+2,j+2,j+1,j]))
+
 func build_face()->Mesh:
 	var a:=Tailor.new()
 	if role=="farmer":
 		Portrait.face(a,mood,blinking)
+		if not blinking and mood!="joy":upper_lashes(a)
 		return a.sewn()
 	var skin:=Couture.skin_color(sitter(),variant)
 	var hair:=Couture.hair_color(sitter(),variant)

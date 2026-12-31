@@ -154,12 +154,12 @@ func light_model()->void:
 		camera.environment.ambient_light_color=Color("#f7e8ee")
 		camera.environment.ambient_light_energy=.411 if linear else .369
 		camera.environment.tonemap_exposure=.961
-		key_light.rotation_degrees=Vector3(-21,23,0)
-		key_light.light_energy=.78 if linear else .493
-		fill_light.rotation_degrees=Vector3(-16,-49,0)
-		fill_light.light_energy=.286 if linear else .151
-		rim_light.rotation_degrees=Vector3(-23,-117,0)
-		rim_light.light_energy=1.12 if linear else .84
+		key_light.rotation_degrees=Vector3(-27,18,0)
+		key_light.light_energy=.75 if linear else .457
+		fill_light.rotation_degrees=Vector3(-13,-47,0)
+		fill_light.light_energy=.264 if linear else .142
+		rim_light.rotation_degrees=Vector3(-26,-127,0)
+		rim_light.light_energy=1.24 if linear else .942
 	else:
 		fill_light.rotation_degrees=Vector3(-24,43,0)
 

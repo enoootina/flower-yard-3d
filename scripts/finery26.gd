@@ -297,8 +297,8 @@ static func willow_normal(p:Vector2)->Vector3:
 	return Vector3(p.x*p.x*p.x,0.,p.y*p.y*p.y*1.41).normalized()
 
 static func weave(a)->void:
-	var oak:=Color("#6b3115")
-	var rim:=Color("#da934f")
+	var oak:=Color("#542c17")
+	var rim:=Color("#b57844")
 	const N:=56
 	for i in 8:
 		var first:int=a.verts.size()
@@ -313,8 +313,8 @@ static func weave(a)->void:
 				var offset:float=[-.021,.001,.012,.0][row]+.008*cos(twist)
 				var dy:float=[0.,.011,.05,.06][row]
 				a.verts.append(Vector3(p.x*(rx+offset),base+dy+.002*sin(k*2.+i),p.y*(rz+offset)))
-				a.normals.append((normal+Vector3.UP*(row-1.6)*.47+normal.cross(Vector3.UP)*.206*sin(twist)).normalized())
-				var glow:float=[.01,.425,.830,.213][row]+.097*cos(twist)+.053*sin(7.*i+3.*k)
+				a.normals.append((normal+Vector3.UP*(row-1.6)*.37+normal.cross(Vector3.UP)*.163*sin(twist)).normalized())
+				var glow:float=[.01,.523,.792,.154][row]+.097*cos(twist)+.053*sin(7.*i+3.*k)
 				a.colors.append(oak.lerp(rim,glow))
 			if row:join(a,first+(row-1)*N,N)
 	# Upright splints pass behind and in front of alternate willow rows.
@@ -322,14 +322,14 @@ static func weave(a)->void:
 		var first:int=a.verts.size()
 		for h in 8:
 			for j in 4:
-				var p:=willow_point(TAU*(k+(j-1.5)*.505)/N)
+				var p:=willow_point(TAU*(k+(j-1.5)*.597)/N)
 				var normal:=willow_normal(p)
 				var q:=cos(k*PI*.5+h*PI)
-				var lift:=.006-.019*q-(.014 if j in [0,3] else .0)
+				var lift:=.006-.016*q-(.009 if j in [0,3] else .0)
 				var y:=.099+.057*h
 				a.verts.append(Vector3(p.x*(.435+h*.021+lift),y,p.y*(.272+h*.014+lift)))
 				a.normals.append((normal+normal.cross(Vector3.UP)*.356*(1.5-j)).normalized())
-				a.colors.append(oak.lerp(rim,.579-.152*q if j in [1,2] else .067))
+				a.colors.append(oak.lerp(rim,.566-.156*q if j in [1,2] else .09))
 				if h and j:
 					var v:=first+h*4+j
 					a.indices.append_array(PackedInt32Array([v,v-1,v-5,v,v-5,v-4]))
@@ -340,12 +340,12 @@ static func weave(a)->void:
 		for k in N:
 			var p:=willow_point(TAU*k/N)
 			var sense:float=[0.,.73,1.,1.,1.,1.,.6,0.,-.66,-1.,-.66,0.][n]
-			var wrap:=.006 if k%3==0 else .0
+			var wrap:=.005 if k%2==0 else .0
 			a.verts.append(Vector3(p.x*(row[1]-wrap),row[0],p.y*(row[2]-wrap)))
 			var y:=sqrt(1.-sense*sense)*(-1. if n<=1 else 1.)
 			a.normals.append(willow_normal(p)*sense+Vector3.UP*y)
-			var hue:float=[.02,.08,.165,.09,.63,.843,.976,.876,.648,.24,.14,.12][n]
-			a.colors.append(oak.lerp(rim,hue).darkened(.304 if k%3==0 else .0))
+			var hue:float=[.02,.08,.165,.09,.66,.783,.939,.787,.521,.24,.14,.12][n]
+			a.colors.append(oak.lerp(rim,hue).darkened(.183 if k%2==0 else .0))
 		if n:join(a,edge+(n-1)*N,N)
 	for s in [-1,1]:
 		# Two curved leather handles wrap from the rim into the shoulder.

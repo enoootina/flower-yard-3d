@@ -8,13 +8,13 @@ static var cuts:Dictionary={}
 
 # Radial distance, height, span, radial normal, vertical normal, colour.
 const PETAL:=[
-	[.23,.02,.57,.53,-.85,Color("#8c2842")],
-	[.84,.32,.99,.67,-.56,Color("#c23354")],
-	[1.,.75,1.10,1.,.17,Color("#f16884")],
-	[.91,.982,.92,.72,.74,Color("#ff97a8")],
-	[.848,1.,.86,-.04,1.,Color("#ffd2d3")],
-	[.773,.933,.89,-.82,.38,Color("#fa8195")],
-	[.52,.403,.87,-.71,.69,Color("#c53254")]
+	[.23,.02,.57,.53,-.85,Color("#802c40")],
+	[.849,.32,1.015,.67,-.56,Color("#ae3454")],
+	[1.,.75,1.142,1.,.17,Color("#cf506e")],
+	[.885,.982,1.016,.72,.74,Color("#df7085")],
+	[.826,1.,.953,-.04,1.,Color("#ed8496")],
+	[.741,.933,.903,-.82,.38,Color("#d55876")],
+	[.52,.403,.87,-.71,.69,Color("#a93456")]
 ]
 
 static func cup(a,p:Vector3,frame:Basis,r:float,h:float,phase:float,n:int,pale:float,detail:bool)->void:
@@ -28,15 +28,15 @@ static func cup(a,p:Vector3,frame:Basis,r:float,h:float,phase:float,n:int,pale:f
 		var start:int=a.verts.size()
 		for row in PETAL.size():
 			var profile=PETAL[row]
-			var dye:Color=profile[5].lerp(Color("#ffe9c9"),pale+.034*variation)
+			var dye:Color=profile[5].lerp(Color("#efafb3"),pale+.034*variation)
 			for j in columns:
 				var u:=j*2./(columns-1)-1.
 				var angle:float=az+u*profile[2]*PI/n+.10*profile[1]
 				var d:=frame*Flora.axis(angle)
 				var side:=frame*Flora.axis(angle+PI*.5)
-				var lip:=1.-.24*u*u+.035*u-.027*cos(5.1*u+variation)
+				var lip:=1.-.225*u*u+.024*u-.017*cos(5.1*u+variation)
 				var edge:float=profile[1]*lip
-				var reach:float=radius*profile[0]*(1.-.11*u*u-.068*u)
+				var reach:float=radius*profile[0]*(1.-.095*u*u-.063*u)
 				var normal:Vector3=d*profile[3]+up*profile[4]+side*(.41*u-.09)
 				Flora.point(a,p+d*reach+up*height*edge,normal,dye.darkened(.16*u*u))
 				if row and j:
@@ -45,11 +45,11 @@ static func cup(a,p:Vector3,frame:Basis,r:float,h:float,phase:float,n:int,pale:f
 
 static func flower(a,p:Vector3,aim:Vector3,r:float,seed:float,detail:bool)->void:
 	var frame:=Basis(Quaternion(Vector3.UP,aim.normalized()))*Basis(Vector3.UP,seed)
-	var blush:=.075+.074*sin(seed*2.7)
-	cup(a,p,frame,r,r*.79,seed,7 if detail else 6,blush,detail)
-	cup(a,p+frame.y*r*.12,frame,r*.704,r*.94,seed+.39,6 if detail else 5,blush*.68,detail)
+	var blush:=.118+.096*sin(seed*2.7)
+	cup(a,p,frame,r,r*.871,seed,7 if detail else 6,blush,detail)
+	cup(a,p+frame.y*r*.12,frame,r*.707,r*.932,seed+.39,6 if detail else 5,blush*.68,detail)
 	if detail:cup(a,p+frame.y*r*.315,frame,r*.425,r*.779,seed+.14,4,blush*.46,true)
-	Flora.peony_heart(a,p,frame,r*3.86,.224)
+	Flora.peony_heart(a,p,frame,r*3.43,.213)
 
 # Fold the leaf under the cut flower. Add a darker underside so it is still
 # visible when looking up at the basket from the other side of the rim.
@@ -58,7 +58,7 @@ static func leaves(a,p:Vector3,az:float,r:float)->void:
 		var angle:=az+(j-1.5)*1.32
 		var start:int=a.verts.size()
 		var base:int=a.indices.size()
-		Flora.garden_leaf(a,p,angle,r*(1.62+.192*cos(3.12*angle)),r*.46,r*(.20+.299*sin(2.77*angle)),Color("#658029"))
+		Flora.garden_leaf(a,p,angle,r*(1.62+.155*cos(3.12*angle)),r*.50,r*(.035+.31*sin(2.77*angle)),Color("#425422"))
 		var count:int=a.verts.size()-start
 		var end:int=a.indices.size()
 		for i in range(start,start+count):
@@ -71,20 +71,20 @@ static func arrangement()->Mesh:
 	# Stagger the outer flowers towards the shoulders. The shorter pair
 	# against the wearer leaves space for the hair at the nape.
 	for row in [
-		[-.190,1.382,-.219,-.40,.51,.069],
-		[.185,1.396,-.222,.35,.55,.073],
+		[-.190,1.363,-.219,-.29,.17,.069],
+		[.181,1.377,-.222,.17,.398,.073],
 		[-.060,1.351,-.223,.01,-.32,.061],
 		[.067,1.354,-.227,.11,-.23,.062],
-		[-.175,1.385,-.334,-.57,-.61,.068],
-		[.181,1.381,-.327,.51,-.65,.067],
-		[-.059,1.390,-.336,-.13,-.78,.075],
-		[.065,1.397,-.327,.15,-.49,.067]]:
+		[-.176,1.363,-.334,-.53,-.42,.068],
+		[.185,1.367,-.327,.58,-.44,.067],
+		[-.059,1.370,-.336,-.13,-.78,.075],
+		[.065,1.373,-.327,.15,-.49,.067]]:
 		var p:=Vector3(row[0],row[1],row[2])
 		var aim:=Vector3(row[3],1.,row[4])
 		var phase:=atan2(aim.z,aim.x)
 		var r:float=row[5]
 		var base:=Vector3(p.x*.854,1.333,-.25+(p.z+.25)*.874)
-		a.shape("round",base,Vector3(1.95,1.27,1.86)*r,Color("#3c5222"))
+		a.shape("round",base,Vector3(1.95,1.27,1.86)*r,Color("#33401b"))
 		leaves(a,Vector3(p.x,1.349,p.z),phase,r)
 		flower(a,p,aim,r,phase,true)
 	return a.finish()

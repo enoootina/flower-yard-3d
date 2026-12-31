@@ -11,6 +11,7 @@ static func material(page:int)->ShaderMaterial:
 		var m:=ShaderMaterial.new()
 		m.shader=preload("res://shaders/couture28.gdshader")
 		m.set_shader_parameter("folio",SHEETS[page-1])
+		m.set_shader_parameter("gardener",page<=2)
 		swatches[page]=m
 	return swatches[page]
 

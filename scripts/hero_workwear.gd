@@ -29,7 +29,9 @@ const SHIRT:=[
 	[1.39,.14,.098,.006],[1.43,.148,.086,.002],[1.457,.149,.079,.0],
 	[1.478,.135,.071,.0],[1.496,.104,.060,.0],[1.509,.074,.055,.0],
 	[1.517,.048,.045,.0]]
-const BAND:=[[1.155,.132,.099],[1.16,.139,.104],[1.166,.139,.103],[1.179,.135,.102],[1.198,.132,.098],[1.204,.131,.098],[1.209,.124,.092]]
+const BAND:=[[1.155,.132,.099],[1.16,.139,.104],[1.164,.139,.104],
+	[1.167,.138,.103],[1.179,.135,.102],[1.197,.132,.098],
+	[1.2,.132,.098],[1.204,.131,.097],[1.209,.124,.092]]
 const ROLL:=[[.243,.061,.071],[.247,.076,.082],[.252,.082,.088],[.26,.084,.09],[.30,.086,.092],[.316,.088,.093],[.324,.084,.09],[.327,.074,.081]]
 static func quad(a,i:int,j:int,k:int,m:int,rev:=false)->void:
 	if rev:a.indices.append_array(PackedInt32Array([i,k,j,j,k,m]))
@@ -107,10 +109,19 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 				ripple+=.0028*sin(65.*y+c*2.7+side*.3)*smoothstep(.313,.37,y)*(1.-smoothstep(.57,.63,y))
 				drop+=.009*cos(t+.43*side)*sin(77.*y)*(1.-smoothstep(.59,.69,y))
 				ripple*=smoothstep(.31,.36,y)
+				# The eased front panel bunches at the kneecap and rolls
+				# once more before the cuff. Keep the inseam undisturbed.
+				var fold_front:=smoothstep(.05,.91,s)
+				var fold:=fold_front*smoothstep(.316,.36,y)*(1.-smoothstep(.54,.617,y))
+				var ridge:=sin(70.*(y-.474)+c*2.7+.27*side)
+				ripple+=.009*fold*ridge
+				drop-=.009*fold*c
 				var p:=Vector3(side*(x+c*ripple),y+drop,z+s*ripple)
 				var uv:=denim_uv(p,side,c*side,outfit)
 				var fade:=smoothstep(-.05,.82,s)
 				var hue:=tone.lightened(.045*c).darkened(.13*(1.-fade))
+				hue=hue.darkened(.21*fold*(.52-ridge))
+				fade*=1.-.26*fold
 				# Use the centre of the denim swatch on the seat, avoiding
 				# the baked front pockets on the reverse side.
 				if s<-.18 and outfit==0:
@@ -194,6 +205,11 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 			a.verts[i]=p
 			var uv:Vector2=[Vector2(810.+54.*side+u*26.,775.+t*25.),Vector2(246.+u*22.,762.+t*24.),Vector2(716.+u*22.,806.+t*25.),Vector2(1225.+u*22.,732.+t*29.)][outfit]
 			a.paint(i,uv,.78 if outfit!=2 else .25)
+			if outfit==0:
+				# A shadow inside the rolled lip keeps the fold legible.
+				var ring_id:=int((i-first)/20)
+				a.colors[i]=Color("#edcda6").darkened([.43,.2,.05,.0,.0,.05,.09,.43][ring_id])
+				if ring_id in [0,1,7]:a.paint(i,uv,.22)
 		a.bind_to(sk,"lowerleg.l" if side>0 else "lowerleg.r")
 
 # Offset clothing details follow the same cross-sections as the cloth below.
@@ -286,15 +302,16 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 					if outfit==0:
 						if not pocket:
 							# Keep the centre seam continuous without duplicating the patch.
-							var cx:=816.+u*42.
-							var cy:=lerpf(387.,372.,t)
-							px=Vector2(cx,cy)
+							px=Vector2(773.+22.*u,lerpf(610.,523.,t))
 						else:px=Vector2(816.5+u*26.,clampf(913.-435.*y,322.,368.))
 					elif outfit==2:
 						px=Vector2(811.+u*26.,371.-t*61.) if pocket else Vector2(774.+u*3.,362.-t*47.)
 					elif outfit==3:
 						px=Vector2(1333.+u*26.,400.-t*67.) if pocket else Vector2(1299.+u*3.,391.-t*48.)
 					var ink:=minf(.98,coverage*(1.15 if pocket else .76))
+					if not pocket and outfit==0:
+						# Set the denim a touch darker under the straps.
+						paint=bib.darkened(.12+.14*smoothstep(.69,.93,absf(u)))
 					if not pocket and j==9:
 						paint=bib.lerp(STITCH,.76)
 						ink*=.12
@@ -303,6 +320,20 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 						var n:int=a.verts.size()-1
 						quad(a,n-18,n-17,n-1,n,true)
 			tailor_normals(a,first,faces)
+		if outfit==0:
+			# Short courses of topstitching on either side of the pocket.
+			# The pocket itself has a separate UV pattern.
+			for ends in [Vector2(1.207,1.254),Vector2(1.36,1.406)]:
+				for j in 4:
+					var y:=lerpf(ends.x,ends.y,j/3.)
+					for i in 5:
+						var x:=(i-2)*.002
+						var z:=surface(SHIRT,x,y)+(.007 if i==2 else .006)
+						var seam:=denim.lerp(STITCH,.43 if i in [1,3] else .0)
+						weave(a,Vector3(x,y,z),seam,Vector2.ZERO,0.)
+						var end:int=a.verts.size()-1
+						a.normals[end]=Vector3(x*38.,.055,1.).normalized()
+						if j and i:quad(a,end-6,end-5,end-1,end,true)
 		for side in [-1,1]:
 			strap(a,side,denim if outfit!=2 else Color("#8a4827"))
 			var x:float=.084*side
@@ -315,9 +346,12 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 		a.paint(i,px,coverage)
 		if outfit==0 and coverage>.5:
 			var band_row:=int((i-first)/28)
-			var thread:=band_row in [2,4]
-			a.colors[i]=denim.lerp(STITCH,.49 if thread else .0)
-			a.paint(i,Vector2(817.+p.x*102.,[408.,407.,406.,399.,391.,390.,389.][band_row]),.56 if thread else .89)
+			var thread:=band_row in [2,6]
+			a.colors[i]=denim.darkened(.18 if band_row in [0,1,7,8] else .03)
+			if thread:a.colors[i]=denim.lerp(STITCH,.61)
+			a.paint(i,Vector2(773.+p.x*146.,596.-(p.y-1.155)*435.),.04 if thread else .59)
+			p.y+=.004*pow(absf(p.x)/.14,2.)
+			a.verts[i]=p
 	for side in [-1,1]:
 		button(a,Vector3(.077*side,1.182,.087),.014,side*.44)
 	if outfit!=1:

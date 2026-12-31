@@ -74,7 +74,9 @@ static func build(parent:Node3D,sheet:int,slot:int)->Node3D:
 				mount.transform=(Transform3D(Basis.from_scale(Vector3.ONE*Visual.PLAYER_SCALE),Vector3.ZERO)*bind).affine_inverse()
 			var basket:=Models.instance(mount,Visual.basket_model(),Visual.PACK_ORIGIN if sheet<=2 else Vector3(0,.566,-.431))
 			basket.scale=Visual.PACK_SCALE if sheet<=2 else Vector3(.618,.88,.674)
-			if sheet<=2:Models.instance(mount,peonies(),Vector3.ZERO)
+			# The flower study uses a fixed coordinate system. Adjust it
+			# with the strap length so the heads stay seated on the rim.
+			if sheet<=2:Models.instance(mount,peonies(),Visual.PACK_ORIGIN-Vector3(0,.981,-.246))
 			else:
 				for i in 3:
 					Folio.place(root,8,(i%2)*3+1,.30,Vector3((i-1)*.177,.93+.05*(i%2),-.47),.42*(i-1))

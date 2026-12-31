@@ -105,8 +105,8 @@ static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,
 
 # Continuous from the base of the fingers through wrist and elbow.
 const ARM:=[
-	[.870,.305,.026,.007,.024],[.881,.305,.026,.017,.036],
-	[.897,.303,.026,.022,.044],[.918,.295,.026,.026,.042],
+	[.872,.305,.026,.008,.023],[.883,.305,.026,.017,.036],
+	[.897,.303,.026,.023,.042],[.918,.295,.026,.025,.042],
 	[.936,.288,.025,.025,.036],[.953,.282,.024,.022,.030],
 	[.968,.277,.024,.021,.027],[.985,.272,.022,.023,.029],
 	[1.010,.263,.020,.025,.031],[1.044,.249,.016,.029,.035],
@@ -118,13 +118,13 @@ const ARM:=[
 # Finger base x,z, length, curl, radius. Stagger the knuckles in depth
 # so the index can be seen separately from the thumb in the side view.
 const DIGITS:=[
-	[.304,.055,.086,.026,.0104],[.313,.034,.096,.018,.0111],
-	[.311,.011,.090,.032,.0108],[.306,-.008,.076,.034,.0096],
-	[.284,.049,.071,.016,.0131]]
+	[.302,.055,.091,.029,.0101],[.313,.034,.102,.016,.0108],
+	[.311,.011,.095,.027,.0105],[.306,-.008,.077,.036,.0094],
+	[.282,.049,.074,.016,.0126]]
 
 static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->void:
 	var glove:=outfit==2
-	var skin:=Color("#ffa87f") if not glove else Color("#ffb533")
+	var skin:=Color("#ffa67f") if not glove else Color("#ffb533")
 	var start:int=a.verts.size()
 	for row in ARM:
 		var y:float=row[0]
@@ -134,17 +134,20 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 			var x:=cos(phi)*side
 			var z:=sin(phi)
 			var r:=1.116 if glove else 1.
-			var p:=Vector3((row[1]+r*row[3]*x-.009*palm*z)*side,y+.005*x,row[2]+r*row[4]*z)
+			var knuckle:float=palm*(1.-smoothstep(.88,.921,y))
+			var p:=Vector3((row[1]+r*row[3]*x-.009*palm*z)*side,y+.002*x+.004*knuckle*z*z,row[2]+r*row[4]*z)
 			a.verts.append(p)
 			var warmth:=.14+.26*palm+.29*exp(-pow((y-1.19)*28.,2.))
 			var tint:=skin.lerp(Color("#ed8055"),warmth)
 			if glove:tint=skin if y<1.084 else shirt
-			var shade:float=.17*maxf(.0,-x)+.25*smoothstep(1.176,1.234,y)
+			var shade:float=.19*maxf(.0,-x)+.28*smoothstep(1.176,1.234,y)
+			if not glove:shade+=palm*(.04+.061*maxf(.0,-x))+.032*knuckle
 			a.colors.append(tint.darkened(shade))
 			var v:=clampf((1.214-y)/.231,0.,1.)
 			var tex:=Vector2(740.-v*38.-x*7.,384.+v*86.)
 			a.paint(a.verts.size()-1,tex,.40*(1.-palm) if outfit==0 else .0,.69)
 	surface(a,start,14)
+	cap(a,start,14,false)
 	if glove:
 		var sleeve_z:=.003
 		for pos in [[1.062,.242,.043],[1.067,.242,.051],[1.084,.238,.052],[1.097,.232,.049],[1.101,.231,.045],[1.101,.231,.038]]:
@@ -166,25 +169,30 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 		var base:int=a.verts.size()
 		for j in 9:
 			var t:float=[1.,.968,.887,.72,.54,.39,.22,.11,.0][j]
-			var radius:float=digit[4]*[.23,.73,.96,.96,1.,1.04,1.04,.98,.69][j]*(1.11 if glove else 1.)
-			var axis:float=digit[0]+.006*sin(PI*t*.84)-digit[3]*smoothstep(.44,1.18,t)
-			var depth:float=digit[1]+(.005-.003*n)*t
+			var radius:float=digit[4]*[.18,.74,.97,.94,.98,1.03,1.04,1.,.72][j]*(1.11 if glove else 1.)
+			var axis:float=digit[0]+.007*sin(PI*t*.89)-digit[3]*smoothstep(.43,1.16,t)
+			var depth:float=digit[1]+(.004-.002*n)*t
 			if thumb:
-				axis=digit[0]-.004*sin(PI*t)-.003*t
-				depth+=.024*t
+				axis=digit[0]-.006*sin(PI*t)-.005*t
+				depth+=.021*t
 			for i in 7:
 				var phi:=TAU*i/7.
 				var x:=cos(phi)*side
 				var z:=sin(phi)
-				var y:float=(.937 if thumb else .897)-digit[2]*t
+				var y:float=(.937 if thumb else .902)-digit[2]*t
 				# Lean the tip section into its curl rather than tapering flat.
-				var tilt:float=.40*smoothstep(.39,.8,t) if not thumb else -.12
+				var tilt:float=.40*smoothstep(.39,.8,t) if not thumb else -.03
 				var p:=Vector3(side*(axis+radius*x),y-radius*x*tilt,depth+radius*z)
 				a.verts.append(p)
 				var tint:=skin.lerp(Color("#e97f59"),.26*t+.12 if not glove else .15)
-				if thumb and z>.55 and j in [2,3] and not glove:tint=Color("#ffceab")
-				a.colors.append(tint.darkened(.14*maxf(.0,-x)+.035*(1.-t)))
-				a.paint(a.verts.size()-1,Vector2.ZERO,0.,.58)
+				if thumb and z>.60 and j in [2,3] and not glove:tint=Color("#ffb490")
+				# Soft occlusion at the webbing and between adjacent digits.
+				var shade:=.13*maxf(.0,-x)+.028*(1.-t)
+				if not glove:
+					shade+=.012+.036*float(n%2)
+					if not thumb:shade+=.15*maxf(.0,-z)+.17*absf(x)*smoothstep(.0,.32,t)
+				a.colors.append(tint.darkened(shade))
+				a.paint(a.verts.size()-1,Vector2.ZERO,0.,.45)
 		surface(a,base,7)
 		cap(a,base,7,false)
 		cap(a,a.verts.size()-7,7,true)
@@ -193,14 +201,14 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 # Sole, bevel, leather vamp and shaft in one profile. At a given height the
 # 2nd and 3rd values are heel and toe Z. The next is the half width.
 const LEATHER:=[
-	[.001,-.0001,.0001,.0001,.70],[.001,-.089,.154,.073,.82],
-	[.005,-.096,.159,.076,.95],[.022,-.096,.159,.076,.85],
-	[.028,-.096,.159,.076,.94],[.031,-.097,.161,.077,.86],
+	[.001,-.0001,.0001,.0001,.70],[.001,-.089,.154,.071,.82],
+	[.006,-.096,.159,.075,.95],[.022,-.096,.159,.076,.89],
+	[.028,-.096,.159,.076,.94],[.031,-.097,.161,.077,.91],
 	[.034,-.096,.160,.076,1.],[.037,-.094,.157,.075,.75],
 	[.039,-.090,.151,.070,.69],[.048,-.092,.153,.071,.90],
-	[.065,-.092,.152,.070,1.],[.084,-.090,.143,.067,1.02],
-	[.100,-.088,.118,.063,1.],[.109,-.087,.094,.062,.76],
-	[.119,-.086,.078,.061,.89],[.135,-.084,.062,.058,.94],
+	[.065,-.092,.150,.070,1.],[.084,-.090,.139,.066,1.04],
+	[.098,-.088,.119,.063,1.],[.108,-.087,.102,.062,.78],
+	[.120,-.086,.081,.060,.86],[.135,-.084,.062,.058,.94],
 	[.153,-.082,.054,.058,.90],[.174,-.080,.051,.056,.97],
 	[.207,-.082,.050,.054,1.],[.236,-.083,.052,.055,.92],
 	[.246,-.086,.054,.063,.87],[.260,-.086,.054,.063,.90],
@@ -209,9 +217,9 @@ const LEATHER:=[
 static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,shoe:Color)->void:
 	var marine:=outfit==3
 	if marine and stock:shoe=Color("#fff0d9")
-	var brass:=Color("#b77932")
-	var cord:=Color("#81401f") if not marine else Color("#ffecd4")
-	var sole:=Color("#42271f") if not marine else Color("#e8bf90")
+	var brass:=Color("#bf8040")
+	var cord:=Color("#62301d") if not marine else Color("#ffecd4")
+	var sole:=Color("#482e24") if not marine else Color("#e8bf90")
 	var welt:=Color("#ab6738") if not marine else Color("#293858")
 	var start:int=a.verts.size()
 	for j in LEATHER.size():
@@ -231,28 +239,37 @@ static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,sh
 			# Dome the vamp over the toes. A slight lift in the centre of
 			# the outsole gives the toe its rounded, turned-up profile.
 			if j<=8:
-				y+=.004*smoothstep(.085,.156,z)*(1.-absf(u))
+				y+=.005*smoothstep(.067,.156,z)*(1.-u*u)
+				if j in [1,2]:y+=.003*maxf(.0,v)**3
 			else:
-				var arch:=smoothstep(.044,.094,y)*(1.-smoothstep(.101,.136,y))
-				y-=.014*u*u*arch*smoothstep(-.02,.054,z)
+				# Follow the curved cap seam down the sides of each toe.
+				# The outer quarter continues into the ankle above this seam.
+				var arch:=smoothstep(.044,.107,y)*(1.-smoothstep(.108,.151,y))
+				y-=.039*u*u*arch*smoothstep(-.062,.026,z)
 				if j in [13,14]:y+=.003*maxf(v,0.)
+				if j>=15 and j<=19:
+					z+=.003*sin(4.*phi+.8)*smoothstep(.6,.9,v)
 			var p:=Vector3(side*(.127+x+.048*(z+.016)),y,z)
 			a.verts.append(p)
 			var tint:=sole if j<=4 else (welt if j<8 else shoe)
+			if stock and not marine and j>=8:tint=tint.lerp(Color("#62362b"),.55)
 			var shade:float=row[4]*(1.-.085*maxf(-u,.0))
-			if j>=13 and v>.90:shade*=.62
-			if j>=14 and j<22 and v>.77 and v<.88:shade*=.74
+			if j>=13 and v>.90:shade*=.84 if v>.99 else .54
+			if j>=14 and j<22 and v>.77 and v<.88:shade*=.96
 			if j>=19 and j<=20:shade*=1.08 if j==20 else .91
+			if j==18:shade*=.86
+			if j==17 and absf(u)>.4:shade*=1.08
 			if j==14:shade*=.86
 			var fold:=.078*sin(77.*y+.84*u)*smoothstep(.115,.19,y)
+			if j==5 and not marine:tint=welt.lightened(.26)
 			a.colors.append(tint*Color(shade+fold,shade+fold,shade+fold))
-			var tex:=Vector2(753.+23.*u,clampf(911.-435.*y,866.,894.))
+			var tex:=Vector2(753.+28.*u,clampf(911.-435.*y,861.,894.))
 			if outfit in [1,2]:tex=Vector2(680.+18.*u,929.-clampf((y-.035)/.060,.0,1.)*21.)
 			if marine:tex=Vector2(1289.+30.*u,932.-clampf((y-.035)/.080,.0,1.)*21.)
-			var mix:=.68 if stock else .09
+			var mix:=.52 if stock else .09
 			mix*=.12+.88*smoothstep(-.10,.76,v)
 			if j<9:mix=.0
-			elif j>=13:mix*=.17
+			elif j>=13:mix=.0
 			a.paint(a.verts.size()-1,tex,mix)
 	surface(a,start,20)
 	cap(a,start,20,false)
@@ -273,29 +290,30 @@ static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,sh
 				var path:Array=[]
 				for t in [.0,.22,.52,.78,1.]:
 					var mid:=yz.lerp(next,t)
-					var rise:float=sin(PI*t)*(.007+.002*edge)
-					path.append(Vector3((.127+.048*(mid.y+.016))*side+edge*.029*(1.-2.*t),mid.x,mid.y-.001+rise))
-				lace(a,path,cord,.0038)
+					var rise:float=sin(PI*t)*(.008+.003*edge)
+					path.append(Vector3((.127+.048*(mid.y+.016))*side+edge*.029*(1.-2.*t),mid.x+.003*sin(PI*t)*edge,mid.y-.001+rise))
+				lace(a,path,cord,.0040)
 		var flap:Array=[]
-		flap.append(Vector3(.131*side+.041*edge,.098,.077))
-		for q in points:flap.append(q+Vector3(.010*edge,.0,-.012))
+		flap.append(Vector3(.131*side+.043*edge,.089,.073))
+		for q in points:flap.append(q+Vector3(.010*edge,.0,-.010))
 		flap.append(Vector3(.131*side+.036*edge,.23,.032))
-		lace(a,flap,shoe.darkened(.31),.003)
+		lace(a,flap,shoe.darkened(.43),.0025)
 		# A short tie with unequal tips hangs over the top eyelets.
 		var knot:=Vector3(.131*side,.202,.064)
-		var tail:=[points[-1],knot+Vector3(.015*edge,.002,-.008),knot,
-				knot+Vector3(.021*edge,-.008,.003),
-				knot+Vector3(.032*edge,-.026,.001),
-				knot+Vector3(.038*edge,-.049-.008*edge,-.005)]
-		lace(a,tail,cord.lightened(.05),.0038)
+		var tail:=[points[-1],knot+Vector3(.015*edge,.0,-.008),knot,
+				knot+Vector3(.018*edge,-.009,.003),
+				knot+Vector3(.030*edge,-.026,.004),
+				knot+Vector3(.037*edge,-.052-.008*edge,-.004)]
+		lace(a,tail,cord.lightened(.05),.0039)
 		a.shape("petal",tail[-1],Vector3(.008,.015,.008),brass)
 	a.shape("petal",Vector3(.131*side,.202,.064),Vector3(.017,.015,.013),cord)
 	# Seam between the cap toe and quarters follows the front of the vamp.
 	var toe:Array=[]
-	for i in range(1,10):
+	for i in 11:
 		var v:Vector3=a.verts[start+13*20+i]
-		toe.append(v+Vector3(0.,.0004,.0008))
-	lace(a,toe,shoe.darkened(.35),.0017)
+		var normal:Vector3=a.normals[start+13*20+i]
+		toe.append(v+normal*(-.004 if i in [0,10] else .0007))
+	lace(a,toe,shoe.darkened(.53),.0021)
 	a.bind_to(sk,"foot"+suffix)
 	var shin:=sk.find_bone("lowerleg"+suffix)
 	for k in range(start,a.verts.size()):
@@ -311,5 +329,5 @@ static func lace(a,path:Array,tint:Color,radius:float)->void:
 			var theta:=TAU*j/6.
 			var radial:=right*cos(theta)+front*sin(theta)
 			a.verts.append(path[i]+radial*radius)
-			a.colors.append(tint)
+			a.colors.append(tint.lightened(.13*maxf(.0,radial.y)).darkened(.23*maxf(.0,-radial.y)))
 	surface(a,start,6)

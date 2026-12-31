@@ -14,7 +14,11 @@ func run()->void:
 	for i in range(farmer.bundles.size(),15):
 		check(farmer.collect(0,farmer.position+Vector3.UP),"peony "+str(i))
 	check(not farmer.collect(0,farmer.position+Vector3.UP),"slot limit")
-	for i in 27:farmer._physics_process(1./30.)
+	# Finish the full-basket cheer before photographing the resting face.
+	for i in 40:
+		farmer._physics_process(1./30.)
+		farmer.body.animator.advance(1./30.)
+	check(farmer.body.mood=="smile","neutral face returns after the cheer")
 	farmer.body.animator.play("Idle",.0)
 	farmer.body.animator.seek(.2,true)
 	farmer.body.animator.pause()

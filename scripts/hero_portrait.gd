@@ -6,14 +6,14 @@ extends RefCounted
 const SKIN:=Color("#ffb386")
 const HAIR:=Color("#311b17")
 const LASH:=Color("#371b19")
-const PITCH:=.378
-const ROLL:=.072
+const PITCH:=.389
+const ROLL:=.111
 const LEAN:=.278
 # Height, half breadth, foremost and rearmost points on the cranium.
 const PROFILE:=[
-	[.005,.002,.088,.084],[.009,.020,.099,.063],[.015,.035,.109,.032],
-	[.022,.051,.114,.003],[.031,.066,.116,-.021],[.042,.079,.119,-.052],
-	[.055,.086,.122,-.078],[.069,.097,.124,-.099],[.084,.107,.130,-.113],
+	[.005,.002,.088,.084],[.009,.020,.099,.063],[.015,.036,.108,.032],
+	[.022,.050,.114,.003],[.031,.064,.117,-.021],[.042,.078,.120,-.052],
+	[.055,.091,.123,-.078],[.069,.102,.126,-.099],[.084,.110,.130,-.113],
 	[.094,.115,.132,-.120],[.102,.117,.133,-.124],[.110,.119,.133,-.128],
 	[.119,.120,.133,-.131],[.129,.121,.133,-.134],[.139,.122,.133,-.136],
 	[.150,.124,.134,-.139],[.163,.126,.136,-.142],[.177,.128,.139,-.143],
@@ -107,13 +107,23 @@ static func face(a,mood:String,blink:bool)->void:
 				coverage*=maxf(tip,smoothstep(.94,1.23,lip.length()))
 			var flush:=Vector2((ax-.087)/.046,(y-.103)/.034)
 			var col:=SKIN.lerp(Color("#ec6757"),.52*front*exp(-flush.length_squared()))
-			col=col.darkened(.13*(1.-front)+.15*(1.-smoothstep(.003,.051,y))+.16*smoothstep(.206,.269,y))
+			var lower:=1.-smoothstep(.008,.075,y)
+			col=col.lerp(Color("#ff9d80"),lower*.44)
+			col=col.darkened(.082*(1.-front)+.036*lower+.16*smoothstep(.206,.269,y))
 			a.verts.append(Vector3(x,y,z))
 			a.colors.append(col.lerp(HAIR.darkened(.29),smoothstep(.227,.246,y)))
 			a.normals.append(Vector3(cos(angle),0,sin(angle)))
-			a.paint(a.verts.size()-1,pixel,coverage,front)
+			a.paint(a.verts.size()-1,pixel,coverage,lerpf(.58,1.,front))
 		if row:join(a,first+(row-1)*N,N)
 	polish(a,first,PROFILE.size(),N)
+	# Relax the abrupt line where the chin turns underneath, keeping
+	# the cheek, nose and eyelid normals from the sculpted profile.
+	for j in range(first,a.verts.size()):
+		var p:Vector3=a.verts[j]
+		if p.y>.112:continue
+		var soft:Vector3=Vector3(p.x*.81,(p.y-.112)*.52,p.z+.022).normalized()
+		var weight:float=(1.-smoothstep(.028,.110,p.y))*smoothstep(-.032,.059,p.z)
+		a.normals[j]=a.normals[j].lerp(soft,.59*weight).normalized()
 	for sign_side in [-1.,1.]:
 		var s:float=sign_side
 		ear(a,s)
@@ -122,24 +132,34 @@ static func face(a,mood:String,blink:bool)->void:
 	curls(a)
 
 static func ear(a,s:float)->void:
-	# Gradually raised outer helix, warm hollow and a small lobe.
-	const ROWS:=[[-.016,.002],[-.010,.82],[.001,1.],[.011,.95],[.017,.76],[.013,.57],[.010,.42],[.012,.001]]
+	# A broad lower lobe flows into the cheek. The folded inner ridge
+	# sits high in the shallow bowl, directly beneath the temple locks.
+	const ROWS:=[[-.016,.002],[-.008,.80],[.002,1.],[.011,.98],[.016,.76],[.011,.55],[.014,.31],[.010,.001]]
+	const N:=16
 	var base:int=a.verts.size()
+	var basis:=Basis(Vector3.UP,s*.78)
 	for i in ROWS.size():
 		var row=ROWS[i]
-		for k in 12:
-			var phi:=-TAU*k/12.
-			var local:Vector3=Vector3(.021*cos(phi),.033*sin(phi),0.)*row[1]
-			if i>=5:local+=Vector3(-s*.006,.006,.0)
-			local.x+=s*.18*local.y-.003*s*sin(2.*phi)*row[1]
-			local.z=row[0]-.004*s*cos(phi)*row[1]
-			a.verts.append(Vector3(.112*s,.122,.043)+local.rotated(Vector3.UP,s*.68))
-			a.normals.append(Vector3.BACK)
-			var col:=Color("#df815e") if i<5 else Color("#bd5942")
-			a.colors.append(col.darkened(.11+.12*sin(phi)+.064*cos(phi)*s))
-			a.paint(a.verts.size()-1,Vector2.ZERO,0.,.15)
-		if i:join(a,base+(i-1)*12,12)
-	polish(a,base,ROWS.size(),12)
+		for k in N:
+			var phi:=-TAU*k/N
+			var u:float=cos(phi)*row[1]
+			var v:float=sin(phi)*row[1]
+			var local:=Vector3(.025*u+.007*s*v,.034*v,row[0]-.002*s*u)
+			if i>=5:
+				local+=Vector3(-s*.002,.006,.0)
+				local.x+=s*.006*maxf(0.,-s*u)*(1.-absf(sin(phi)))
+				local.z+=.004*maxf(0.,-s*u)
+			a.verts.append(Vector3(.111*s,.116,.039)+basis*local)
+			a.normals.append(basis.z)
+			var col:=Color("#e79177") if i<5 else Color("#ab503b")
+			if i==6:
+				col=col.lerp(Color("#e88c6a"),clampf(.55-.48*s*cos(phi)+.3*sin(phi),0.,1.))
+			a.colors.append(col.darkened(.074+.13*v+.049*u*s))
+			a.paint(a.verts.size()-1,Vector2.ZERO,0.,.61)
+		if i:join(a,base+(i-1)*N,N)
+	polish(a,base,ROWS.size(),N)
+	for j in range(base+2*N,a.verts.size()):
+		a.normals[j]=a.normals[j].lerp(basis.z,.26).normalized()
 
 # Cross sections follow a smooth centreline. The fourth coordinate is
 # the half width. Curl the last few sections inward instead of cutting each
@@ -190,7 +210,8 @@ static func wave(a,path:Array,outward:Vector3,thickness:float,shade:float,steps:
 			var gloss:=(.31+.21*bend)*pow(absf(sin(6.6*t+.7+x*.72)),6.)*edge
 			var col:=body.lerp(Color("#e79a5e"),gloss).darkened(.06+.31*(1.-edge)+.19*end)
 			a.verts.append(p)
-			a.normals.append((n+tangent*(end-.13)).normalized())
+			var shell:=Vector3(p.x,p.y-.15,p.z+.015).normalized()
+			a.normals.append((n+tangent*(end-.13)+.29*shell).normalized())
 			a.colors.append(col)
 			var stamp:=Vector2(uv.x,uv.y)+Vector2(uv.z,uv.w)*x
 			a.paint(a.verts.size()-1,stamp,.08+.27*edge,-1.19-.53*x-.067*sin(t*4.))
@@ -232,40 +253,41 @@ static func curls(a)->void:
 		wave(a,path,d,.89,.11+.14*sin(phase),16)
 	for side in [-1.,1.]:
 		var s:float=side
-		var raise:=.008 if s<0. else .002
+		var raise:=.009 if s<0. else .003
 		# The longest lock swings outwards below the ear. Its upturned
 		# hook and the shorter overlying wisp break the lower silhouette.
 		wave(a,[Vector4(.089*s,.296,.059,.032),Vector4(.144*s,.218,.048,.045),
 			Vector4(.156*s,.158,.015,.037),Vector4(.186*s,.121+raise,.013,.039),
 			Vector4(.199*s,.091+raise,.014,.035),Vector4(.190*s,.061+raise,.020,.031),
 			Vector4(.181*s,.030+raise,.029,.022),Vector4(.199*s,.023+raise,.041,.013),
-			Vector4(.213*s,.038+raise,.049,.001)],Vector3(.49*s,0.,.87),.86,.22,23)
+			Vector4(.217*s,.045+raise,.053,.001)],Vector3(.49*s,0.,.87),.86,.22,23)
 		wave(a,[Vector4(.14*s,.225,.051,.027),Vector4(.161*s,.17,.023,.032),
-			Vector4(.154*s,.126,.003,.024),Vector4(.155*s,.079,.017,.031),
+			Vector4(.154*s,.126,.003,.024),Vector4(.15*s,.078,.013,.031),
 			Vector4(.150*s,.050,.023,.029),Vector4(.121*s,.026,.011,.024),
 			Vector4(.099*s,.033,.009,.001)],Vector3(.34*s,0.,.94),1.,.04,18)
-		wave(a,[Vector4(.152*s,.193,.007,.015),Vector4(.173*s,.143,.037,.017),
-			Vector4(.205*s,.111+raise,.036,.019),Vector4(.216*s,.085+raise,.050,.016),
+		wave(a,[Vector4(.152*s,.193,.007,.015),Vector4(.174*s,.142,.037,.017),
+			Vector4(.207*s,.111+raise,.041,.019),Vector4(.216*s,.085+raise,.050,.016),
 			Vector4(.206*s,.061+raise,.054,.013),Vector4(.188*s,.043+raise,.053,.010),
 			Vector4(.179*s,.020+raise,.030,.001)],Vector3(.49*s,0.,.87),.75,.39,18)
 		# Sideburns disappear just above the earlobes.
-		wave(a,[Vector4(.081*s,.269,.121,.026),Vector4(.127*s,.2,.093,.024),
-			Vector4(.111*s,.156,.072,.012),Vector4(.108*s,.132,.068,.001)],
+		wave(a,[Vector4(.081*s,.269,.121,.026),Vector4(.121*s,.195,.099,.021),
+			Vector4(.106*s,.151,.078,.011),Vector4(.101*s,.130,.074,.005),
+			Vector4(.098*s,.119,.078,.001)],
 			Vector3(.56*s,0.,.83),.8,-.01,11)
 	# The high part descends over the brow, billows above the ear and
 	# tapers into an upturned wisp. The smaller ridge follows its upper edge.
-	wave(a,[Vector4(.016,.296,.104,.045),Vector4(-.022,.278,.131,.040),
-		Vector4(-.059,.252,.151,.032),Vector4(-.101,.229,.128,.024),
-		Vector4(-.136,.222,.109,.029),Vector4(-.158,.205,.083,.025),
-		Vector4(-.152,.163,.058,.005)],Vector3(0,0,1),.90,.13,24)
+	wave(a,[Vector4(.016,.296,.104,.045),Vector4(-.020,.280,.132,.039),
+		Vector4(-.054,.253,.152,.029),Vector4(-.099,.225,.138,.025),
+		Vector4(-.134,.222,.122,.025),Vector4(-.160,.199,.085,.023),
+		Vector4(-.147,.156,.037,.005)],Vector3(0,0,1),.90,.13,24)
 	wave(a,[Vector4(.018,.298,.139,.014),Vector4(-.022,.266,.178,.018),
-		Vector4(-.077,.238,.174,.020),Vector4(-.119,.235,.148,.019),
-		Vector4(-.153,.229,.122,.014),Vector4(-.171,.181,.094,.001)],
+		Vector4(-.073,.236,.173,.020),Vector4(-.118,.237,.151,.017),
+		Vector4(-.151,.227,.120,.015),Vector4(-.169,.179,.093,.003)],
 		Vector3(.0,.0,1),.78,.23,18)
 	wave(a,[Vector4(.009,.293,.115,.045),Vector4(.055,.277,.140,.043),
 		Vector4(.107,.231,.118,.027),Vector4(.154,.197,.089,.026),
-		Vector4(.169,.171,.075,.018),Vector4(.153,.152,.059,.011),
-		Vector4(.14,.155,.060,.001)],Vector3(.31,0.,.95),1.12,.08,18)
+		Vector4(.165,.173,.077,.020),Vector4(.154,.151,.058,.014),
+		Vector4(.132,.156,.041,.002)],Vector3(.31,0.,.95),1.12,.08,18)
 	# Compress only the roots enclosed in the hat. The brim is inclined
 	# around both axes so its back edge sits lower than the temple.
 	for i in range(crown,a.verts.size()):
@@ -312,15 +334,14 @@ static func hat(a)->void:
 			var z:float=v[0]*sin(theta)
 			var h:float=v[1]
 			var edge:=smoothstep(.15,.314,v[0])
-			var arch:=.010*edge*sin(2.*theta+.52)
-			var p:=Vector3(x+.016*smoothstep(.226,.413,h),h+z*PITCH-ROLL*x+arch,z-.013-LEAN*(h-.192))
+			var arch:=.009*edge*sin(2.*theta+.52)
+			var p:=Vector3(x+.023*smoothstep(.226,.413,h),h+z*PITCH-ROLL*x+arch,z-.013-LEAN*(h-.192))
 			var col:=Color("#cc7f37") if i%2 else Color("#f1a654")
 			var pixel:=Vector2(821.+x*119.,clampf(73.-(h-.299)*202.,48.,71.))
 			var tint:=.52
 			if i<=4:
-				col=Color("#b86023") if i>=3 else Color("#834219")
+				col=Color("#ed9a50") if i>=3 else Color("#b16e35")
 				pixel=Vector2(220.-109.*v[0]+1.5*sin(6.*theta),116.+7.*sin(theta))
-				tint=.43
 			elif i<=8:
 				col=Color("#ffe393") if i in [6,7] else Color("#ed983e")
 				tint=.12
@@ -336,21 +357,29 @@ static func hat(a)->void:
 			a.paint(a.verts.size()-1,pixel,tint,-2.-v[2])
 		if i:join(a,first+(i-1)*N,N)
 	polish(a,first,STRAW.size(),N)
-	var center:=Vector3(.109,.337,.110)
-	var basis:=Basis(Vector3.UP,.547)*Basis(Vector3.RIGHT,-.285)
+	var center:=Vector3(.125,.337,.103)
+	var basis:=Basis(Vector3.UP,.558)*Basis(Vector3.RIGHT,-.295)
 	a.puff(center-basis.z*.012,Vector3(.058,.055,.052),Color("#a62d23"))
+	# Domed petals with an upturned edge, shaded into the base of
+	# the daisy. A rounded section keeps the outer rim smooth in profile.
+	const SIDES:=14
+	const BANDS:=9
 	for i in 8:
 		var theta:=TAU*i/8.+.137
 		var bud:=basis*Basis(Vector3.BACK,theta)
-		var origin:=center+bud.x*.0325
+		var origin:=center+bud.x*.033
 		var start:int=a.verts.size()
-		a.puff(origin,Vector3(.049,.037,.027),Color("#fff6e8"))
-		for j in range(start,a.verts.size()):
-			var r:Vector3=a.verts[j]-origin
-			r.z+=.003*pow(r.x/.024,2.)
-			a.verts[j]=origin+bud*r
-			a.normals[j]=bud*a.normals[j]
-			a.colors[j]=Color("#bb7467").lerp(Color("#fae6e5"),clampf(.45+21.*r.z+7.6*r.x,.0,1.))
+		for ring in BANDS:
+			var lat:=lerpf(-1.569,1.569,float(ring)/(BANDS-1))
+			for k in SIDES:
+				var lon:=-TAU*k/SIDES
+				var normal:=Vector3(cos(lon)*cos(lat),sin(lon)*cos(lat),sin(lat))
+				var r:=normal*Vector3(.025,.019,.015)
+				r.z+=.003*normal.x*normal.x
+				a.verts.append(origin+bud*r)
+				a.normals.append(bud*(normal/Vector3(.025,.019,.015)).normalized())
+				a.colors.append(Color("#bd827c").lerp(Color("#fff1ee"),clampf(.42+23.*r.z+6.6*r.x,.0,1.)))
+			if ring:join(a,start+(ring-1)*SIDES,SIDES)
 	a.puff(center+basis.z*.012,Vector3(.039,.039,.037),Color("#ffb322"))
 	a.shape("petal",center+basis.z*.029+basis.y*.009-basis.x*.006,Vector3(.012,.012,.008),Color("#fff07b"))
 
