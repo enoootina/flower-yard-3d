@@ -1,0 +1,51 @@
+extends "res://tests/find24.gd"
+
+func run()->void:
+	for late in [false,true]:
+		await spawn(late)
+		g.set_physics_process(true)
+		g.player.set_physics_process(true)
+		for k in 10:await process_frame
+		var d:Vector3=m.DOCK
+		ui.show_page("Настройки")
+		for k in 9:await process_frame
+		var which=named("Вечер у склада")
+		check(which!=null,"Walking shortcut")
+		var pref:bool=c.profile.get("dusk26",false)
+		var time:float=c.day
+		print("Start ",g.player.position-d," button ",which)
+		if which:which.pressed.emit()
+		await physics_frame
+		check(c.porch_light and c.light_time26()==184.,"Dusk without changing market clock")
+		for i in 550:
+			await physics_frame
+			if i%70==0:print("Step ",i," pos ",g.player.position-d," target ",g.expansion.nav.target," zoom ",g.camera.size," walk ",g.book.porch_arrived)
+			if not c.porch_light or g.book.porch_arrived:break
+		for k in 65:await process_frame
+		print("End ",g.player.position-d," zoom ",g.camera.size," focus ",g.focus+g.book.drag_draw-d," active ",c.porch_light," day ",c.day," price ",m.money," cat ",g.wildlife.tabby.position-d)
+		check(c.day!=time and c.light_time26()==184. and c.porch_light,"Farm time and lamp time independent")
+		check(c.profile.get("dusk26",false)==pref,"Do not store walk lighting")
+		check(g.book.porch_arrived and g.camera.size<11. and g.player.position.distance_to(d)<2.54,"Framed on foot")
+		check(g.player.position.distance_to(d)>1.05,"No unintended warehouse drop")
+		check(not g.controls.get_parent().visible,"Hide the HUD after the walk")
+		if late:g.pause_menu.back()
+		else:
+			var contact:=InputEventScreenTouch.new()
+			contact.index=0
+			contact.position=Vector2(470,900)
+			contact.pressed=true
+			Input.parse_input_event(contact)
+			Input.flush_buffered_events()
+			await process_frame
+			contact.pressed=false
+			Input.parse_input_event(contact)
+			Input.flush_buffered_events()
+		check(g.controls.get_parent().visible,"Restore controls on tap or Back")
+		for k in 50:await process_frame
+		check(not c.porch_light and not g.book.free and g.book.zoom==0. and g.camera.size>14.,"Return to normal view")
+		c.profile.auto15=false
+		check(not g.book.can_visit_porch(),"Do not bypass disabled automatic movement")
+		await cleanup()
+	print("Porch camera ",checks," checks, ",bad," failures")
+	if bad==0:print("PASS: sunset from settings, real walking, temporary view, return")
+	quit(1 if bad else 0)

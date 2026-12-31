@@ -403,7 +403,13 @@ func crate(p:Vector3,w:float)->void:
 	for side in [-1,1]:
 		shape("box",p+Vector3(0,.655,.414*side)*w,Vector3(1.01,.108,.071)*w,MAPLE)
 		shape("box",p+Vector3(.466*side,.655,0)*w,Vector3(.071,.108,.911)*w,MAPLE)
-	shape("box",p+Vector3.UP*.65*w,Vector3(.916,.018,.81)*w,CARAMEL)
+	shape("box",p+Vector3.UP*.65*w,Vector3(.916,.018,.81)*w,INK)
+	if w>.7:
+		for s in [-1,1]:
+			for j in 3:
+				shape("petal",p+Vector3(s*.422,.15+.202*j,.487)*w,Vector3(.04,.04,.021)*w,BRASS)
+			shape("box",p+Vector3(s*.233,.635,.454)*w,Vector3(.039,.054,.03)*w,BRASS)
+		shape("box",p+Vector3(0,.541,.448)*w,Vector3(.239,.054,.023)*w,INK)
 
 const Nursery=preload("res://scripts/nursery26.gd")
 
@@ -412,14 +418,27 @@ func barn()->void:
 	Nursery.greenhouse(self)
 
 func doors(s:float)->void:
+	# Both faces are seen as the hinged leaves swing past 90 degrees.
+	var paint:=lacquer.darkened(.22)
+	var brace:=Color("#ce935a") if region!=2 else Color("#bd9064")
 	for i in 5:
-		soft(Vector3(-s*(.071+.139*i),0,0),Vector3(.14,1.544,.087),lacquer.darkened(.142).lightened(.053*(i%2)),.019)
+		soft(Vector3(-s*(.071+.139*i),0,0),Vector3(.138,1.51,.086),paint.lightened(.038*((i*7)%3)),.012)
 	for j in [-1,1]:
-		soft(Vector3(-s*.352,j*.698,0),Vector3(.725,.118,.166),Nursery.RIM,.019)
-		soft(Vector3(-s*(.352+j*.289),0,0),Vector3(.102,1.49,.168),Nursery.RIM,.015)
-		soft(Vector3(-s*.352,0,0),Vector3(.082,1.423,.151),cream,.012,Vector3(0,0,j*.411))
-		for x in [.067,.643]:shape("petal",Vector3(-s*x,j*.698,.096),Vector3(.056,.056,.031),SUN)
-	disk(Vector3(-s*.567,.01,.111),.046,.05,BRASS,FACE,10)
+		soft(Vector3(-s*.352,j*.698,0),Vector3(.725,.118,.181),paint.lightened(.085),.02)
+		soft(Vector3(-s*(.352+j*.289),0,0),Vector3(.102,1.39,.182),paint.lightened(.064),.016)
+		shape("post",Vector3(-s*.016,j*.49,.0),Vector3(.064,.168,.064),BRASS)
+		for face in [-1,1]:
+			var tint:=brace.darkened(.093 if j<0 else 0.)
+			var offset:float=face*(.066+.011*j)
+			shape("box",Vector3(-s*.352,0,offset),Vector3(.069,1.36,.021),tint,Vector3(0,0,j*.366))
+			for x in [.067,.643]:
+				shape("petal",Vector3(-s*x,j*.698,.096*face),Vector3(.051,.051,.028),BRASS)
+			shape("box",Vector3(-s*.075,j*.49,.092*face),Vector3(.134,.063,.021),BRASS)
+			shape("petal",Vector3(-s*.111,j*.49,.103*face),Vector3(.023,.023,.013),INK)
+	for face in [-1,1]:
+		shape("petal",Vector3(-s*.352,0,.088*face),Vector3(.039,.039,.023),BRASS)
+		shape("box",Vector3(-s*.647,0,.096*face),Vector3(.056,.123,.022),BRASS)
+		shape("petal",Vector3(-s*.647,.016,.121*face),Vector3(.068,.068,.064),MAPLE)
 
 func roof()->void:
 	Nursery.roof(self,Vector3(0,2.994,-.056),3.207,2.09,.564,Nursery.SLATE,true)
@@ -491,8 +510,16 @@ func harvest_sample(sku:int)->void:
 	elif region==2 and sku==1:
 		herb(Vector3.DOWN*.06,.623)
 		for j in 3:shape("round",Vector3(.071*(j-1),.061*(j%2),.062),Vector3.ONE*.122,CORAL)
+	elif region==0:
+		# Tilt the layered corollas towards the door. Their origin sits
+		# just inside the crate rim, leaving room for the lifted lip.
+		var frame:=Basis(Vector3.RIGHT,.54)
+		for j in 5:
+			var angle:=j*TAU/5.+.14
+			Flora26.leaf(self,Vector3.DOWN*.036,angle,.181,.054,.072,Color("#4b9233").lightened(.067*(j%3)))
+		Flora26.blossom(self,sku,Vector3.UP*.014,.527 if sku==0 else .58,frame,.144,true)
 	else:
-		peony(Vector3.ZERO,.152,[ROSE,IRIS,CORAL][sku] if region==0 else ICE)
+		peony(Vector3.ZERO,.152,ICE)
 
 func drawers()->void:
 	# Two lateral trays flank a single working belt; the centre stays clear

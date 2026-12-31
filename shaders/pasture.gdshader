@@ -32,9 +32,10 @@ void fragment(){
 	float blades=.5+.5*sin(land.x*2.39+land.y*1.61+broad*1.17);
 	ALBEDO*=1.-.109*ruts*trail-.047*blades*(1.-trail);
 	ALBEDO*=mix(vec3(.865,.918,.925),vec3(1.053,1.039,.987),patches);
-	ALBEDO*=(.858+.265*blades26)*(1.-.54*ao.r);
+	ALBEDO*=(.752+.409*blades26)*(1.-.54*ao.r);
 	ALBEDO*=1.-.18*max(yard_wet26,wet);
-	vec3 glow=ao.g*yard_dusk26*vec3(.43,.147,.025)*(.63+.46*blades26)*(1.-.62*ao.r);
+	ALBEDO*=mix(vec3(1.),vec3(.65,.82,.955),yard_dusk26);
+	vec3 glow=ao.g*yard_dusk26*vec3(.247,.105,.022)*(.63+.46*blades26)*(1.-.62*ao.r);
 	EMISSION=OUTPUT_IS_SRGB?sqrt(glow)*.64:glow;
 	ROUGHNESS=mix(.97,.64,wet);
 	if(island){

@@ -77,7 +77,7 @@ func back()->void:
 	elif g.estate.rooms.active:g.estate.rooms.leave()
 	elif g.valley.outlands.riding:pause()
 	elif g.estate.inside:g.estate.leave()
-	elif g.book.free or absf(g.book.bearing)>.001:g.book.reset_view()
+	elif g.book.porch_target.is_finite() or g.book.free or absf(g.book.bearing)>.001:g.book.reset_view()
 	else:pause()
 func dispatch()->void:
 	# Android may emit both a window notification and a key event.

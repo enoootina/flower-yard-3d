@@ -64,6 +64,9 @@ static func build(ui)->void:
 	if nav.at_team_desk():ui.button(ui.body,"Подбор товаров тележкой   ›",ui.show_page.bind("Моя тележка"))
 	var battery:bool=p.get("battery",false)
 	ui.info("Изображение и заряд",31)
+	if game.book.can_visit_porch():
+		ui.button(ui.body,"Вечер у склада   ›",game.book.visit_porch)
+		ui.info("Героиня подойдёт к складу, и кнопки скроются. Коснитесь экрана, чтобы вернуться к игре.",25)
 	choice(ui,ui.body,"Вечер после дождя",yn(p.get("dusk26",false)),evening26.bind(ui))
 	ui.info("Включает фонари и блеск дорожек. Время и погода на ферме идут своим ходом.",25)
 	choice(ui,ui.body,"Графика",["Низкая","Средняя","Высокая","Ультра"][game.graphics_level()],ui.cycle_detail,not battery)

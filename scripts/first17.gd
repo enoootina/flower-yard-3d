@@ -201,7 +201,7 @@ func build()->void:
 
 func tick(dt:float)->void:
 	finish_walk(dt)
-	if not enabled() or hud.modal_open() or g.valley.kit.photo or not on_farm() or g.book.open or g.overview or g.has_meta("filming") or c.rare_hold>0. or c.rush_left>0.:
+	if g.book.porch_arrived or not enabled() or hud.modal_open() or g.valley.kit.photo or not on_farm() or g.book.open or g.overview or g.has_meta("filming") or c.rare_hold>0. or c.rush_left>0.:
 		banner.hide()
 		lesson.dismiss()
 		timer=0.

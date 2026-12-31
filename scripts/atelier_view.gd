@@ -35,8 +35,11 @@ func setup(parent:Node3D,id:String,biome:int,at:Vector3)->void:
 			roof.add_to_group("yard_roof")
 			left=model("left",Vector3(-1.167,1.068,.829))
 			right=model("right",Vector3(1.167,1.068,.829))
+			var petal_light:=ShaderMaterial.new()
+			petal_light.shader=preload("res://shaders/barn_stock27.gdshader")
 			for i in 6:
 				var crop:=model("sample",Vector3.ZERO,i/3)
+				crop.material_override=petal_light
 				crop.name="CrateCrop%d"%i
 				crop.position=Vector3((-.59 if i<3 else .59)+((i%3)-1)*.225,.906,.835-.076*(i%2))
 				crop.rotation=Vector3(0,i*.37,.12*(i%3)-.12)
@@ -86,8 +89,8 @@ func inspect_stock(goods:Array,limit:int)->void:
 		crates[i].visible=i%3<count
 
 func open_doors(f:float)->void:
-	left.rotation.y=lerpf(-.685,-1.968,smoothstep(.14,.921,f))
-	right.rotation.y=lerpf(.685,1.968,smoothstep(.212,1.,f))
+	left.rotation.y=lerpf(-.878,-1.968,smoothstep(.14,.921,f))
+	right.rotation.y=lerpf(.713,1.968,smoothstep(.212,1.,f))
 
 func approach(near_barn:bool,calm:bool,dt:float)->void:
 	var goal:=1. if near_barn or calm else .14

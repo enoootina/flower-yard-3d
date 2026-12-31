@@ -1249,7 +1249,7 @@ func tick(dt:float)->void:
 	growth.tick(dt)
 	life.tick(dt)
 	world_tick(dt)
-	room_art.approach(porter_at_dock or game.player.position.distance_squared_to(DOCK)<8.,campaign.profile.calm,dt)
+	room_art.approach(porter_at_dock or game.player.position.distance_squared_to(DOCK)<3.54,campaign.profile.calm,dt)
 	for id in pads.keys():
 		if not hud.panel.visible and (not region_menu or not region_menu.modal.visible) and pads.has(id) and pads[id].visible:pads[id].tick(dt,game.player,self)
 	if game.player.position.distance_to(WELL)<1.8:water=15

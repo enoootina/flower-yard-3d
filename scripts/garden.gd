@@ -58,6 +58,7 @@ var town_life:=preload("res://scripts/town_life.gd").new()
 var guide_time:=0.
 var effects:=preload("res://scripts/field_effects.gd").new()
 var pause_menu:=preload("res://scripts/game_pause.gd").new()
+var porch27:=preload("res://scripts/porch27.gd").new()
 var panorama:=preload("res://scripts/panorama.gd").new()
 
 
@@ -166,6 +167,7 @@ func _ready() -> void:
 	town_life.setup(self)
 	machines.setup(self)
 	climate.setup(self)
+	porch27.setup(self)
 	var marker:=Models.new()
 	for side in [-1,1]:
 		marker.shape("box",Vector3(.125*side,.17,0),Vector3(.17,.48,.16),Color("#43d6dc"),Vector3(0,0,-.63*side))
@@ -195,6 +197,22 @@ func _ready() -> void:
 	first17.setup(self)
 	get_viewport().size_changed.connect(valley.editor.frame)
 	get_viewport().size_changed.connect(fit_window,CONNECT_DEFERRED)
+	if get_tree().current_scene==self and DisplayServer.get_name()!="headless":
+		cover_first_draw()
+
+func cover_first_draw()->void:
+	# The mobile renderer may show bone attachments before the first skin
+	# buffer reaches the GPU. Keep a single opaque frame over the new scene.
+	var layer:=CanvasLayer.new()
+	layer.layer=70
+	add_child(layer)
+	var field:=ColorRect.new()
+	field.color=Color("#134e43")
+	field.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	layer.add_child(field)
+	field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await RenderingServer.frame_post_draw
+	if is_inside_tree() and is_instance_valid(layer):layer.queue_free()
 
 func refresh_guide()->void:
 	var destination:=Vector3.INF
@@ -221,7 +239,7 @@ func refresh_guide()->void:
 			if distance<best:
 				best=distance
 				destination=bush.position
-	guide.visible=market.daylife.departure_time<=0. and not has_meta("filming") and destination.is_finite() and best>(.17 if market.campaign.focus.is_finite() else 2.1) and not overview and not controls.modal_open()
+	guide.visible=not book.porch_arrived and market.daylife.departure_time<=0. and not has_meta("filming") and destination.is_finite() and best>(.17 if market.campaign.focus.is_finite() else 2.1) and not overview and not controls.modal_open()
 	if guide.visible:
 		var high:=destination+Vector3.UP*1.28
 		if market.pads.has("gate") and destination.is_equal_approx(market.pads.gate.position) and camera.is_position_in_frustum(destination):
@@ -293,8 +311,8 @@ func make_light() -> void:
 	env.adjustment_saturation=1.075
 	env.adjustment_contrast=1.042
 	env.glow_enabled=true
-	env.glow_intensity=.16
-	env.glow_hdr_threshold=1.15
+	env.glow_intensity=.48
+	env.glow_hdr_threshold=.91
 	var world:=WorldEnvironment.new()
 	world.environment=env
 	add_child(world)
@@ -326,8 +344,13 @@ func boundary(at: Vector3, dimensions: Vector3) -> void:
 	add_child(wall)
 
 func position_camera() -> void:
-	var pitch:=deg_to_rad(PITCH)
-	var yaw:=deg_to_rad(YAW)+book.orbit
+	# Ease down to the height of the facade when the player zooms in.
+	# Normal, overview, indoor and district cameras keep their framing.
+	var size_now:float=book.zoom_draw if book.zoom_draw>0. and not has_meta("filming") else camera.size
+	var close:float=1.-smoothstep(8.06,14.01,size_now)
+	if estate.inside or overview or valley.editor.active or expansion.world.active:close=0.
+	var pitch:=deg_to_rad(lerpf(PITCH,31.25,close))
+	var yaw:=deg_to_rad(lerpf(YAW,14.4,close))+book.orbit
 	player.camera_yaw=yaw
 	var radius:=64.0 if overview or valley.editor.active else maxf(19.,maxf(camera.size,book.zoom_draw)*.84)
 	var boom:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*radius
@@ -516,6 +539,12 @@ func _process(dt: float) -> void:
 		market.truck_sign.get_meta("board").visible=true
 	market.fit_manifest()
 	signs25.display(self)
+	if book.porch_arrived:
+		market.depot_plate.hide()
+		market.depot_plate.lettering.hide()
+		market.treasury.signboard.hide()
+		market.treasury.signboard.lettering.hide()
+		climate.sign_text.hide()
 
 func build_yard() -> void:
 	var scenery := {

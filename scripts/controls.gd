@@ -94,6 +94,11 @@ func stick_value() -> Vector2:
 	return Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 
 func _input(e: InputEvent) -> void:
+	if market!=null and market.game.book.porch_arrived:
+		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed:
+			market.game.book.reset_view()
+			get_viewport().set_input_as_handled()
+		return
 	if market!=null:
 		if modal_open():return
 		if market.game.first17.blocked(e):return
