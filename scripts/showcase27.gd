@@ -47,22 +47,7 @@ static func item_name(sheet:int,slot:int)->String:
 static var posy:Mesh
 static func peonies()->Mesh:
 	if posy:return posy
-	var flower=preload("res://scripts/flora26.gd")
-	var a:=Models.new()
-	for i in 7:
-		var az:=TAU*i/7.+.33
-		var d:=Vector3(cos(az),0,sin(az))
-		var p:=Vector3(.177*d.x,1.354+.034*cos(az*3.),-.257+.092*d.z)
-		var aim:=(Vector3.UP*1.28+d*.93).normalized()
-		var frame:=Basis(Quaternion(Vector3.UP,aim))
-		var size:=.312+.032*cos(az*3.)
-		a.shape("round",p-aim*.012,Vector3(.144,.107,.144),Color("#743040"))
-		flower.peony_bud(a,p+aim*.046,frame,.317)
-		for j in 4:
-			flower.leaf(a,p-Vector3.UP*.046,az+(j-1)*.91,.132,.047,.093,Color("#4f823e"))
-		flower.blossom(a,0,p,size,frame,.16*(i%3),true)
-	flower.blossom(a,0,Vector3(0,1.38,-.325),.324,Basis.IDENTITY,.09,true)
-	posy=a.finish()
+	posy=preload("res://scripts/basket_peonies.gd").arrangement()
 	return posy
 
 static func build(parent:Node3D,sheet:int,slot:int)->Node3D:
@@ -76,18 +61,29 @@ static func build(parent:Node3D,sheet:int,slot:int)->Node3D:
 		if sheet==4 and slot==2:actor.vip_attire(true)
 		if sheet==2:actor.change_outfit(slot+1)
 		if sheet<=2 or role=="gatherer":
-			var basket:=Models.instance(root,Visual.basket_model(),Visual.PACK_ORIGIN if sheet<=2 else Vector3(0,.566,-.431))
+			var mount:Node3D=root
+			if sheet<=2:
+				# Use the exact same chest offset as the live inventory. Idle
+				# breathing, reaching and strides move the whole arrangement.
+				var bones:Skeleton3D=actor.head_socket.get_parent()
+				var chest:=actor.socket(bones,"chest")
+				mount=Node3D.new()
+				mount.name="PackMount"
+				chest.add_child(mount)
+				var bind:=bones.get_bone_global_rest(bones.find_bone("chest"))
+				mount.transform=(Transform3D(Basis.from_scale(Vector3.ONE*Visual.PLAYER_SCALE),Vector3.ZERO)*bind).affine_inverse()
+			var basket:=Models.instance(mount,Visual.basket_model(),Visual.PACK_ORIGIN if sheet<=2 else Vector3(0,.566,-.431))
 			basket.scale=Visual.PACK_SCALE if sheet<=2 else Vector3(.618,.88,.674)
-			if sheet<=2:Models.instance(root,peonies(),Vector3.ZERO)
+			if sheet<=2:Models.instance(mount,peonies(),Vector3.ZERO)
 			else:
 				for i in 3:
 					Folio.place(root,8,(i%2)*3+1,.30,Vector3((i-1)*.177,.93+.05*(i%2),-.47),.42*(i-1))
 		if sheet<=2:actor.get_node("ContactShadow").position.y=.006
 		actor.locomotion(.0)
 		actor.animator.advance(.2)
-		# Turn the entire figure and any attached basket together. A slight
-		# three-quarter pose shows the brim, hair and silhouette of the load.
-		root.rotation.y=deg_to_rad(17. if sheet<=2 or role=="gatherer" else 10.)
+		# Sheet 1 is drawn almost straight on. Keep the camera square to
+		# the bib and straps, and let the head joint provide the turn.
+		root.rotation.y=0. if sheet<=2 else deg_to_rad(17. if role=="gatherer" else 10.)
 		root.scale=Vector3.ONE*(.976 if sheet<=2 else 1.061)
 	elif Folio.mobile(sheet,slot):
 		preload("res://scripts/motor28.gd").display(root,sheet,slot)

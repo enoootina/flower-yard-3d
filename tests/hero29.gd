@@ -32,9 +32,15 @@ func inspect()->void:
 	var model:=Gallery.build(holder,1,0)
 	var actor=model.get_child(0)
 	var rig:Skeleton3D=actor.head_socket.get_parent()
+	var mount:=actor.find_child("PackMount",true,false) as Node3D
+	check(mount!=null and mount.get_parent() is BoneAttachment3D and mount.get_parent().bone_name=="chest","load follows chest")
+	check(mount.get_child_count()==2 and mount.get_child(0).position==Visual.PACK_ORIGIN,"basket and flowers share rest pose")
 	check(actor.suit.skin!=npc.suit.skin,"independent bind poses")
 	check(rig.get_bone_count()==17,"farmer joints")
 	check(actor.animator.get_animation_library(&"market")!=npc.animator.get_animation_library(&"market"),"independent strides")
+	var skull:=rig.find_bone("head")
+	var facing:=rig.get_bone_global_pose(skull).basis
+	check(absf(model.rotation.y)<.001 and facing.z.x>.12 and facing.z.x<.29 and facing.x.y<-.05,"tilted head with square shoulders")
 	var top:float=actor.cap.mesh.get_aabb().end.y+rig.get_bone_global_rest(rig.find_bone("head")).origin.y
 	var heel:float=actor.suit.mesh.get_aabb().position.y
 	var chin:float=rig.get_bone_global_rest(rig.find_bone("head")).origin.y+actor.face.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX][0].y
@@ -87,7 +93,7 @@ func run()->void:
 		actor.animator.play("Idle")
 		actor.animator.seek(.2,true)
 		actor.animator.pause()
-		for pose in [[17,4,"front"],[-73,4,"side"],[-137,4,"back"],[4,14,"portrait"]]:
+		for pose in [[0,3,"front"],[-81,3,"side"],[-151,7,"back"],[-21,9,"portrait"]]:
 			view.yaw=deg_to_rad(pose[0])
 			view.pitch=deg_to_rad(pose[1])
 			view.frame_model()

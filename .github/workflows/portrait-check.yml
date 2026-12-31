@@ -1,0 +1,61 @@
+name: Gardener model review
+on:
+  push:
+    branches:
+      - codex/flower-yard-0.29.0-portrait
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Godot 4.5.1 for automated tests
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable
+          editor=Godot_v4.5.1-stable_linux.x86_64
+          for asset in "$editor.zip" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 "$base/$asset" -o "$asset"
+          done
+          grep -F "$editor.zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor.zip"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Check the gallery, front and rear views, outfits and action poses
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          export LP_NUM_THREADS=3 LIBGL_ALWAYS_SOFTWARE=1
+          timeout 265 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method gl_compatibility --resolution 810x1440 --audio-driver Dummy --fixed-fps 30 --disable-vsync --script res://tests/hero29.gd 2>&1 | tee build/hero29-engine.log
+          grep -q '^PASS: .*new farmer' build/hero29-engine.log
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/hero29-engine.log; then exit 1; fi
+          test "$(find build -name 'hero29-*.png' | wc -l)" -eq 11
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wardrobe-views
+          path: build/hero29-*
+          retention-days: 2
+      - name: Record actual animation frames from Godot
+        if: contains(github.event.head_commit.message, '[film]')
+        run: |
+          set -euo pipefail
+          export LP_NUM_THREADS=3 LIBGL_ALWAYS_SOFTWARE=1
+          timeout 420 xvfb-run -a -s '-screen 0 1280x1200x24' godot --rendering-method gl_compatibility --resolution 432x768 --audio-driver Dummy --fixed-fps 24 --disable-vsync --script res://tests/portrait_film29.gd 2>&1 | tee build/film.log
+          grep -F 'PASS: wardrobe orbit' build/film.log
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/film.log; then exit 1; fi
+          test "$(find build/orbit -name '*.jpg' | wc -l)" -eq 288
+      - uses: actions/upload-artifact@v4
+        if: contains(github.event.head_commit.message, '[film]')
+        with:
+          name: garden-orbit
+          path: build/orbit/
+          retention-days: 2

@@ -7,6 +7,7 @@ const CAPACITY := 15
 const Art = preload("res://scripts/market_art.gd")
 const BASKET_ORIGIN := Visual.PACK_ORIGIN
 const WILLOW_SCALE := Visual.PACK_SCALE
+const Peonies=preload("res://scripts/basket_peonies.gd")
 const BASE_MOVE_SPEED := 4.8
 signal harvested(kind:int)
 var speed_tier:=0
@@ -245,7 +246,8 @@ func _physics_process(dt: float) -> void:
 	var carry:=body.transform*pack_scale*pack_rig.get_bone_global_pose(pack_bone)*pack_inverse
 	var swing:=.022*pace*sin(foot_phase)
 	var offset:=Vector3.UP*(.01*pace*sin(foot_phase)-.021*settle-.014*load_ratio)
-	basket.transform=carry*Transform3D(Basis(Vector3.BACK,swing).scaled(WILLOW_SCALE),BASKET_ORIGIN+offset)
+	var sway:=Basis(Vector3.BACK,swing)
+	basket.transform=carry*Transform3D(sway.scaled(WILLOW_SCALE),BASKET_ORIGIN+offset)
 	var target := -get_real_velocity()*.058
 	spring_speed += ((target-deflection)*65.0-spring_speed*12.0)*dt
 	deflection += spring_speed*dt
@@ -258,11 +260,12 @@ func _physics_process(dt: float) -> void:
 		cut_arc.visible=shimmer<.78
 	for i in bundles.size():
 		var item:=bundles[i]
-		var slot:=Art.basket_slot(i,int(item.get_meta("kind")))
-		# Flare cut flowers outward over the smaller shoulder basket.
-		slot.x*=1.38
-		slot.z*=1.24
-		slot.y=.32+(slot.y-.32)*1.20
+		var slot:=carry_slot(i,int(item.get_meta("kind")))
+		var tilt:=Basis.from_euler(Art.basket_tilt(i))
+		var peony:int=item.get_meta("peony_slot",-1)
+		if peony>=0 and peony!=i:
+			item.mesh=Peonies.picked(i,slot*WILLOW_SCALE,tilt)
+			item.set_meta("peony_slot",i)
 		var rack:=basket.transform*slot
 		var home:=look.to_global(rack)-Vector3.UP*.105*settle
 		var layer:=float(i/5)
@@ -271,7 +274,7 @@ func _physics_process(dt: float) -> void:
 		item.set_meta("flight",age)
 		var start: Vector3 = item.get_meta("start")
 		item.global_position = start.lerp(home,smoothstep(0.,1.,age))+Vector3.UP*sin(age*PI)*.9
-		item.basis = look.global_basis * Basis.from_euler(Art.basket_tilt(i))
+		item.basis=look.global_basis*(carry.basis*sway*tilt if peony>=0 else tilt)
 		item.rotate(Vector3.RIGHT,deflection.z*.22)
 		item.rotate(Vector3.BACK,-deflection.x*.22)
 
@@ -288,6 +291,13 @@ func work_pose(aim:Vector3,i:int,t:float)->void:
 	reach_time=.48
 	body.action(&"Interact")
 
+static func carry_slot(i:int,kind:int)->Vector3:
+	var slot:=Art.basket_slot(i,kind)
+	slot.x*=1.38
+	slot.z*=1.24
+	slot.y=.32+(slot.y-.32)*1.20
+	return slot
+
 func collect(kind: int, from: Vector3) -> bool:
 	if bundles.size()>=CAPACITY:
 		return false
@@ -302,11 +312,16 @@ func collect(kind: int, from: Vector3) -> bool:
 		reach_time=.48
 	if driving=="" and not pushing:gather_bend=Vector2(reach.x,reach.z).limit_length(1.)*.32
 	var pick:Mesh
-	if kind>=0 and kind<3:
+	var peony:=-1
+	if kind==0 and District.region_of(self)==0:
+		peony=count_kind(0)
+		pick=Peonies.picked(peony,carry_slot(peony,0)*WILLOW_SCALE,Basis.from_euler(Art.basket_tilt(peony)))
+	elif kind>=0 and kind<3:
 		pick=preload("res://scripts/folio.gd").model(26,8*District.region_of(self)+kind,.295)
 	else:
 		pick=District.goods(self,kind,true)
 	var item:=Models.instance(get_parent(),pick)
+	if peony>=0:item.set_meta("peony_slot",peony)
 	if kind==7:
 		var frame:=Art.new()
 		frame.slab(Vector3.UP*.018,.36,.28,.05,.035,Art.HONEY,Art.WALNUT)

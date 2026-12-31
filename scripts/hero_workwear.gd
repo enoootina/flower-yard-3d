@@ -102,12 +102,21 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 				x=lerpf(x,maxf(0.,c)*.194,f)
 				z=lerpf(z,-.006+s*.121,f)
 				var drop:float=-.053*pow(maxf(0.,-c),1.6)*f
-				var ripple:=.0032*(sin(t*3.+y*49.+side)+.49*cos(t*5.-y*55.))*(1.-smoothstep(.59,.903,y))
+				var ripple:=.0036*(sin(t*3.+y*49.+side)+.49*cos(t*5.-y*55.))*(1.-smoothstep(.59,.903,y))
+				# Alternating folds around the knee and the top of the turned hem.
+				ripple+=.0028*sin(65.*y+c*2.7+side*.3)*smoothstep(.313,.37,y)*(1.-smoothstep(.57,.63,y))
 				drop+=.009*cos(t+.43*side)*sin(77.*y)*(1.-smoothstep(.59,.69,y))
+				ripple*=smoothstep(.31,.36,y)
 				var p:=Vector3(side*(x+c*ripple),y+drop,z+s*ripple)
 				var uv:=denim_uv(p,side,c*side,outfit)
 				var fade:=smoothstep(-.05,.82,s)
 				var hue:=tone.lightened(.045*c).darkened(.13*(1.-fade))
+				# Use the centre of the denim swatch on the seat, avoiding
+				# the baked front pockets on the reverse side.
+				if s<-.18 and outfit==0:
+					uv=Vector2(773.+c*22.,clampf(911.-435.*y,520.,760.))
+					fade=.34*smoothstep(.22,.88,-s)
+				if i==0:hue=hue.darkened(.17)
 				weave(a,p,hue,uv,coverage*(.045+.955*fade))
 			if row:ring(a,first+(row-1)*N,N,side<0.)
 		a.bind_to(sk,"upperleg"+suffix)
@@ -133,9 +142,12 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 			var z:=sin(angle)
 			var p:=Vector3(row[1]*x,row[0],row[3]+row[2]*z)
 			var uv:=denim_uv(p,signf(x),x,outfit)
-			if z<0. and outfit==0:uv=Vector2(854.+p.x*90.,445.+(1.179-p.y)*410.)
+			var grain:=.046+.95*smoothstep(-.01,.57,z)
+			if z<0. and outfit==0:
+				uv=Vector2(773.+p.x*122.,520.+(p.y-1.008)*438.)
+				grain=.046+.327*smoothstep(.22,.88,-z)
 			next.append(a.verts.size())
-			weave(a,p,tone,uv,coverage*(.046+.95*smoothstep(-.01,.57,z)))
+			weave(a,p,tone.darkened(.12*(1.-smoothstep(-.86,.02,z))),uv,coverage*grain)
 		for i in N:quad(a,last[i],last[(i+1)%N],next[i],next[(i+1)%N])
 		last=next
 	a.bind_to(sk,"hips")
@@ -160,11 +172,11 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 					var u:float=(i-5)*.2
 					var x:float=.085*side+u*(.049-.005*t)
 					var y:float=1.008+.112*t+.02*absf(u)*(1.-t)+side*.004*u
-					var z:float=-surface(YOKE,x,y)-.005-.011*(1.-t)
+					var z:float=-surface(YOKE,x,y)-.006-.010*(1.-t)
 					var edge:bool=i in [0,10] or j in [0,8]
 					var thread:=tone.lerp(STITCH,.59 if edge else .0)
-					var uv:=Vector2(1300.+(28.*u-13.*t)*side,497.-t*49.-absf(u)*10.*(1.-t))
-					weave(a,Vector3(x,y,z),thread,uv,.42*coverage if outfit==0 else .0)
+					var uv:=Vector2(1304.+23.*u*side,497.-t*48.-absf(u)*10.*(1.-t))
+					weave(a,Vector3(x,y,z),thread,uv,.78*coverage if outfit==0 else .0)
 					var last_i:int=a.verts.size()-1
 					if i and j:quad(a,last_i-12,last_i-11,last_i-1,last_i)
 			tailor_normals(a,first,faces)
@@ -178,7 +190,7 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 			var p:Vector3=a.verts[i]
 			var u:float=(p.x-.127*side)/.087
 			var t:=clampf((.325-p.y)/.082,0.,1.)
-			p.y+=u*.005*side
+			p.y+=u*.005*side+.0035*sin(u*3.1+side*.4)
 			a.verts[i]=p
 			var uv:Vector2=[Vector2(810.+54.*side+u*26.,775.+t*25.),Vector2(246.+u*22.,762.+t*24.),Vector2(716.+u*22.,806.+t*25.),Vector2(1225.+u*22.,732.+t*29.)][outfit]
 			a.paint(i,uv,.78 if outfit!=2 else .25)
@@ -198,14 +210,19 @@ static func surface(shape:Array,x:float,y:float)->float:
 
 static func button(a,p:Vector3,s:float,tilt:float)->void:
 	var start:int=a.verts.size()
-	a.form(Vector3.ZERO,[[-.006,.6*s,.6*s],[-.002,s,s],[.004,s,s],[.007,.82*s,.82*s],[.008,.54*s,.54*s],[.008,.001,.001]],COPPER,12)
+	a.form(Vector3.ZERO,[[-.006,.6*s,.6*s],[-.002,s,s],[.004,s,s],[.007,.85*s,.85*s],[.005,.68*s,.68*s],[.007,.0001,.0001]],COPPER,12)
 	var b:=Basis(Vector3.UP,tilt)*Basis(Vector3.RIGHT,PI*.5)
 	for i in range(start,a.verts.size()):
 		var point:Vector3=b*a.verts[i]
 		a.verts[i]=p+point
 		a.normals[i]=b*a.normals[i]
 		var sheen:=smoothstep(-s*.5,s*.66,point.y-point.x*.42)
-		a.colors[i]=COPPER.darkened(.24).lerp(CREAM,sheen*.94)
+		var row:=int((i-start)/12)
+		var gold:=COPPER.darkened(.18).lerp(CREAM,sheen*.58)
+		if row==3:gold=gold.lightened(.20)
+		elif row in [1,4]:gold=gold.darkened(.25)
+		elif row==5:gold=COPPER.lightened(.16)
+		a.colors[i]=gold
 
 static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:float,tint:float)->void:
 	var start:int=a.verts.size()
@@ -218,9 +235,23 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 		var u:=p.x/.149
 		var px:Vector2=[Vector2(748.+u*10.,293.+t*55.),Vector2(301.+u*17.,311.+t*55.),Vector2(783.+u*11.,268.+t*23.),Vector2(1214.+u*19.-t*36.,290.+t*66.+u*4.)][outfit]
 		a.paint(i,px,tint)
+		if outfit!=1 and p.y>1.477:
+			# A shallow V lets the neckline disappear behind the silk collar.
+			p.z-=.026*smoothstep(1.477,1.51,p.y)*(1.-smoothstep(.0,.063,absf(p.x)))
+			a.verts[i]=p
+	if outfit!=1:
+		# The centre pleat follows the blouse up to the kerchief.
+		for j in 4:
+			var y:=1.405+.021*j
+			for i in 3:
+				var x:=(i-1)*.003
+				var z:=surface(SHIRT,x,y)+(.002 if i==1 else .0007)
+				weave(a,Vector3(x,y,z),linen.darkened(.17 if i==1 else .07),Vector2.ZERO,0.)
+				var end:int=a.verts.size()-1
+				a.normals[end]=Vector3(x*22.,.22,1.).normalized()
+				if j and i:quad(a,end-4,end-3,end-1,end,true)
 	if outfit==1:
 		for side in [-1,1]:
-			var first:int=a.verts.size()
 			for i in range(17):
 				var t:=i/16.
 				var y:=lerpf(1.47,1.205,t)
@@ -239,26 +270,35 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 			var first:int=a.verts.size()
 			var faces:int=a.indices.size()
 			for j in 10:
-				var t:=j/9.
+				# A narrow top row holds the gold selvedge of the bib.
+				var t:=j/9. if pocket else minf(j/8.*.988,1.)
 				for i in 17:
 					var u:float=(i-8)*.125
-					var y:=1.183+t*.222
-					var x:=u*(.119-.013*t)
+					var y:=1.183+t*.225
+					var x:=u*(.110+.006*sin(PI*t)-.004*t)
 					if pocket:
-						y=1.255+.104*t+.029*pow(absf(u),2.3)*(1.-t)
+						y=1.252+.109*t+.024*pow(absf(u),2.45)*(1.-t)
 						x=u*.061
 					var z:=surface(SHIRT,x,y)+(.012 if pocket else .005)
 					var edge:bool=j==9 or i in [0,16] or (pocket and j==0)
-					var paint:Color=bib.lightened(.136 if edge else .0)
+					var paint:Color=bib.lightened(.077 if edge else .0)
 					var px:=Vector2(817.+u*42.,clampf(913.-y*435.,302.,388.))
 					if outfit==0:
-						if not pocket:px=Vector2(786.+u*2.,381.-t*59.)
+						if not pocket:
+							# Keep the centre seam continuous without duplicating the patch.
+							var cx:=816.+u*42.
+							var cy:=lerpf(387.,372.,t)
+							px=Vector2(cx,cy)
 						else:px=Vector2(816.5+u*26.,clampf(913.-435.*y,322.,368.))
 					elif outfit==2:
 						px=Vector2(811.+u*26.,371.-t*61.) if pocket else Vector2(774.+u*3.,362.-t*47.)
 					elif outfit==3:
 						px=Vector2(1333.+u*26.,400.-t*67.) if pocket else Vector2(1299.+u*3.,391.-t*48.)
-					weave(a,Vector3(x,y,z),paint,px,minf(.98,coverage*(1.15 if pocket else .76)))
+					var ink:=minf(.98,coverage*(1.15 if pocket else .76))
+					if not pocket and j==9:
+						paint=bib.lerp(STITCH,.76)
+						ink*=.12
+					weave(a,Vector3(x,y,z),paint,px,ink)
 					if j and i:
 						var n:int=a.verts.size()-1
 						quad(a,n-18,n-17,n-1,n,true)
@@ -273,6 +313,11 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 		var p:Vector3=a.verts[i]
 		var px:Vector2=[Vector2(817.+p.x*136.,391.+(1.206-p.y)*300.),Vector2(276.+p.x*120.,376.+(1.205-p.y)*395.),Vector2(818.+p.x*153.,425.+(1.205-p.y)*682.),Vector2(1318.+p.x*137.,413.+(1.205-p.y)*360.)][outfit]
 		a.paint(i,px,coverage)
+		if outfit==0 and coverage>.5:
+			var band_row:=int((i-first)/28)
+			var thread:=band_row in [2,4]
+			a.colors[i]=denim.lerp(STITCH,.49 if thread else .0)
+			a.paint(i,Vector2(817.+p.x*102.,[408.,407.,406.,399.,391.,390.,389.][band_row]),.56 if thread else .89)
 	for side in [-1,1]:
 		button(a,Vector3(.077*side,1.182,.087),.014,side*.44)
 	if outfit!=1:
@@ -301,19 +346,24 @@ static func strap(a,side:int,tint:Color)->void:
 		if i:ring(a,first+8*(i-1),8)
 
 static func shoulder_leather(a,side:int)->void:
-	var path:=[[.115,1.306,-.128],[.119,1.345,-.10],[.12,1.428,-.078],[.122,1.48,-.049],[.12,1.494,-.023],[.119,1.497,.0],[.118,1.49,.031],[.116,1.475,.055],[.113,1.44,.073],[.112,1.39,.082],[.12,1.334,.071],[.14,1.289,.019],[.132,1.27,-.065],[.107,1.26,-.148]]
+	var path:=[[.115,1.306,-.128],[.119,1.345,-.10],[.12,1.428,-.078],[.122,1.48,-.049],[.12,1.494,-.023],[.119,1.497,.0],[.118,1.49,.031],[.116,1.475,.055],[.113,1.44,.073],[.112,1.39,.082],[.113,1.334,.067],[.126,1.289,.039],[.130,1.26,-.017],[.126,1.232,-.075],[.111,1.223,-.168]]
 	var first:int=a.verts.size()
 	for i in path.size():
 		var p=path[i]
 		var prev=path[maxi(0,i-1)]
 		var next=path[mini(path.size()-1,i+1)]
 		var across:=Vector3(0,prev[2]-next[2],next[1]-prev[1]).normalized()
+		# As the strap rolls under the arm its wide axis turns from
+		# transverse over the shoulder to upright along the ribs.
+		var turn:=smoothstep(10.,12.,float(i))*PI*.5
+		var width:=Vector3.RIGHT*cos(turn)-side*across*sin(turn)
+		var depth:=across*cos(turn)+side*Vector3.RIGHT*sin(turn)
 		for k in 8:
 			var t:=TAU*k/8.
-			var at:=Vector3(side*p[0]+.012*cos(t),p[1],p[2])+across*.0045*sin(t)
+			var at:=Vector3(p[0]*side,p[1],p[2])+width*.014*cos(t)+depth*.0045*sin(t)
 			var thread:=Color("#7c3d22") if k%2==0 else Color("#bc7840")
 			weave(a,at,thread,Vector2.ZERO,0.)
-			a.normals[a.verts.size()-1]=(across*sin(t)+Vector3.RIGHT*.32*cos(t)).normalized()
+			a.normals[a.verts.size()-1]=(depth*sin(t)+width*.32*cos(t)).normalized()
 		if i:ring(a,first+8*(i-1),8)
 
 static func neckwear(a,sk:Skeleton3D,red:Color,outfit:int)->void:
@@ -322,27 +372,51 @@ static func neckwear(a,sk:Skeleton3D,red:Color,outfit:int)->void:
 	a.bind_to(sk,"neck")
 	for i in range(start,a.verts.size()):influence(a,i,sk.find_bone("head"),smoothstep(1.55,1.638,a.verts[i].y))
 	if outfit==1:return
+	# The scarf folds down towards the knot at the breastbone.
 	var scarf:int=a.verts.size()
-	a.form(Vector3.ZERO,[[1.469,.067,.067],[1.474,.084,.085],[1.49,.09,.089],[1.505,.082,.084],[1.513,.08,.08],[1.525,.066,.07],[1.529,.047,.051]],red,32)
+	var rows:=[[1.477,.059,.059],[1.483,.083,.086],[1.496,.091,.092],[1.508,.087,.089],
+		[1.516,.082,.084],[1.528,.075,.079],[1.543,.064,.065],[1.550,.056,.055],[1.549,.040,.043]]
+	var claret:=red.darkened(.066 if outfit==0 else .015)
+	var first_face:int=a.indices.size()
+	a.form(Vector3.ZERO,rows,claret,32)
 	for i in range(scarf,a.verts.size()):
 		var p:Vector3=a.verts[i]
-		p.y+=.006*sin(atan2(p.x,p.z))-.018*smoothstep(.036,.081,p.z)
+		var j:=int((i-scarf)/32)
+		var front:=maxf(.0,sin(TAU*((i-scarf)%32)/32.))
+		var fold:=front*front
+		p.y-=(.017+.043*j/8.)*fold+.008*(1.-front)
+		p.y+=p.x*(.082-.19*front)
+		p.z+=.008*fold
 		a.verts[i]=p
-		a.colors[i]=red.lightened(.052*cos(p.y*281.)+.014)
+		var occlusion:float=[.52,.62,.97,1.08,.88,.98,1.10,.81,.45][j]
+		occlusion*=1.-.4*fold*exp(-absf(p.x)*48.)
+		a.colors[i]=claret*Color(occlusion,occlusion,occlusion)
+	tailor_normals(a,scarf,first_face)
+	# Rolled, pointed kerchief ends with a raised ridge along the centre.
 	for side in [-1,1]:
 		var first:int=a.verts.size()
 		for i in 9:
 			var t:=float(i)/8.
-			for k in 8:
-				var theta:=TAU*k/8.
-				var w:=.001+.019*pow(maxf(0.,sin(PI*t)),.78)
-				var x:float=side*(.011+.056*t)+cos(theta)*w
-				var y:float=1.479-.066*t+.009*cos(theta)*side
-				var z:=surface(SHIRT,x,y)+.016-.008*t-.012*sin(theta)+.002*cos(theta*3.)
-				weave(a,Vector3(x,y,z),red.lightened(.065*cos(theta*2.)).darkened(.24*t),Vector2.ZERO,0.)
-				a.normals[a.verts.size()-1]=Vector3(cos(theta),.4*side*cos(theta),-sin(theta)).normalized()
-			if i:ring(a,first+(i-1)*8,8)
-	a.puff(Vector3(0,1.477,.1),Vector3(.057,.062,.047),red.lightened(.085),.25)
+			var bulge:=pow(maxf(0.,sin(PI*t)),.76)
+			var w:=.001+.023*bulge
+			for k in 12:
+				var theta:=TAU*k/12.
+				var u:=cos(theta)
+				var v:=-sin(theta)
+				var x:float=side*(.004+.063*t)+u*w*.75
+				var y:float=1.489-(.064+.002*side)*t+u*w*.65*side
+				var z:=surface(SHIRT,x,y)+.020-.009*t+.012*v*bulge-.004*absf(u)*bulge
+				var pigment:=claret.lightened(.15*maxf(0.,v)*(1.-absf(u)))
+				pigment=pigment.darkened(.08*t+.22*(1.-smoothstep(.04,.44,t))+.22*absf(u))
+				weave(a,Vector3(x,y,z),pigment,Vector2.ZERO,0.)
+				a.normals[a.verts.size()-1]=Vector3(.68*u,.62*side*u,v).normalized()
+			if i:ring(a,first+(i-1)*12,12)
+	var knot:int=a.verts.size()
+	a.puff(Vector3(-.002,1.488,.101),Vector3(.036,.045,.037),claret,.18)
+	for i in range(knot,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var crease:=sin(310.*(p.x+.18*(p.y-1.488)))
+		a.colors[i]=claret.darkened(.05-.26*crease)
 	a.bind_to(sk,"chest")
 
 static func build(a,sk:Skeleton3D,denim:Color,linen:Color,shoe:Color,red:Color,outfit:int,custom:Array)->void:

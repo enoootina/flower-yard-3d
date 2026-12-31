@@ -158,7 +158,12 @@ static func _pose(frame:Dictionary,kind:String,t:float)->Vector3:
 	frame.spine=Quaternion.from_euler(Vector3(.48*lean+.09*reach-.046*joy,.103*plant,.036*sway))
 	frame.chest=Quaternion.from_euler(Vector3(.52*lean+.089*reach-.017*breath,.115*plant+.063*reach,.012*sway-.027*joy))
 	frame.neck=Quaternion.from_euler(Vector3(-.48*lean+.027*reach,-.055*plant,.011*breath))
-	frame.head=Quaternion.from_euler(Vector3(-.013-.46*lean+.083*reach-.066*joy-.026*breath,-.029*plant+.048*breath,.047*joy))
+	# Keep the torso square to the camera. The gentle resting tilt follows
+	# the gaze and the whole headpiece, including hats from other outfits.
+	var idle:=kind=="Idle"
+	var glance:=(.194+.036*breath) if idle else -.029*plant
+	var tilt:=(-.094+.008*breath) if idle else .047*joy
+	frame.head=Quaternion.from_euler(Vector3(-.013-.46*lean+.083*reach-.066*joy-.026*breath,glance,tilt))
 	for s in [1.,-1.]:
 		var side:=float(s)
 		var tag:=".l" if side>0. else ".r"
