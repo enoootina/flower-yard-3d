@@ -136,7 +136,7 @@ static func build(a,role:String,v:int,mood:String,blink:bool)->void:
 		var s:float=side
 		var start:=.023 if male else .026
 		var end:=.089 if male else .084
-		var radius:=eyes.w*.001
+		var radius:=eyes.w*(.00090 if male else .00093)
 		var base:=.192 if male else .196
 		var arch:=.012 if name in ["seller","jam","gardener","chef","rain","rider","child","ribbon"] else .008
 		if laughing:base+=.003 if s<0. else .006
@@ -149,16 +149,22 @@ static func build(a,role:String,v:int,mood:String,blink:bool)->void:
 			var x:=s*lerpf(start,end,u)
 			var y:=base+arch*sin(PI*u)-.005*u*u+(.008 if mood=="sad" else -.004)*(1.-u)
 			if name in ["porter","post","kettle"]:y+=.007*u
-			if name in ["driver","collector"]:y+=.002*cos(PI*u*3.)
+			if name in ["driver","collector"]:y+=.001*cos(PI*u*3.)
 			path.append(Vector3(x,y,Head.surface(x,y)+.00165))
-			radii.append(radius*sqrt(1.01-pow((u-.35)/.65,2.))*smoothstep(-.044,.138,u))
+			# Taper the ends into the brow instead of stopping at a
+			# squared cut across the inner third of the forehead.
+			radii.append(radius*sqrt(1.001-pow((u-.35)/.65,2.))*smoothstep(-.029,.254,u))
 		stroke(a,path,radii,brow,6)
 		if not male and not closed:
 			for k in 2:
-				var x:float=s*(.057+(.028-.004*k)*eyes.x)
-				var y:float=.15+(.006+.005*k)*eyes.y+eyes.z*.0007
+				var x:float=s*(.057+(.024-.0038*k)*eyes.x)
+				var y:float=.15+(.005+.004*k)*eyes.y+eyes.z*.00068
 				var p:=Vector3(x,y,Head.surface(x,y)+.002)
-				stroke(a,[p-Vector3.UP*.002,p+Vector3(.006*s,.004,.002),p+Vector3(.012*s,.010+.003*k,.001)],[.0024,.0022,.0002],Color("#351b1b"),4)
+				# The two tips sweep away from a shared lid line.
+				var root:=p-Vector3(.001*s,.002,.001)
+				var mid:=p+Vector3(.0056*s,.0033,.0011)
+				var tip:=p+Vector3((.012-.002*k)*s,.009+.003*k,.0004)
+				stroke(a,[root,mid,tip],[.00255,.00182,.00014],Color("#351b1b"),4)
 		if name in ["driver","collector","beret","scholar","jam","sailor"]:
 			creases(a,s,skin,name in ["driver","collector"])
 	var marks_end:int=a.verts.size()
@@ -172,22 +178,22 @@ static func build(a,role:String,v:int,mood:String,blink:bool)->void:
 		glasses(a,GOLD if name=="perfume" else DARK)
 	if name in ["seller","perfume","mill","tiara","beret","rain","ribbon","rider"]:
 		for side in [-1,1]:
-			var p:=Vector3((.118 if name=="beret" else .113)*side,.089,.057)
+			var p:=Vector3((.118 if name=="beret" else .113)*side,.088,.061)
 			if name in ["seller","ribbon"]:
 				ring(a,p-Vector3.UP*.012,.013,.017,.0026,GOLD,14)
-			else:a.shape("petal",p,Vector3(.014,.017,.014),Color("#fff4d8") if name=="beret" else GOLD)
+			else:a.shape("petal",p,Vector3(.018,.019,.018),Color("#fff4d8") if name=="beret" else GOLD)
 
 # Tiny converging lines leave the lower lid in the direction of the cheek.
 static func creases(a,s:float,skin:Color,deep:bool)->void:
-	var ink:=skin.lerp(Color("#8c3a21"),.23 if deep else .16)
+	var ink:=skin.lerp(Color("#8c3a21"),.154 if deep else .108)
 	for j in (3 if deep else 2):
 		var path:=[]
 		for k in 5:
 			var t:=k*.25
 			var x:=s*(.074+.024*t+.001*j)
-			var y:=.138+.003*t+.003*j+.004*t*(j-1.)-.002*sin(PI*t)
-			path.append(Vector3(x,y,Head.surface(x,y)+.00165))
-		stroke(a,path,[.0001,.00072,.00092,.00068,.0001],ink,4)
+			var y:=.135+.003*t+.003*j+.004*t*(j-1.)-.002*sin(PI*t)
+			path.append(Vector3(x,y,Head.surface(x,y)+.00195))
+		stroke(a,path,[.0001,.00058,.00067,.00056,.0001],ink,4,false,true)
 
 # Sculpt intact tissue, including the continuous rings inside the mouth.
 # Only the outer jaw expands on a broad face. The lips keep their own scale.
@@ -245,7 +251,7 @@ static func sculpt(a,surface_end:int,marks_end:int,skull:Vector4,smile:Vector4,n
 		a.verts[i]=p
 		a.normals[i]=n.normalized()
 
-static func stroke(a,path:Array,radii:Array,col:Color,steps:int,hairy:=false)->void:
+static func stroke(a,path:Array,radii:Array,col:Color,steps:int,hairy:=false,flush:=false)->void:
 	var start:int=a.verts.size()
 	for i in path.size():
 		var dir:Vector3=(path[mini(path.size()-1,i+1)]-path[maxi(0,i-1)]).normalized()
@@ -256,8 +262,10 @@ static func stroke(a,path:Array,radii:Array,col:Color,steps:int,hairy:=false)->v
 			var t:=TAU*j/steps
 			var n:=cos(t)*up+sin(t)*across
 			a.verts.append(path[i]+n*radii[i])
-			a.normals.append(n)
-			var ink:=col.darkened(.15-.12*n.y)
+			# The fine lines lie along the skin, unlike a raised wire
+			# rim. Use the cheek normal to keep the fine tips continuous.
+			a.normals.append(Vector3(path[i].x*5.7,.0,.93).normalized() if flush else n)
+			var ink:=col if flush else col.darkened(.15-.12*n.y)
 			if hairy:
 				ink=ink.lightened(.11*pow(maxf(.0,n.dot(Vector3(-.2,.56,.804))),6.))
 			a.colors.append(ink)
@@ -297,7 +305,11 @@ static func moustache(a,hair:Color,name:String,laughing:bool)->void:
 			var x:float=s*row[0]*size.x
 			var t:=absf(x)/.1
 			var y:float=.086+(row[1]-.086)*size.z+(.004 if laughing else .001)
+			# Bury the roots under the nose bridge. The paired halves
+			# overlap in depth and meet without a vertical cut.
 			var z:float=row[2]-.012*t*t+.009*(size.x-1.)
+			z-=.011*(1.-smoothstep(.0,.018,absf(x)))
+			if row[0]==.0:x=-.0028*s
 			path.append(Vector3(x,y,z))
 			radii.append(row[3]*size.y)
 		var colour:=hair.lightened(.11 if name in ["driver","collector"] else .04)
@@ -313,10 +325,14 @@ static func beard(a,hair:Color,name:String)->void:
 	for row in 7:
 		for i in count:
 			var t:=2.*i/(count-1)-1.
-			var angle:=t*1.49
+			var angle:=t*1.563
 			var w:=absf(t)
 			var line:=.036+.091*pow(w,1.58)+.002*cos(14.*angle)
 			var bottom:=(-.016 if short else (-.052 if sailor else -.025))+.063*w*w
+			# Tuck the return behind the jaw at each ear so an oblique
+			# view never reveals the flat end of the beard surface.
+			var end:=smoothstep(.846,1.,w)
+			bottom+=end*(.045 if sailor else .021)
 			var h:float=[.0,.03,.19,.53,.81,1.,1.02][row]
 			var width:float=[.048,.079,.095,.106,.114,.112,.096][row]
 			var depth:float=[.02,.083,.101,.112,.119,.118,.096][row]
@@ -329,6 +345,8 @@ static func beard(a,hair:Color,name:String)->void:
 				bottom+=.005*wave-.006*w
 				line+=.011*smoothstep(.15,.55,w)-.033*smoothstep(.72,1.,w)
 			var p:=Vector3(sin(angle)*(width+swell),lerpf(bottom,line,h),.014+cos(angle)*(depth+swell))
+			p.x*=1.-.33*end
+			p.z+=.003*end
 			var n:=Vector3(sin(angle),h*1.5-.91,cos(angle)).normalized()
 			if row==0:n=Vector3.DOWN
 			a.verts.append(p)

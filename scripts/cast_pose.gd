@@ -119,7 +119,7 @@ const STEP:=[
 	[-0.2661,0.1596,0,0.126,-0.1036,0,-2.05,45.25,0], # Mead
 	[-0.2119,0.087,0,0.0111,-0.1059,0,42.14,38.19,0], # Perfume
 	[-0.0941,0.064,0,0.0578,-0.1062,0,3.79,42.88,0], # Regular
-	[-0.2002,0.1356,0,0.0668,-0.092,0,-15.97,54.06,0], # Post
+	[-0.2002,0.1356,.006,0.0668,-0.092,0,-15.97,54.06,0], # Post
 	[-0.103,0.056,0,0.1154,-0.0399,0,8.26,48.8,0], # Noble
 	[-0.207,0.1141,0,0.0933,-0.1295,0,-3.13,55.8,0], # Chef
 	[-0.2611,0.1403,0,0.0417,-0.0049,0,-13.01,32.75,0], # Gardener
@@ -130,7 +130,7 @@ const STEP:=[
 	[-0.2088,0.091,0,0.1473,-0.1826,0,4.07,49.26,0], # Sailor
 	[-0.2554,0.089,0,0.0686,-0.1365,0,-2.34,36.65,0], # Cyclist
 	[-0.1778,0.1401,0,0.0518,-0.107,0,-9.8,43.6,0], # Collector
-	[-.18,.363,.014,.134,-.293,0,-21.,18.,-.53], # Sakura
+	[-.18,.363,.026,.134,-.293,0,-21.,18.,-.53], # Sakura
 	[-0.1784,0.0848,0,0.1034,-0.0372,0,-1.2,24.65,0], # Honey
 	[-0.16,-0.2071,0.1036,0.0011,0.162,0,30.766,47.048,0.9518], # Marine
 ]
@@ -179,7 +179,7 @@ const PROPS:=[
 	[-0.074,1.1423,0.174,9,2,2.45,1.0175,0.981,0.9485,-0.0462], # Rain
 	[0.205,1.1052,0.234,-7,-19,-4.11,1.1082,0.9508,0.9521,0], # Botanist
 	[0.1384,1.0164,0.211,-1,12,2.94,1.1483,1.1176,1.0694,-0.2065], # Daisies
-	[0.2139,0.8723,0.096,0,21,-4.71,0.9954,0.9721,0.8942,0], # Shopper
+	[0.2139,0.8723,0.281,0,21,-4.71,0.9954,0.9721,0.8942,0], # Shopper
 	[-0.3303,0.778,0.244,0,24,-1.21,0.8691,0.9596,1.0343,-0.1008], # Sailor
 	[0.2085,0.8741,0.118,2,10,-7.47,0.8934,1,1,-0.0049], # Cyclist
 	[-0.144,0.838,0.183,0,0,0,1,1,1,0], # Collector
@@ -193,11 +193,11 @@ const ELBOW:=[
 	[-0.3654,1.064,0.086,0.2214,0.972,0.041], # Orchard
 	[-0.3607,0.9537,0.164,0.2811,0.9968,0.033], # Porter
 	[-0.1597,0.9655,0.22,0.2152,0.8977,0.044], # Seller
-	[-0.3527,1.0108,0.024,0.3388,0.9425,0.095], # Driver
+	[-0.383,1.0108,0.024,0.3388,0.9425,0.095], # Driver
 	[-0.1006,0.9755,0.179,0.1943,0.8387,0.062], # Florist
 	[-0.1575,0.9095,0.242,0.2542,1.0143,0.079], # Preserves
 	[-0.3202,0.928,0.167,0.3677,0.9118,0.032], # Mead
-	[-0.1834,0.9982,0.133,0.3325,1.0758,0.084], # Perfume
+	[-0.1834,0.9982,0.133,0.36,1.11,0.102], # Perfume
 	[-0.235,0.9045,0.1,0.2886,1.0255,0.029], # Regular
 	[-0.2541,0.935,0.141,0.3459,1.3485,0.115], # Post
 	[-0.1976,1.07,0.141,0.2836,1.0442,0.04], # Noble
@@ -206,7 +206,7 @@ const ELBOW:=[
 	[-0.2157,0.8952,0.1,0.2244,1.08,-0.033], # Rain
 	[-0.1445,0.9942,0.123,0.2065,0.9495,0.058], # Botanist
 	[-0.1259,0.892,0.131,0.1849,0.8903,0.054], # Daisies
-	[-0.1266,0.9785,0.032,0.1604,0.9705,0.042], # Shopper
+	[-0.1266,0.9785,0.032,0.1904,0.9705,0.126], # Shopper
 	[-0.32,1.0675,0.067,0.3109,0.9642,-0.042], # Sailor
 	[-0.3018,1.0525,0.04,0.3445,1.034,0.025], # Cyclist
 	[-0.2904,1.0135,0.136,0.2838,1.328,0.083], # Collector
@@ -314,8 +314,8 @@ func mount(model:Node3D,entry:int)->void:
 	item=Transform3D(Basis.from_euler(Vector3(p[3],p[4],p[5])*PI/180.).scaled(Vector3.ONE*ratio),Vector3(p[0],p[1]*tall,p[2]))
 	if id!=19:item.basis=item.basis.rotated(Vector3.UP,p[9])
 	if id==19:
-		item.origin.y=.838*ratio
-		item.basis=Basis.IDENTITY.scaled(Vector3.ONE*ratio)
+		item.origin=Vector3(-.158,.838*ratio,.273)
+		item.basis=Basis(Vector3(.99,0,.0),Vector3(.078,1.,-.119),Vector3(0,0,1.)).scaled(Vector3.ONE*ratio)
 	if id in [0,1,3,4,6,9,11,13,14,15,16,17,21]:
 		item.basis=item.basis*Basis.from_scale(Vector3(p[7],p[8],1.))
 	objects()
@@ -421,7 +421,7 @@ func leg(side:int)->void:
 	var stretch:=Basis.from_scale(Vector3(toe,1.,toe))
 	skin.set_bind_pose(j,skin.get_bind_pose(j)*Transform3D(stretch,pivot-stretch*pivot))
 
-func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0)->void:
+func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0,dorsal:=Vector3.ZERO,span:=1.,fold:=.0,thumb:=.0)->void:
 	var f:=".l" if side==1 else ".r"
 	var lower:="lowerarm"+f
 	var tip:="hand"+f
@@ -429,7 +429,7 @@ func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0)->void:
 	var start:=pos("upperarm"+f)
 	var finger:=palm if palm.length_squared()>.01 else p-rig*start
 	var toward:=(rig.basis.inverse()*finger).normalized()
-	var offset:=.074 if hero else .043
+	var offset:=.074 if hero else .0
 	var direction_in_bind:=Vector3(.32*side,-.947,.0) if hero else Vector3.RIGHT*side
 	var k:=0 if side==-1 else 3
 	var marks:Array=ELBOW[id]
@@ -438,7 +438,7 @@ func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0)->void:
 	# when the wrist and elbow align in the illustration.
 	var arm:="upperarm"+f
 	var end:=goal-toward*offset
-	if side==1 and id in [9,19]:end.x+=.053
+
 	var size:=.238 if not hero else .225
 	var reach:=rig.basis*(hinge-start)
 	var elbow:=start+rig.basis.inverse()*(reach.normalized()*clampf(reach.length(),size*.75,size*1.27))
@@ -463,12 +463,20 @@ func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0)->void:
 			var twist:=knuckle.slide(toward).normalized().signed_angle_to(forward,toward)
 			wrist=Basis(toward,twist*(.38 if id==20 and side==-1 else .81))*wrist
 	bone(tip,pos(tip),wrist)
+	if not hero:
+		preload("res://scripts/cast_grip.gd").pose(sk,actor.suit.skin,side,rig,wrist,finger,dorsal,span,fold,thumb)
 
 func segment(n:String,child:String,origin:Vector3,target:Vector3)->Basis:
 	var span:=rest(child)-rest(n)
 	var axis:=span.normalized()
-	var length:=clampf((target-origin).length()/span.length(),.55,1.58)
+	var length:=clampf((target-origin).length()/span.length(),.45,2.2) if n.begins_with("lowerarm") else clampf((target-origin).length()/span.length(),.55,1.58)
 	var rotation:=Basis(Quaternion(axis,(target-origin).normalized()))
+	if not hero and n.begins_with("lowerarm"):
+		# Use the orientation inherited from the shoulder to resolve roll.
+		# Independent shortest arcs can differ by a half turn at the elbow.
+		var parent:=sk.get_bone_parent(sk.find_bone(n))
+		var roll:=sk.get_bone_global_pose(parent).basis*sk.get_bone_global_rest(parent).basis.inverse()
+		rotation=Basis(Quaternion(roll*axis,(target-origin).normalized()))*roll
 	bone(n,origin,rotation)
 	# Separate seam length from sleeve circumference. The pose has its
 	# own inverse binds, leaving all shared locomotion clips untouched.
@@ -487,75 +495,87 @@ func segment(n:String,child:String,origin:Vector3,target:Vector3)->Basis:
 	skin.set_bind_pose(j,skin.get_bind_pose(j)*Transform3D(stretch,pivot-stretch*pivot))
 	return rotation
 
+# The contact point is the ridge of the knuckles. The next two axes give
+# finger direction and the back of the hand. Curl and thumb opposition
+# are authored separately for a flat letter, a round handle and a jar.
+func hold(side:int,contact:Vector3,fingers:Vector3,back:Vector3,curl:float,thumb:float,space:=Transform3D.IDENTITY)->void:
+	var direction_world:Vector3=(space.basis*fingers).normalized()
+	var back_world:Vector3=(space.basis*back).normalized()
+	var width:float=[.66,.84,.69,.746,.651,.752,.803,.664,.687,.713,.663,.825,.757,.635,.743,.551,.686,.834,.671,.735][id]
+	var centre:Vector3=space*contact+back_world*(.012*width)
+	var wrist:=centre-direction_world*.058*width
+	grip(side,wrist,Vector3(side,-1.,0.),direction_world,.0,back_world,width,curl,thumb)
+
 func hands()->void:
-	var r:=Vector3(-1.19,-1.23,-.45)
-	var l:=Vector3(1.19,-1.23,-.45)
-	var up:=Vector3(.0,1.,.1)
-	var right:=Vector3(.9,.2,.4)
-	var left:=Vector3(-.9,.2,.4)
-	var h:=item.origin
-	var reach:=Vector3(1.,tall,1.)
+	var down:=Vector3.DOWN
+	var front:=Vector3.BACK
+	var height:=Vector3(1.,tall,1.)
 	match id:
-		0:
-			grip(-1,h,r,Vector3(.15,.83,-.22),-1.42)
-			grip(1,Vector3(0.3512,1.1761,.155)*reach,l,up,1.12)
+		0,8,16,17,19:
+			var side:=1 if id==16 else -1
+			var y:=.006 if id in [0,8,16] else .013
+			hold(side,Vector3(0,y,.035),Vector3(-.13*side,-.99,.39),Vector3(0,.41,.99),1.86,.97,item)
+			match id:
+				0:hold(1,Vector3(.363,1.179,.193)*height,Vector3(-.86,.49,.28),front,1.62,1.03)
+				8:hold(1,Vector3(.149,1.132,.218)*height,Vector3(-.25,.98,.14),front,.92,.62)
+				16:hold(-1,Vector3(-.272,.763,.106)*height,Vector3(-.17,-1.,.08),Vector3(-.83,.12,.43),.32,.08)
+				17:hold(1,Vector3(.302,.813,.256)*height,Vector3(-.49,-.96,.17),Vector3(.22,.0,.98),.47,.38)
+				19:brim()
 		1:
-			grip(-1,item*Vector3(-.29,-.06,.105),r,Vector3(.61,-.3,1.),-.91)
-			grip(1,item*Vector3(.29,-.06,.105),l,Vector3(-.6,.1,1.),.86)
+			for side in [-1,1]:
+				hold(side,Vector3(.328*side,-.054,.176),Vector3(-.23*side,.06,1.),Vector3(side,0,.23),1.45,.68,item)
 		2:
-			grip(-1,item*Vector3(-.085,-.055,.084),Vector3(-.55,-1.,-.1),right,-1.23)
-			grip(1,item*Vector3(.091,-.05,.053),l,up,.4)
+			hold(-1,Vector3(-.105,-.053,.074),Vector3(.68,.35,.72),Vector3(-.4,.0,.9),.77,.82,item)
+			hold(1,Vector3(.122,-.04,.039),Vector3(-.39,.67,.85),Vector3(.94,.21,.53),.97,.78,item)
 		3:
-			grip(-1,Vector3(-.135,.865,.127)*reach+Vector3(-0.0517,-0.0262,0.),r,Vector3(.4,.13,1.),-.73)
-			grip(1,h,l,up,.39)
+			hold(-1,Vector3(-.167,.868,.172)*height,Vector3(.94,.22,.52),front,1.89,.81)
+			hold(1,Vector3(-.016,.005,.041),Vector3(-.55,.8,.39),front,.55,.69,item)
 		4:
-			grip(-1,item*Vector3(-.106,.084,.085),Vector3(-1.,-1.,-.2),right,-.94)
-			grip(1,item*Vector3(.035,-.086,.034),l,left,.63)
+			hold(-1,Vector3(-.13,.052,.109),Vector3(.62,.67,.45),Vector3(-.54,.0,.89),.48,.21,item)
+			hold(1,Vector3(.022,-.107,.018),Vector3(-.59,.18,.89),Vector3(.93,.05,.47),1.79,1.03,item)
 		5:
-			grip(-1,item*Vector3(-.105,-.027,.073),r,Vector3(1.,.27,.1),-.66)
-			grip(1,item*Vector3(.105,-.039,.064),l,left,1.14)
-		6,21:
-			grip(-1,item*Vector3(-.179,-.015,.026),r,right,-.81)
-			grip(1,item*Vector3(.179,.015,.026),l,left,.91)
+			for side in [-1,1]:
+				hold(side,Vector3(.108*side,-.033,.089),Vector3(-.58*side,.23,.8),Vector3(side,.01,.77),.74,.38,item)
+		6:
+			for side in [-1,1]:
+				hold(side,Vector3(.197*side,.013*side,.051),Vector3(-.72*side,.11,.67),Vector3(.65*side,.0,.7),.97,.79,item)
 		7:
-			grip(-1,Vector3(.106,1.079,.243)*reach+Vector3(0.0106,-0.0617,0.),r,Vector3(.41,.9,-.22),-.94)
-			grip(1,h,Vector3(.81,-.77,.04),up,.53)
-		8:
-			grip(-1,h,r,Vector3(.75,.2,.8),-1.23)
-			grip(1,Vector3(.194,1.113,.124)*reach+Vector3(0.046,-0.0048,0.),l,Vector3(-.21,.9,-.2),.84)
-		9,19:
-			grip(-1,h,r,right if id==9 else Vector3(.26,-.53,.81),-.82)
-			grip(1,head+direction*Vector3((0.1159 if id==9 else 0.122),.238,.166),Vector3(1.1,-.68,.22),Vector3(-.52,.62,-.54),1.1)
+			hold(-1,Vector3(.125,1.083,.221)*height,Vector3(.41,.89,.1),front,.66,.42)
+			hold(1,Vector3(.058,.024,.004),Vector3(.68,.76,.35),Vector3(.68,-.52,.68),1.01,.44,item)
+		9:
+			hold(-1,Vector3(.012,.008,.033),Vector3(.95,.11,.15),front,.48,.54,item)
+			brim()
 		10:
-			grip(-1,Vector3(.088,.88,.205)*reach+Vector3(0.0087,0,0.),r,Vector3(.57,-.77,.2),-.78)
-			grip(1,Vector3(.052,.873,.239)*reach+Vector3(0.0131,-0.0137,0.),l,Vector3(-.53,-.68,.17),1.05)
+			hold(-1,Vector3(.101,.899,.24)*height,Vector3(.75,-.67,.08),front,.48,.17)
+			hold(1,Vector3(.063,.862,.347)*height,Vector3(-.64,-.81,.13),front,.35,.19)
 		11:
-			grip(-1,Vector3(-.214,.894,.249)*reach+Vector3(0.0333,0.0307,0.),r,Vector3(-.19,-.46,.92),-.81)
-			grip(1,h,Vector3(1.,-1.,-.47),Vector3(.93,.05,.22),-1.28)
+			hold(-1,Vector3(-.216,.949,.285)*height,Vector3(.98,-.21,.23),Vector3(-.48,.21,.94),1.51,.49)
+			hold(1,Vector3(-.055,-.023,.011),Vector3(.66,.09,.75),down,.11,.02,item)
 		12:
-			grip(-1,h,r,right,-.79)
-			grip(1,Vector3(.182,.82,.127)*reach+Vector3(0.0313,0.0295,0.),l,Vector3(-.2,-1.,-.62))
+			hold(-1,Vector3(.015,.002,.006),Vector3(.65,.21,.83),Vector3(-.51,.0,.94),.87,.69,item)
+			hold(1,Vector3(.219,.825,.087)*height,Vector3(-.23,-.88,-.43),Vector3(.69,.0,.84),.41,.2)
 		13:
-			grip(-1,h,r,Vector3(.15,1.,.0),-.34)
-			grip(1,Vector3(.425,1.338,.123)*reach,l,Vector3(1.,.31,.27),-2.91)
+			hold(-1,Vector3(.0,.004,.038),Vector3(.97,.24,.28),front,1.9,.98,item)
+			hold(1,Vector3(.405,1.334,.148)*height,Vector3(.94,.26,.23),Vector3(.21,-.86,.31),.29,.06)
 		14:
-			grip(-1,item*Vector3(-.112,-.046,.026),r,Vector3(.59,.87,.0),-.95)
-			grip(1,item*Vector3(.112,-.046,.026),l,Vector3(-.6,.77,.1),1.13)
+			for side in [-1,1]:
+				hold(side,Vector3(.139*side,-.036,.036),Vector3(-.75*side,.39,.61),Vector3(.55*side,.13,1.),.86,.68,item)
 		15:
-			grip(-1,item*Vector3(-.048,0,.026),r,right,-.82)
-			grip(1,item*Vector3(.048,0,.026),l,left,1.05)
-		16:
-			grip(-1,Vector3(-.277,.792,.084)*reach+Vector3(0.0053,-0.0348,0.),r,Vector3(-.3,-1.,.25),-.5)
-			grip(1,h,l,Vector3(-.16,-.71,.7),.94)
-		17:
-			grip(-1,h,r,Vector3(.22,-.86,.19),-1.62)
-			grip(1,Vector3(.323,.829,.164)*reach+Vector3(-0.0301,-0.0617,0.),l,Vector3(-.36,-.81,.14),.41)
+			for side in [-1,1]:
+				hold(side,Vector3(.048*side,-.015,.034),Vector3(-.86*side,.0,.67),Vector3(.68*side,.0,.89),1.26,.74,item)
 		18:
-			grip(-1,Vector3(-.161,.823,.151)*reach+Vector3(0.0591,0.048,0.),r,Vector3(.38,-.88,-.08),-.7)
-			grip(1,h,l,Vector3(-.23,-.76,.11),.88)
+			hold(-1,Vector3(-.126,.91,.192)*height,Vector3(.94,.0,.37),front,.81,.41)
+			hold(1,Vector3(.085,.042,.129),Vector3(-.15,-.92,.28),front,1.41,.83,item)
 		20:
 			grip(-1,Vector3(-.409,1.388,.178),Vector3(-.8,-1.,-.18),Vector3(-.93,.415,.08),-2.46)
-			grip(1,Vector3(.116,1.225,.17),l,Vector3(-.46,.92,-.38),.51)
+			grip(1,Vector3(.116,1.225,.17),Vector3(1.19,-1.23,-.45),Vector3(-.46,.92,-.38),.51)
+		21:
+			grip(-1,item*Vector3(-.192,-.011,.043),Vector3(-1.19,-1.23,-.45),Vector3(.9,.2,.4),-.81)
+			grip(1,item*Vector3(.192,.01,.043),Vector3(1.19,-1.23,-.45),Vector3(-.9,.2,.4),.91)
 		22:
-			grip(-1,Vector3(-.108,.968,.083),r,Vector3(.47,-.81,-.58),-.55)
-			grip(1,head+direction*Vector3(0.224,.209,.112),Vector3(1.,-.61,.18),Vector3(-.9,.33,-.43),-.95)
+			grip(-1,Vector3(-.108,.968,.083),Vector3(-1.19,-1.23,-.45),Vector3(.47,-.81,-.58),-.55)
+			grip(1,head+direction*Vector3(.224,.209,.112),Vector3(1.,-.61,.18),Vector3(-.9,.33,-.43),-.95)
+
+func brim()->void:
+	var p:=head+direction*Vector3(.116,.238,.174)
+	hold(1,p,Vector3(-.91,.39,.32),Vector3(.33,.31,.89),1.05,1.41)

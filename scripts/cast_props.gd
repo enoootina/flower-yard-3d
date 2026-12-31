@@ -16,7 +16,6 @@ const ROSE:=Color("#f45e84")
 const RUBY:=Color("#c22e4b")
 const LEAF:=Color("#60903d")
 const NAVY:=Color("#183143")
-const SKY:=Color("#8cc7da")
 const LABELS:=["FieldBasket","CutFlowers","CoinPurse","ValleyMap","FloristBouquet","Preserves","Honeycomb","Perfume","MarketTote","Letter","Court","LayerCake","Violets","Parasol","Herbarium","Daisies","Produce","Catch","Helmet","Cane","Shears"]
 static var cache:={}
 
@@ -119,13 +118,36 @@ class Workshop:
 	func bow(p:Vector3,c:Color,size:float)->void:
 		var start:=verts.size()
 		for s in [-1,1]:
-			ball(Vector3(s*.038,.016,.0),Vector3(.091,.054,.03),c,.44*s)
-			ball(Vector3(s*.042,.011,.014),Vector3(.066,.022,.013),c.darkened(.23),.35*s)
-			var points:=[Vector3.ZERO,Vector3(s*.021,-.04,.013),Vector3(s*.038,-.078,.003),Vector3(s*.074,-.131,.024)]
-			for j in 3:
-				var a:Vector3=points[j]
-				var b:Vector3=points[j+1]
-				shape("box",a.lerp(b,.5),Vector3(.037,a.distance_to(b)+.01,.012),c.darkened(.06*j),Quaternion(Vector3.UP,(a-b).normalized()).get_euler())
+			# Curve each loop as a tapered folded ribbon, then cut
+			# a notch in its hanging end. The reverse side stays shaded.
+			for j in 16:
+				var t:=TAU*j/15.
+				var span:=.47-.47*cos(t)
+				var at:=Vector3(s*(.012+.075*span),.038*span,.021*sin(t)+.003)
+				var half_width:=.012+.022*span
+				for k in 8:
+					var v:=TAU*k/8.
+					var rise:=cos(v)
+					var tangent:=Vector3(s*.0352*sin(t),.01786*sin(t),.021*cos(t)).normalized()
+					var across:=Vector3(-s*.476,.934,.0).slide(tangent).normalized()
+					var up:=across.cross(tangent)
+					var knot:Vector3=at+across*rise*half_width+up*(.004*sin(v)-.004*rise*rise*s)
+					var normal:Vector3=up*sin(v)+across*rise*.45
+					vertex(knot,normal,c.darkened(.045+.181*(1.-maxf(.0,sin(t)))+.125*absf(rise)-.103*span))
+				if j:bridge(verts.size()-16,8)
+			for j in 10:
+				var f:=j/9.
+				var at:=Vector3(s*(.003+.059*f+.006*sin(TAU*f)),-.131*f,.003+.018*f+.008*sin(TAU*f))
+				for k in 8:
+					var v:=TAU*k/8.
+					var rise:=cos(v)
+					var across:=Vector3(.88,.431*s,.0)
+					var tail:=at+across*rise*(.013+.011*f)+Vector3.FORWARD*(.003*sin(v)+.005*rise*rise)
+					if j==9:tail.y+=.014*(1.-absf(rise))
+					var normal:=Vector3.FORWARD*sin(v)+across*rise*.31
+					vertex(tail,normal,c.darkened(.025+.087*f+.16*absf(rise)-.073*sin(TAU*f)))
+				if j:bridge(verts.size()-16,8)
+		ball(Vector3(.0,.0,-.013),Vector3(.048,.038,.049),c.darkened(.18))
 		ball(Vector3(0,.0,.009),Vector3(.043,.047,.045),c.lightened(.1))
 		sweep(start,Basis.from_scale(Vector3.ONE*size),p)
 
@@ -182,7 +204,7 @@ static func extra(slot:int)->Node3D:
 # the underside of each leaf and centres remain visible in profile.
 static func peony(a:Workshop,p:Vector3,r:float,aim:Vector3,phase:float)->void:
 	var v:=aim.normalized()
-	a.ball(p-v*r*.32,Vector3(1.54,1.,1.26)*r,Color("#4b6725"))
+	a.ball(p-v*r*.134,Vector3(1.12,.62,.96)*r,Color("#456224"))
 	Peonies.leaves(a,p-v*r*.25,phase,r)
 	var first:=a.verts.size()
 	Peonies.flower(a,p,aim,r,phase,true)
@@ -335,12 +357,35 @@ static func basket(a:Workshop,slot:int)->void:
 			lavender(a,Vector3(-.129+.039*i,-.253,-.02),.88+.23*sin(i*2.31),.48-.171*i)
 		peony(a,Vector3(.101,-.207,.034),.072,Vector3(.43,1.,.51),1.3)
 		peony(a,Vector3(.036,-.233,.055),.047,Vector3(-.49,.62,1.),.43)
-		for j in 3:
-			var p:=Vector3(-.075+.074*j,-.343-.043*cos(3.14*j),.116)
-			for i in 4:
-				a.shape("petal",p+Vector3(.044*sin(i*1.8),.044*cos(i*1.8),.0),Vector3(.038,.097,.012),LEAF,Vector3(.0,.0,-i*1.8))
-			a.daisy(p,.046,ROSE.lightened(.17*j),7,.3*j)
-		a.bow(Vector3(.121,-.226,.112),ROSE,.84)
+		# Embroider a single rose on the woven front. The raised petals,
+		# stems and leaves all follow the taper of the bag.
+		var embroidery:=a.verts.size()
+		var flower:=Vector3(-.035,-.388,.0)
+		var thread:=Color("#567535")
+		for s in [-1,1]:
+			var anchor:=flower+Vector3(.067*s,.041,.002)
+			a.cord([flower,anchor,anchor+Vector3(s*.024,.037,0)],.005,thread)
+			a.ball(anchor,Vector3(.043,.112,.017),thread,-s*.828)
+			a.ball(anchor+Vector3(.032*s,-.029,.001),Vector3(.082,.035,.018),thread.lightened(.09),s*.13)
+			a.ball(anchor+Vector3(-.036*s,.032,.001),Vector3(.033,.072,.016),thread.lightened(.2),s*.133)
+			for k in 6:
+				var ang:float=TAU*k/6.+.21*s
+				var offset:=Vector3(sin(ang),cos(ang),.0)
+				var petal:Vector3=flower+offset*(.024+.013*s)+Vector3.BACK*(.015-.005*s)
+				a.ball(petal,Vector3(.049,.059,.026)*(.89+s*.16),Color("#d7556e").lightened(.089*s+.065*sin(ang)),-ang)
+		a.ball(flower+Vector3.BACK*.034,Vector3(.04,.04,.019),Color("#a72f48"))
+		a.bead(flower+Vector3.BACK*.044,.021,Color("#efae5c"))
+		for i in range(embroidery,a.verts.size()):
+			var p:=a.verts[i]
+			var taper:=clampf((p.y+.476)/.241,.0,1.)
+			var depth:=.1025*(.89+.11*taper+.018*sin(PI*taper))
+			p.z+=depth*pow(1.-pow(minf(.978,absf(p.x)/.185),3.389),.295)+.006
+			a.verts[i]=p
+		for i in 3:
+			var p:=Vector3(-.044+.043*i,-.168+.026*sin(2.4*i),.064)
+			a.line(p,Vector3(p.x,-.245,.04),.004,thread)
+			a.daisy(p,.036-.002*i,Color("#d1c5b7"),8,.33*i)
+		a.bow(Vector3(.121,-.226,.112),Color("#d44e67"),.836)
 	else:
 		rattan(a,slot,Vector3(.351,.215,.242),-.398)
 		for i in 6:
@@ -411,17 +456,17 @@ static func bouquet(a:Workshop)->void:
 		Flora.garden_leaf(a,Vector3(.091*cos(u),.098,.071*sin(u)),u,.163,.048,.101,LEAF)
 	for i in 4:
 		var u:=i*TAU/4.
-		peony(a,Vector3(.138*cos(u),.127+.041*sin(2.46*u),.084*sin(u)),.115,Vector3(.72*cos(u),1.,.75*sin(u)),u)
-	for i in 4:lavender(a,Vector3(.027*i,.132,.0),1.29,-.19-i*.16)
-	peony(a,Vector3(-.064,.197,.018),.124,Vector3(.026,1.,.36),1.7)
+		peony(a,Vector3(.129*cos(u),.14+.034*sin(2.46*u),.068*sin(u)),.115,Vector3(.58*cos(u),.75,.97*sin(u)+.45),u)
+	for i in 4:lavender(a,Vector3(.027*i,.132,.0),1.29,-.151-i*.148)
+	peony(a,Vector3(-.064,.197,.018),.124,Vector3(.026,.856,.716),1.7)
 	sprig(a,Vector3(.114,.156,.089),Vector3(.35,.64,1.),.089,5)
 	for j in 4:
-		var p:=Vector3(.019+.048*j,.236+.017*sin(j*4.),.089-.018*j)
+		var p:=Vector3(.019+.048*j,.265+.033*sin(j*4.),.086-.014*j)
 		a.line(Vector3(.057,.104,.0),p,.004,LEAF)
-		a.daisy(p,.027-.002*(j%2),CREAM,8,j*.62)
+		a.daisy(p,.029-.002*(j%2),Color("#cbbea4"),8,j*.62)
 	a.turn(Vector3.ZERO,[[-.114,.042,.037],[-.103,.051,.041],[-.081,.056,.046]],RUBY,16)
 	a.sweep(0,axis)
-	a.bow(Vector3(-.027,-.091,.055),Color("#ec637b"),1.18)
+	a.bow(Vector3(-.027,-.091,.059),Color("#ed7086"),1.18)
 
 static func violets(a:Workshop)->void:
 	var p:=Vector3(.091,.018,-.095)
@@ -440,14 +485,17 @@ static func violets(a:Workshop)->void:
 static func daisies(a:Workshop)->void:
 	for i in 11:
 		var u:=TAU*i/11.
-		var v:=Vector3(.119*cos(u),.178+.056*sin(u*3.),.065*sin(u))
+		var v:=Vector3(.119*cos(u),.176+.054*sin(u*3.),.065*sin(u))
 		if i>=9:v.x*=.46
 		a.line(Vector3(-.026*cos(u),-.136+.034*cos(u*3.4),-.021*sin(u)),v,.009,LEAF.darkened(.05*(i%4)))
 		Flora.garden_leaf(a,v*.37,u,.082,.022,.059,LEAF)
 		var start:=a.verts.size()
-		a.daisy(Vector3.ZERO,.056,Color("#d1c5b7"),10,i*.64)
+		a.daisy(Vector3.ZERO,.055,Color("#c7baa9"),10,i*.64)
 		var dir:=Vector3(.72*cos(u),.72+.35*cos(u*2.),1.+.47*sin(u))
 		a.sweep(start,Basis(Quaternion(Vector3.BACK,dir.normalized())),v)
+	# Keep the petioles bundled at the lowest crossing.
+	a.rim(Vector3(0,-.09,.0),.021,.017,.004,Color("#956a3b"),false,14)
+	a.rim(Vector3(0,-.097,.0),.019,.016,.004,Color("#c29956"),false,14)
 
 static func purse(a:Workshop)->void:
 	var leather:=Color("#623e29")
@@ -616,9 +664,9 @@ static func cake(a:Workshop)->void:
 		var y:=.072+i*.051
 		a.turn(Vector3.UP*y,[[-.009,.151,.151],[-.008,.154,.154],[.008,.154,.154],[.009,.151,.151]],Color("#bb8a63") if i==0 else Color("#932639"),36)
 		a.rim(Vector3.UP*(y-.009),.154,.154,.004,Color("#762530"))
-	# Swags of cream droop between individually piped rosettes.
+	# Round the lower edge of the icing between the piped rosettes.
 	var frosting:=a.verts.size()
-	a.turn(Vector3.ZERO,[[.165,.151,.151],[.149,.161,.161],[.156,.168,.168],[.186,.166,.166],[.202,.147,.147],[.204,.001,.001]],IVORY,72)
+	a.turn(Vector3.ZERO,[[.165,.151,.151],[.15,.158,.158],[.15,.163,.163],[.16,.168,.168],[.186,.166,.166],[.202,.147,.147],[.204,.001,.001]],IVORY,144)
 	for i in range(frosting,a.verts.size()):
 		var p:Vector3=a.verts[i]
 		var angle:=atan2(p.x,p.z)
@@ -642,17 +690,17 @@ static func cake(a:Workshop)->void:
 				a.ball(p+Vector3(.016*cos(v),.024,.016*sin(v)),Vector3(.052,.073,.054),cream.darkened(.06+.059*sin(v*2.)),.41*cos(v))
 	for i in 7:
 		var p:=Vector3(cos(i*2.39)*.045,.22+.003*i,sin(i*2.39)*.045)
-		a.ball(p,Vector3(.054,.048,.057),RUBY if i%2 else ROSE)
+		a.ball(p,Vector3(.054,.048,.057),RUBY.darkened(.23) if i%2 else Color("#5d405f"))
 		Flora.garden_leaf(a,p,i*.85,.066,.019,.057,LEAF)
 	# A raised centre of small berries, pale piping and a twin
 	# mint leaf make the top legible above the baker's hand.
 	for i in 6:
 		var u:=i*TAU/6.
 		var p:=Vector3(cos(u)*.054,.253+.009*sin(u*3.),sin(u)*.05)
-		a.ball(p,Vector3(.053,.056,.053),Color("#8b2437") if i%2 else ROSE)
+		a.ball(p,Vector3(.053,.056,.053),Color("#961e2b") if i%2 else Color("#47375d"))
 		a.bead(p+Vector3(-.012,.018,.012),.009,Color("#ffd7bc"))
-		a.bead(Vector3(cos(u)*.157,.13,sin(u)*.157),.023,Color("#761926"))
-	a.ball(Vector3(.0,.279,.0),Vector3(.078,.071,.074),Color("#a62a38"))
+		a.bead(Vector3(cos(u)*.154,.13,sin(u)*.154),.017,Color("#761926"))
+	a.ball(Vector3(.0,.279,.0),Vector3(.078,.071,.074),Color("#952338"))
 	a.bead(Vector3(-.019,.303,.02),.013,Color("#fee7bc"))
 	Flora.garden_leaf(a,Vector3(-.01,.298,.0),.43,.055,.017,.041,LEAF)
 	Flora.garden_leaf(a,Vector3(-.01,.298,.0),3.12,.052,.016,.045,LEAF)
@@ -696,9 +744,11 @@ static func umbrella(a:Workshop)->void:
 	a.bead(Vector3.UP*(top+.047),.03,LIGHT)
 	var border:=[]
 	var count:=10
-	var width:=count*6
-	for j in 10:
-		var t:=1.-j/9.
+	const PANELS:=8
+	const STEPS:=14
+	var width:=count*PANELS
+	for j in STEPS+1:
+		var t:=1.-j/float(STEPS)
 		var r:=.392*sin(t*1.38)/sin(1.38)+.0001
 		var h:=top-.3312*(1.-cos(t*1.38))/(1.-cos(1.38))
 		for k in width:
@@ -713,28 +763,29 @@ static func umbrella(a:Workshop)->void:
 			var rise:=(lift-dip)*t*t-.066*smoothstep(.43,1.,radial.z)*t*maxf(0.,1.-absf(radial.x+.13))
 			var v:=radial*r*reach*(1.-.031*t*edge)+Vector3.UP*(h+rise+.018*t*t*edge)
 			var normal:=Vector3.UP*cos(t*1.38)+radial*sin(t*1.38)
-			cover.vertex(v,normal,SKY.lightened(.31*t+.095*edge))
+			var tint:=Color("#6692c5").lerp(Color("#b1c8e8"),.55*t+.094*edge)
+			cover.vertex(v,normal,tint)
 			if j==0:border.append(v)
 		if j:cover.bridge(cover.verts.size()-2*width,width)
 	a.cord(border,.0042,IVORY,Vector3.UP,6,true)
 	for i in count:
 		var rib:=[]
-		for j in 10:rib.append(cover.verts[j*width+i*6])
-		a.cord(rib,.0037,IVORY,Vector3(-sin(TAU*i/count),0,cos(TAU*i/count)),6)
+		for j in STEPS+1:rib.append(cover.verts[j*width+i*PANELS])
+		a.cord(rib,.0032,Color("#d0b38c"),Vector3(-sin(TAU*i/count),0,cos(TAU*i/count)),6)
 		a.bead(rib[0],.017,LIGHT)
-		a.line(Vector3.UP*.743,rib[5],.0042,METAL)
-		a.bead(rib[5],.011,METAL)
+		a.line(Vector3.UP*.743,rib[8],.0035,Color("#b89052"))
+		a.bead(rib[8],.012,Color("#ac844a"))
 		for k in 2:
-			var j:=width*(2+3*k+i%2)+i*6+2+k
-			var p:=cover.verts[j]+cover.normals[j]*.002
-			a.ball(p,Vector3(.007,.013,.007),CREAM)
+			var j:=width*(2+5*k+i%3)+i*PANELS+2+k+i%3
+			var p:=cover.verts[j]+cover.normals[j]*.0004
+			a.ball(p,Vector3(.006,.009,.006),Color("#96b5d5"))
 	a.sweep(0,frame)
 	cover.sweep(0,frame)
 	var sheet:=cover.finish()
 	var film:=StandardMaterial3D.new()
 	film.vertex_color_use_as_albedo=true
 	film.vertex_color_is_srgb=true
-	film.albedo_color=Color(.86,.94,1.,.39)
+	film.albedo_color=Color(.86,.94,1.,.441)
 	film.roughness=.29
 	film.cull_mode=BaseMaterial3D.CULL_DISABLED
 	film.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -801,32 +852,41 @@ static func case_model(a:Workshop)->void:
 static func helmet(a:Workshop)->void:
 	var start:=a.verts.size()
 	var p:=Vector3(.0,.0,.0)
-	# A rigid EPS liner is visible through the six tapered channels
-	# pressed into the white shell. Profile strips round over each lip.
-	a.turn(p,[[-.062,.129,.072],[-.038,.144,.082],[.016,.138,.076],[.072,.106,.064],[.087,.049,.036],[.091,.001,.001]],NAVY,28)
-	var sections:=[[-.26,.0],[-.154,.0],[-.122,.0],[-.109,-.008],[-.082,-.016],[.082,-.016],[.109,-.008],[.122,.0],[.154,.0],[.26,.0]]
+	# Tapered vents cut into the foam liner. Leave the leading edge and
+	# the sides solid so the shell still reads as a helmet when carried.
+	var foam:=Color("#313440")
+	var shell:=Color("#ece8dc")
+	a.turn(p,[[-.062,.129,.072],[-.038,.144,.082],[.016,.138,.076],[.072,.106,.064],[.087,.049,.036],[.091,.001,.001]],foam,28)
+	var sections:=[[-.26,.0],[-.17,.0],[-.153,.0],[-.133,-.008],[-.108,-.021],[.108,-.021],[.133,-.008],[.153,.0],[.17,.0],[.26,.0]]
 	for i in 6:
 		var u:float=(i-2.5)*.52
-		for j in 17:
-			var t:=PI*j/16.
-			var bore:=smoothstep(.415,.891,sin(t))
+		for j in 23:
+			var t:=PI*j/22.
+			var bore:=smoothstep(.63,.94,sin(t)-.107*cos(t))
+			if i in [0,5]:bore=.0
 			for k in sections.size():
 				var offset:float=sections[k][0]
-				var angle:=u+offset*(1. if k in [0,9] else .06+.94*bore)
+				var angle:=u+offset*(1. if k in [0,9] else .178+.61*bore)+.062*signf(u)*bore*sin(t*2.)*sin(PI*k/9.)
 				var crown:float=sections[k][1]*bore
 				var outward:=Vector3(cos(t),sin(t)*cos(angle),sin(t)*sin(angle))
 				var tangent:=Vector3(.0,-sin(angle),cos(angle))
 				var v:=Vector3(.175*outward.x,.164*outward.y-.032,.124*outward.z)+outward*crown
-				var slope:=signf(offset)*(.82 if k in [2,3,6,7] else .0)
-				var color:=CREAM.lerp(NAVY,bore*(1. if k in [3,4,5,6] else .0))
+				var slope:=signf(offset)*(.82 if k in [2,3,6,7] else .0)*bore
+				var color:=shell.lerp(foam,smoothstep(.03,.46,bore)*(1. if k in [3,4,5,6] else .0))
+				if i in [0,5]:
+					color=shell.darkened(.151*(1.-sin(t)))
 				a.vertex(v,outward-tangent*slope,color)
 				if k and j:
 					var v0:=a.verts.size()-1
 					a.indices.append_array(PackedInt32Array([v0-11,v0-10,v0-1,v0-10,v0,v0-1]))
-	a.turn(p,[[-.068,.001,.001],[-.068,.142,.094],[-.063,.17,.117],[-.052,.172,.12],[-.03,.175,.125],[-.029,.15,.1]],Color("#323545"),32)
+	a.turn(p,[[-.068,.001,.001],[-.068,.142,.094],[-.063,.17,.117],[-.052,.172,.12],[-.03,.175,.125],[-.029,.15,.1]],foam,32)
+	a.rim(Vector3.DOWN*.038,.174,.124,.004,Color("#676772"))
 	for s in [-1,1]:
-		a.cord([Vector3(.122*s,-.042,.056),Vector3(.071*s,-.119,.061),Vector3(0,-.146,.037)],.008,NAVY)
-	a.padded(Vector3(0,-.143,.038),Vector3(.04,.023,.02),NAVY)
+		var pin:=Vector3(.117*s,-.049,.083)
+		a.bead(pin,.018,Color("#97836a"))
+		a.cord([pin,Vector3(.105*s,-.098,.089),Vector3(.052*s,-.146,.089),Vector3(.015*s,-.158,.085)],.009,foam)
+	a.padded(Vector3(0,-.157,.085),Vector3(.047,.024,.021),foam)
+	a.padded(Vector3(-.008,-.157,.094),Vector3(.024,.014,.006),Color("#a43b34"))
 	a.sweep(start,Basis.from_euler(Vector3(.73,.13,-.39)),Vector3(.033,.097,.0))
 
 static func cane(a:Workshop)->void:
@@ -855,22 +915,25 @@ static func garnish(slot:int)->Node3D:
 	return root
 
 static func bee(a:Workshop)->void:
-	var gold:=Color("#ffb928")
-	var brown:=Color("#452a26")
+	var gold:=Color("#d3992e")
+	var brown:=Color("#533427")
 	a.turn(Vector3.ZERO,[[-.038,.001,.001,brown],[-.029,.014,.014,brown],[-.022,.019,.019,gold],[-.014,.021,.021,gold],[-.013,.021,.021,brown],[-.005,.022,.022,brown],[-.004,.022,.022,gold],[.004,.021,.021,gold],[.005,.021,.021,brown],[.012,.018,.018,brown],[.013,.018,.018,gold],[.023,.014,.014,gold],[.029,.001,.001]],gold,16)
 	a.sweep(0,Basis(Vector3.BACK,PI*.5))
-	a.ball(Vector3(-.028,.002,0),Vector3(.028,.035,.032),brown)
+	a.ball(Vector3(-.028,.002,0),Vector3(.033,.039,.037),Color("#734829"))
 	for side in [-1,1]:
 		var antenna:=Vector3(-.055,.019,side*.014)
 		a.line(Vector3(-.033,.009,.006*side),antenna,.002,brown)
 		a.bead(antenna,.005,brown)
-		var tip:=Vector3(.021+.018*side,.044,.007*side)
-		a.ball(tip,Vector3(.027,.062,.01),Color("#d0e7f2"),-.43-.38*side)
-		a.line(Vector3(.003,.019,.002),tip+Vector3(.006,.011,.003),.003,CREAM)
-		a.bead(Vector3(-.036,.006,side*.014),.006,IVORY)
+		var tip:=Vector3(.017+.015*side,.038,.019*side)
+		a.ball(tip,Vector3(.027,.062,.014),Color("#d0e7f2"),-.43-.38*side)
+		a.line(Vector3(.003,.015,.002*side),tip+Vector3(.006,.011,.003),.003,Color("#a7c3d6"))
+		a.bead(Vector3(-.036,.006,side*.013),.012,Color("#15111b"))
+		a.bead(Vector3(-.038,.008,side*.017),.005,IVORY)
 	for j in 3:
 		a.line(Vector3(-.021+j*.013,-.009,.0),Vector3(-.027+j*.018,-.029,.006),.0034,brown)
-	a.sweep(0,Basis(Vector3.BACK,-.08),Vector3(.394,1.357,.0))
+
+	# Keep the wings clear of the veil on both sides of the turntable.
+	a.sweep(0,Basis(Vector3.BACK,-.08),Vector3(.394,1.357,.307))
 
 static func stems(a:Workshop,sakura:bool)->void:
 	var green:=Color("#48672d")

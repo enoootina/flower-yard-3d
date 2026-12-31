@@ -164,7 +164,7 @@ func dress(job:String,outfit:=-1)->void:
 		if hero_binds==null:hero_binds=sk.create_skin_from_rest_transforms()
 	else:
 		CastRig.adapt(rig,sk,role,variant)
-		if binds==null:binds=sk.create_skin_from_rest_transforms()
+		if binds==null:binds=preload("res://scripts/cast_grip.gd").bindings(sk)
 	var key:="suit_%s_%d"%[role,variant]
 	if not garments.has(key):garments[key]=build_suit(sk)
 	suit=MeshInstance3D.new()
@@ -590,19 +590,20 @@ func headwear()->Mesh:
 			a.form(Vector3.ZERO,[[.723,.402,.411],[.768,.382,.406]],shade,26)
 			if style=="rider":
 				for side in [-1,1]:
-					a.puff(Vector3(side*.161,.807,.432),Vector3(.301,.245,.097),GOLD)
-					a.puff(Vector3(side*.161,.809,.456),Vector3(.258,.212,.079),INK)
-				a.puff(Vector3(.0,.825,.432),Vector3(.098,.035,.04),GOLD)
+					a.puff(Vector3(side*.165,.81,.524),Vector3(.329,.27,.11),GOLD)
+					a.puff(Vector3(side*.165,.811,.55),Vector3(.28,.219,.087),INK)
+				a.puff(Vector3(.0,.821,.531),Vector3(.098,.035,.04),GOLD)
 		"bun","perfume":
 			a.bow(Vector3(.041,.734,-.435),.84,shade)
-			if role=="perfume":daisy(a,Vector3(.308,.789,.294),.76)
+			if role=="perfume":daisy(a,Vector3(-.463,.604,.372),.59)
 		"braids":
 			braids(a,Couture.hair_color(sitter(),variant),shade)
 		"curls":
 			# Thin woven band below the curls.
 			a.form(Vector3.ZERO,[[.685,.374,.383],[.71,.36,.373]],shade.darkened(.18),20)
 		"bob":
-			a.bow(Vector3(-.372,.717,.292),.65,IVORY)
+			a.bow(Vector3(-.408,.696,.386),.7,Color("#6b81b6"))
+			daisy(a,Vector3(-.438,.723,.461),.57)
 		_:
 			a.puff(Vector3(-.089,.826,-.042),Vector3(1.154,.422,1.014),shade,.15)
 			a.puff(Vector3(-.134,1.061,-.023),Vector3(.14,.125,.129),GOLD)

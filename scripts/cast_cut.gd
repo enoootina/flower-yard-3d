@@ -71,6 +71,8 @@ static func shape_torso(a,id:String,first:int)->void:
 		a.normals[i]=n.normalized()
 		a.verts[i]=Vector3(p.x*s.x,p.y,p.z*s.y+forward*s.z)
 
+const SLEEVE:={"biker":.889,"driver":.986,"rain":.966,"perfume":.922,"queen":.922}
+
 # The upper arm and wrist retain their original pivots. A full balloon
 # sleeve has a gathered cuff while a short work shirt exposes the forearm.
 static func shape_arm(a,id:String,first:int,elbow:int,hand:int)->void:
@@ -82,6 +84,9 @@ static func shape_arm(a,id:String,first:int,elbow:int,hand:int)->void:
 		var t:=atan2(p.y-1.107,p.z+.004)
 		var size:=lerpf(c[6],c[7],smoothstep(.38,.53,x))
 		var fabric:=i<elbow or id in ["post","grandma","girl","kettle","rain","biker","perfume","collector"]
+		if SLEEVE.has(id):
+			var trim:float=SLEEVE[id]
+			size*=lerpf(trim,1.,smoothstep(.57,.715,x))
 		if i<elbow:
 			if id in ["queen","summer","perfume"]:
 				size*=1.+.035*(1.-smoothstep(.021,.116,absf(x-.292)))-.24*smoothstep(.376,.462,x)
@@ -122,6 +127,10 @@ static func shape_leg(a,id:String,first:int,last:int,side:int)->void:
 		else:scale*=1.+.055*pinch*ridge
 		n.y+=.385*pinch*cos(wave)
 		if id=="girl":scale*=.87
+		if id in ["post","collector","chef","sailor","gardener","biker","porter"]:
+			p.y+=.013*(1.-smoothstep(.136,.218,h))
+		if id=="mill":scale*=.967
+		if id=="rain":p.y+=.019*(1.-smoothstep(.217,.28,h))
 		if id=="gatherer":
 			# Narrow only the part behind the flared apron, so the thigh
 			# stays inside the back pleat on the long walking stride.

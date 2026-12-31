@@ -398,56 +398,6 @@ static func joint(a,sk:Skeleton3D,start:int,bone:String,from:float,to:float)->vo
 		a.weights[k*4+1]=amount
 		a.weights[k*4]=1.-amount
 
-# The palm is a flattened continuation of the wrist. The fingers close
-# towards it in successively deeper arcs, with the thumb in opposition.
-static func hand_form(a,side:int,skin:Color,glove:=false)->void:
-	var start:int=a.verts.size()
-	var palm:=[[.741,.044,.05],[.771,.051,.056],[.793,.056,.069],[.815,.053,.077],[.837,.046,.078],[.85,.034,.069],[.858,.015,.045],[.859,.001,.006]]
-	sleeve(a,side,palm,skin)
-	for i in range(start,a.verts.size()):
-		var p:Vector3=a.verts[i]
-		var q:=smoothstep(.77,.855,absf(p.x))
-		p.y-=.016*q
-		p.z+=.01*(1.-q)
-		a.verts[i]=p
-		a.colors[i]=skin.darkened(.098*q).lightened(.04*maxf(0.,a.normals[i].y))
-	var base:=Color("#ce4c42") if not glove else skin.darkened(.295)
-	var rotation:=Basis(Vector3.BACK,-side*PI*.5)
-	for j in 5:
-		var first:int=a.verts.size()
-		var thumb:=j==4
-		var length:float=[.092,.1,.092,.075,.088][j]
-		var width:float=[.021,.021,.02,.018,.026][j]
-		var curve:=.033+j*.006
-		var rows:=[]
-		for sample in [[0.,1.26],[.22,1.08],[.43,.992],[.491,.938],[.591,.989],[.803,.906],[.912,.77],[.98,.424],[1.,.026]]:
-			rows.append([sample[0]*length,width*sample[1],width*sample[1]*.964])
-		a.form(Vector3.ZERO,rows,skin,8)
-		for i in range(first,a.verts.size()):
-			var p:Vector3=a.verts[i]
-			var t:=p.y/length
-			var offset:=Vector3(.833*side,1.089,.054-j*.038)
-			offset.y-=curve*t*t+.004*j
-			offset.z+=.008*(1.-j)*sin(PI*t*.87)
-			if thumb:
-				offset=Vector3(.765*side,1.084-.047*sin(t*PI*.64),.034+.056*sin(t*PI*.74))
-			var bend:=Basis(Vector3.BACK,-side*(.14+.66*t))
-			if thumb:bend=Basis(Vector3.UP,side*(t-.795))*Basis(Vector3.BACK,side*(t-.581))
-			a.verts[i]=offset+rotation*Vector3(0,p.y,0)+bend*rotation*Vector3(p.x,0,p.z)
-			a.normals[i]=bend*rotation*a.normals[i]
-			var tint:=.09+.18*(1.-smoothstep(0.,.31,t))+.067*smoothstep(.72,.94,t)
-			var nail:=smoothstep(.61,.78,t)*(1.-smoothstep(.912,.981,t))*smoothstep(.4,.96,a.normals[i].y)
-			a.colors[i]=skin.lerp(base,tint).lightened(nail*(.05 if glove else .24))
-
-	# A slight pronation avoids the edge-on paddle silhouette from above.
-	var wrist:=Vector3(.786*side,1.107,0.)
-	var twist:=Basis(Vector3.RIGHT,-side*.328)
-	for i in range(start,a.verts.size()):
-		var amount:=smoothstep(.767,.815,absf(a.verts[i].x))
-		var v:Vector3=a.verts[i]-wrist
-		a.verts[i]=wrist+v.lerp(twist*v,amount)
-		a.normals[i]=twist*a.normals[i]
-
 # Puffed gathered linen, finished with a folded cuff. Five small pleats
 # are centred on the gathered edge rather than repeated along the arm.
 static func blouse(a,side:int,linen:Color,edge:Color)->int:

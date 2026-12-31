@@ -1,0 +1,106 @@
+extends RefCounted
+## Palm and three finger controls on each of the existing wrist joints.
+## Bind entries share the hand's animation track. A gallery pose can bend
+## the digits without copying the outfit mesh or changing a working hand.
+const Cut=preload("res://scripts/cast_cut.gd")
+const Finger=preload("res://scripts/finery26.gd")
+const BASE:=.787007
+const FOLD:=.845
+const MID:=.896
+
+static func bindings(sk:Skeleton3D)->Skin:
+	var skin:=sk.create_skin_from_rest_transforms()
+	for side in [".r",".l"]:
+		var joint:=sk.find_bone("hand"+side)
+		for j in 3:skin.add_bind(joint,skin.get_bind_pose(joint))
+	return skin
+
+static func first(sk:Skeleton3D,side:int)->int:
+	return sk.get_bone_count()+(0 if side==-1 else 3)
+
+static func hand(a,sk:Skeleton3D,side:int,skin:Color,id:String)->void:
+	var glove:=id in ["kettle","queen"]
+	var suffix:=".r" if side<0 else ".l"
+	var start:int=a.verts.size()
+	# The rounded heel of the palm extends into the forearm even on
+	# a fully flexed wrist. The cuff remains bound to the lower arm.
+	Finger.sleeve(a,side,[[.732,.001,.001],[.746,.038,.041],[.77,.052,.054],[.794,.054,.063],[.823,.048,.077],[.847,.041,.076],[.862,.027,.063],[.869,.002,.013]],skin)
+	for i in range(start,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var q:=smoothstep(.774,.865,absf(p.x))
+		p.y-=.01*q
+		p.z+=.004
+		a.verts[i]=p
+		a.colors[i]=skin.darkened(.038+.068*q-.047*a.normals[i].y)
+	var digits:int=a.verts.size()
+	var base:=Color("#ce4c42") if not glove else skin.darkened(.21)
+	var rotation:=Basis(Vector3.BACK,-side*PI*.5)
+	for j in 5:
+		var root:int=a.verts.size()
+		var thumb:=j==4
+		var length:float=[.097,.105,.099,.085,.081][j]
+		var width:float=[.021,.0213,.0204,.0182,.025][j]
+		var rows:=[]
+		for sample in [[0.,1.16],[.208,1.063],[.462,1.01],[.55,.97],[.721,.976],[.8,.944],[.901,.84],[.976,.48],[1.,.04]]:
+			rows.append([sample[0]*length,width*sample[1],width*sample[1]*.964])
+		a.form(Vector3.ZERO,rows,skin,8)
+		for i in range(root,a.verts.size()):
+			var p:Vector3=a.verts[i]
+			var t:=p.y/length
+			var offset:=Vector3(.833*side,1.097-.0011*j,.0555-j*.037)
+			offset.y-=(.013+.003*j)*t*t
+			offset.z+=.0022*(1.55-j)*t
+			var bend:=Basis(Vector3.BACK,-side*(.04+(.23+.065*j)*t))
+			if thumb:
+				offset=Vector3(.777*side,1.096-.053*t,.036+.051*sin(t*PI*.615))
+				bend=Basis(Vector3.UP,side*(t-.758))*Basis(Vector3.BACK,-side*(.49+.16*t))
+			a.verts[i]=offset+rotation*Vector3(0,p.y,0)+bend*rotation*Vector3(p.x,0,p.z)
+			a.normals[i]=bend*rotation*a.normals[i]
+			var tint:=.055+.132*(1.-smoothstep(.0,.32,t))+.095*smoothstep(.72,.96,t)
+			var nail:=smoothstep(.61,.78,t)*(1.-smoothstep(.92,.99,t))*smoothstep(.41,.96,a.normals[i].y)
+			a.colors[i]=skin.lerp(base,tint).lightened(nail*(.047 if glove else .18))
+	if id=="biker":
+		for j in range(start,a.verts.size()):
+			if absf(a.verts[j].x)<.863:a.colors[j]=Color("#4c362c")
+		Finger.sleeve(a,side,[[.727,.002,.003],[.729,.065,.061],[.738,.073,.068],[.76,.075,.071],[.775,.068,.07],[.781,.048,.047]],Color("#503e34"))
+	Cut.shape_hand(a,id,start,side)
+	a.bind_to(sk,"hand"+suffix)
+	var controls:=first(sk,side)
+	# Blend across each hinge instead of pinching an entire finger onto
+	# a single hinge. The thumb opposes the other four digits.
+	for i in range(digits,digits+360):
+		var k:=4*i
+		var j:=int((i-digits)/72)
+		var x:=absf(a.verts[i].x)
+		var next:=controls
+		var w:=smoothstep(.834,.866,x)
+		if j==4:
+			next+=2
+			w=smoothstep(.777,.812,x)
+		elif x>.878:
+			a.bone_ids[k]=controls
+			next+=1
+			w=smoothstep(.88,.916,x)
+		a.bone_ids[k+1]=next
+		a.weights[k]=1.-w
+		a.weights[k+1]=w
+
+static func at(p:Vector3,r:Basis)->Transform3D:
+	return Transform3D(r,p-r*p)
+
+static func pose(sk:Skeleton3D,skin:Skin,side:int,rig:Transform3D,hand_basis:Basis,direction:Vector3,dorsal:Vector3,span:float,fold:float,opposition:float)->void:
+	var suffix:=".r" if side<0 else ".l"
+	var j:=sk.find_bone("hand"+suffix)
+	var centre:=sk.get_bone_global_rest(j).origin
+	var f:=direction.normalized()
+	var n:=dorsal.slide(f).normalized()
+	var local:=Basis(f*side,n,side*f.cross(n))
+	var control:=first(sk,side)
+	var fixed:=skin.get_bind_pose(j)*at(centre,hand_basis.inverse()*rig.basis.inverse()*local.scaled(Vector3.ONE*span))
+	skin.set_bind_pose(j,fixed)
+	var bend:=at(centre+Vector3((FOLD-BASE)*side,-.012,0.),Basis(Vector3.BACK,-side*fold*.57))
+	var tip:=at(centre+Vector3((MID-BASE)*side,-.015,0.),Basis(Vector3.BACK,-side*fold*.43))
+	skin.set_bind_pose(control,fixed*bend)
+	skin.set_bind_pose(control+1,fixed*bend*tip)
+	var thumb:=Basis(Vector3.RIGHT,-opposition*.54)*Basis(Vector3.BACK,-side*opposition*.805)
+	skin.set_bind_pose(control+2,fixed*at(centre+Vector3(0,-.013,.044),thumb))

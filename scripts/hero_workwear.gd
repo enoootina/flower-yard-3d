@@ -300,7 +300,11 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 		var u:=p.x/.149
 		var px:Vector2=[Vector2(748.+u*10.,293.+t*55.),Vector2(301.+u*17.,311.+t*55.),Vector2(783.+u*11.,268.+t*23.),Vector2(1214.+u*19.-t*36.,290.+t*66.+u*4.)][outfit]
 		a.paint(i,px,tint)
-		if outfit!=1 and p.y>1.477:
+		if outfit==1 and p.y>1.43 and p.z>0.:
+			# Recess the backing inside the V so no pink strip cuts across the throat.
+			p.z-=.022*smoothstep(1.43,1.504,p.y)*(1.-smoothstep(.043,.068,absf(p.x)))
+			a.verts[i]=p
+		elif outfit!=1 and p.y>1.477:
 			# A shallow V lets the neckline disappear behind the silk collar.
 			p.z-=.026*smoothstep(1.477,1.51,p.y)*(1.-smoothstep(.0,.063,absf(p.x)))
 			a.verts[i]=p
@@ -320,11 +324,11 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 		# crossing rather than leaving a high pink shirt between the folds.
 		for row in 9:
 			var f:=row/8.
-			var y:=lerpf(1.364,1.514,f)
+			var y:=lerpf(1.364,1.528,f)
 			for j in 9:
 				var u:float=(j-4)*.25
-				var x:=u*(.004+.073*f)
-				var z:=surface(SHIRT,x,y)+.0023
+				var x:=u*(.004+.073*f-.036*smoothstep(.845,1.,f))
+				var z:=surface(SHIRT,x,y)+.0023-.009*smoothstep(1.501,1.528,y)
 				var shade:=.09*absf(u)+.14*smoothstep(.62,1.,f)
 				weave(a,Vector3(x,y,z),Color("#f8a77c").darkened(shade),Vector2.ZERO,0.)
 				var n:int=a.verts.size()-1
@@ -334,9 +338,9 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 		for side in [-1,1]:
 			for i in range(25):
 				var t:=i/24.
-				var y:=lerpf(1.514,1.205,t)
+				var y:=lerpf(1.527,1.205,t)
 				var x:float=side*lerpf(.078,-.105,t)
-				if y>1.49:x*=1.-.33*smoothstep(1.49,1.514,y)
+				if y>1.49:x*=1.-.36*smoothstep(1.49,1.527,y)
 				if side<0 and t>.46:break
 				for k in 5:
 					var u:=x+(k-2)*.0129

@@ -195,6 +195,31 @@ func inspect_cast()->void:
 	check(faces.size()==20 and clothes.size()==20,"all eight jobs and twelve guests")
 	holder.free()
 
+func check_grip(actor,sk:Skeleton3D,shared:Skin,label:String)->void:
+	var posed:Skin=actor.suit.skin
+	var count:=sk.get_bone_count()
+	check(posed.get_bind_count()==count+6 and shared.get_bind_count()==count+6,label+" finger controls")
+	var arrays:Array=actor.suit.mesh.surface_get_arrays(0)
+	var ids:PackedInt32Array=arrays[Mesh.ARRAY_BONES]
+	var weights:PackedFloat32Array=arrays[Mesh.ARRAY_WEIGHTS]
+	var active:={}
+	for j in range(0,ids.size(),4):
+		var total:=0.
+		for k in range(j,j+4):
+			if ids[k]<0 or ids[k]>=count+6 or not is_finite(weights[k]) or weights[k]<0.:
+				check(false,label+" invalid suit skin")
+				return
+			total+=weights[k]
+			if ids[k]>=count and weights[k]>.01:active[ids[k]]=true
+		if absf(total-1.)>.0002:
+			check(false,label+" unbalanced suit weights")
+			return
+	for j in range(count,count+6):
+		var hand:=sk.find_bone("hand.r" if j<count+3 else "hand.l")
+		check(active.has(j) and posed.get_bind_bone(j)==hand and shared.get_bind_bone(j)==hand,label+" active finger control")
+		check(shared.get_bind_pose(j)==shared.get_bind_pose(hand),label+" relaxed walking hand")
+		check(not posed.get_bind_pose(j).is_equal_approx(posed.get_bind_pose(hand)),label+" finger articulation")
+
 func inspect_stand()->void:
 	var holder:=Node3D.new()
 	root.add_child(holder)
@@ -213,6 +238,7 @@ func inspect_stand()->void:
 			check(actor.suit.skin!=shared and shared.get_bind_pose(1)==bind,label+" private binds")
 			check(walker.suit.mesh==actor.suit.mesh and walker.mood!="portrait",label+" shared wardrobe, separate expressions")
 			var sk:Skeleton3D=actor.head_socket.get_parent()
+			if page!=2:check_grip(actor,sk,shared,label)
 			check(not actor.animator.is_playing() and walker.animator.is_playing(),label+" isolated pose")
 			check(actor.face.transform.is_finite() and actor.cap.transform.is_finite(),label+" millinery")
 			for j in sk.get_bone_count():

@@ -64,19 +64,33 @@ static func shell(a,hair:Color,short:bool)->void:
 static func lock(a,hair:Color,controls:Array,steps:int,depth:=.82,n:=7,axis:=Vector3.BACK,cloth:=false)->void:
 	var path:=PackedVector3Array()
 	var widths:=PackedFloat32Array()
+	# Average the adjoining tangents along the curved path. Short
+	# corners on a curl need the same attention as its longer sections.
 	for i in steps:
 		var t:=float(i)*(controls.size()-1)/(steps-1)
 		var j:=mini(floori(t),controls.size()-2)
 		var v:Vector4=controls[j].cubic_interpolate(controls[j+1],controls[maxi(0,j-1)],controls[mini(j+2,controls.size()-1)],t-j)
 		path.append(Vector3(v.x,v.y,v.z))
 		widths.append(maxf(.22,v.w))
+	if not cloth:
+		var spine:=path.duplicate()
+		for j in range(1,steps-1):
+			var before:=spine[j-1]-spine[j]
+			var after:=spine[j+1]-spine[j]
+			var radius:=widths[j]
+			var fold:=maxf(.0,1.+before.normalized().dot(after.normalized()))
+			var blend:=minf(.225,.053+.157*fold)
+			path[j]+=((before+after)*blend).limit_length(.165*radius)
 	var first:int=a.verts.size()
 	var across:=Vector3.ZERO
 	var last:=Vector3.ZERO
 	var glint:=hair.lerp(CREAM,.63)
 	for j in steps:
 		var t:=float(j)/(steps-1)
-		var tangent:Vector3=(path[mini(j+1,steps-1)]-path[maxi(j-1,0)]).normalized()
+		var fwd:=path[mini(j+1,steps-1)]-path[j]
+		var rear:=path[j]-path[maxi(j-1,0)]
+		var tangent:=(fwd.normalized()+rear.normalized()).normalized()
+		if tangent.length_squared()<.2:tangent=fwd.normalized()
 		if j==0:
 			across=tangent.cross(axis).normalized()
 			if across.length_squared()<.2:across=tangent.cross(Vector3.UP).normalized()
@@ -90,13 +104,21 @@ static func lock(a,hair:Color,controls:Array,steps:int,depth:=.82,n:=7,axis:=Vec
 			var x:=cos(phi)
 			var z:=sin(phi)
 			var point:=path[j]+widths[j]*(x*across+z*front*depth)
-			var normal:=x*across+z*front/depth+tangent*clampf(slope,-1.24,1.24)
+			var normal:=x*across+z*front/depth+tangent*clampf(slope,-1.02,1.02)
+			if not cloth:
+				var flow:=Vector3(point.x,(point.y-175.)*.78,point.z).normalized()
+				normal=normal.normalized().lerp(flow,.137)
 			var sheen:=pow(maxf(.0,sin(t*8.+.54*x+.08*controls.size())),3.)
-			var light:=.055+.40*sheen+.09*x+.062*normal.y
-			var col:=hair.lerp(glint,clampf(light,.0,.58)).darkened(.144*(1.-z)+.156*end)
+			var light:=.047+.354*sheen+.078*x+.068*normal.y
+			var col:=hair.lerp(glint,clampf(light,.0,.58)).darkened(.112*(1.-z)+.125*end)
 			var ink:=-1.18-.48*x-.097*sin(t*4.9)
 			add(a,point,normal,col,.17 if cloth else ink)
 		if j:connect_rows(a,first+(j-1)*n,n)
+	# Seal the roots and tips. An open cut is visible at a grazing angle
+	# whenever the neighbouring curl no longer covers the end.
+	var tip:=first+(steps-1)*n
+	for k in range(1,n-1):
+		a.indices.append_array(PackedInt32Array([first,first+k+1,first+k,tip,tip+k,tip+k+1]))
 
 # A swept part with a pair of overlapping ridges and tapered sideburns.
 static func part(a,h:Color,d:float,short:bool,high:bool)->void:
@@ -127,17 +149,17 @@ static func bob(a,h:Color,bounce:float,neat:=false)->void:
 		var phase:=sin(j*3.47)
 		var lift:=bounce+phase*12.
 		var path:=[]
-		for row in [[270,89,0,20],[206,141,14,43],[127,145,-18,42],[76+lift,153,16,42],[39+lift,132,21,31],[51+lift,108,-1,1]]:
+		for row in [[267,89,0,20],[217,132,12,43],[149+lift*.47,146,-17,41],[89+lift,148,14,43],[47+lift,133,19,33],[51+lift,108,-1,1]]:
 			var p:Vector3=dir*row[1]+tangent*(row[2]+10.*phase)
 			path.append(Vector4(p.x,row[0],p.z-11.,row[3]))
-		lock(a,h.lightened(.022+.021*phase),path,10,.89,7,dir)
+		lock(a,h.lightened(.023+.021*phase),path,10 if neat else 11,.91,7,dir)
 	for side in [-1.,1.]:
 		var s:float=side
-		lock(a,h,[Vector4(100*s,259,34,11),Vector4(138*s,184,39,30),Vector4(143*s,129,-1,31),
-			Vector4(162*s,83+bounce,14,31),Vector4(134*s,43+bounce,38,28),Vector4(103*s,49+bounce,13,16),
-			Vector4(108*s,73+bounce,4,1)],14,.93)
+		lock(a,h,[Vector4(100*s,259,34,11),Vector4(138*s,184,39,30),Vector4(143*s,143,-8,31),
+			Vector4(157*s,84+bounce*.76,9,30),Vector4(143*s,43+bounce*.73,16,26),Vector4(114*s,49+bounce*.71,3,17),
+			Vector4(108*s,73+bounce*.7,-8,1)],14,.93)
 		lock(a,h.lightened(.045),[Vector4(108*s,223,80,5),Vector4(144*s,173,43,16),Vector4(152*s,125,24,12),
-			Vector4(171*s,87+bounce,42,15),Vector4(150*s,55+bounce,57,10),Vector4(136*s,52+bounce,57,1)],10,.72,6)
+			Vector4(168*s,87+bounce*.81,39,14),Vector4(152*s,55+bounce*.71,32,9),Vector4(136*s,52+bounce*.68,20,1)],10,.72,6)
 
 # The outside plait swings away from the head, the inside one rolls
 # forward over the shoulder. The final twist goes through the knot.
@@ -240,13 +262,24 @@ static func tied(a,h:Color,pony:bool,rider:bool)->void:
 
 # Soft curls over the ear on short cuts. A swept-back forelock leaves
 # the brows open beneath visors, caps and felt hats.
-static func brush(a,h:Color,d:float,full:bool)->void:
+static func brush(a,h:Color,d:float,full:bool,silver:bool)->void:
 	for side in [-1,1]:
 		var s:float=side
 		lock(a,h,[Vector4(72*s,267,42,19),Vector4(111*s,221,69,32),Vector4(122*s,174,55,16),
 			Vector4(106*s,140,61,6),Vector4(111*s,135,58,1)],10,.8,7)
 		lock(a,h,[Vector4(114*s,249,51,14),Vector4(128*s,222,31,32),
 			Vector4(142*s,184,-8,24),Vector4(138*s,153,-11,19),Vector4(118*s,168,-34,1)],10,.82,7)
+	if silver:
+		# A wide silver wave lies just below the cap. The tips tuck
+		# above the ear and run back into the sideburns.
+		lock(a,h,[Vector4(79*d,260.,80.,6.),Vector4(63*d,251.,122.,22.),
+			Vector4(3*d,235.,143.,25.),Vector4(-58*d,230.,133.,23.),
+			Vector4(-99*d,210.,111.,15.),Vector4(-119*d,197.,71.,1.)],18,.86,8)
+		lock(a,h.lightened(.16),[Vector4(65*d,255.,100.,1.),Vector4(46*d,244.,140.,11.),
+			Vector4(-12*d,225.,156.,10.),Vector4(-75*d,219.,133.,7.),Vector4(-96*d,212.,106.,1.)],12,.74,6)
+		lock(a,h,[Vector4(42*d,262.,94.,6.),Vector4(81*d,229.,114.,23.),
+			Vector4(106*d,210.,98.,21.),Vector4(121*d,190.,78.,8.),Vector4(124*d,181.,47.,1.)],12,.96)
+		return
 	for j in 4:
 		var x:=float(j)*40.-61.
 		var puff:=9. if full else -7.
@@ -282,9 +315,10 @@ static func coil(a,h:Color,at:Vector3,s:float,r:float,w:float,phase:float,turn:=
 	for i in 8:
 		var t:=i/7.
 		var phi:=phase+t*turn*7.37
-		var rr:=r*lerpf(1.,.51,t)
-		var p:=at+Vector3(s*rr*cos(phi),rr*sin(phi),.54*r*sin(PI*t)+t*r*.87)
-		var width:=w*clampf(1.16*(1.-t*t),.04,1.)
+		var rr:=r*(1.-.83*pow(t,1.38))
+		var roll:=.078*sin(phase*4.+at.z*.071)
+		var p:=at+Vector3(s*rr*cos(phi)*(1.+roll),rr*sin(phi)*(1.-roll),.33*r*sin(PI*t)+t*r*1.12)
+		var width:=w*clampf(1.025*(1.-pow(t,2.6)),.076,1.)
 		path.append(Vector4(p.x,p.y,p.z,width))
 	lock(a,h,path,steps,.89,6,Vector3.BACK)
 
@@ -297,13 +331,13 @@ static func temple(a,h:Color,s:float,height:float,length:float,reach:float)->voi
 # Thread a smaller lock between each pair of large waves. The lower
 # curls are near the neck, leaving the space behind the earlobe open.
 static func bustle(a,h:Color,s:float,lat:float,mass:float,low:float)->void:
-	var p:=Vector3(s*lat,low,26)
+	var p:=Vector3(s*(lat+8.),low,10.)
 	coil(a,h.lightened(.04),p,s,mass,13.,-.38,1.08)
 	coil(a,h.lightened(.018),p+Vector3(s*9,34.,-37.),s,mass*.91,15.,.41,-1.05)
 	lock(a,h.lightened(.043),[
 		Vector4(129*s,214,21,5),Vector4(156*s,190,42,18),
-		Vector4(158*s,153,43,17),Vector4((lat+7.)*s,low+19,40,15),
-		Vector4((lat-8.)*s,low+4,54,9),Vector4((lat-17.)*s,low+13,57,1)],13,.74,6)
+		Vector4(158*s,153,43,17),Vector4((lat+13.)*s,low+19,35,15),
+		Vector4((lat+5.)*s,low+4,33,9),Vector4((lat-1.)*s,low+13,22,1)],13,.74,6)
 
 # A narrow hair ribbon tied at the crown rather than a second headband.
 static func ribbon(a,h:Color,s:float,long:=false)->void:
@@ -338,7 +372,7 @@ static func finish_style(a,h:Color,kind:String)->void:
 				var s:float=side
 				coil(a,h,Vector3(s*145,193,52),s,21.,15.,.51,-1.)
 				coil(a,h.lightened(.019),Vector3(s*143,154,-18),s,26.,18.,-1.)
-				coil(a,h.lightened(.043),Vector3(s*125,127,-56),s,20.,18.,.51,-1.)
+				coil(a,h.lightened(.043),Vector3(s*124,128,-47),s,18.,19.,.51,-1.)
 				coil(a,h,Vector3(s*118,277,49),s,31.,21.,-.88,1.1)
 				coil(a,h.lightened(.026),Vector3(s*71,295,113),s,24.,18.,1.4,-1.15)
 				coil(a,h,Vector3(s*52,234,139),s,28.,17.,.49,1.1)
@@ -380,8 +414,8 @@ static func finish_style(a,h:Color,kind:String)->void:
 				var dye:=h.lightened(.23 if kind=="scholar" else .067)
 				lock(a,dye,[
 					Vector4(64*s,245,65,6),Vector4(110*s,213,91,16),
-					Vector4(115*s,180,74,15),Vector4(147*s,159,53,13),
-					Vector4(160*s,168,42,6),Vector4(151*s,188,47,1)],13,.91,6)
+					Vector4(115*s,184,74,15),Vector4(144*s,168,53,13),
+					Vector4(153*s,174,42,6),Vector4(143*s,192,47,1)],13,.91,6)
 				if kind!="scholar":
 					coil(a,dye,Vector3(s*130,132,-20),s,25.,13.,-.35,-1.02)
 					if kind=="driver":
@@ -436,8 +470,8 @@ static func finish_style(a,h:Color,kind:String)->void:
 				band.append(Vector4(154.*cos(u),143.+191.*sin(u),-4.+38.*cos(u)*cos(u),10.))
 			lock(a,Color("#ce2937"),band,16,.91,6,Vector3.BACK,true)
 			ribbon(a,Color("#c7382b"),-1.)
-			temple(a,h,-1.,218.,121.,134.)
-			temple(a,h,1.,228.,116.,111.)
+			temple(a,h,-1.,218.,99.,119.)
+			temple(a,h,1.,228.,99.,111.)
 			lock(a,h.lightened(.055),[Vector4(-97,217,-113,23),Vector4(-144,210,-162,39),Vector4(-187,161,-149,32),
 				Vector4(-169,104,-133,33),Vector4(-152,82,-142,23),Vector4(-183,59,-162,14),Vector4(-206,77,-189,1)],16)
 		"rider":
@@ -452,19 +486,19 @@ static func finish_style(a,h:Color,kind:String)->void:
 					Vector4(x,174,-179.+j*16,33),Vector4(x+17.,140.,-125.+j*19,28),
 					Vector4(x-19.,91.,-139.+j*18,23),Vector4(x-23.,45.-j*7.,-153.+j*22,19),
 					Vector4(x+7.,28.-j*7.,-127.+j*18,15),Vector4(x+19.,52.-j*7.,-108.+j*16,1)],16,.91,6)
-			temple(a,h,-1.,235.,124.,136.)
+			temple(a,h,-1.,235.,109.,123.)
 			coil(a,h.lightened(.064),Vector3(135.,202.,74.),1.,19.,11.,.02,-1.)
 		"gatherer","child":
 			for side in [-1,1]:
 				var s:float=side
 				lock(a,h.lightened(.09),[Vector4(s*67.,231.,106.,2.),Vector4(s*113.,203.,88.,11.),
-					Vector4(s*134.,158.,60.,9.),Vector4(s*117.,136.,87.,7.),
-					Vector4(s*123.,143.,95.,1.)],10,.68,5)
+					Vector4(s*128.,165.,68.,9.),Vector4(s*115.,148.,84.,6.),
+					Vector4(s*113.,157.,79.,1.)],10,.68,5)
 				lock(a,h.lightened(.04),[Vector4(s*45.,233.,-126.,8.),Vector4(s*119.,175.,-122.,33.),
 					Vector4(s*132.,120.,-95.,38.),Vector4(s*130.,91.,-41.,28.),Vector4(s*125.,78.,7.,6.)],9,.77,5)
 			for side in [-1,1]:
 				var s:float=side
-				temple(a,h,s,222.+s*10.,119. if kind=="gatherer" else 94.,123.)
+				temple(a,h,s,222.+s*10.,91. if kind=="gatherer" else 84.,116.)
 				coil(a,h.lightened(.044),Vector3(130*s,129,-4),s,22.,13.,1.,-.91,10)
 				lock(a,h.lightened(.061),[Vector4(49*s,237,132,11),Vector4(92*s,224,121,15),
 					Vector4(132*s,199,89,13),Vector4(139*s,151,66,8),Vector4(123*s,158,66,1)],11,.62,6)
@@ -478,13 +512,13 @@ static func build(a,role:String,variant:int,hair:Color)->void:
 	var sign_side:=-1. if kind in ["jam","chef","collector","tiara","rider","child","post","kettle"] else 1.
 	shell(a,hair,short)
 	if short and kind!="gardener":
-		brush(a,hair,sign_side,kind=="scholar")
+		brush(a,hair,sign_side,kind=="scholar",kind in ["collector","driver"])
 		if kind in ["sailor","kettle","post","chef","driver","collector"]:
 			# The older men wear a swept silver wave over the ear. Tuck
 			# the dark curls further back under the workmen's caps.
 			for side in [-1,1]:
 				var s:float=side
-				var reach:=14. if kind in ["driver","collector"] else -12.
+				var reach:=1. if kind in ["driver","collector"] else -12.
 				lock(a,hair.lightened(.061),[Vector4(88*s,237,50,5),Vector4(117*s,201,87,20),
 					Vector4(140*s,173,68,17),Vector4(147*s,156-reach,25,11),
 					Vector4(132*s,174-reach,6,2)],11,.94)

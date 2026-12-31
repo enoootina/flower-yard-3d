@@ -59,6 +59,9 @@ const CUFF:=[
 
 static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,shirt:Color)->void:
 	var begin:int=a.verts.size()
+	# The wide kimono cuff opens toward the bent arm at the shoulder strap.
+	var pivot:=Vector3(.194,1.203,-.014)
+	var roll:=Quaternion(Vector3.DOWN,Vector3(-.61,-.33,.84).normalized())
 	for hem in [false,true]:
 		var profile:Array=CUFF if hem else BLOUSE
 		var start:int=a.verts.size()
@@ -78,11 +81,13 @@ static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,
 				var rx:float=row[3]*x*(1.+fold)*flare
 				var rz:float=row[4]*z*(1.+fold)*flare
 				var p:=Vector3((row[1]+rx)*side,y+rx*.31*lower,row[2]+rz)
-				a.verts.append(p)
 				if outfit==1:
 					p.y-=.021*lower
 					p.x+=.018*lower*side
-					a.verts[a.verts.size()-1]=p
+					if side==1 and lower>0.:
+						p.y-=rx*.31*lower
+						p=p.lerp(pivot+roll*(p-pivot)+Vector3(.01,.006,.009),lower)
+				a.verts.append(p)
 				var tint:=shirt.lightened(.11) if hem else shirt
 				var crease:=.93+(.07+.05*lower)*pleat-.18*maxf(-x,0.)
 				if hem:crease=[.54,.70,.9,.98,.98,.88,.62,.49][j]
@@ -184,12 +189,14 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 		var base:int=a.verts.size()
 		for j in 9:
 			var t:float=[1.,.968,.887,.72,.54,.39,.22,.11,.0][j]
-			var radius:float=digit[4]*[.18,.74,.97,.94,.98,1.03,1.04,1.,.72][j]*(1.11 if glove else 1.)
+			var radius:float=digit[4]*[.18,.74,.97,.94,.98,1.03,1.04,1.,.72][j]*(1.16 if glove else 1.)
 			var axis:float=digit[0]+.007*sin(PI*t*.89)-digit[3]*smoothstep(.43,1.16,t)
 			var depth:float=digit[1]+(.004-.002*n)*t
 			if thumb:
 				axis=digit[0]-.006*sin(PI*t)-.005*t
 				depth+=.021*t
+			elif glove:
+				axis-=.012*smoothstep(.35,1.,t)
 			for i in 7:
 				var phi:=TAU*i/7.
 				var x:=cos(phi)*side
