@@ -74,11 +74,15 @@ static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,
 				var z:=sin(phase)
 				var pleat:=sin(phase*6.+1.8*t)+.46*cos(phase*4.-3.*t)
 				var fold:=.008*pleat if hem else (.019+.054*lower)*pleat
-				var flare:=1.+(lower*.32 if outfit==1 else .0)
+				var flare:=1.+(lower*.84+.19 if outfit==1 else (.34 if outfit==2 else .08 if outfit==3 else .0))
 				var rx:float=row[3]*x*(1.+fold)*flare
 				var rz:float=row[4]*z*(1.+fold)*flare
 				var p:=Vector3((row[1]+rx)*side,y+rx*.31*lower,row[2]+rz)
 				a.verts.append(p)
+				if outfit==1:
+					p.y-=.051*lower
+					p.x+=.018*lower*side
+					a.verts[a.verts.size()-1]=p
 				var tint:=shirt.lightened(.11) if hem else shirt
 				var crease:=.93+(.07+.05*lower)*pleat-.18*maxf(-x,0.)
 				if hem:crease=[.54,.70,.9,.98,.98,.88,.62,.49][j]
@@ -134,12 +138,15 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 			var x:=cos(phi)*side
 			var z:=sin(phi)
 			var r:=1.116 if glove else 1.
+			if glove:
+				r+=.48*smoothstep(.999,1.051,y)
+				r+=.13*exp(-pow((y-1.072)*44.,2.))
 			var knuckle:float=palm*(1.-smoothstep(.88,.921,y))
 			var p:=Vector3((row[1]+r*row[3]*x-.009*palm*z)*side,y+.002*x+.004*knuckle*z*z,row[2]+r*row[4]*z)
 			a.verts.append(p)
 			var warmth:=.14+.26*palm+.29*exp(-pow((y-1.19)*28.,2.))
 			var tint:=skin.lerp(Color("#ed8055"),warmth)
-			if glove:tint=skin if y<1.084 else shirt
+			if glove:tint=skin if y<1.067 else shirt
 			var shade:float=.19*maxf(.0,-x)+.28*smoothstep(1.176,1.234,y)
 			if not glove:shade+=palm*(.04+.061*maxf(.0,-x))+.032*knuckle
 			a.colors.append(tint.darkened(shade))
@@ -249,6 +256,9 @@ static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,sh
 				if j in [13,14]:y+=.003*maxf(v,0.)
 				if j>=15 and j<=19:
 					z+=.003*sin(4.*phi+.8)*smoothstep(.6,.9,v)
+			if marine and j>=13:
+				y=.108+(y-.108)*.401
+				x*=1.-.16*smoothstep(.112,.175,y)
 			var p:=Vector3(side*(.127+x+.048*(z+.016)),y,z)
 			a.verts.append(p)
 			var tint:=sole if j<=4 else (welt if j<8 else shoe)
@@ -317,6 +327,11 @@ static func boot(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,sh
 	a.bind_to(sk,"foot"+suffix)
 	var shin:=sk.find_bone("lowerleg"+suffix)
 	for k in range(start,a.verts.size()):
+		if marine and k>=start+20*LEATHER.size():
+			var p:Vector3=a.verts[k]
+			p.z+=maxf(.0,(.204-p.y)*.65)
+			p.y=.098+.48*(p.y-.113)
+			a.verts[k]=p
 		blend(a,k,shin,smoothstep(.121,.229,a.verts[k].y))
 
 static func lace(a,path:Array,tint:Color,radius:float)->void:

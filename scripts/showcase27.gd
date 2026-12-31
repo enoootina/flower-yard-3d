@@ -60,26 +60,25 @@ static func build(parent:Node3D,sheet:int,slot:int)->Node3D:
 		actor.dress(role,[3,0,2,1,4,5,6,7,8,9,10,11][slot] if sheet==4 else -1)
 		if sheet==4 and slot==2:actor.vip_attire(true)
 		if sheet==2:actor.change_outfit(slot+1)
-		if sheet<=2 or role=="gatherer":
-			var mount:Node3D=root
-			if sheet<=2:
-				# Use the exact same chest offset as the live inventory. Idle
-				# breathing, reaching and strides move the whole arrangement.
-				var bones:Skeleton3D=actor.head_socket.get_parent()
-				var chest:=actor.socket(bones,"chest")
-				mount=Node3D.new()
-				mount.name="PackMount"
-				chest.add_child(mount)
-				var bind:=bones.get_bone_global_rest(bones.find_bone("chest"))
-				mount.transform=(Transform3D(Basis.from_scale(Vector3.ONE*Visual.PLAYER_SCALE),Vector3.ZERO)*bind).affine_inverse()
-			var basket:=Models.instance(mount,Visual.basket_model(),Visual.PACK_ORIGIN if sheet<=2 else Vector3(0,.792,-.356))
-			basket.scale=Visual.PACK_SCALE if sheet<=2 else Vector3(.618,.88,.674)
-			# The flower study uses a fixed coordinate system. Adjust it
-			# with the strap length so the heads stay seated on the rim.
-			if sheet<=2:Models.instance(mount,peonies(),Visual.PACK_ORIGIN-Vector3(0,.981,-.246))
+		if sheet==1 or (sheet==2 and slot!=1):
+			# The basket moves with the chest in both the field and the gallery.
+			var bones:Skeleton3D=actor.head_socket.get_parent()
+			var chest:=actor.socket(bones,"chest")
+			var mount:=Node3D.new()
+			mount.name="PackMount"
+			chest.add_child(mount)
+			var bind:=bones.get_bone_global_rest(bones.find_bone("chest"))
+			mount.transform=(Transform3D(Basis.from_scale(Vector3.ONE*Visual.PLAYER_SCALE),Vector3.ZERO)*bind).affine_inverse()
+			var basket:=Models.instance(mount,Visual.basket_model(),Visual.PACK_ORIGIN)
+			basket.scale=Visual.PACK_SCALE
+			var seat:=Visual.PACK_ORIGIN-Vector3(0,.981,-.246)
+			if sheet==1:Models.instance(mount,peonies(),seat)
 			else:
-				for i in 3:
-					Folio.place(root,8,(i%2)*3+1,.30,Vector3((i-1)*.177,1.148+.05*(i%2),-.39),.42*(i-1))
+				var crop:=preload("res://scripts/cast_props.gd").garnish(20+slot)
+				mount.add_child(crop)
+				crop.position=seat
+		elif sheet==2:
+			root.add_child(preload("res://scripts/cast_props.gd").garnish(21))
 		actor.get_node("ContactShadow").position.y=.006
 		actor.locomotion(.0)
 		actor.animator.advance(.2)

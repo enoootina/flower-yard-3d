@@ -401,7 +401,7 @@ static func upper_lashes(a:Tailor)->void:
 func build_face()->Mesh:
 	var a:=Tailor.new()
 	if role=="farmer":
-		Portrait.face(a,mood,blinking)
+		Portrait.face(a,"joy" if mood=="portrait" else mood,blinking,true,mood=="portrait")
 		if not blinking and mood!="joy":upper_lashes(a)
 		return a.sewn()
 	var skin:=Couture.skin_color(sitter(),variant)

@@ -1,0 +1,172 @@
+extends RefCounted
+## Patterns use the neutral rig's measurements. Panels, applied embroidery
+## and the placket receive the same fit before the pose is baked.
+# From left to right: seat, waist, stomach, ribs, chest, shoulder,
+# sleeve head, forearm, thigh, shin, skirt sweep, collar, forward ease.
+const CUT:={
+	"gatherer":[1.04,.80,.85,.96,1.04,.96,.93,.91,1.03,.96,1.08,.90,.026],
+	"porter":  [1.01,1.01,1.14,1.27,1.37,1.34,1.34,1.46,1.08,.96,1.,1.24,.043],
+	"seller":  [1.11,.76,.83,.97,1.05,1.,1.04,.93,.89,.86,1.18,.96,.034],
+	"driver":  [.99,.92,.99,1.10,1.17,1.15,.98,1.11,.93,.91,1.,.96,.008],
+	"mill":    [1.06,.77,.84,.99,1.07,.94,.96,.87,.96,.92,1.18,.88,.031],
+	"jam":     [1.26,1.09,1.28,1.33,1.27,1.15,1.19,1.29,.98,.90,1.16,1.20,.083],
+	"kettle":  [1.11,1.05,1.18,1.22,1.23,1.27,1.24,1.12,1.03,.96,1.22,1.19,.055],
+	"perfume": [1.03,.72,.81,.94,1.03,.91,1.15,.85,.83,.83,1.31,.86,.021],
+	"post":    [.97,.89,.97,1.02,1.11,1.09,.94,.98,.94,.93,1.,.93,.009],
+	"chef":    [1.26,1.27,1.45,1.43,1.28,1.23,1.38,1.47,1.03,.92,1.22,1.32,.128],
+	"queen":   [1.11,.71,.83,1.02,1.11,.96,1.085,.85,.83,.75,1.31,.89,.045],
+	"grandma": [1.22,1.11,1.23,1.26,1.18,1.09,1.18,1.23,.87,.86,1.15,1.15,.067],
+	"gardener":[.93,.86,.95,1.04,1.14,1.14,1.,1.13,.91,.85,1.,.95,.002],
+	"rain":    [1.12,.97,1.,1.03,1.06,.99,1.04,1.02,.92,.88,1.24,.86,.017],
+	"botanist":[1.04,.98,1.06,1.12,1.13,1.08,1.03,1.01,1.05,1.01,1.,.96,.039],
+	"girl":    [1.02,.92,.98,.97,.92,.96,1.02,.95,.82,.75,1.09,.88,.021],
+	"summer":  [1.09,.73,.83,.95,1.01,.92,.968,.86,.77,.78,1.19,.84,.033],
+	"sailor":  [1.10,1.18,1.37,1.46,1.43,1.37,1.49,1.30,1.02,.91,1.,1.34,.086],
+	"biker":   [1.07,.85,.96,1.02,1.06,1.02,1.10,.99,1.07,.91,1.,.89,.025],
+	"collector":[1.05,1.05,1.15,1.15,1.11,1.08,1.06,.94,1.,.91,1.,1.01,.065]
+}
+
+# Width, back depth, amount of fullness forward of the waist seam.
+static func section(c:Array,y:float)->Vector3:
+	var w:float
+	if y<.584:w=lerpf(c[10],c[0],smoothstep(.249,.634,y))
+	elif y<.716:w=lerpf(c[0],c[1],smoothstep(.584,.716,y))
+	elif y<.798:w=lerpf(c[1],c[2],smoothstep(.716,.798,y))
+	elif y<.884:w=lerpf(c[2],c[3],smoothstep(.798,.884,y))
+	elif y<1.035:w=lerpf(c[3],c[4],smoothstep(.884,1.035,y))
+	elif y<1.15:w=lerpf(c[4],c[5],smoothstep(1.035,1.15,y))
+	else:w=lerpf(c[5],c[11],smoothstep(1.15,1.24,y))
+	var roundness:=smoothstep(.046,.09,c[12])
+	var level:=lerpf(1.014,.859,roundness)
+	var spread:=lerpf(.147,.388,roundness)
+	var t:float=c[12]*(1.-smoothstep(.025,spread,absf(y-level)))
+	if c[2]<.92:t-=.025*(1.-smoothstep(.0,.118,absf(y-.726)))
+	return Vector3(w,lerpf(1.,w,.61),t)
+
+static func shape_torso(a,id:String,first:int)->void:
+	var c:Array=CUT[id]
+	for i in range(first,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var n:Vector3=a.normals[i]
+		var s:=section(c,p.y)
+		var d:=(section(c,p.y+.021)-section(c,p.y-.021))/.042
+		var forward:=smoothstep(-.089,.168,p.z)
+		if id in ["porter","chef","sailor","jam","grandma"] and p.y>1.08:
+			var fullness:=smoothstep(1.09,1.166,p.y)*(1.-smoothstep(1.19,1.34,p.y))
+			s.x+=.165*fullness
+			s.y+=.121*fullness
+		var body:=p.y>.536 and p.y<1.185
+		if body:
+			var u:=atan2(p.x,p.z)
+			var pull:=smoothstep(.648,.744,p.y)*(1.-smoothstep(.806,1.078,p.y))
+			var fold:=sin(u*8.0+.9*sin(u*3.)+p.y*9.5)
+			var tuck:=.017*fold*pull
+			p.x*=1.+tuck
+			p.z*=1.+tuck
+			p.y+=.008*sin(3.*u-.65)*pull
+			a.colors[i]=a.colors[i].darkened(.054*pull*(1.-fold))
+		n.x/=s.x
+		n.z/=s.y
+		n.y-=.53*(n.x*p.x*d.x+n.z*(p.z*d.y+d.z*forward))
+		a.normals[i]=n.normalized()
+		a.verts[i]=Vector3(p.x*s.x,p.y,p.z*s.y+forward*s.z)
+
+# The upper arm and wrist retain their original pivots. A full balloon
+# sleeve has a gathered cuff while a short work shirt exposes the forearm.
+static func shape_arm(a,id:String,first:int,elbow:int,hand:int)->void:
+	var c:Array=CUT[id]
+	for i in range(first,hand):
+		var p:Vector3=a.verts[i]
+		var n:Vector3=a.normals[i]
+		var x:=absf(p.x)
+		var t:=atan2(p.y-1.107,p.z+.004)
+		var size:=lerpf(c[6],c[7],smoothstep(.38,.53,x))
+		var fabric:=i<elbow or id in ["post","grandma","girl","kettle","rain","biker","perfume","collector"]
+		if i<elbow:
+			if id in ["queen","summer","perfume"]:
+				size*=1.+.035*(1.-smoothstep(.021,.116,absf(x-.292)))-.24*smoothstep(.376,.462,x)
+			elif id in ["driver","gardener","botanist","porter","chef"]:
+				size*=1.13-.046*smoothstep(.231,.397,x)
+			elif id in ["seller","gatherer","mill","jam"]:
+				size*=1.05-.19*smoothstep(.24,.422,x)
+		elif not fabric:
+			size*=1.-.13*smoothstep(.56,.717,x)+.09*(1.-smoothstep(.0,.074,absf(x-.538)))
+		if fabric:
+			var pleat:=sin(t*5.0+sin(x*42.+t))*.46+sin(62.*x+sin(t+.13)*1.8)*.54
+			var edge:=smoothstep(.27,.423,x)*(1.-smoothstep(.679,.717,x))
+			size*=1.+edge*.071*pleat
+			n.x+=signf(p.x)*.181*cos(62.*x+sin(t+.13)*1.8)*edge
+			a.colors[i]=a.colors[i].darkened(.119*edge*(1.-pleat))
+		size=lerpf(size,hand_scale(id),smoothstep(.62,.752,x))
+		p.y=(p.y-1.107)*size+1.107
+		p.z=(p.z+.004)*size-.004
+		a.verts[i]=p
+		a.normals[i]=Vector3(n.x*size,n.y,n.z).normalized()
+
+static func shape_leg(a,id:String,first:int,last:int,side:int)->void:
+	var c:Array=CUT[id]
+	var wide:=id in ["porter","kettle","gardener","botanist","biker","sailor"]
+	var boot:=id in ["gatherer","driver","rain","kettle","botanist","girl","mill"]
+	for i in range(first,last):
+		var p:Vector3=a.verts[i]
+		var n:Vector3=a.normals[i]
+		var h:=p.y
+		var dx:=p.x-.161*side
+		var angle:=atan2(dx,p.z)
+		var scale:=lerpf(c[9],c[8],smoothstep(.254,.428,h))
+		if h>.416:scale=lerpf(scale,maxf(1.,c[8]),smoothstep(.416,.551,h))
+		var wave:=h*66.+1.42*sin(angle*1.37+.4*side)
+		var pinch:=(1.-smoothstep(.0,.123,absf(h-.26)))*smoothstep(.197,.249,h)
+		var ridge:=sin(wave)
+		if wide:scale*=1.+.102*pinch*ridge
+		else:scale*=1.+.055*pinch*ridge
+		n.y+=.385*pinch*cos(wave)
+		if id=="girl":scale*=.87
+		if boot:
+			var rise:=.063 if id in ["gatherer","mill","girl","rain"] else .035
+			p.y+=rise*(1.-smoothstep(.219,.343,h))
+		p.z*=scale
+		p.x=.161*side+dx*scale
+		a.normals[i]=Vector3(n.x,n.y*scale,n.z).normalized()
+		a.verts[i]=p
+		a.colors[i]=a.colors[i].darkened(.12*pinch*(1.-ridge))
+
+static func shape_hand(a,id:String,first:int,side:int)->void:
+	var factor:=hand_scale(id)
+	var pivot:=Vector3(.774*side,1.107,-.004)
+	for i in range(first,a.verts.size()):
+		var p:Vector3=a.verts[i]-pivot
+		p.y*=factor
+		p.z*=factor
+		p.x*=1.+.51*(factor-1.)
+		a.verts[i]=p+pivot
+
+static func hand_scale(id:String)->float:
+	match id:
+		"porter","chef","sailor":return 1.34
+		"driver","jam","kettle","grandma":return 1.20
+		"gardener","botanist","post","collector":return 1.11
+		_:return 1.04
+
+# Pleat the lace, embroidered hems and cloth together. The fabric holds
+# more of its shape near a pocket than at the edge of a walking skirt.
+static func pleat(a,first:int,last:int,id:String,hem:float)->void:
+	var sweep:=.107 if id in ["queen","summer"] else .0
+	var depth:=.072 if id in ["queen","summer","perfume","seller","jam"] else .042
+	for i in range(first,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var angle:=atan2(p.x,p.z)
+		var u:=angle*10.+p.y*2.
+		var crease:=sin(u)
+		var flare:=1.-smoothstep(hem,.674,p.y)
+		var stride:float=(sweep+depth*crease)*flare
+		p.x*=1.+stride
+		p.z*=1.+stride
+		p.y+=.007*flare*cos(5.*angle+.7)
+		if id=="gatherer":
+			p.z+=.08*smoothstep(.04,.31,p.z)*flare
+		a.verts[i]=p
+		var d:=.364*flare*cos(u)
+		a.normals[i]=(a.normals[i]+Vector3(-d*cos(angle),0.,d*sin(angle))).normalized()
+		var tone:=.16 if i<last else .096
+		a.colors[i]=a.colors[i].darkened(tone*flare*(1.-crease))

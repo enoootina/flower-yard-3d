@@ -77,7 +77,7 @@ static func expression_line(a,at:Vector2,half:float,bend:float,r:float,hue:Color
 			a.paint(a.verts.size()-1,Vector2.ZERO,0.,.61)
 		if i:join(a,first+(i-1)*6,6)
 
-static func face(a,mood:String,blink:bool,with_bob:=true)->void:
+static func face(a,mood:String,blink:bool,with_bob:=true,open_eyes:=false)->void:
 	# Keep all 28 front segments around the eyes. Fewer samples on the
 	# hidden back of the skull leave room for the mouth in one draw.
 	const N:=40
@@ -87,7 +87,7 @@ static func face(a,mood:String,blink:bool,with_bob:=true)->void:
 	const LEFT:=8
 	const RIGHT:=20
 	const CORNER:=7
-	var closed:=blink or mood=="joy"
+	var closed:=blink or (mood=="joy" and not open_eyes)
 	var smile:=.0 if mood=="sad" else (1. if mood=="joy" else .47)
 	var lattice:=PackedVector3Array()
 	var ids:=PackedInt32Array()

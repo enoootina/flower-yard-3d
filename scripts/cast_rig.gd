@@ -8,12 +8,12 @@ const LEG_SCALE:=1.+LIFT/(HIP-FLOOR_JOINT)
 const ROLES:=["gatherer","porter","seller","driver","mill","jam","kettle","perfume"]
 # Height, shoulder width, head size. Indices follow the save format.
 const TEAM:=[
-	Vector3(.98,.534,1.),Vector3(1.075,.726,1.05),Vector3(.97,.591,1.02),Vector3(1.04,.60,.995),
-	Vector3(.977,.529,.982),Vector3(.945,.67,1.035),Vector3(1.02,.715,1.055),Vector3(.998,.526,.98)]
+	Vector3(.98,.551,1.052),Vector3(1.075,.783,1.177),Vector3(.97,.606,1.107),Vector3(1.04,.615,1.066),
+	Vector3(.977,.535,1.017),Vector3(.945,.739,1.17),Vector3(1.02,.76,1.135),Vector3(.998,.545,1.019)]
 const GUEST:=[
-	Vector3(1.035,.558,.976),Vector3(.99,.738,1.035),Vector3(1.02,.532,.981),Vector3(.91,.619,1.037),
-	Vector3(.986,.557,.96),Vector3(.968,.519,.977),Vector3(1.042,.585,1.01),Vector3(.804,.49,.977),
-	Vector3(.973,.531,.991),Vector3(1.031,.752,1.07),Vector3(1.008,.535,.972),Vector3(.993,.585,1.012)]
+	Vector3(1.035,.571,1.021),Vector3(.99,.813,1.161),Vector3(1.02,.557,1.024),Vector3(.91,.676,1.14),
+	Vector3(.986,.584,1.03),Vector3(.968,.538,1.041),Vector3(1.042,.604,1.048),Vector3(.804,.515,1.061),
+	Vector3(.973,.541,1.038),Vector3(1.031,.808,1.211),Vector3(1.008,.563,1.044),Vector3(.993,.604,1.0482)]
 static var library:AnimationLibrary
 static func build(role:String,variant:int)->Vector3:
 	if role=="customer":return GUEST[variant]
@@ -74,12 +74,17 @@ static func adapt(rig:Node3D,sk:Skeleton3D,role:String,variant:int)->void:
 	player.remove_animation_library(&"")
 	player.add_animation_library(&"",library)
 
+static func neckline(role:String,v:int)->float:
+	if role=="customer":
+		return [-.003,-.029,-.006,-.022,-.005,-.003,-.003,-.001,-.002,-.032,-.004,-.02][v]
+	return [-.006,-.024,-.015,-.004,-.006,-.022,-.022,-.01][maxi(0,ROLES.find(role))]
+
 static func mount(node:Node3D,role:String,variant:int,hat:bool,angle:float)->void:
 	var size:=build(role,variant)
 	var actual:=Vector3(size.y,.912*size.x,size.y*.85+.104)
 	var scale3:=Vector3.ONE*size.z/actual
 	var local:=Basis(Vector3.RIGHT,-angle)
-	var offset:=Vector3(0,.002,.003)
+	var offset:=Vector3(0,.002+neckline(role,variant),.003)
 	if hat:
 		offset.y+=.012
 		local=local*Basis.from_scale(Vector3(.323,.34,.33))

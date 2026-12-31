@@ -4,6 +4,7 @@ shader_type spatial;
 global uniform float yard_dusk26;
 uniform sampler2D folio : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool portrait_studio = false;
+uniform bool tailored_study = false;
 uniform bool gardener = false;
 uniform bool cast_face = false;
 uniform vec3 complexion = vec3(1.);
@@ -143,6 +144,42 @@ void fragment() {
 			float under_brim=smoothstep(.159,.238,local_point.y);
 			softbox*=gardener?mix(.85,.28,under_brim):1.12;
 		}
+	}
+	if (tailored_study) {
+		// Twill and double-weft weave evaluated at two fabric scales.
+		// Suppress the finer threads before they alias at market distance.
+		float cloth=1.-smoothstep(.0,.32,face);
+		vec3 n=normalize(NORMAL);
+		float side=mix(.0,.86,clamp(-n.y*.62-n.x*.31+.51,.0,1.));
+		if (UV2.y>-.45 && cloth>.1 && !cast_face) {
+			vec2 uv=vec2(local_point.x+.71*local_point.z,local_point.y+.39*local_point.z);
+			vec2 thread=vec2(uv.x+.33*uv.y,uv.y-.18*uv.x)*235.;
+			float grain=1.-smoothstep(.28,1.14,length(fwidth(thread)));
+			float cloth_noise=.032*sin(6.283*thread.x)+.022*cos(6.283*thread.y);
+			cloth_noise+=.015*sin(3.14*thread.x+9.42*thread.y);
+			float band=sin(dot(uv,vec2(87.,-233.))+.67*sin(uv.y*72.));
+			dyed*=1.+grain*cloth_noise+.011*band;
+			dyed*=1.025-.2*side;
+			dyed+=.039*pow(edge,1.67)*(.53+.47*n.y);
+			float accent=smoothstep(.03,.17,max(dyed.r,dyed.b)-dyed.g);
+			float gray=dot(dyed,vec3(.2126,.7152,.0722));
+			dyed=mix(dyed,vec3(gray),.047*accent);
+			spec=mix(.11,.35,brassy);
+			rough=mix(.805,.5,brassy);
+			fill*=.70;
+		}
+		if (face>.01 && UV2.y<1.01) {
+			float under_chin=smoothstep(.0,.46,-n.y);
+			dyed*=vec3(1.,.992,.982)*(1.-.134*under_chin);
+			dyed+=vec3(.043,.013,.004)*edge;
+			fill*=.85;
+		}
+		if (UV2.y<-.50 && UV2.y>-1.9) {
+			dyed*=.95+.13*smoothstep(.0,.54,n.y);
+			spec=.335;
+			rough=.484;
+		}
+		softbox*=.85;
 	}
 	// Occlusion increases along the inside of the lips. The lamp cannot
 	// illuminate the back of the mouth through the cheeks in profile.

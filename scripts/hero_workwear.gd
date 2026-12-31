@@ -122,6 +122,12 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 				ripple*=1.-.84*knee
 				drop*=1.-.81*knee
 				var p:=Vector3(side*(x+c*ripple),y+drop,z+s*ripple)
+				if outfit==3:
+					var shin:=1.-smoothstep(.336,.491,y)
+					p.x=lerpf(p.x,.127*side,.093*shin)
+					p.y+=.183*shin
+				elif outfit==2:
+					p.x+=side*c*(.009+.004*sin(y*66.+2.*s))*smoothstep(.24,.34,y)*(1.-smoothstep(.63,.86,y))
 				var uv:=denim_uv(p,side,c*side,outfit)
 				var fade:=smoothstep(-.05,.82,s)
 				var hue:=tone.lightened(.045*c).darkened(.13*(1.-fade))
@@ -187,7 +193,7 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 		var normal:Vector3=(a.normals[i]+a.normals[k]).normalized()
 		a.normals[i]=normal
 		a.normals[k]=normal
-	if outfit!=1:
+	if outfit in [0,3]:
 		# Stitch rear pockets onto the seat, continuing around each hip.
 		for side in [-1,1]:
 			var first:int=a.verts.size()
@@ -214,18 +220,32 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 		a.form(Vector3(.127*side,0,-.013),ROLL,Color("#edcda6"),20)
 		for i in range(first,a.verts.size()):
 			var p:Vector3=a.verts[i]
+			if outfit==3:p.y+=.177
+			if outfit==2:
+				p.y-=.009
+				p.x=lerpf(p.x,side*.127,.23)
 			var u:float=(p.x-.127*side)/.087
 			var t:=clampf((.325-p.y)/.082,0.,1.)
 			p.y+=u*.005*side+.0035*sin(u*3.1+side*.4)
 			a.verts[i]=p
 			var uv:Vector2=[Vector2(810.+54.*side+u*26.,775.+t*25.),Vector2(246.+u*22.,762.+t*24.),Vector2(716.+u*22.,806.+t*25.),Vector2(1225.+u*22.,732.+t*29.)][outfit]
 			a.paint(i,uv,.78 if outfit!=2 else .25)
+			if outfit==2:
+				a.colors[i]=Color("#dca465").darkened(.19*(1.+cos(TAU*(i-first)/2.)))
+			if outfit==3:
+				a.colors[i]=Color("#eee1cc")
+				a.dye[i].x=.27
 			if outfit==0:
 				# A shadow inside the rolled lip keeps the fold legible.
 				var ring_id:=int((i-first)/20)
 				a.colors[i]=Color("#edcda6").darkened([.43,.2,.05,.0,.0,.05,.09,.43][ring_id])
 				if ring_id in [0,1,7]:a.paint(i,uv,.22)
-		a.bind_to(sk,"lowerleg.l" if side>0 else "lowerleg.r")
+		if outfit==3:
+			var shin:int=a.verts.size()
+			a.form(Vector3(.125*side,0.,-.012),[[.117,.033,.039],[.145,.037,.043],[.192,.034,.037],[.232,.034,.037],[.287,.039,.043],[.362,.045,.052],[.428,.053,.058],[.473,.051,.056],[.481,.05,.05]],Color("#ffb17e"),10)
+			for k in range(shin,a.verts.size()):
+				a.colors[k]=Color("#ffb687").darkened(.22*smoothstep(.372,.45,a.verts[k].y))
+		a.bind_to(sk,"lowerleg.l" if side>0. else "lowerleg.r")
 
 # Offset clothing details follow the same cross-sections as the cloth below.
 static func surface(shape:Array,x:float,y:float)->float:
@@ -286,18 +306,20 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 			for i in range(17):
 				var t:=i/16.
 				var y:=lerpf(1.47,1.205,t)
-				var x:float=side*lerpf(.093,-.092,t)
+				var x:float=side*lerpf(.062,-.105,t)
+				if side<0 and t>.387:break
 				for k in 5:
-					var u:=x+(k-2)*.0076
+					var u:=x+(k-2)*.0122
 					var z:float=surface(SHIRT,u,y)+.006+.0025*side
-					var trim:=Color("#994036") if k in [0,4] else Color("#dcaa86")
+					var trim:=Color("#b55354") if k in [0,4] else (Color("#fff0cf") if k==1 else Color("#ea968c"))
 					var shade:=.13 if k in [1,3] else .0
 					if side<0:shade+=.27*(1.-smoothstep(.0,.072,absf(t-.5)))
 					weave(a,Vector3(u,y,z),trim.darkened(shade),Vector2.ZERO,0.)
 					var j:int=a.verts.size()-1
 					a.normals[j]=Vector3(3.*u,.2,1.).normalized()
 					if i and k:quad(a,j-6,j-5,j-1,j)
-		a.bow(Vector3(-.037,1.208,.133),.322,Color("#bf496b"))
+		kimono(a,sk,linen)
+		a.bow(Vector3(-.077,1.171,.121),.325,Color("#962842"))
 	else:
 		var bib:=denim if outfit!=2 else Color("#d5923f")
 		for pocket in [false,true]:
@@ -364,6 +386,10 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 		var p:Vector3=a.verts[i]
 		var px:Vector2=[Vector2(817.+p.x*136.,391.+(1.206-p.y)*300.),Vector2(276.+p.x*120.,376.+(1.205-p.y)*395.),Vector2(818.+p.x*153.,425.+(1.205-p.y)*682.),Vector2(1318.+p.x*137.,413.+(1.205-p.y)*360.)][outfit]
 		a.paint(i,px,coverage)
+		if outfit==1:
+			a.colors[i]=Color("#a62b46").darkened(.16*sin(310.*p.y))
+			a.dye[i].x=.055
+			a.verts[i].y=1.179+1.23*(p.y-1.179)
 		if outfit==0 and coverage>.5:
 			var band_row:=int((i-first)/28)
 			var thread:=band_row in [2,6]
@@ -372,9 +398,9 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 			a.paint(i,Vector2(773.+p.x*146.,596.-(p.y-1.155)*435.),.04 if thread else .59)
 			p.y+=.004*pow(absf(p.x)/.14,2.)
 			a.verts[i]=p
-	for side in [-1,1]:
-		button(a,Vector3(.077*side,1.182,.087),.014,side*.44)
 	if outfit!=1:
+		for side in [-1,1]:button(a,Vector3(.077*side,1.182,.087),.014,side*.44)
+	if outfit in [0,1,3]:
 		for side in [-1,1]:
 			shoulder_leather(a,side)
 	a.bind_to(sk,"chest")
@@ -432,6 +458,14 @@ static func neckwear(a,sk:Skeleton3D,red:Color,outfit:int)->void:
 		a.paint(i,Vector2.ZERO,0.,.39)
 		influence(a,i,sk.find_bone("head"),smoothstep(1.55,1.638,h))
 	if outfit==1:return
+	if outfit==2:
+		var hood:=Color("#ffe6bd")
+		a.form(Vector3(0,0,-.041),[[1.32,.014,.032],[1.351,.088,.089],[1.412,.124,.119],[1.46,.141,.129],[1.508,.138,.118],[1.535,.092,.085],[1.526,.042,.044]],hood,26)
+		a.form(Vector3.ZERO,[[1.435,.084,.085],[1.446,.111,.098],[1.469,.124,.098],[1.493,.114,.091],[1.505,.094,.087],[1.525,.08,.079],[1.537,.066,.056]],hood,24)
+		a.shape("box",Vector3(0,1.448,.106),Vector3(.012,.098,.013),Color("#855027"))
+		a.shape("post",Vector3(0,1.476,.119),Vector3(.023,.037,.018),COPPER)
+		a.bind_to(sk,"chest")
+		return
 	# The scarf folds down towards the knot at the breastbone.
 	var scarf:int=a.verts.size()
 	var rows:=[[1.477,.059,.059],[1.483,.083,.086],[1.496,.091,.092],[1.508,.087,.089],
@@ -486,3 +520,37 @@ static func build(a,sk:Skeleton3D,denim:Color,linen:Color,shoe:Color,red:Color,o
 	blouse(a,sk,outfit,linen,denim,amount,.72 if custom[1]<0 else .1)
 	neckwear(a,sk,red,outfit)
 	Limbs.build(a,sk,outfit,custom,linen,shoe)
+
+# Overlapping skirt panels with a vent and folded contrast edge. Sorted
+# by anatomical position, with the waist following the spine.
+static func kimono(a,sk:Skeleton3D,linen:Color)->void:
+	var start:int=a.verts.size()
+	var shape:=[[.904,.219,.149],[.912,.218,.149],[.94,.213,.146],[1.016,.199,.135],[1.084,.176,.124],[1.147,.146,.11],[1.205,.127,.097]]
+	for j in shape.size():
+		var row:Array=shape[j]
+		for k in 37:
+			var u:=k/36.
+			var slit:=.061*(1.-smoothstep(.92,1.117,row[0]))
+			var t:=lerpf(slit,TAU-slit,u)-.361
+			var x:float=sin(t)*row[1]
+			var y:float=row[0]+.097*x
+			var z:float=cos(t)*row[2]
+			var colour:=linen.darkened(.05+.18*(.5+.5*sin(t*4.1+2.*y)))
+			if j==0 or k==0 or k==36:colour=Color("#b14652")
+			if j==1:colour=linen.lightened(.13)
+			var idx:int=a.verts.size()
+			weave(a,Vector3(x,y,z),colour,Vector2(323.+x*342.,517.-(y-.917)*393.),.15 if j<2 or z<0 else .54)
+			a.normals[idx]=Vector3(sin(t),.32,cos(t)).normalized()
+			if j and k:quad(a,idx-38,idx-37,idx-1,idx,true)
+	for j in 3:
+		var at:=Vector3(.013+j*.039,.976+j*.03,.154-j*.013)
+		for k in 5:
+			var t:=TAU*k/5.
+			a.shape("petal",at+Vector3(sin(t)*.018,cos(t)*.018,-.008*sin(t)),Vector3(.024,.024,.016),Color("#ffafa8"))
+		a.shape("petal",at+Vector3(0.,0.,.007),Vector3.ONE*.016,COPPER)
+	for side in [-1,1]:
+		var stem:=Vector3(-.097,1.173,.132)
+		a.shape("box",stem+Vector3(-.039*side-.018,-.103,.026),Vector3(.054,.226,.018),Color("#a6374b"),Vector3(-.31,-.23,-.183-side*.37))
+	a.bind_to(sk,"hips")
+	var spine:=sk.find_bone("spine")
+	for i in range(start,a.verts.size()):influence(a,i,spine,smoothstep(.993,1.165,a.verts[i].y))

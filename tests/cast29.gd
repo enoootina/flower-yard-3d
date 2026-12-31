@@ -63,20 +63,18 @@ static func frame(view,points:PackedVector3Array,pose:String)->void:
 
 static func record(view,dir:String)->bool:
 	var tree:SceneTree=view.get_tree()
-	for sheet in [3,4]:
+	for sheet in [2,3,4]:
 		view.sheet=sheet
 		for slot in GALLERY.count(sheet):
 			view.slot=slot
 			view.show_item()
 			var actor=view.model.get_child(0)
-			actor.animator.play(&"Idle",0.)
-			actor.animator.seek(.2,true)
 			actor.animator.pause()
 			# Let the skeleton apply its attachments once before measuring.
 			await tree.process_frame
 			var points:=posed_points(view.model)
 			if points.is_empty():return false
-			var prefix:="crew" if sheet==3 else "guest"
+			var prefix:="look" if sheet==2 else ("crew" if sheet==3 else "guest")
 			for pose in ["full","face","side","back"]:
 				frame(view,points,pose)
 				await RenderingServer.frame_post_draw
