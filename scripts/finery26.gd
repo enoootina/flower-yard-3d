@@ -1,0 +1,222 @@
+extends RefCounted
+## Low-poly portrait stamps, baked once into each expression mesh. All coordinates
+## are in head bone space. Profile-following features don't float at a side view.
+const INK:=Color("#361f26")
+const IVORY:=Color("#fff6e3")
+const GOLD:=Color("#ef9e31")
+const RED:=Color("#b92d32")
+const PROFILE:=[
+	[-.056,.012,.014],[.006,.213,.233],[.093,.361,.351],[.193,.446,.423],
+	[.271,.477,.452],[.359,.483,.462],[.46,.485,.465],[.577,.462,.442],
+	[.694,.418,.381],[.79,.325,.28],[.874,.01,.01]]
+
+static func depth(x:float,y:float)->float:
+	for k in range(1,PROFILE.size()):
+		var h=PROFILE[k]
+		if y>h[0]:continue
+		var l=PROFILE[k-1]
+		var t:=inverse_lerp(l[0],h[0],y)
+		var width:=lerpf(l[1],h[1],t)
+		return lerpf(l[2],h[2],t)*sqrt(maxf(.003,1.-x*x/(width*width)))
+	return .0
+
+static func join(a,first:int,n:int)->void:
+	for k in n:
+		var j:=first+k
+		var m:=first+(k+1)%n
+		a.indices.append_array(PackedInt32Array([j,m,j+n,m,m+n,j+n]))
+
+# One concentric patch per eye includes upper lid, waterline, iris gradient,
+# pupil, and a light-reflecting catch. All rings share a continuous surface.
+static func eye(a,side:int,iris:Color,grin:bool,blink:bool,lash:bool)->void:
+	var x:=.189*side
+	if grin or blink:
+		line(a,Vector2(x,.399),.174,.03 if grin else -.011,.024,INK,.019)
+		return
+	var first:int=a.verts.size()
+	for row in 7:
+		var width:float=[.003,.038,.049,.051,.067,.088,.096][row]
+		var height:float=[.003,.059,.069,.077,.089,.098,.109][row]
+		var offset:float=[.051,.051,.049,.044,.035,.025,.014][row]
+		for k in 16:
+			var u:=cos(TAU*k/16.)
+			var v:=sin(TAU*k/16.)
+			var dx:=u*width
+			var dy:=v*height
+			var px:=x+dx-.008*side
+			var py:=.403+dy+.011*side*u+(.009 if row<3 else 0.)
+			var color:Color=INK
+			if row in [2,3]:
+				color=iris.lerp(INK,clampf(.50+.49*v,0.,1.))
+			if row==5:color=IVORY.lerp(Color("#c48f71"),clampf(v,0.,1.))
+			if row==6 and v<-.05:color=Color("#914d36")
+			a.verts.append(Vector3(px,py,depth(px,py)+offset))
+			a.normals.append(Vector3(px+.45*u,dy*4.,1.).normalized())
+			a.colors.append(color)
+		if row:join(a,first+(row-1)*16,16)
+	for spot in [Vector3(-.021,.034,.049),Vector3(.022,-.045,.02)]:
+		var px:float=x-.008*side+spot.x
+		var py:float=.403+spot.y
+		a.shape("petal",Vector3(px,py,depth(px,py)+.057),Vector3(spot.z,spot.z,.023),Color.WHITE)
+	if lash:
+		a.puff(Vector3(side*.272,.473,depth(.272,.473)+.028),Vector3(.067,.026,.038),INK,side*.54)
+
+static func line(a,at:Vector2,w:float,bend:float,r:float,tone:Color,z:float,slope:=.0)->void:
+	var start:int=a.verts.size()
+	for i in 9:
+		var t:float=(i-4)*.25
+		var x:=at.x+t*w*.5
+		var y:=at.y+bend*(1.-t*t)+t*slope
+		for j in 5:
+			var angle:=TAU*j/5.
+			var dy:=sin(angle)*r*sqrt(1.02-t*t)
+			var dz:=cos(angle)*r*.69
+			a.verts.append(Vector3(x,y+dy,depth(x,y+dy)+z+dz))
+			a.colors.append(tone)
+			a.normals.append(Vector3(x*.7,sin(angle)*.48,.78+.22*cos(angle)).normalized())
+		if i:join(a,start+(i-1)*5,5)
+
+# Swept, tapered locks with warm edges. Pick a continuous cross section
+# for each lock, including the S bend at the shoulder.
+static func lock(a,start:Vector3,finish:Vector3,w:float,arc:float,depth_size:float,hair:Color)->void:
+	var first:int=a.verts.size()
+	for i in 8:
+		var t:=i/7.
+		var p:=start.lerp(finish,t)
+		p.x+=sin(t*TAU)*arc
+		p.z+=sin(t*PI)*.035
+		var r:=sqrt(maxf(.004,sin(PI*(.054+.946*t))))
+		for k in 8:
+			var theta:=TAU*k/8.
+			var c:=cos(theta)
+			var s:=sin(theta)
+			a.verts.append(p+Vector3(w*c,.035*c,depth_size*s)*r)
+			a.normals.append(Vector3(c,.9-1.6*t,s).normalized())
+			var gloss:=.076*maxf(0.,sin(PI*t*2.6))*(.6+.4*s)
+			a.colors.append(hair.darkened(.17*(1.-s)).lightened(gloss))
+		if i:
+			# Rings proceed downward, reverse the row winding.
+			for k in 8:
+				var j:=first+8*(i-1)+k
+				var m:=first+8*(i-1)+(k+1)%8
+				a.indices.append_array(PackedInt32Array([j,j+8,m,m,j+8,m+8]))
+
+static func portrait(a,variant:int,skin:Color,hair:Color,iris:Color,mood:String,blink:bool,farmer:bool)->void:
+	var first:int=a.verts.size()
+	a.form(Vector3.ZERO,PROFILE,skin,32 if farmer else 24)
+	for i in range(first,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var cheek:=Vector2((absf(p.x)-.301)/.126,(p.y-.27)/.095)
+		var blush:=smoothstep(.0,1.,1.-cheek.length_squared()) if p.z>.16 else .0
+		a.colors[i]=skin.lerp(Color("#e95c48"),blush*.47).darkened(.13*clampf(.45-p.y,0.,1.))
+	a.puff(Vector3(0,.521,-.163),Vector3(1.063,.844,.849),hair.darkened(.12))
+	a.puff(Vector3(0,.715,-.05),Vector3(1.035,.466,.926),hair)
+	var smile:=mood=="joy"
+	var sad:=mood=="sad"
+	var waves:=farmer or variant in [2,3,7,10,11]
+	for s in [-1,1]:
+		a.puff(Vector3(s*.47,.323,.039),Vector3(.174,.216,.145),skin)
+		a.shape("petal",Vector3(s*.478,.315,.096),Vector3(.111,.118,.068),skin.lerp(RED,.42))
+		if waves:
+			for n in 3:
+				var start:=Vector3(s*(.339+.028*n),.791,.159-.169*n)
+				var end:=Vector3(s*(.492-.051*n),.082-.042*n,.193-.182*n)
+				lock(a,start,end,.146+.008*n,.045*s,.166,hair.lightened(.026*(2-n)))
+			a.puff(Vector3(.433*s,.157,-.025),Vector3(.31,.271,.44),hair,.34*s)
+		else:
+			a.puff(Vector3(.416*s,.509,.161),Vector3(.17,.359,.245),hair,-.2*s)
+		eye(a,s,iris,smile,blink,waves)
+		line(a,Vector2(.192*s,.544),.181,.026,.022,hair,.025,(-.044 if sad else -.008)*s)
+		if variant in [1,4,8,11]:
+			for j in 3:
+				var x:=.207+j*.042
+				var y:=.295+.024*(j%2)
+				a.shape("petal",Vector3(s*x,y,depth(x,y)+.007),Vector3(.025,.027,.02),hair)
+		if variant in [2,6,9]:
+			for j in 10:
+				var ang:=TAU*j/10.
+				a.shape("petal",Vector3(s*.184+.138*cos(ang),.414+.128*sin(ang),.502-.036*s*cos(ang)),Vector3(.11,.032,.041),INK,Vector3(0,0,ang+PI*.5))
+			a.puff(Vector3(0,.423,.498),Vector3(.125,.03,.044),INK)
+	a.puff(Vector3(0,.314,.455),Vector3(.084,.073,.073),skin.lerp(Color("#ffa071"),.3))
+	a.puff(Vector3(-.19,.688,.347),Vector3(.526,.223,.236),hair.lightened(.044),.388)
+	a.puff(Vector3(.211,.68,.339),Vector3(.433,.198,.25),hair,-.363)
+	if waves:
+		lock(a,Vector3(-.102,.841,.289),Vector3(-.423,.422,.298),.084,.033,.115,hair)
+		lock(a,Vector3(-.051,.848,.304),Vector3(.438,.468,.282),.089,.049,.12,hair)
+	if variant in [4,5]:a.puff(Vector3(0,.266,.43),Vector3(.326,.081,.135),hair)
+	if sad:
+		line(a,Vector2(0,.174),.18,.042,.018,INK,.019)
+	else:
+		var size:=.116 if smile else .084
+		a.puff(Vector3(0,.198,.429),Vector3(.196 if smile else .164,size,.057),Color("#862728"))
+		a.puff(Vector3(0,.182,.449),Vector3(.127,size*.49,.032),Color("#ee7872"))
+		line(a,Vector2(0,.23),.156 if smile else .127,-.011,.013,IVORY,.032)
+		line(a,Vector2(0,.236),.224 if smile else .188,-.007,.009,INK,.045)
+
+# Curved straw brim in concentric woven rows. The ribbon and piping use
+# the same profile to avoid an extra material or transparent layer.
+static func straw(a)->void:
+	var rows:=[
+		[.694,.02,.02],[.68,.521,.477],[.651,.845,.759],[.661,.889,.807],
+		[.694,.889,.807],[.701,.84,.772],[.714,.805,.725],[.727,.766,.69],
+		[.740,.728,.66],[.752,.68,.622],[.772,.619,.572],[.79,.565,.53],
+		[.795,.562,.523],[.806,.562,.522],[.925,.524,.489],[.937,.514,.48],
+		[.941,.506,.469],[.97,.496,.456],[1.016,.466,.437],[1.059,.436,.396],
+		[1.096,.399,.364],[1.129,.35,.321],[1.159,.291,.265],[1.182,.215,.194],
+		[1.201,.13,.115],[1.208,.001,.001]]
+	var first:int=a.verts.size()
+	a.form(Vector3.ZERO,rows,Color("#ebb14c"),44)
+	for row in rows.size():
+		for k in 44:
+			var idx:=first+row*44+k
+			var angle:=TAU*k/44.
+			var p:Vector3=a.verts[idx]
+			var flex:=smoothstep(.527,.878,Vector2(p.x,p.z).length())
+			p.y+=flex*(.049*sin(angle*2.+.75)+.037*sin(angle))
+			a.verts[idx]=p
+			var col:=Color("#e9aa4d") if row%2==0 else Color("#ffcd75")
+			if row<3:col=Color("#b77531")
+			if row in [3,4]:col=Color("#ffdb84")
+			if row in [12,15]:col=Color("#9a2527")
+			if row in [13,14]:col=Color("#e14837") if row==14 else Color("#c22b29")
+			var thread:=.028 if (k+row)%2==0 else 0.
+			a.colors[idx]=col.lightened(thread)
+	var flower:=Vector3(.326,.946,.402)
+	for i in 8:
+		var t:=TAU*i/8.
+		var at:=flower+(Vector3(-.25,.84,-.39)*sin(t)+Vector3(.8,0,-.55)*cos(t))*.124
+		a.puff(at,Vector3(.158,.159,.144),Color("#fff6e2"))
+	a.puff(flower+Vector3(.053,.038,.071),Vector3(.157,.156,.154),GOLD)
+	a.shape("petal",flower+Vector3(.053,.081,.12),Vector3(.056,.061,.043),Color("#ffe576"))
+
+# Rounded willow bands instead of hundreds of separate box planks.
+static func weave(a)->void:
+	var oak:=Color("#965222")
+	var rim:=Color("#f8b451")
+	for i in 8:
+		var first:int=a.verts.size()
+		var base:=.071+i*.057
+		var rx:=.454+i*.019
+		var rz:=.277+i*.013
+		for row in 4:
+			for k in 48:
+				var theta:=TAU*k/48.
+				var cx:=cos(theta)
+				var cz:=sin(theta)
+				var u:=signf(cx)*pow(absf(cx),.467)
+				var v:=signf(cz)*pow(absf(cz),.467)
+				var nx:=signf(cx)*pow(absf(cx),1.533)
+				var nz:=signf(cz)*pow(absf(cz),1.533)
+				var ripple:=.011*cos(k*PI*.5+i*PI)
+				var offset:float=[-.021,.002,.006,-.013][row]+ripple
+				var dy:float=[0.,.012,.05,.06][row]
+				a.verts.append(Vector3(u*(rx+offset),base+dy,v*(rz+offset)))
+				a.normals.append(Vector3(nx,(row-1.6)*.41,nz).normalized())
+				a.colors.append(oak.lerp(rim,.36+.108*row+ripple*19.))
+			if row:join(a,first+(row-1)*48,48)
+	a.form(Vector3.ZERO,[[.54,.567,.345],[.506,.611,.366],[.541,.635,.393],[.589,.615,.374],[.59,.563,.326],[.546,.566,.335]],rim,28)
+	for s in [-1,1]:
+		a.shape("box",Vector3(s*.23,.44,.353),Vector3(.095,.68,.082),oak,Vector3(.185,0,0))
+		a.shape("box",Vector3(s*.292,.298,-.329),Vector3(.089,.49,.065),oak,Vector3(-.184,0,0))
+		a.puff(Vector3(s*.291,.417,-.374),Vector3(.072,.072,.036),GOLD)
+	a.bow(Vector3(0,.35,-.385),.603,RED)

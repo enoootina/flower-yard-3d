@@ -309,8 +309,8 @@ func grounds(sector:int,region:int,widths:Array,base:MeshInstance3D)->ArrayMesh:
 		material=ShaderMaterial.new()
 		material.shader=STONE_SHADER
 		base.material_override=material
-	material.set_shader_parameter("stone",[Color("#c6a381"),Color("#d2ab7b"),Color("#9db5bd")][region])
-	material.set_shader_parameter("ochre",[Color("#bd713a"),Color("#b56739"),Color("#4e8195")][region])
+	material.set_shader_parameter("stone",[Color("#c9a389"),Color("#d2ab7b"),Color("#9db5bd")][region])
+	material.set_shader_parameter("ochre",[Color("#ce7545"),Color("#b56739"),Color("#4e8195")][region])
 	# Keep edging and furniture together in one draw, independent of rain.
 	var shift:=verts.size()
 	verts.append_array(plan.border.verts)

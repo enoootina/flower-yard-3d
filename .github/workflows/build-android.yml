@@ -1,4 +1,4 @@
-name: Android debug APK
+name: Android release and game tests
 on: [push, workflow_dispatch]
 permissions:
   actions: read
@@ -76,7 +76,7 @@ jobs:
           "$tools/apksigner" verify --print-certs build/flower-yard-3d.apk > "$RUNNER_TEMP/release-cert.txt"
           diff <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/apk-cert.txt") <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/release-cert.txt")
           "$tools/aapt" dump badging build/flower-yard-3d.apk > "$RUNNER_TEMP/badging.txt"
-          grep "^package: name='com.enoootina.floweryard3d' versionCode='57' versionName='0.25.0'" "$RUNNER_TEMP/badging.txt"
+          grep "^package: name='com.enoootina.floweryard3d' versionCode='58' versionName='0.26.0'" "$RUNNER_TEMP/badging.txt"
           if grep -Fq application-debuggable "$RUNNER_TEMP/badging.txt"; then exit 1; fi
           sha256sum build/flower-yard-3d.apk
       - uses: actions/upload-artifact@v4
@@ -128,7 +128,7 @@ jobs:
           done
 
   garden-views:
-    if: contains(github.event.head_commit.message, '[garden-views]') || contains(github.event.head_commit.message, '[belt-views]') || contains(github.event.head_commit.message, '[menu-views]') || contains(github.event.head_commit.message, '[guide-views]') || contains(github.event.head_commit.message, '[action-views]')
+    if: contains(github.event.head_commit.message, '[garden-views]') || contains(github.event.head_commit.message, '[belt-views]') || contains(github.event.head_commit.message, '[menu-views]') || contains(github.event.head_commit.message, '[guide-views]') || contains(github.event.head_commit.message, '[action-views]') || contains(github.event.head_commit.message, '[nursery]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -148,6 +148,26 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Inspect materials in game
+        if: contains(github.event.head_commit.message, '[nursery]')
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          method=gl_compatibility
+          if compgen -G "/usr/share/vulkan/icd.d/lvp*json" > /dev/null; then
+            export VK_ICD_FILENAMES="$(ls /usr/share/vulkan/icd.d/lvp*json | head -1)"
+            method=mobile
+          fi
+          echo "Rendering $method"
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 610 xvfb-run -a -s '-screen 0 1920x1600x24' godot --rendering-method "$method" --resolution 810x1440 --audio-driver Dummy --fixed-fps 30 --script res://tests/views26.gd 2>&1 | tee build/yard26-render.log
+          grep -q '^PASS: live spring' build/yard26-render.log
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/yard26-render.log; then exit 1; fi
+          test "$(find build -name 'yard26-*.png' | wc -l)" -eq 6
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[nursery]')
+        with:
+          name: nursery-views
+          path: build/yard26-*
       - name: Capture onboarding, farm interactions and recipes on a phone viewport
         if: contains(github.event.head_commit.message, '[action-views]')
         run: |
@@ -342,7 +362,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52846682650'
+      previous: '52866942581'
 
   gate-check:
     needs: export
@@ -350,7 +370,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52846682650'
+      previous: '52866942581'
       gate_test: true
 
   belt-check:
@@ -359,7 +379,7 @@ jobs:
     uses: ./.github/workflows/android-smoke.yml
     with:
       candidate: ${{ format('{0}', github.run_id) }}
-      previous: '52846682650'
+      previous: '52866942581'
       belt_test: true
 
   pages-check:
@@ -387,7 +407,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ needs.recheck-inputs.outputs.previous || '52846682650' }}
+          run-id: ${{ needs.recheck-inputs.outputs.previous || '52866942581' }}
           name: flower-yard-3d-debug
           path: before
       - name: Boot with 16 KiB pages and play the packaged build
@@ -456,13 +476,13 @@ jobs:
           wait_for_package_manager
           adb install before/flower-yard-3d-debug.apk
           adb shell dumpsys package "$PKG" | grep versionName | tee result/prior.txt
-          grep -F 'versionName=0.24.0' result/prior.txt
+          grep -F 'versionName=0.25.0' result/prior.txt
           # A deterministic previous-version fixture on a clean emulator.
           adb shell run-as "$PKG" mkdir -p files
           printf '[farm]\nmoney=437\nlayout_version=2\nreceipt_version=1\n' | adb shell -T run-as "$PKG" sh -c "'cat > files/courtyard-trade.cfg'"
           adb install -r release/flower-yard-3d.apk
           adb shell dumpsys package "$PKG" | grep versionName | tee result/version.txt
-          grep -F 'versionName=0.25.0' result/version.txt
+          grep -F 'versionName=0.26.0' result/version.txt
           python -m pip -q install Pillow
           cat >"$RUNNER_TEMP/yard-frame.py" <<'PY'
           from PIL import Image

@@ -473,7 +473,7 @@ func open_booth(k:int)->void:
 	var model:=Models.instance(self,Kiosks.piece("base",campaign.region,k,shops[k].width),at)
 	model.scale=Vector3(.768+.055*(shops[k].width-1),.85,.78)
 	var canopy:=Models.instance(model,growth.Art.new().part("open%d"%k,campaign.region,1))
-	var badge:=Models.instance(model,Kiosks.piece("token",campaign.region,k),Vector3(-.382,1.988,-.483))
+	var badge:=Models.instance(model,Kiosks.piece("token",campaign.region,k),Vector3(-.39,2.388,-.477))
 	badge.scale=Vector3.ONE*.71
 	badge.rotation.x=-.28
 	badge.rotation.y=.27

@@ -162,7 +162,7 @@ func tune(land_mesh:MeshInstance3D,simple:bool)->void:
 	var day:float=m.campaign.day
 	var intensity:=smoothstep(145.,162.,day)*(1.-smoothstep(220.,232.,day))
 	surface.set_shader_parameter("lanterns",intensity)
-	surface.set_shader_parameter("wet",1. if m.campaign.weather=="Дождь" else 0.)
+	surface.set_shader_parameter("wet",maxf(.42 if m.campaign.weather=="Дождь" else 0.,m.daylife.dampness))
 
 func tick(dt:float)->void:
 	var w=x.world

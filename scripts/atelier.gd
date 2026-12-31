@@ -374,90 +374,38 @@ func crate(p:Vector3,w:float)->void:
 		shape("box",p+Vector3(.466*side,.655,0)*w,Vector3(.071,.108,.911)*w,MAPLE)
 	shape("box",p+Vector3.UP*.65*w,Vector3(.916,.018,.81)*w,CARAMEL)
 
+const Nursery=preload("res://scripts/nursery26.gd")
+
 func barn()->void:
-	soft(Vector3(0,.172,.078),Vector3(2.88,.275,1.684),timber,.11)
-	soft(Vector3(0,.984,-.678),Vector3(2.651,1.697,.147),timber.darkened(.23))
-	for s in [-1,1]:
-		soft(Vector3(1.293*s,1.041,-.045),Vector3(.212,1.862,1.605),timber,.062)
-		for j in 7:
-			shape("box",Vector3(1.398*s,.356+.229*j,-.021),Vector3(.061,.208,1.593),timber.lightened(.08*(j%3)))
-		soft(Vector3(1.29*s,1.013,.765),Vector3(.24,1.806,.212),MAPLE)
-		soft(Vector3(1.434*s,1.061,-.051),Vector3(.061,.626,.743),MAPLE)
-		for j in 4:
-			shape("box",Vector3(1.465*s,.92+(j%2)*.28,-.203+floori(j/2.)*.305),Vector3(.047,.23,.25),lacquer.darkened(.33))
-	# Upper cubbies, produce and short loading ramp.
-	soft(Vector3(0,1.15,-.121),Vector3(2.471,.103,.971),MAPLE)
-	soft(Vector3(0,1.106,.084),Vector3(.101,1.641,1.409),OAK)
-	for s in [-1,1]:
-		crate(Vector3(.589*s,.311,.594),.81)
-		crate(Vector3(.336*s,1.203,.083),.489)
-		for i in 2:
-			var at:=Vector3(s*.893+.076*i,1.422,.237-i*.421)
-			shape("round",at,Vector3(.36,.483,.35),BUTTER)
-			shape("round",at+Vector3.UP*.207,Vector3(.193,.099,.156),CARAMEL)
-			shape("round",at+Vector3.UP*.277,Vector3(.208,.122,.194),IVORY)
-	for i in 5:
-		soft(Vector3(0,.274-.041*i,.914+i*.182),Vector3(1.356,.106,.175),MAPLE.lightened(.041*(i%2)),.023,Vector3(.215,0,0))
-	for s in [-1,1]:
-		soft(Vector3(.7*s,.197,1.268),Vector3(.105,.142,1.),BUTTER,.024,Vector3(.215,0,0))
-	soft(Vector3(0,1.914,.686),Vector3(2.87,.159,.265),BUTTER)
-	for i in 5:
-		var width:=2.643-i*.535
-		shape("box",Vector3(0,2.064+i*.157,.591),Vector3(width,.199,.19),timber.lightened(.057*(i%2)))
-		shape("box",Vector3(0,2.064+i*.157,-.663),Vector3(width,.199,.19),timber)
-	var box:=Vector3(0,2.255,.786)
-	soft(box,Vector3(.519,.471,.268),OAK)
-	for s in [-1,1]:
-		soft(box+Vector3(.221*s,0,.135),Vector3(.068,.478,.078),BUTTER,.019)
-		soft(box+Vector3(0,.211*s,.135),Vector3(.531,.066,.079),BUTTER,.019)
-	soft(box+Vector3(0,0,.137),Vector3(.071,.552,.075),BUTTER,.015,Vector3(0,0,-.841))
-	for s in [-1,1]:
-		soft(Vector3(.609*s,2.351,.60),Vector3(1.33,.142,.27),timber,.055,Vector3(0,0,-.527*s))
+	Nursery.barn(self)
+	Nursery.greenhouse(self)
 
 func doors(s:float)->void:
 	for i in 5:
-		soft(Vector3(-s*(.071+.139*i),0,0),Vector3(.14,1.544,.087),lacquer.lightened(.042*(i%2)),.019)
+		soft(Vector3(-s*(.071+.139*i),0,0),Vector3(.14,1.544,.087),lacquer.darkened(.142).lightened(.053*(i%2)),.019)
 	for j in [-1,1]:
-		soft(Vector3(-s*.352,j*.698,0),Vector3(.725,.118,.166),MAPLE,.019)
-		soft(Vector3(-s*(.352+j*.289),0,0),Vector3(.102,1.49,.168),MAPLE,.015)
-		soft(Vector3(-s*.352,0,0),Vector3(.082,1.423,.151),BUTTER,.012,Vector3(0,0,j*.411))
-	disk(Vector3(-s*.122,.03,.118),.041,.039,BRASS,FACE)
+		soft(Vector3(-s*.352,j*.698,0),Vector3(.725,.118,.166),Nursery.RIM,.019)
+		soft(Vector3(-s*(.352+j*.289),0,0),Vector3(.102,1.49,.168),Nursery.RIM,.015)
+		soft(Vector3(-s*.352,0,0),Vector3(.082,1.423,.151),cream,.012,Vector3(0,0,j*.411))
+		for x in [.067,.643]:shape("petal",Vector3(-s*x,j*.698,.096),Vector3(.056,.056,.031),SUN)
+	disk(Vector3(-s*.567,.01,.111),.046,.05,BRASS,FACE,10)
 
 func roof()->void:
-	for s in [-1,1]:
-		var tilt:=Vector3(0,0,-s*.525)
-		soft(Vector3(.766*s,2.383,-.101),Vector3(1.884,.151,1.964),lacquer.darkened(.148),.063,tilt)
-		for row in 4:
-			var x:=.168+row*.379
-			var h:=2.871-x*.578
-			if region==1:
-				for i in 8:
-					var light:=Color("#e79e3e").lightened(.085*((i+row)%3))
-					soft(Vector3(s*x,h,-.992+i*.2614),Vector3(.63+.041*(i%2),.211,.286),light,.083,tilt)
-			else:
-				for i in 5:
-					soft(Vector3(s*x,h,-.898+i*.419),Vector3(.557,.179,.421),lacquer.lightened(.04*(i%3)),.065,tilt)
-			if region==2:soft(Vector3(s*x,h+.10,-.071),Vector3(.56,.115,2.077),ICE,.052,tilt)
-		soft(Vector3(.771*s,2.403,.955),Vector3(1.942,.181,.166),BUTTER if region==0 else lacquer,.074,tilt)
-		if region==2:
-			for i in 4:
-				var x:=.821+i*.176
-				var y:=2.851-x*.578
-				turned(Vector3(x*s,y,.982),[.005,-.221-.08*(i%2),.061,0.,.0,.01],ICE,Vector3.ZERO,7)
-	soft(Vector3(0,2.849,-.071),Vector3(.331,.22,2.197),cream if region==2 else lacquer,.091)
+	Nursery.roof(self,Vector3(0,2.994,-.056),3.207,2.09,.564,Nursery.SLATE,true)
+	Nursery.chimney(self)
 
 func extension(tier:int)->void:
 	# Hand cart, covered shipping annex, staged stock, roof clock and cupola.
 	if tier>=1:
-		var p:=Vector3(1.878,0,.496)
+		var p:=Vector3(1.829,.242,.459)
 		for s in [-1,1]:
 			disk(p+Vector3(.281*s,.156,0),.145,.086,INK,Vector3(0,0,PI/2))
 			disk(p+Vector3(.291*s,.156,0),.068,.095,BRASS,Vector3(0,0,PI/2))
-			bar(p+Vector3(.214*s,.163,-.305),p+Vector3(.214*s,1.04,-.46),.065,BRASS)
+			bar(p+Vector3(.214*s,.163,-.305),p+Vector3(.214*s,.86,-.46),.065,BRASS)
 		soft(p+Vector3.UP*.237,Vector3(.59,.104,.72),MAPLE)
-		bar(p+Vector3(.214,1.04,-.46),p+Vector3(-.214,1.04,-.46),.068,BRASS)
+		bar(p+Vector3(.214,.86,-.46),p+Vector3(-.214,.86,-.46),.068,BRASS)
 		crate(p+Vector3.UP*.287,.496)
-		if tier>=3:crate(p+Vector3.UP*.631,.423)
+		if tier>=3:crate(p+Vector3.UP*.617,.366)
 	if tier>=2:
 		for z in [-.623,.876]:
 			soft(Vector3(-2.187,.741,z),Vector3(.11,1.472,.121),MAPLE)
@@ -578,5 +526,6 @@ func bake(id:String,biome:int,stage:=0)->Mesh:
 			shape("round",Vector3(-.016,.005,.041),Vector3(.019,.046,.014),IVORY)
 	if id in ["mill","jam","kettle","perfume","coffee","hive","barn"]:region_trim(id)
 	var mesh:=finish()
+	if id=="roof":Nursery.glaze(mesh)
 	library[key]=mesh
 	return mesh

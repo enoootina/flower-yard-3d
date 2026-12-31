@@ -1,0 +1,282 @@
+extends RefCounted
+## Cut-flower nursery. All ornamental geometry is stamped into the same
+## indexed vertex arrays as its parent, with no scene nodes per ornament.
+const STONE:=Color("#daa88b")
+const WOOD:=Color("#a45731")
+const OAK:=Color("#d88a46")
+const DARK:=Color("#613521")
+const RIM:=Color("#d27b44")
+const BRASS:=Color("#efae46")
+const CREAM:=Color("#ffe9bd")
+const SAGE:=Color("#517466")
+const SLATE:=Color("#156269")
+const TO_FACE:=Vector3(PI/2.,0,0)
+
+# Surface from eave to crest, shared vertices across each shingle. Its
+# half-round water channel and the rolled lip have independent normals.
+static func tile(a,frame:Transform3D,length:float,width:float,tone:Color)->void:
+	var start:int=a.verts.size()
+	var radius:=minf(width*.23,length*.24)
+	var base:=frame.basis
+	for i in 5:
+		var u:float=[0.,.26,.91,1.,1.][i]
+		var y:float=[.01,.22,.54,.39,-.63][i]
+		var turn:float=[-.10,-.1,.07,.63,1.42][i]
+		for j in 7:
+			var v:float=[-.5,-.445,-.23,.09,.295,.46,.5][j]
+			var rise:float=[-.28,.06,.36,.25,.49,.30,-.24][j]
+			var roll:float=[-.94,-.41,.03,.02,.0,.53,.98][j]
+			var normal:Vector3=(base*Vector3(turn,1.,roll)).normalized()
+			var point:=Vector3(length*u,(y+rise)*radius,width*v)
+			var col:=tone.lerp(Color("#192235"),[.34,.08,0.,.08,.40][i])
+			if j==0 or j==6:col=col.darkened(.17)
+			elif j==4:col=col.lightened(.064)
+			a.verts.append(frame*point)
+			a.normals.append(normal)
+			a.colors.append(col)
+			if i and j:
+				var p:=start+7*i+j
+				a.indices.append_array(PackedInt32Array([p-8,p-1,p,p-8,p,p-7]))
+
+static func roof(a,pos:Vector3,width:float,depth:float,pitch:float,tone:Color,main:bool)->void:
+	var snowy:bool=a.region==2
+	var rows:=5 if main else 3
+	var cols:=7 if main else maxi(3,roundi(depth/.278))
+	var span:=width*.5/cos(pitch)
+	var glaze:=Color("#cba266") if a.region==1 and main else tone
+	for s in [-1,1]:
+		var tilt:=Vector3(0,0,-pitch*s)
+		var rot:=Basis.from_euler(tilt)
+		var frame:=Basis(rot.x*s,rot.y,Vector3.BACK*s)
+		var centre:=pos+frame.x*span*.5
+		a.soft(centre-frame.y*.025,Vector3(span,.106,depth),glaze.darkened(.43),.033,tilt)
+		var lip:float=depth*.5
+		for i in rows:
+			for j in cols:
+				var at:=pos+frame*Vector3(i*span/rows,.073,depth*((float(j)+.5)/cols-.5))
+				var dye:=glaze.lightened(.037*((j*7+i*13)%4))
+				if snowy:dye=Color("#d3eaf2").lightened(.05*((j+i)%3))
+				tile(a,Transform3D(frame,at),span/rows*1.07,depth/cols,dye)
+		for edge in [-1,1]:
+			var p:Vector3=centre+Vector3.BACK*edge*(lip-.045)
+			a.soft(p-frame.y*.102,Vector3(span+.06,.164,.125),WOOD,.042,tilt)
+			a.soft(p-frame.y*.086+Vector3.BACK*.056*edge,Vector3(span+.021,.072,.036),OAK,.014,tilt)
+		var gutter:=pos+frame.x*span-frame.y*.042
+		a.bar(gutter-Vector3.BACK*(lip+.035),gutter+Vector3.BACK*(lip+.035),.101,RIM)
+		if main:
+			for z in [-.82,.81]:
+				a.shape("post",gutter+Vector3.BACK*z,Vector3(.126,.072,.126),BRASS,TO_FACE)
+			if snowy:
+				for i in 4:
+					var v:=centre+frame.x*(.112*i+.201)+Vector3.BACK*lip
+					a.turned(v,[.005,-.197-.091*(i%2),.052,0.,0.,.01],a.ICE,Vector3.ZERO,7)
+	var ridge:=pos+Vector3.UP*.13
+	a.bar(ridge-Vector3.BACK*(depth*.5+.086),ridge+Vector3.BACK*(depth*.5+.092),.171 if main else .131,RIM)
+	for edge in [-1,1]:
+		a.shape("round",ridge+Vector3.BACK*(depth*.5+.09)*edge,Vector3.ONE*(.169 if main else .126),RIM.lightened(.109))
+
+static func chimney(a)->void:
+	var p:=Vector3(.921,2.41,-.601)
+	a.soft(p+Vector3.UP*.383,Vector3(.372,.866,.372),STONE,.022)
+	for k in 6:
+		for j in 2:
+			var v:=p+Vector3.UP*(.077+k*.128)
+			var side:float=2.*j-1.
+			var size:=Vector3(.185,.116,.392)
+			var at:=Vector3(side*.096,0,0)
+			if k%2:size=Vector3(.392,.116,.185);at=Vector3(0,0,side*.096)
+			a.soft(v+at,size,Color("#b65336").lightened(.059*((j+2*k)%3)),.012)
+	a.soft(p+Vector3.UP*.775,Vector3(.499,.11,.499),Color("#f9d1ac"),.032)
+	a.soft(p+Vector3.UP*.92,Vector3(.285,.186,.285),WOOD,.027)
+	a.soft(p+Vector3.UP*.987,Vector3(.36,.085,.36),RIM,.027)
+	a.soft(p+Vector3.UP*1.031,Vector3(.208,.014,.208),DARK.darkened(.35),.006)
+
+static func emblem(a,p:Vector3,r:float)->void:
+	a.disk(p,r,.076,DARK,TO_FACE,22)
+	a.disk(p+Vector3.BACK*.047,r*.96,.058,BRASS,TO_FACE,22)
+	a.disk(p+Vector3.BACK*.082,r*.842,.048,Color("#524133"),TO_FACE,22)
+	for i in 5:
+		var theta:=i*TAU/5.+PI*.5
+		var b:=Vector3(cos(theta),sin(theta),0.)
+		a.shape("round",p+b*.484*r+Vector3.BACK*.117,Vector3(.701,.454,.287)*r,CREAM,Vector3(0,0,theta))
+	a.shape("round",p+Vector3.BACK*.157,Vector3(.473,.473,.315)*r,BRASS)
+
+static func barn(a)->void:
+	# Sills, split limestone courses, steps, plaster infill and arched doors.
+	for i in 2:
+		var d:=.166*i+.078
+		for j in 5:
+			var x:=(float(j)-2.)*.571
+			a.soft(Vector3(x,d,.07),Vector3(.565,.16,1.69),STONE.lightened(.069*((i+j)%3)),.025)
+	for i in 3:
+		var h:=.312-.095*i
+		for j in 3:
+			var at:=Vector3((j-1)*.551,h*.5,.996+i*.236)
+			a.soft(at,Vector3(.545,h,.262),STONE.lightened(.11+.058*((i+j)%3)),.019)
+	a.soft(Vector3(0,1.167,-.769),Vector3(2.738,1.80,.131),WOOD.darkened(.29))
+	for s in [-1,1]:
+		a.soft(Vector3(1.295*s,1.121,-.015),Vector3(.231,1.68,1.67),CREAM,.035)
+		for z in [-.739,.767]:
+			a.soft(Vector3(1.298*s,1.115,z),Vector3(.281,1.77,.242),OAK,.036)
+			a.soft(Vector3(1.298*s,1.142,z+.113),Vector3(.164,1.62,.043),WOOD,.019)
+		a.soft(Vector3(1.414*s,1.083,-.05),Vector3(.102,.869,.811),WOOD)
+		for j in 4:
+			a.shape("box",Vector3(1.462*s,.905+(j%2)*.365,-.215+floori(j/2.)*.32),Vector3(.052,.31,.267),Color("#547d8a"))
+		a.soft(Vector3(1.453*s,.631,-.05),Vector3(.196,.069,.891),OAK)
+		a.bar(Vector3(1.271*s,1.756,.92),Vector3(1.42*s,1.756,1.052),.049,DARK)
+		a.shape("round",Vector3(1.42*s,1.756,1.052),Vector3.ONE*.083,BRASS)
+	# Existing stock animation is aligned to the two loading crates.
+	a.soft(Vector3(0,1.149,-.098),Vector3(2.471,.113,1.084),OAK)
+	a.soft(Vector3(0,.729,-.103),Vector3(.108,.842,1.255),WOOD)
+	for s in [-1,1]:
+		a.crate(Vector3(.589*s,.325,.593),.803)
+		for j in 3:
+			a.jar(Vector3((.221+j*.346)*s,1.208,.19),[Color("#c03f54"),Color("#e09129"),Color("#895aa7")][(j+int(s+1))%3],false)
+	a.soft(Vector3(0,1.924,.777),Vector3(2.863,.157,.211),WOOD)
+	a.soft(Vector3(0,1.947,.889),Vector3(2.832,.085,.044),OAK,.017)
+	for d in [-1,1]:
+		var z:=.793 if d==1 else -.791
+		var l:=Vector3(-1.51,1.971,z)
+		var r:=Vector3(1.51,1.971,z)
+		var top:=Vector3(0,2.959,z)
+		if d==1:a.triangle(l,top,r,CREAM)
+		else:a.triangle(l,r,top,CREAM)
+		for s in [-1,1]:
+			a.soft(Vector3(.747*s,2.427,z+.031*d),Vector3(1.785,.172,.12),OAK,.03,Vector3(0,0,-.58*s))
+			a.soft(Vector3(.57*s,2.155,z+.031*d),Vector3(.568,.105,.093),WOOD,.017,Vector3(0,0,.71*s))
+	emblem(a,Vector3(0,2.479,.874),.337)
+	# Single trained vine breaks the otherwise symmetrical frame.
+	for j in 14:
+		var p:=Vector3(-1.439-.089*sin(j*.661),.299+j*.119,.855+.04*sin(j*.541))
+		var sign_x:=1 if j%2==0 else -1
+		a.shape("petal",p+Vector3(.063*sign_x,0,.009),Vector3(.244,.083,.162),Color("#629542").lightened(.062*(j%3)),Vector3(.83,.23,.47*sign_x))
+		if j in [1,4,8,13]:
+			for i in 5:
+				var angle:=TAU*i/5.
+				a.shape("petal",p+Vector3(.058*cos(angle),.058*sin(angle),.108),Vector3(.109,.087,.067),Color("#f6808a"),Vector3(0,0,angle))
+			a.shape("petal",p+Vector3.BACK*.146,Vector3.ONE*.083,BRASS)
+
+static func greenhouse(a)->void:
+	# A glass lean-to mounted outside the sliding stock trays. The shipping
+	# cart still fits underneath the rack at warehouse levels one through five.
+	for j in 4:
+		var z:=-.851+.565*j
+		if j<3:a.soft(Vector3(1.812,.129,z+.2825),Vector3(.792,.235,.556),STONE.lightened(.07*(j%3)),.023)
+		a.soft(Vector3(2.194,1.035,z),Vector3(.055,1.585,.056),SAGE,.009)
+		a.bar(Vector3(1.492,2.07,z),Vector3(2.194,1.84,z),.061,SAGE)
+	for y in [.261,.899,1.84]:
+		a.soft(Vector3(2.194,y,0),Vector3(.073,.073,1.792),SAGE,.013)
+		for s in [-1,1]:
+			a.soft(Vector3(1.832,y,.848*s),Vector3(.755,.065,.059),SAGE,.011)
+	for x in [1.507,1.826]:
+		for s in [-1,1]:
+			a.soft(Vector3(x,1.131,s*.848),Vector3(.049,1.77,.042),SAGE,.009)
+	a.soft(Vector3(1.859,1.956,-.006),Vector3(.046,.063,1.762),SAGE,.013)
+	for j in 2:
+		var p:=Vector3(1.818,.251,-.656+j*.38)
+		a.turned(p,[0.,0.,.098,0.,.144,.203,.146,.271,0.,.272],WOOD,Vector3.ZERO,8)
+		a.herb(p+Vector3.UP*.31,.89)
+		a.peony(p+Vector3.UP*.439,.138,Color("#f67f99") if j%2 else CREAM)
+
+static func lamp(a)->void:
+	a.turned(Vector3.ZERO,[0.,-.19,.096,-.149,.123,-.115,.143,.137,.139,.149,0.,.156],Color("#ffe4a0"),Vector3.ZERO,8)
+	for i in 4:
+		var t:=TAU*i/4.+.39
+		var axis:=Vector3(cos(t),0,sin(t))
+		a.bar(axis*.131+Vector3.UP*.132,axis*.114-Vector3.UP*.138,.021,DARK)
+	a.turned(Vector3.ZERO,[.0,.102,.164,.101,.161,.14,.044,.204,.041,.242,.0,.243],DARK,Vector3.ZERO,8)
+	a.disk(Vector3.UP*.141,.166,.024,RIM,Vector3.ZERO,8)
+	a.disk(Vector3.DOWN*.133,.134,.043,DARK,Vector3.ZERO,8)
+	a.disk(Vector3.DOWN*.164,.087,.045,BRASS,Vector3.ZERO,8)
+
+static var rain:ShaderMaterial
+static func glaze(mesh:Mesh)->void:
+	if rain==null:
+		rain=ShaderMaterial.new()
+		rain.shader=preload("res://shaders/slate26.gdshader")
+	mesh.surface_set_material(0,rain)
+
+static func panes(a)->void:
+	var v:=Vector3(2.19,1.84,.846)
+	var left:=Vector3(1.5,2.07,.846)
+	var bottom:=Vector3(2.19,.25,.846)
+	var depth:=Vector3.FORWARD*1.692
+	var blue:=Color("#99c4dd")
+	a.triangle(left,v+depth,v,blue)
+	a.triangle(left,left+depth,v+depth,blue)
+	a.triangle(bottom,v+depth,v,blue)
+	a.triangle(bottom,bottom+depth,v+depth,blue)
+	for d in [Vector3.ZERO,depth]:
+		var inner:=left-Vector3.UP*1.82
+		a.triangle(inner+d,left+d,v+d,blue)
+		a.triangle(inner+d,v+d,bottom+d,blue)
+
+# Tensioned linen awnings. The rows fold around the front rod, then hang
+# down in scallops. The points belong to the same mesh as the kiosk itself.
+static func canvas(a,centre:Vector3,w:float,d:float,cloth:Color,cream:Color,n:int,curve:float)->void:
+	var strip:=w/n
+	for band in n:
+		var col:=cloth if band%2==0 else cream
+		var start:int=a.verts.size()
+		for row in 7:
+			var front:float=[0.,.26,.60,.915,1.,1.,.992][row]
+			var elevation:float=[.17,.155,.105,.032,.006,-.03,-.08][row]
+			var bend:float=[.05,.12,.19,.28,.66,1.48,1.66][row]
+			for column in 7:
+				var portion:=float(column)/6.
+				var x:=strip*(portion+float(band))-w*.5
+				var arch:=1.-minf(1.,absf(x*2./w))
+				var fold:=sin(portion*PI)
+				var h:=curve*arch+elevation
+				if row<4:h+=fold*.012
+				if row==6:h-=sqrt(maxf(0.,1.-pow(2.*portion-1.,2.)))*strip*.478
+				var pos:=centre+Vector3(x,h,d*front)
+				var nrm:=Vector3(.046*(portion-.5)+signf(x)*curve*.72*cos(bend),cos(bend),sin(bend))
+				a.verts.append(pos)
+				a.normals.append(nrm.normalized())
+				a.colors.append(col.darkened(.165 if row==6 else .032*(1.-fold)).lightened(.047*fold))
+				if row and column:
+					var v:=start+row*7+column
+					a.indices.append_array(PackedInt32Array([v-8,v-7,v,v-8,v,v-1]))
+	# Underside and raking braces are visible while orbiting the camera.
+	for side in [-1,1]:
+		var edge:Vector3=centre+Vector3(side*w*.49,0,0)
+		var pin:=edge+Vector3(0,.176,0)
+		a.shape("post",pin,Vector3(.101,.154,.101),WOOD)
+		a.shape("round",pin+Vector3.UP*.094,Vector3.ONE*.121,BRASS)
+		var delta:=Vector3(0,-.17,d)
+		a.shape("post",pin+delta*.5,Vector3(.052,delta.length(),.052),WOOD,Quaternion(Vector3.UP,delta.normalized()).get_euler())
+		a.shape("box",centre+Vector3(side*w*.245,curve*.5+.047,d*.48),Vector3(w*.51,.056,d),cloth.darkened(.27),Vector3(.13/d,0,-side*curve*1.9/w))
+	a.shape("box",centre+Vector3(0,.095,0),Vector3(w,.156,.095),OAK)
+	for side in [-1,1]:
+		a.shape("box",centre+Vector3(side*w*.249,.166+curve*.5,0),Vector3(w*.53,.081,.099),WOOD,Vector3(0,0,-side*curve*1.91/w))
+
+static func shop_awning(a,r:int,k:int,color:Color,small:bool)->void:
+	var cloth:=Color("#d95846") if r==0 and k==0 else color
+	var base:=Vector3(-.39,1.931,-.766) if small else Vector3(-.166,1.983,-.84)
+	var span:=1.995 if small else 2.718
+	var depth:=.615 if small else .923
+	var rise:=.121 if small else .217
+	if r==1:cloth=cloth.lerp(Color("#edb04c"),.157)
+	canvas(a,base,span,depth,cloth,CREAM if r!=2 else Color("#e6f4f4"),7 if small else 9,rise)
+	if r==2:
+		for i in 7:
+			var x:=span*(i-3)*.14
+			a.shape("round",base+Vector3(x,.174+rise*(1.-absf(x)*2./span),depth*.422),Vector3(span*.201,.153,depth*1.067),Color("#dcedff"),Vector3(.18,0,0))
+	if not small:
+		for side in [-1,1]:
+			var p:=base+Vector3(side*span*.476,.142,0.)
+			a.shape("post",p-Vector3.UP*.522,Vector3(.09,1.205,.09),WOOD)
+			a.shape("post",p-Vector3.UP*.213,Vector3(.128,.065,.128),BRASS)
+
+static func checkout(a,p:Vector3)->void:
+	# Hand-cranked register with a curved brass cover and two rows of keys.
+	a.soft(p,.429,.117,.354,.032,DARK)
+	a.soft(p+Vector3.UP*.066,.422,.044,.351,.019,BRASS)
+	a.shape("post",p+Vector3(0,.145,-.057),Vector3(.249,.363,.249),RIM,Vector3(0,0,PI*.5))
+	a.shape("box",p+Vector3(0,.139,.054),Vector3(.37,.072,.191),WOOD,Vector3(.239,0,0))
+	a.shape("box",p+Vector3(0,.266,-.068),Vector3(.299,.149,.108),BRASS)
+	a.shape("box",p+Vector3(0,.273,-.01),Vector3(.244,.085,.025),Color("#264c41"))
+	for i in 5:
+		a.shape("petal",p+Vector3((i-2)*.059,.175,.1),Vector3(.043,.029,.047),CREAM)
+	a.shape("petal",p+Vector3(0,-.004,.193),Vector3(.071,.041,.046),BRASS)

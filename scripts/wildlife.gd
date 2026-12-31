@@ -14,6 +14,7 @@ var game
 var m
 var bugs:Array[Node3D]=[]
 var birds:Array[Node3D]=[]
+var tabby:=preload("res://scripts/kitten26.gd").new()
 var lift:Array[float]=[]
 var beds:Array[Vector3]=[]
 var lamp_roots:={}
@@ -36,6 +37,7 @@ func setup(g)->void:
 	name="Wildlife"
 	game.player.body.change_outfit(int(m.campaign.profile.get("outfit",0)))
 	add_child(lamps)
+	add_child(tabby)
 	water.shader=preload("res://shaders/mirror_pool.gdshader")
 	for pool in game.showers.get_children():
 		pool.position.y=.077
@@ -60,7 +62,8 @@ func setup(g)->void:
 			wing.scale.x=s
 		birds.append(bird)
 		lift.append(0.)
-	Art.instance(lamps,model("windows"),m.room_art.position)
+	if not game.get_tree().get_nodes_in_group("yard_lamp26").any(func(n):return game.is_ancestor_of(n) and n.name.begins_with("BarnLamp")):
+		Art.instance(lamps,model("windows"),m.room_art.position)
 	var glow:=ShaderMaterial.new()
 	glow.shader=preload("res://shaders/lantern_pool.gdshader")
 	var light_pool:=PlaneMesh.new()
@@ -69,6 +72,10 @@ func setup(g)->void:
 	for point in [Vector3(-12.29,0,4.35),Vector3(-12.34,0,-3.96),Vector3(-10.68,0,-15.09),Vector3(.16,0,-15.09),Vector3(10.24,0,-15.09),Vector3(21.33,0,-15.09)]:
 		Art.instance(self,model("post"),point)
 		Art.instance(lamps,model("lantern"),point)
+		var wick:=Node3D.new()
+		add_child(wick)
+		wick.position=point+Vector3.UP*1.57
+		wick.add_to_group("yard_lamp26")
 		var spot:=Art.instance(lamps,light_pool,point+Vector3.UP*.083)
 		spot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	update_world(.01)
@@ -93,6 +100,7 @@ func update_world(dt:float)->void:
 		game.land.canopy_mat.set_shader_parameter("wind",wind)
 		game.land.blade_mat.set_shader_parameter("wind",wind)
 	if not calm:elapsed+=dt
+	tabby.tick(game,dt,tier,calm)
 	slow_clock-=dt
 	if slow_clock<=0.:
 		slow_clock=.33
@@ -229,8 +237,9 @@ func wet_plaza(rain:bool,calm:bool,tier:int)->void:
 	if wet_material:
 		water.set_shader_parameter("hero",game.player.position+Vector3.UP*.075)
 		water.set_shader_parameter("wetness",fill)
-		water.set_shader_parameter("water_time",elapsed)
-		water.set_shader_parameter("dusk",1. if lamps.visible else 0.)
+		water.set_shader_parameter("water_time",0. if calm else elapsed)
+		water.set_shader_parameter("drops",1. if rain and not calm else 0.)
+		water.set_shader_parameter("dusk",game.climate.daylight)
 	for i in pool_scales.size():
 		var patch:MeshInstance3D=game.showers.get_child(i)
 		patch.scale=pool_scales[i]*Vector3(fill,1.,fill)
@@ -243,7 +252,7 @@ static func model(id:String,k:=0)->Mesh:
 	var key:=id+str(k)
 	if meshes.has(key):return meshes[key]
 	var a:=Art.new()
-	var coat:Color=[Color("#437aab"),Color("#d2884a"),Color("#739651")][k%3]
+	var coat:Color=[Color("#3586be"),Color("#d2884a"),Color("#739651")][k%3]
 	match id:
 		"bee","fly":
 			a.orb(Vector3.ZERO,.121,.113,.254,GOLD if id=="bee" else INK)
@@ -271,10 +280,13 @@ static func model(id:String,k:=0)->Mesh:
 				a.orb(Vector3(.089*s,.022,.046),.091,.052,.164,BRASS)
 		"beak":
 			a.orb(Vector3.ZERO,.353,.309,.32,coat.lightened(.11))
-			a.orb(Vector3(0,-.043,.164),.164,.09,.182,GOLD)
+			a.orb(Vector3(0,-.043,.164),.161,.081,.178,GOLD)
+			a.orb(Vector3(0,-.069,.159),.124,.049,.153,BRASS)
+			a.orb(Vector3(0,.105,-.077),.109,.115,.189,coat,Vector3(.61,0,0))
 			for s in [-1,1]:
 				a.orb(Vector3(.096*s,.012,.119),.061,.079,.075,INK)
-				a.orb(Vector3(.094*s,.032,.144),.022,.03,.021,MILK)
+				a.orb(Vector3(.094*s,.032,.15),.023,.031,.023,MILK)
+				a.orb(Vector3(.126*s,-.035,.092),.083,.062,.047,Color("#e99570"))
 		"feathers":
 			a.orb(Vector3(.092,0,-.034),.204,.129,.367,coat.darkened(.16),Vector3(.23,0,0))
 			a.orb(Vector3(.098,.036,-.077),.201,.067,.162,coat.lightened(.44))

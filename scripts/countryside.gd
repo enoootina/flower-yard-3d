@@ -11,6 +11,7 @@ const STATION:=Rect2(-26.,23.45,76.,4.55)
 var canopy_mat:=ShaderMaterial.new()
 var blade_mat:=ShaderMaterial.new()
 var ground_mat:ShaderMaterial
+var step_mat:=ShaderMaterial.new()
 var woods:Array[MultiMeshInstance3D]=[]
 var turfs:Array[MultiMesh]=[]
 var rng:=RandomNumberGenerator.new()
@@ -115,20 +116,7 @@ func woodland() -> void:
 
 func meadow_mesh(flowers: bool) -> Mesh:
 	var b:=Builder.new()
-	for i in (4 if flowers else 9):
-		var angle:=i*2.4
-		var foot:=Vector3(cos(angle)*.116,0,sin(angle)*.116)
-		var top:=foot+Vector3(cos(angle)*.102,.14+.132*fmod(i*.61,1.),sin(angle)*.102)
-		var across:=Vector3(-sin(angle),0,cos(angle))*.021
-		b.triangle(foot-across,top,foot+across,Color("#77a849") if i%2 else Color("#528543"))
-		if flowers:
-			for petal in 5:
-				var a:=petal*TAU/5.0
-				var tip:=Vector3(cos(a),0,sin(a))*.071
-				var width:=Vector3(-sin(a),0,cos(a))*.036
-				var color:Color=[Color("#fff0b3"),Color("#ffe6e7"),Color("#e6cdf0"),Color("#fffcea")][i]
-				b.triangle(top,top+tip+width+Vector3.UP*.016,top+tip-width+Vector3.UP*.016,color)
-			b.triangle(top+Vector3(-.018,.006,-.014),top+Vector3(.022,.009,0),top+Vector3(-.014,.009,.021),Color("#f2af44"))
+	Builder.Flora26.meadow(b,flowers)
 	var mesh:=b.finish()
 	mesh.surface_set_material(0,blade_mat)
 	return mesh
@@ -199,20 +187,27 @@ func fence_line() -> void:
 # A fork of stepping stones joins the warehouse porch and the well to the
 # market promenade. These low surfaces never participate in navigation.
 func garden_walks(depot:Vector3,well:Vector3)->void:
-	var path:=Builder.new()
+	var path:=preload("res://scripts/heirloom.gd").new()
 	var steps:Array[Rect2]=[]
 	for end in [depot,well+Vector3.BACK*1.05]:
 		var start:=Vector3(end.x+(-1.75 if end.x<0 else .30),0,1.2)
-		for i in 12:
-			var t:float=(i+.5)/12.
+		var count:=maxi(3,roundi(end.distance_to(start)/.648))
+		for i in count:
+			var t:float=(i+.52)/float(count)
 			var at:=start.lerp(end,t)
-			at.x-=.35*sin(t*PI)
-			at.y=.018
+			at.x-=.40*sin(t*PI)
 			steps.append(Rect2(at.x-1.10,at.z-.77,2.2,1.54))
-			var tint:=Color("#cdb48a").lerp(Color("#e8d5ad"),.5+.4*cos(i*2.))
+			var tilt:float=atan2(start.x-end.x-.40*PI*cos(t*PI),start.z-end.z)
 			for side in [-1,1]:
-				path.slab(at+Vector3(side*.31,0,side*.045),.55,.43,.045,.10,tint,tint.darkened(.16))
-	Builder.instance(self,path.finish())
+				var angle:=tilt+.083*sin(1.71*i+side)
+				var facing:=Basis(Vector3.UP,tilt)
+				var tint:=Color("#c79f7e").lerp(Color("#edd7ba"),.54+.37*cos(i*2.+side))
+				var location:=at+facing*Vector3(side*.314,-.015,side*.069)
+				path.soft(location,.538+.036*cos(i*3.+side),.103,.471+.034*sin(2.1*i),.134,tint,Vector3(0,angle,0))
+	var walk:=Builder.instance(self,path.finish())
+	step_mat.shader=preload("res://shaders/steps26.gdshader")
+	walk.material_override=step_mat
+	walk.name="GardenSteps"
 	meadow(steps)
 
 func snowy_woods()->void:

@@ -30,3 +30,22 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
 environment/defaults/default_clear_color=Color(0.73, 0.86, 0.83, 1)
 textures/vram_compression/import_etc2_astc=true
 environment/ssao/quality=1
+
+[shader_globals]
+
+yard_wet26={
+"type": "float",
+"value": 0.0
+}
+yard_dusk26={
+"type": "float",
+"value": 0.0
+}
+yard_calm26={
+"type": "float",
+"value": 0.0
+}
+yard_quality26={
+"type": "float",
+"value": 1.0
+}

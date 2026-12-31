@@ -174,7 +174,9 @@ static func shape_for(key:String)->Mesh:
 			a.orb(Vector3(0,.371,.36),.086,.066,.059,INK)
 			a.orb(Vector3(0,.315,.346),.069,.085,.043,ROSE)
 			for s in [-1,1]:
-				a.orb(Vector3(s*.073,.435,.291),.041,.055,.04,INK)
+				a.orb(Vector3(s*.073,.435,.291),.048,.062,.047,INK)
+				a.orb(Vector3(s*.073,.449,.309),.019,.021,.019,WHITE)
+				a.orb(Vector3(s*.093,.48,.266),.056,.031,.044,WHITE)
 				a.orb(Vector3(s*.155,.491,.143),.119,.247,.111,INK,Vector3(0,0,-.54*s))
 		"tail":
 			a.orb(Vector3(0,.085,-.067),.086,.214,.097,TAN,Vector3(-.521,0,0))

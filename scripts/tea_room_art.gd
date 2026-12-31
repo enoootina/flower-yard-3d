@@ -313,33 +313,52 @@ func furnishing(n:int)->void:
 
 func companion(n:int)->void:
 	var fur:Color=COATS[n]
-	orb(Vector3(0,.31,-.02),.465,.452,.665,fur)
-	orb(Vector3(0,.275,.134),.424,.315,.393,PALE)
-	shape("post",Vector3(0,.422,.213),Vector3(.459,.088,.459),MARINE if n else LACQUER)
-	var p:=Vector3(0,.568,.244)
-	orb(p,.612,.542,.533,fur)
+	var patch:=Color("#ce612a") if n==0 else CHESTNUT
+	orb(Vector3(0,.31,-.02),.443,.446,.681,fur)
+	orb(Vector3(0,.273,.101),.404,.339,.505,PALE)
+	shape("post",Vector3(0,.422,.206),Vector3(.456,.092,.454),MARINE if n else LACQUER)
+	var p:=Vector3(0,.611,.247)
+	orb(p,.62,.537,.538,fur)
+	orb(p+Vector3(0,-.077,.059),.572,.363,.455,PALE)
 	for sign_x in [-1,1]:
 		if n==0:
-			cone(p+Vector3(sign_x*.17,.139,0),.127,.214,fur)
-			cone(p+Vector3(sign_x*.17,.166,.049),.068,.137,CARMINE)
-			for k in 2:rod(p+Vector3(sign_x*.096,-.091,.283),p+Vector3(sign_x*.343,-.096+.049*k,.26),.012,PALE)
+			cone(p+Vector3(sign_x*.189,.121,.005),.134,.236,fur)
+			cone(p+Vector3(sign_x*.189,.149,.061),.081,.169,CARMINE)
+			orb(p+Vector3(sign_x*.184,.176,.045),.192,.152,.113,fur)
+			for k in 2:
+				rod(p+Vector3(sign_x*.107,-.084,.283),p+Vector3(sign_x*.336,-.1+.048*k,.255),.011,PALE)
+				orb(p+Vector3(sign_x*.259,.004-.049*k,.092),.077,.038,.15,patch,Vector3(0,.4*sign_x,.14))
 		else:
-			orb(p+Vector3(sign_x*.248,.022,.042),.201,.372,.226,CHESTNUT,Vector3(0,0,.318*sign_x))
-		var eye:=p+Vector3(sign_x*.122,.02,.238)
-		orb(eye,.079,.102,.069,ASH)
-		orb(eye+Vector3(-.008,.023,.033),.028,.028,.021,PALE)
-		orb(p+Vector3(sign_x*.056,-.093,.228),.155,.145,.154,PALE)
-	orb(p+Vector3(0,-.045,.299),.082,.071,.066,ASH if n else CARMINE)
-	orb(p+Vector3(0,-.229,.191),.071,.086,.061,AMBER)
+			orb(p+Vector3(sign_x*.245,.021,.01),.207,.428,.278,CHESTNUT,Vector3(0,0,.316*sign_x))
+			orb(p+Vector3(sign_x*.117,.106,.207),.094,.04,.055,PALE)
+		var eye:=p+Vector3(sign_x*.118,.028,.235)
+		orb(eye,.085,.11,.067,Color("#4b3022"))
+		orb(eye+Vector3(-.011,.023,.032),.029,.032,.018,Color.WHITE)
+		orb(p+Vector3(sign_x*.055,-.068,.235),.16,.135,.149,PALE)
+		orb(p+Vector3(sign_x*.037,-.115,.281),.077,.021,.032,ASH,Vector3(0,0,.31*sign_x))
+	if n==0:
+		for k in [-1,0,1]:
+			orb(p+Vector3(.075*k,.193,.144-.014*absf(k)),.045,.173,.089,patch,Vector3(-.72,0,-.158*k))
+		for k in 3:
+			orb(Vector3(0,.457-.014*absf(k-1),-.013-.098*k),.357,.166,.061,patch)
+	else:orb(p+Vector3(0,-.132,.272),.073,.089,.056,CARMINE)
+	orb(p+Vector3(0,-.04,.308),.079,.057,.058,ASH if n else CARMINE)
+	orb(Vector3(0,.357,.413),.1,.105,.094,AMBER)
+	orb(Vector3(.011,.374,.453),.041,.039,.028,SILK)
+	orb(Vector3(0,.334,.454),.024,.029,.017,CHESTNUT)
 func tail_mesh(n:int)->void:
-	var knot:=Vector3(0,.234,-.125)
-	var end:=Vector3(0,.421,-.02 if n else -.21)
-	rod(Vector3.ZERO,knot,.108,COATS[n])
-	orb(knot,.11,.119,.119,COATS[n])
-	rod(knot,end,.101,PALE)
-	orb(end,.105,.114,.106,PALE)
+	var previous:=Vector3.ZERO
+	for i in 7:
+		var theta:float=(i+1)/7.
+		var at:=Vector3(.046*sin(theta*3.3),theta*.533,-.243*sin(theta*2.66)-theta*.034)
+		var color:Color=PALE if i>=5 else (COATS[n] if n or i%2==0 else Color("#c95926"))
+		var width:=.126-.026*theta
+		rod(previous,at,width,color)
+		shape("petal",at,Vector3.ONE*width*1.1,color)
+		previous=at
 func limb(n:int)->void:
 	rod(Vector3.ZERO,Vector3.DOWN*.144,.131,COATS[n])
-	orb(Vector3(0,-.156,.027),.163,.111,.197,PALE)
+	orb(Vector3(0,-.156,.027),.16,.11,.184,PALE)
+	for k in [-1,0,1]:shape("petal",Vector3(k*.042,-.166,.091),Vector3(.061,.076,.084),PALE)
 func heart()->void:
 	for side in [-1,1]:orb(Vector3(side*.069,.079,0),.19,.259,.095,CARMINE,Vector3(0,0,-side*.61))

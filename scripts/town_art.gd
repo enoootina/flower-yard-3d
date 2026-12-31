@@ -37,6 +37,7 @@ func part(id:String,district:int,stage:int=0)->Mesh:
 				tile=trim.darkened(.19).lerp(TILES,.22)
 				workshop_back(id,stage)
 	town_parts[key]=finish()
+	if stage>=4:Nursery.glaze(town_parts[key])
 	return town_parts[key]
 
 func pane(p:Vector3,w:float,h:float)->void:
@@ -71,22 +72,7 @@ func pendant(p:Vector3)->void:
 
 # A narrow roof facing the camera. Its open front keeps the trays readable.
 func tiled(p:Vector3,w:float,d:float)->void:
-	var angle:=.32
-	var span:=w*.54
-	for side in [-1,1]:
-		var tilt:=Vector3(0,0,-angle*side)
-		var middle:=p+Vector3(side*w*.25,-.083*w,0)
-		soft(middle,Vector3(span,.109,d),tile.darkened(.20),.034,tilt)
-		var n:=4 if d>.79 else 3
-		for i in 3:
-			for j in n:
-				var fraction:=i/3.
-				var pos:=p+Vector3(side*w*(.089+.175*i),.086-w*.17*(fraction+.166),d*((j+.5)/n-.5))
-				var color:=ICE if region==2 else tile.lightened(.052*((i+j)%3))
-				soft(pos,Vector3(span*.374,.112,d/n+.019),color,.054,tilt)
-		soft(middle+Vector3(0,.007,d*.5+.023),Vector3(span+.09,.155,.112),cream,.043,tilt)
-		soft(middle+Vector3(0,-.013,d*.5+.079),Vector3(span+.02,.057,.058),timber,.026,tilt)
-	soft(p+Vector3(0,.118,0),Vector3(.174,.137,d+.08),BRASS,.058)
+	Nursery.roof(self,p,w,d,.32,tile,false)
 
 func flue(p:Vector3)->void:
 	soft(p+Vector3.UP*.327,Vector3(.266,.665,.281),BRICK)
@@ -97,27 +83,14 @@ func flue(p:Vector3)->void:
 
 func counter_back(stage:int,k:int)->void:
 	if stage==1:
-		# The starter tray has a light garland on the frame, leaving the
-		# harvest visible. The first paid level puts up a full fabric awning.
-		for side in [-1,1]:
-			var p:=Vector3(-.395+.795*side,2.,-.56)
-			disk(p,.099,.085,BRASS)
-			shape("round",p+Vector3.UP*.08,Vector3.ONE*.142,trim)
-		for i in 7:
-			var p:=Vector3(-.395+.217*(i-3),1.826,-.481)
-			var color:Color=cream if i%2 else trim
-			var a:=p-Vector3.RIGHT*.103
-			var b:=p+Vector3.RIGHT*.103
-			var point:=p+Vector3(0,-.209,.027)
-			triangle(a,b,point,color)
-			triangle(a,point,b,color)
+		Nursery.shop_awning(self,region,k,trim,true)
 		return
 	# Two planted ends and a brass border are the first visible purchase.
 	for s in [-1,1]:
 		pot(Vector3(1.291*s,.987,.563),.83,ROSE if k%2==0 else SUN)
 		soft(Vector3(s*1.29,.50,.813),Vector3(.124,.571,.096),BRASS)
 	soft(Vector3(0,.344,.791),Vector3(2.50,.085,.081),cream,.025)
-	ribbon(Vector3(0,.562,.832),.199,cream)
+	for x in [-1,1]:ribbon(Vector3(.874*x,.517,.793),.157,cream)
 	if stage<3:return
 	# Tie the rear posts together with glazed cabinetry, broad hinged shutters
 	# and hanging lights. The right edge remains open beside the checkout.
@@ -199,21 +172,10 @@ func workshop_back(id:String,stage:int)->void:
 		disk(p+Vector3.UP*h,.107,.099,BRASS)
 		shape("round",p+Vector3.UP*(h+.139),Vector3.ONE*.197,cream)
 	soft(Vector3(0,h-.077,behind),Vector3(w,.152,.162),timber,.039)
-	# Outriggers and a scalloped awning sit above the moving equipment.
-	for i in 7:
-		var col:=trim if i%2==0 else cream
-		var point:=Vector3((i-3)*w*.15,h+.026,behind+.229)
-		shape("box",point,Vector3(w*.15,.093,.531),col,Vector3(.224,0,0))
-		shape("petal",point+Vector3(0,-.076,.248),Vector3(w*.164,.166,.11),col)
-	for i in 5:
-		var x:float=w*(i-2)/6.
-		var cord:=Vector3(x,h-.122,behind+.096)
-		var tone:Color=trim if i%2 else cream
-		var left:=cord+Vector3.LEFT*w*.071
-		var right:=cord+Vector3.RIGHT*w*.071
-		var tip:=cord+Vector3.DOWN*(.141+.05*(i%2))
-		triangle(left,tip,right,tone)
-		triangle(left,right,tip,tone)
+	Nursery.canvas(self,Vector3(0,h-.065,behind-.043),w*1.056,.51,trim,cream,7,.073)
+	for side in [-1,1]:
+		var rail:=Vector3(w*.439*side,h-.058,behind+.133)
+		bar(rail+Vector3(0,-.262,-.156),rail+Vector3(0,0,.191),.053,BRASS)
 	if stage<4:return
 	soft(Vector3(0,h*.48,behind-.105),Vector3(w-.096,h*.93,.146),cream)
 	for s in [-1,1]:

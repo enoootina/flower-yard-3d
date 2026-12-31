@@ -2,6 +2,7 @@ extends Node3D
 ## The existing KayKit armature drives a single, shared, vertex-coloured suit.
 ## Faces and hats stay on the head socket so a change of mood or VIP status
 ## never rebuilds an animation, a material or a whole character.
+const Atelier=preload("res://scripts/finery26.gd")
 const Models=preload("res://scripts/procedural_meshes.gd")
 const CIVILIAN:=preload("res://assets/models/characters/Rogue.glb")
 const CLOTHES:={"farmer":"#207b78","gatherer":"#93ac47","porter":"#415e99","seller":"#db4547","jam":"#c84169","mill":"#739050","kettle":"#e6a336","perfume":"#9670bc"}
@@ -125,7 +126,7 @@ func dress(job:String,outfit:=-1)->void:
 	var rig:Node3D=CIVILIAN.instantiate()
 	for piece in rig.find_children("*","MeshInstance3D",true,false):piece.free()
 	add_child(rig)
-	rig.scale=Vector3.ONE*.80
+	rig.scale=Vector3(.768,.845,.781) if role=="farmer" else Vector3(.77,.82,.778)
 	if role=="customer":
 		variant=posmod(outfit,CUSTOMER_COLORS.size())
 		shade=Color(CUSTOMER_COLORS[variant])
@@ -157,8 +158,8 @@ func dress(job:String,outfit:=-1)->void:
 	cap=Models.instance(head_socket,garments[hat_key])
 	# Lift the chin towards the elevated camera; tilt the brim a little
 	# further so the farmer's eyes stay visible when facing the player.
-	tilt_headpiece(face,.149)
-	tilt_headpiece(cap,.149+(.127 if role=="farmer" else 0.))
+	tilt_headpiece(face,.262 if role=="farmer" else .21)
+	tilt_headpiece(cap,.399 if role=="farmer" else .21)
 	animator=rig.find_children("*","AnimationPlayer",true,false)[0]
 	for clip in [&"Idle",&"Running_A",&"Interact",&"Cheer"]:
 		var animation:=animator.get_animation(clip)
@@ -214,7 +215,9 @@ func change_outfit(index:int)->void:
 	cap.mesh=garments[hat_key]
 
 func tilt_headpiece(node:Node3D,angle:float)->void:
-	var pivot:=Vector3.UP*.43
+	var factor:=.858 if role=="farmer" else .928
+	node.scale=Vector3.ONE*factor
+	var pivot:=Vector3.UP*.255
 	node.rotation.x=-angle
 	node.position=pivot-node.basis*pivot
 
@@ -273,10 +276,10 @@ func build_suit(sk:Skeleton3D)->Mesh:
 	for side in [-1,1]:
 		var suffix:=".l" if side==1 else ".r"
 		var x:float=.171*side
-		a.puff(Vector3(x,.414,.002),Vector3(.32,.44,.329),pants)
+		a.puff(Vector3(x,.414,.002),Vector3(.306,.449,.334),pants)
 		a.bind_to(sk,"upperleg"+suffix)
-		a.puff(Vector3(x,.247,-.007),Vector3(.30,.295,.316),pants)
-		a.shape("post",Vector3(x,.209,-.007),Vector3(.319,.088,.324),pants.lightened(.2))
+		a.puff(Vector3(x,.247,-.007),Vector3(.278,.309,.305),pants)
+		a.shape("post",Vector3(x,.209,-.007),Vector3(.302,.091,.322),pants.lightened(.2))
 		a.bind_to(sk,"lowerleg"+suffix)
 		a.puff(Vector3(x,.107,.041),Vector3(.319,.237,.436),boot)
 		a.puff(Vector3(x,.051,.041),Vector3(.32,.106,.445),boot.darkened(.29))
@@ -358,6 +361,19 @@ func build_suit(sk:Skeleton3D)->Mesh:
 		a.puff(Vector3(0,1.156,0),Vector3(.659,.179,.515),Color("#ed632e"))
 		a.bow(Vector3(-.075,1.111,-.263),.75,Color("#ffc740"))
 		a.puff(Vector3(.151,1.072,.285),Vector3(.131,.137,.063),GOLD)
+	if role=="farmer":
+		for side in [-1,1]:
+			a.shape("box",Vector3(.149*side,.836,.289),Vector3(.013,.109,.019),shade.lightened(.34))
+			a.puff(Vector3(.203*side,.989,.303),Vector3(.044,.045,.02),GOLD.lightened(.49))
+		a.shape("box",Vector3(0,.883,.321),Vector3(.291,.019,.016),shade.lightened(.26))
+		a.shape("box",Vector3(.093,.851,.322),Vector3(.065,.047,.021),BOOTS.lightened(.15))
+	if role=="customer":
+		a.form(Vector3.ZERO,[[.615,.342,.282],[.638,.355,.282],[.67,.355,.282],[.678,.345,.276]],BOOTS)
+		a.shape("box",Vector3(0,.653,.287),Vector3(.125,.083,.045),GOLD)
+		a.shape("box",Vector3(0,.651,.31),Vector3(.081,.042,.015),BOOTS)
+		if variant%3==0:
+			a.shape("box",Vector3(.3,.681,.172),Vector3(.271,.291,.201),Color("#984c22"),Vector3(0,.44,.05))
+			a.puff(Vector3(.34,.726,.265),Vector3(.085,.069,.042),GOLD)
 	a.bind_to(sk,"chest")
 	return a.posed()
 
@@ -409,7 +425,7 @@ func expression(value:String)->void:
 	show_face()
 
 func show_face()->void:
-	var key:="face_%d_%s"%[variant,"far" if distant else ("blink" if blinking else mood)]
+	var key:="face_%d_%d_%s"%[variant,int(role=="farmer"),"far" if distant else ("blink" if blinking else mood)]
 	if not garments.has(key):garments[key]=build_face()
 	if not face:face=Models.instance(head_socket,garments[key])
 	else:face.mesh=garments[key]
@@ -424,43 +440,7 @@ func build_face()->Mesh:
 		for side in [-1,1]:
 			a.shape("petal",Vector3(.178*side,.415,.434),Vector3(.124,.158,.069),INK)
 		return a.finish()
-	a.form(Vector3.ZERO,[[-.032,0.,0.],[.014,.226,.229],[.13,.418,.383],[.286,.505,.459],[.47,.509,.461],[.608,.467,.429],[.76,.359,.351],[.87,0.,0.]],skin,20)
-	a.puff(Vector3(0,.557,-.136),Vector3(1.065,.826,.83),hair)
-	a.puff(Vector3(0,.717,-.03),Vector3(1.03,.473,.958),hair)
-	for s in [-1,1]:
-		a.puff(Vector3(s*.496,.322,0),Vector3(.182,.234,.164),skin)
-		a.puff(Vector3(.422*s,.517,.181),Vector3(.178,.318,.24),hair,-.19*s)
-		a.puff(Vector3(.297*s,.31,.372),Vector3(.138,.072,.054),skin.lerp(TOMATO,.46))
-		if mood=="joy" or blinking:
-			for j in [-1,1]:a.puff(Vector3(s*.181+.031*j,.455,.442),Vector3(.092,.043,.039),INK,-j*.52)
-		else:
-			a.puff(Vector3(s*.183,.442,.433),Vector3(.148,.173,.077),IVORY)
-			a.puff(Vector3(s*.175,.441,.458),Vector3(.117,.152,.055),IRIS[variant%IRIS.size()])
-			a.puff(Vector3(s*.175,.454,.48),Vector3(.086,.119,.034),INK)
-			a.puff(Vector3(s*.175-.025,.483,.498),Vector3(.044,.045,.018),Color.WHITE)
-			a.puff(Vector3(s*.175+.024,.416,.493),Vector3(.019,.022,.012),IVORY)
-			a.puff(Vector3(s*.18,.518,.449),Vector3(.132,.033,.031),hair,-.054*s)
-			if variant in [0,2,7,9]:
-				a.puff(Vector3(s*.251,.505,.435),Vector3(.053,.026,.032),hair,.49*s)
-		if variant in [1,4,8,11]:
-			for j in 3:a.puff(Vector3(s*(.19+j*.046),.323+.028*(j%2),.432-.019*j),Vector3(.023,.026,.023),hair)
-		if variant in [2,6,9]:
-			for j in 10:
-				var ang:=TAU*j/10.
-				a.puff(Vector3(s*.184+.138*cos(ang),.444+.124*sin(ang),.483-.02*s*cos(ang)),Vector3(.096,.031,.036),INK,ang+PI*.5)
-			a.puff(Vector3(0,.448,.489),Vector3(.124,.032,.039),INK)
-		a.puff(Vector3(s*.183,.561,.414),Vector3(.146,.042,.049),hair,(-.47 if mood=="sad" else -.12)*s)
-	a.puff(Vector3(0,.34,.458),Vector3(.09,.086,.07),skin.lightened(.07))
-	a.puff(Vector3(-.195,.67,.366),Vector3(.451,.219,.225),hair.lightened(.05),.37)
-	a.puff(Vector3(.187,.667,.354),Vector3(.445,.198,.22),hair,-.43)
-	if variant in [0,3,7,10]:
-		for j in 5:a.puff(Vector3(.192*j-.38,.69+.05*sin(j*2.7),.351-.05*absf(j-2)),Vector3(.27,.29,.26),hair.lightened(.025*j))
-	if variant in [4,5]:a.puff(Vector3(0,.282,.416),Vector3(.331,.094,.12),hair)
-	var happy:=mood=="joy"
-	for i in range(-2,3):
-		var x:=i*(.049 if happy else .044)
-		var y:=.227+i*i*(.012 if happy else .008) if mood!="sad" else .247-i*i*.009
-		a.puff(Vector3(x,y,.446-.002*i*i),Vector3(.069,.051 if happy else .033,.036),INK,(.31 if mood!="sad" else -.31)*i)
+	Atelier.portrait(a,variant,skin,hair,Color("#bc7639") if role=="farmer" else IRIS[variant%IRIS.size()],mood,blinking,role=="farmer")
 	return a.finish()
 
 func daisy(a:Tailor,center:Vector3,s:float)->void:
@@ -510,13 +490,7 @@ func headwear()->Mesh:
 			for side in [-1,1]:
 				a.puff(Vector3(.094*side,.628,-.503),Vector3(.138,.495,.123),shade,.32*side)
 		"farmer":
-			a.form(Vector3.ZERO,[[.711,0.,0.],[.665,.782,.706],[.692,.8,.733],[.76,.75,.66],[.801,.565,.519],[.99,.512,.472],[1.10,.435,.387],[1.183,.273,.243],[1.213,0.,0.]],Color("#ffcc60"),28)
-			a.form(Vector3.ZERO,[[.791,.575,.523],[.806,.579,.531],[.934,.55,.507],[.957,.52,.49]],TOMATO,28)
-			for i in 3:
-				var y:=.99+.066*i
-				var w:float=[.521,.482,.389][i]
-				a.puff(Vector3.UP*y,Vector3(w*2.,.042,w*1.83),Color("#f5b746"))
-			daisy(a,Vector3(.334,.972,.391),1.04)
+			Atelier.straw(a)
 		"gatherer":
 			a.puff(Vector3(0,.601,-.201),Vector3(1.141,.886,1.),Color("#a8c340"))
 			a.puff(Vector3(0,.797,-.029),Vector3(1.108,.479,.827),Color("#b7cf49"))
@@ -664,7 +638,7 @@ static func basket_model(crate:=false)->Mesh:
 	var a:=Tailor.new()
 	var oak:=Color("#985324")
 	var amber:=Color("#e99d49")
-	a.slab(Vector3.UP*.099,1.015,.643,.118,.098,oak,oak.darkened(.21))
+	a.slab(Vector3.UP*.099,1.015 if crate else .897,.643 if crate else .548,.118,.098,oak,oak.darkened(.21))
 	if crate:
 		for s in [-1,1]:
 			for i in 3:
@@ -675,27 +649,6 @@ static func basket_model(crate:=false)->Mesh:
 				a.shape("box",Vector3(s*.462,.287,d*.322),Vector3(.136,.533,.072),oak)
 				for y in [.152,.427]:a.puff(Vector3(s*.46,y,d*.366),Vector3(.073,.073,.03),GOLD)
 	else:
-		for row in 6:
-			var y:=.092+row*.079
-			var w:=.927+.034*row
-			var d:=.555+.029*row
-			var rim:=row==5
-			for s in [-1,1]:
-				for face_id in 2:
-					var spans:=7 if face_id==0 else 5
-					var span:float=(w if face_id==0 else d)/spans
-					for i in spans:
-						var x:float=(i-(spans-1)*.5)*span
-						var over:=((i+row)%2==0)
-						var z:float=((d if face_id==0 else w)*.5+(.012 if over else -.004))*s
-						var col:=Color("#ffc86a") if rim else amber.darkened(.04 if over else .198)
-						var p:=Vector3(x,y,z) if face_id==0 else Vector3(z,y,x)
-						var size:=Vector3(span+.013,.105 if rim else .086,.108 if rim else .075)
-						a.slab(p+Vector3.UP*.03,size.x if face_id==0 else size.z,size.z if face_id==0 else size.x,size.y,.021,col,col.darkened(.065))
-		for s in [-1,1]:
-			a.shape("box",Vector3(s*.254,.473,.353),Vector3(.114,.681,.083),oak,Vector3(.185,0,0))
-			a.shape("box",Vector3(s*.312,.271,-.354),Vector3(.095,.41,.057),oak,Vector3(-.171,0,0))
-			a.puff(Vector3(s*.314,.404,-.417),Vector3(.075,.075,.04),GOLD)
-		a.bow(Vector3(0,.332,-.378),.627,TOMATO)
+		Atelier.weave(a)
 	garments[key]=a.finish()
 	return garments[key]

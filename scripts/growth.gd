@@ -182,7 +182,7 @@ func attach(id:String)->void:
 		canopy.mesh=Art.Kiosks.piece("roof",m.campaign.region,id.right(1).to_int())
 		var tag:=root.get_child(1) as Node3D
 		tag.scale=Vector3.ONE
-		tag.position.y=2.39+(.045*(rank-2))
+		tag.position.y=2.523+(.045*(rank-2))
 		tag.position.z=-.242
 
 func build(id:String)->void:

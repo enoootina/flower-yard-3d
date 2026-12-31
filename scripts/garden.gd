@@ -23,6 +23,7 @@ var spray:MultiMeshInstance3D
 var upper_jets:Array[Node3D]=[]
 var fountain_view:Node3D
 var sun:=DirectionalLight3D.new()
+var fill:=DirectionalLight3D.new()
 var footprints:Array[Rect2]=[]
 var persist_trade:=true
 var trade_save_path:=Market.SAVE
@@ -278,7 +279,7 @@ func make_light() -> void:
 	env.ambient_light_color=Color("#b9d1da")
 	env.ambient_light_energy=.36
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure=.86
+	env.tonemap_exposure=.88
 	env.fog_enabled=true
 	env.fog_light_color=Color("#f4cba3")
 	env.fog_density=.0019
@@ -289,8 +290,8 @@ func make_light() -> void:
 	env.ssao_intensity=1.62
 	env.ssao_detail=.35
 	env.adjustment_enabled=true
-	env.adjustment_saturation=1.115
-	env.adjustment_contrast=1.06
+	env.adjustment_saturation=1.075
+	env.adjustment_contrast=1.042
 	env.glow_enabled=true
 	env.glow_intensity=.16
 	env.glow_hdr_threshold=1.15
@@ -304,7 +305,6 @@ func make_light() -> void:
 	sun.directional_shadow_max_distance=58
 	sun.shadow_blur=1.8
 	add_child(sun)
-	var fill:=DirectionalLight3D.new()
 	fill.rotation_degrees=Vector3(-53,132,0)
 	fill.light_color=Color("#beceda")
 	fill.light_energy=.17

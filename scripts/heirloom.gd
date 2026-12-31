@@ -77,19 +77,10 @@ func rod(p:Vector3,q:Vector3,d:float,c:Color)->void:
 
 func rosette(k:int,p:Vector3,s:float,up:bool=false)->void:
 	var face:=Basis(Vector3.RIGHT,0. if up else 1.08)
-	var col:Color=[Color("#ff4d85"),Color("#9150df"),Color("#ff3827")][k]
 	for i in 5:
-		var a:=TAU*i/5.+.28
+		var a:=i*TAU/5.+.28
 		orb(p+face*Vector3(cos(a)*.24,-.05,sin(a)*.24)*s,.42*s,.10*s,.17*s,LEAF.lightened(.07*(i%3)),(face*Basis(Vector3.UP,-a)*Basis(Vector3.BACK,.18)).get_euler())
-	for layer in (3 if k==0 else 1):
-		var count:int=([10,7,5][layer] if k==0 else (5 if k==1 else 6))
-		for j in count:
-			var a:=j*TAU/count+layer*.6
-			var radius:float=(.238-.075*layer) if k==0 else .19
-			var at:=p+face*Vector3(cos(a)*radius,.04+.072*layer,sin(a)*radius)*s
-			var turn:Basis=face*Basis(Vector3.UP,-a)*Basis(Vector3.BACK,.68+layer*.2 if k==0 else .32)
-			orb(at,(.28 if k==0 else .385)*s,.118*s,(.237 if k==0 else .285)*s,col.lightened(.145*layer+.045*(j%3)),turn.get_euler())
-	orb(p+face*Vector3.UP*(.20 if k==0 else .083)*s,.22*s,.15*s,.22*s,[Color("#ffb1b8"),GOLD,Color("#4a2632")][k])
+	Flora26.blossom(self,k,p,s*1.38,face,0.,true)
 
 func hexagon(p:Vector3,r:float,h:float,dye:Color)->void:
 	for i in 6:
@@ -157,8 +148,10 @@ func insignia(r:int,k:int)->void:
 	else:
 		preserve(r,k,Vector3(0,-.405,0),2.52)
 
+const Market26=preload("res://scripts/nursery26.gd")
 func counter(r:int,k:int,lanes:int)->void:
-	var c:=Color(PALETTES[r][k])
+	var c:=Color(PALETTES[r][k]).darkened(.171).lerp(MARINE,.148)
+	if k==0 and r==0:c=Color("#286459")
 	var wood:Color=[WOOD,Color("#de9254"),Color("#bb7053")][r]
 	soft(Vector3(0,.17,0),2.78,.24,1.54,.125,wood)
 	soft(Vector3(0,.50,0),2.67,.61,1.44,.115,c.darkened(.095))
@@ -176,33 +169,23 @@ func counter(r:int,k:int,lanes:int)->void:
 		soft(Vector3(-.27,1.+i*.052,.526),1.90,.052,.044,.014,wood.lightened(i*.085))
 	# Keep till and parcel lane open on the right, even on the first tier.
 	for lane in lanes:
-		var at:=Vector3(1.,1.05,.26-.397*lane)
-		soft(at,.428,.12,.346,.038,MARINE)
-		soft(at+Vector3(0,.16,-.065),.344,.28,.091,.032,MARINE,Vector3(-.28,0,0))
-		soft(at+Vector3(0,.16,.002),.26,.186,.033,.015,Color("#99f3c9"),Vector3(-.28,0,0))
+		Market26.checkout(self,Vector3(1.,1.05,.26-.397*lane))
+	for x in [-1.25,1.25]:
+		for y in [.315,.686]:
+			shape("petal",Vector3(x,y,.792),Vector3(.056,.056,.031),GOLD)
+	shape("post",Vector3(0,.494,.781),Vector3(.358,.053,.358),DARK,Vector3(PI*.5,0,0))
+	shape("post",Vector3(0,.494,.817),Vector3(.316,.038,.316),GOLD,Vector3(PI*.5,0,0))
+	for j in 5:
+		var t:=TAU*j/5.+PI*.5
+		shape("petal",Vector3(cos(t)*.077,.494+sin(t)*.077,.851),Vector3(.133,.088,.054),PALE,Vector3(0,0,t))
+	shape("petal",Vector3(0,.494,.88),Vector3(.092,.092,.057),Market26.RIM)
 	for x in [-1.19,.40]:
 		soft(Vector3(x,1.464,-.56),.129,1.095,.128,.045,wood)
 		orb(Vector3(x,1.042,-.56),.187,.125,.18,GOLD)
 	soft(Vector3(-.395,1.806,-.57),1.70,.127,.148,.055,DARK)
 
 func canopy(r:int,k:int)->void:
-	var c:=Color(PALETTES[r][k])
-	var angle:=.27
-	var origin:=Vector3(-.39,1.997,-.37)
-	for j in 8:
-		var x:=(j-3.5)*.265
-		var col:=c if j%2==0 else (c.lightened(.21) if k>4 else PALE)
-		var crown:=.135*(1.-x*x) if k in [3,5,6,7] else 0.
-		var p:=origin+Vector3(x,crown,0)
-		soft(p,.274,.14,.759,.044,col,Vector3(angle,0,0))
-		orb(p+Vector3(0,-.127,.329),.273,.274,.135,col)
-		if k==4:
-			for z in [-.2,.19]:soft(p+Vector3(0,.073-.27*z,z),.274,.027,.161,.011,c.lerp(col,.55),Vector3(angle,0,0))
-		if r==1:
-			orb(p+Vector3(0,.079,.025),.30,.089,.88,PINE.lightened(.06*(j%4)),Vector3(.42,0,0))
-		elif r==2:
-			orb(p+Vector3(0,.092,.01),.377,.119,.84,SNOW,Vector3(angle,0,0))
-			if j%2==0:orb(p+Vector3(0,-.239,.34),.091,.136,.088,Color("#ffdf77"))
+	Market26.shop_awning(self,r,k,Color(PALETTES[r][k]),false)
 
 func lorry(r:int)->void:
 	var paint:=MARINE if r!=2 else BERRY
@@ -261,13 +244,7 @@ func bench(r:int)->void:
 	for i in 3:soft(Vector3(0,.473,(i-1)*.19),1.57,.087,.17,.037,WOOD)
 	for i in 2:soft(Vector3(0,.811+i*.193,-.29),1.596,.163,.096,.041,WOOD)
 func tree(k:int)->void:
-	var c:Color=[Color("#71af49"),Color("#a3c94a"),Color("#6c9e40"),Color("#368365")][k]
-	rod(Vector3.ZERO,Vector3(0,3.54,0),.581,DARK)
-	for i in 6:
-		var p:=Vector3(1.05*cos(i*2.39),2.59+i*.31,1.05*sin(i*2.39))
-		rod(Vector3.UP*2.,p,.217,DARK)
-		orb(p,2.19,1.87,2.28,c.lightened(.044*(i%4)))
-	orb(Vector3.UP*4.628,2.968,2.49,2.53,c.lightened(.127))
+	Flora26.tree(self,k)
 
 func well(r:int)->void:
 	var paint:Color=[MARINE,WOOD,PINE][r]

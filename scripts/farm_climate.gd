@@ -10,16 +10,16 @@ const REGROW:=22.
 const LIMIT:=18
 const SITES:=[Vector3(-5.25,0,-5.05),Vector3(-3.31,0,-4.73),Vector3(-6.48,0,-4.25),Vector3(-11.98,0,-.32)]
 const LAWN:=[
-	["#639c56","#408759","#a37738","#88adb2"],
+	["#477844","#327655","#a37738","#88adb2"],
 	["#d7ad64","#c8944f","#c87d45","#86aca1"],
 	["#89b39c","#79b3a5","#a9a59a","#a7c7da"]]
 const GRASS:=[
-	["#afcf68","#a3c950","#dbbd5e","#e2f5fc"],
+	["#acc95b","#98c359","#dbbd5e","#e2f5fc"],
 	["#ebdb9f","#edc881","#f5b670","#dbe4c8"],
 	["#d5e5c7","#badfc6","#f2dec0","#e7f2fa"]]
-const DUSK:=Color("#fa9960")
-const MOON:=Color("#94afff")
-const COOL:=Color("#849dd5")
+const DUSK:=Color("#ff9853")
+const MOON:=Color("#829cfa")
+const COOL:=Color("#839de6")
 const HEAT_CHANCE:=[.4,.78,.08,.28]
 const RAIN_CHANCE:=[.4,.22,.82,.78]
 var g
@@ -41,6 +41,7 @@ var carpet:PlaneMesh
 var daylight:=0.
 var night:=0.
 var haze:=0.
+var lighting26=preload("res://scripts/lighting26.gd").new()
 
 func setup(game)->void:
 	g=game
@@ -78,6 +79,7 @@ func setup(game)->void:
 	rainbow.hide()
 	previous_rain=rainy()
 	plant()
+	lighting26.setup(g)
 	light()
 	set_process(false)
 
@@ -164,22 +166,23 @@ func light()->void:
 	if not g:return
 	var t:float=c.day
 	var wet:bool=c.weather=="Дождь" or c.weather=="Снег"
-	var dawn:=1.-smoothstep(0.,37.,t)
+	var dawn:=1.-smoothstep(0.,37.,t)+smoothstep(219.,240.,t)
 	var sunset:=smoothstep(122.,155.,t)*(1.-smoothstep(155.,185.,t))
 	night=smoothstep(158.,187.,t)*(1.-smoothstep(217.,240.,t))
-	daylight=smoothstep(144.,154.,t)*(1.-smoothstep(229.,240.,t))
+	daylight=smoothstep(135.,157.,t)*(1.-smoothstep(229.,240.,t))
 	var noon:=Color("#ffe0a6") if c.weather=="Зной" else (Color("#daecff") if index()==3 else Color("#fff0d6"))
-	var morning:=noon.lerp(Color("#ffd0a4"),dawn*.70)
+	var morning:=noon.lerp(Color("#ffc390"),dawn*.57)
 	g.sun.light_color=morning.lerp(DUSK,sunset).lerp(MOON,night)
-	g.sun.light_energy=maxf(.21,1.03-.35*sunset-.68*night-.12*dawn-(.13 if wet else 0.))
+	g.sun.light_energy=maxf(.21,1.02-.31*sunset-.665*night-.125*dawn-(.087 if wet else 0.))
 	var sky:Environment=g.get_world_3d().environment
 	if sky:
-		var air:=Color("#b7cfd6") if wet or c.region==2 else Color("#eed6b4")
-		var base:Color=[Color("#aec5ce"),Color("#b8dbc9"),Color("#aec7df")][c.region]
-		haze=.0027+.0049*dawn+.0016*float(wet)
-		sky.fog_light_color=air.lerp(Color("#ffd9c6"),dawn).lerp(Color("#e89a8e"),sunset).lerp(Color("#384e8b"),night)
+		var air:=Color("#b7cfd6") if wet or c.region==2 else Color("#ffe6cf")
+		var base:Color=[Color("#b8cfe9"),Color("#b8dbc9"),Color("#aec7df")][c.region]
+		haze=.00155+.00175*dawn+.00125*float(wet)
+		sky.fog_light_color=air.lerp(Color("#ffd9c6"),dawn).lerp(Color("#e89a8e"),sunset).lerp(Color("#293770"),night)
 		sky.ambient_light_color=base.lerp(Color("#d1aac2"),sunset).lerp(COOL,night)
-		sky.ambient_light_energy=.36-.095*night+.04*dawn
+		sky.ambient_light_energy=.345-.068*night+.021*dawn+.035*float(wet)
+		sky.tonemap_exposure=.875+.066*night-.032*sunset
 		sky.fog_density=haze
 	ground_tones()
 	for i in m.lanterns.size():
@@ -193,6 +196,7 @@ func light()->void:
 		pool.visible=daylight>.1 and g.focus.distance_squared_to(pool.global_position)<137. and g.graphics_level()>0
 		pool.light_energy=daylight*(1.13+night*.53)
 	station_lights()
+	lighting26.update(self)
 
 func station_lights()->void:
 	for id in ["mill","jam","coffee","kettle","perfume","store"]:
@@ -209,6 +213,7 @@ func station_lights()->void:
 			lamps[id]=window
 		var lamp:MeshInstance3D=lamps[id]
 		lamp.visible=daylight>.1 and g.focus.distance_squared_to(lamp.global_position)<310.
+		if id=="store" and not lighting26.lamps.is_empty():lamp.hide()
 		lamp.get_child(0).visible=int(c.profile.get("detail",1))>0
 
 # Only visible, nearby customers wear the extra accessory mesh. Avoid a new

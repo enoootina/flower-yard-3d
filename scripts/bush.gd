@@ -31,7 +31,7 @@ static var pin_texture:ImageTexture
 static var beetle_mesh:Mesh
 static var bed_mesh:Mesh
 static var garden_rosette:Mesh
-static var shrub_ink:ShaderMaterial
+static var shrub_mesh:Mesh
 var bed:MeshInstance3D
 
 func infest() -> void:
@@ -143,27 +143,22 @@ func plant(variety: int, closed: Mesh, open: Mesh) -> void:
 			soil.triangle(stem,rib+side,tip,Color("#4e854a"))
 			soil.triangle(stem,tip,rib-side,Color("#629650"))
 		bed_mesh=soil.finish()
-	# Keep the registered import, including replacement shrubs, and only
-	# re-tint the bundled leaf atlas. Leave the shared wind material intact.
-	if not garden_rosette:garden_rosette=Models.new().foliage(0)
+	# The ground rosette stays low after picking. The two higher whorls
+	# grow with the stems. Honour explicitly registered replacement models.
+	if not garden_rosette:garden_rosette=Models.new().foliage(-1)
 	bed=Models.instance(self,garden_rosette)
+	Library.wind(bed)
 	bed.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	leaves=Library.place(self,"bush_base",Vector3.ZERO,true)
 	var base:=Library.imported("bush_base")
-	if base and base.resource_path==Library.DIR+"bush_base.glb":
-		for part in leaves.find_children("*","MeshInstance3D",true,false):
-			if not part.mesh or not part.mesh.get_surface_count():continue
-			var wind:=part.get_active_material(0) as ShaderMaterial
-			if not wind:continue
-			var pigment:=wind.get_shader_parameter("pigment") as Texture2D
-			if not pigment or not pigment.resource_path.contains("bush_base_Leaves_TwistedTree_C"):continue
-			if not shrub_ink:
-				shrub_ink=wind.duplicate() as ShaderMaterial
-				shrub_ink.set_shader_parameter("tint",Color("#abffdd"))
-			part.set_surface_override_material(0,shrub_ink)
-	# The library has already normalised this model. A low rosette leaves
-	# individual flowers and the space between neighbouring plants readable.
-	grown_scale=Vector3(.96,[.55,.29,.48][kind],.82) * (1.+.055*sin(position.x*2.+position.z))
+	if base and base.resource_path!=Library.DIR+"bush_base.glb":
+		leaves=Library.place(self,"bush_base",Vector3.ZERO,true)
+		grown_scale=Vector3(.96,[.55,.29,.48][kind],.82)
+	else:
+		if not shrub_mesh:shrub_mesh=Models.new().foliage(0)
+		leaves=Models.instance(self,shrub_mesh)
+		Library.wind(leaves)
+		grown_scale=Vector3(.92,[1.,.61,.91][kind],.81)
+	grown_scale*=1.+.055*sin(position.x*2.+position.z)
 	leaves.scale=grown_scale
 	buds = Models.instance(self,closed)
 	Library.wind(buds)

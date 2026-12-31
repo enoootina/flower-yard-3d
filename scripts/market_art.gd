@@ -54,17 +54,10 @@ func platform() -> void:
 			shape("post",Vector3(x,.19,z),Vector3(.065,.025,.065),HONEY)
 
 func flower_head(k:int,at:Vector3,s:float) -> void:
-	var t:Color=[Color("#f04d91"),Color("#9a57ec"),Color("#fc5940")][k]
 	for i in 5:
 		var a:=i*TAU/5.0
-		shape("round",at+Vector3(cos(a)*.12,0,sin(a)*.12)*s,Vector3(.27,.105,.13)*s,Color("#349660"),Vector3(0,-a,0))
-	for layer in (3 if k==0 else 1):
-		var n:=(10-layer*2) if k==0 else (5 if k==1 else 4)
-		for i in n:
-			var a:=i*TAU/n+layer*.47
-			var r:=.14-layer*.044
-			shape("round",at+Vector3(cos(a)*r,.06+layer*.059,sin(a)*r)*s,Vector3(.24 if k==2 else .208,.05 if k==2 else .10,.21 if k==2 else .176)*s,t.lightened(.10*(i%2)+.18*layer),Vector3(0,-a,.33))
-	shape("round",at+Vector3.UP*.163*s,Vector3(.128,.096,.128)*s,CREAM if k!=2 else WALNUT)
+		shape("petal",at+Vector3(cos(a)*.12,0,sin(a)*.12)*s,Vector3(.27,.105,.13)*s,Color("#349660"),Vector3(0,-a,0))
+	Flora26.blossom(self,k,at,s,Basis.IDENTITY,0.,true)
 
 func crystal_bloom()->void:
 	flower_head(1,Vector3.ZERO,2.)

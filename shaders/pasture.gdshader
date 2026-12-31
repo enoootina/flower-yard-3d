@@ -1,5 +1,5 @@
 shader_type spatial;
-uniform sampler2D turf_noise : repeat_enable, filter_linear_mipmap;
+#include "res://shaders/stone26.gdshaderinc"
 uniform vec3 meadow_dark : source_color = vec3(.16,.42,.24);
 uniform vec3 meadow_light : source_color = vec3(.54,.71,.32);
 uniform vec3 soil : source_color = vec3(.57,.40,.25);
@@ -16,7 +16,10 @@ void fragment(){
 	float broad=texture(turf_noise,land*.043).r;
 	float fine=texture(turf_noise,land*.78).r;
 	float speck=texture(turf_noise,land*2.7).r;
-	float turf=clamp(broad*.75+fine*.35,0.,1.);
+	float blades26=texture(turf_noise,land*vec2(6.7,2.3)+fine*.038).r;
+	float turf=smoothstep(.085,.91,broad*.63+fine*.22+speck*.16);
+	float patches=smoothstep(.295,.71,texture(turf_noise,land*.089+vec2(.028,.12)).r);
+	vec3 ao=patina(land);
 	vec3 grass=mix(meadow_dark,meadow_light,turf);
 	float path=abs(land.y-2.93-.20*sin(land.x*.62));
 	float trail=(1.-smoothstep(1.12,1.56,path+(fine-.5)*.49))*smoothstep(-22.,-18.,land.x)*(1.-smoothstep(plot_edge-.37,plot_edge+.06,land.x));
@@ -28,7 +31,11 @@ void fragment(){
 	float ruts=1.-smoothstep(.085,.202,abs(path-.514)+(fine-.5)*.084);
 	float blades=.5+.5*sin(land.x*2.39+land.y*1.61+broad*1.17);
 	ALBEDO*=1.-.109*ruts*trail-.047*blades*(1.-trail);
-	ALBEDO*=1.-.24*wet;
+	ALBEDO*=mix(vec3(.824,.886,.886),vec3(1.053,1.039,.987),patches);
+	ALBEDO*=(.838+.298*blades26)*(1.-.62*ao.r);
+	ALBEDO*=1.-.18*max(yard_wet26,wet);
+	vec3 glow=ao.g*yard_dusk26*vec3(.62,.205,.034)*(.63+.46*blades26);
+	EMISSION=OUTPUT_IS_SRGB?sqrt(glow)*.64:glow;
 	ROUGHNESS=mix(.97,.64,wet);
 	if(island){
 		float water=lagoon(land);

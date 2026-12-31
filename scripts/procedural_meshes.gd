@@ -124,92 +124,20 @@ static func instance(parent: Node3D, model: Mesh, pos := Vector3.ZERO) -> MeshIn
 	parent.add_child(item)
 	return item
 
-## Two low whorls leave space at the centre for the stems. The outside
-## leaves stay dark so that even a small violet stands clear of its bed.
-func foliage(_kind:int)->ArrayMesh:
-	for ring in 2:
-		var count:=15 if ring==0 else 10
-		for i in count:
-			var a:=TAU*i/count+.35*ring
-			var axis:=Vector3(cos(a),0,sin(a))
-			var r:=.56-.234*ring+.048*sin(i*3.1)
-			var p:=axis*r+Vector3.UP*(.121+.104*ring+.033*sin(i*1.62))
-			var green:=Color("#458442") if ring==0 else Color("#81b644")
-			shape("petal",p,Vector3(.621-.104*ring,.149,.27+.027*(i%3)),green.lightened(.058*(i%3)),Vector3(.08,-a,.157+.24*ring+.13*sin(i)))
+const Flora26 := preload("res://scripts/flora26.gd")
+func foliage(kind:int)->ArrayMesh:
+	Flora26.foliage(self,kind<0)
 	return finish()
 
-# The nursery uses the kiosk palette, with a much lighter mesh per head.
-# Petal thickness is modelled on both sides, including the curled inner whorl.
 func flower(kind:int)->ArrayMesh:
-	var main:Color=PETALS[kind]
-	for layer in (3 if kind==0 else 1):
-		var count:int=[9,6,4][layer] if kind==0 else (5 if kind==1 else 6)
-		for j in count:
-			var angle:=j*TAU/count+layer*.61
-			var radius:float=[.15-.047*layer,.105,.127][kind]
-			var rise:float=[.045+.051*layer,.032,.054+.019*(j%2)][kind]
-			var p:=Vector3(cos(angle)*radius,rise,sin(angle)*radius)
-			var tilt:float=[.65+.207*layer,.24,.31+.206*(j%2)][kind]
-			var size:Vector3=[Vector3(.218-.021*layer,.106,.157-.01*layer),Vector3(.244,.099,.176),Vector3(.269,.102,.219)][kind]
-			var tint:=main.lightened(.147*layer+.045*(j%3))
-			shape("petal",p,size,tint,Vector3(.06*sin(j),-angle,tilt))
-	var centre:Color=[Color("#ffb2b7"),Color("#ffc23d"),Color("#442436")][kind]
-	var height:float=[.171,.087,.104][kind]
-	shape("petal",Vector3.UP*height,Vector3(.146,.111,.146),centre)
-	if kind==2:
-		for i in 5:
-			var a:=i*TAU/5.
-			shape("petal",Vector3(.081*cos(a),.118,.081*sin(a)),Vector3(.044,.045,.045),Color("#ffb93d"))
+	Flora26.blossom(self,kind,Vector3.ZERO,1.,Basis.IDENTITY,0.,true)
 	return finish()
 
 static var garden_crowns:Dictionary={}
 func bush_crown(kind:int,bud:bool)->ArrayMesh:
 	var key:=kind+(3 if bud else 0)
-	if garden_crowns.has(key):return garden_crowns[key]
-	var arrays:Array=[]
-	if not bud:
-		var builder=get_script().new()
-		var blossom:ArrayMesh=builder.flower(kind)
-		arrays=blossom.surface_get_arrays(0)
-	var offsets:=PackedVector2Array()
-	var rhythm:=PackedVector2Array()
-	var count:int=[8,23,7][kind]
-	for i in count:
-		var a:=i*2.39996+kind*.51
-		var spread:=1.05*sqrt((i+.5)/float(count))
-		var head_y:float=[.835,.435,1.076][kind]+(.085 if kind==1 else .141)*sin(a*2.)+.084*(1.-spread)
-		var tip:=Vector3(cos(a)*spread,head_y,sin(a)*spread*.82)
-		var root:=Vector3(tip.x*.73,.065,tip.z*.73)
-		var stalk:=tip-root
-		var tilt:=Quaternion(Vector3.UP,stalk.normalized()).get_euler()
-		shape("stalk",(root+tip)*.5,Vector3(.039,stalk.length(),.039),Color("#40884b"),tilt)
-		var green:=Color("#60a743").lightened(.061*(i%3))
-		for j in (2 if kind==2 else 1):
-			var angle:=a+PI*j+.478
-			var at:=root+stalk*(.699-.24*j)+Vector3(cos(angle)*.094,.036,sin(angle)*.094)
-			shape("petal",at,Vector3(.301,.081,.138),green,Vector3(.09,-angle,.454))
-		if bud:
-			var size:Vector3=[Vector3(.227,.267,.233),Vector3(.15,.16,.15),Vector3(.147,.222,.145)][kind]
-			shape("petal",tip+Vector3.UP*.049,size,PETALS[kind].lightened(.111),Vector3(.33 if kind==2 else 0.,a,0.))
-			shape("petal",tip-Vector3.UP*.04,size*Vector3(1.05,.55,1.05),green)
-		else:
-			var nod:=Basis(Vector3.RIGHT,.192)*Basis(Vector3.UP,-a)*Basis(Vector3.FORWARD,.302*spread)
-			var width:float=[1.29,.94,1.098][kind]*(.985+.061*sin(i*4.1))
-			var base:=verts.size()
-			# UVs encode each petal relative to its own stem. One crown
-			# resource handles all growth stages, including staggered buds.
-			offsets.resize(base)
-			rhythm.resize(base)
-			var delay:=float(i%5)*.064
-			for v in arrays[Mesh.ARRAY_VERTEX]:
-				var offset:Vector3=nod*v*width
-				verts.append(tip+offset)
-				offsets.append(Vector2(offset.x,offset.z))
-				rhythm.append(Vector2(offset.y,delay))
-			for n in arrays[Mesh.ARRAY_NORMAL]:normals.append(nod*n)
-			colors.append_array(arrays[Mesh.ARRAY_COLOR])
-			for index in arrays[Mesh.ARRAY_INDEX]:indices.append(base+index)
-	garden_crowns[key]=finish(offsets,rhythm)
+	if not garden_crowns.has(key):
+		garden_crowns[key]=Flora26.crown(self,kind,bud)
 	return garden_crowns[key]
 
 func farmer() -> ArrayMesh:

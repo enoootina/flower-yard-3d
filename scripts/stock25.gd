@@ -50,9 +50,39 @@ static func box_mesh(region:int,k:int)->Mesh:
 static func no_shadow(view:GeometryInstance3D)->void:
 	view.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+static var glass_material:StandardMaterial3D
+static var glass_mesh:Mesh
+static var lamp_mesh:Mesh
+
+func install_lights()->void:
+	if lamp_mesh==null:
+		var frame=Art.new()
+		Art.Nursery.lamp(frame)
+		lamp_mesh=frame.finish()
+	for side in [-1,1]:
+		var holder:=Art.instance(self,lamp_mesh,Vector3(1.42*side,1.513,1.052))
+		holder.name="BarnLampL" if side<0 else "BarnLampR"
+		holder.add_to_group("yard_lamp26")
+		no_shadow(holder)
+	if glass_material==null:
+		var panes=Art.new()
+		Art.Nursery.panes(panes)
+		glass_mesh=panes.finish()
+		glass_material=StandardMaterial3D.new()
+		glass_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass_material.cull_mode=BaseMaterial3D.CULL_DISABLED
+		glass_material.albedo_color=Color(.44,.76,.98,.245)
+		glass_material.roughness=.113
+		glass_material.metallic_specular=.78
+	var window:=Art.instance(self,glass_mesh)
+	window.name="Conservatory"
+	window.material_override=glass_material
+	no_shadow(window)
+
 func setup(m)->void:
 	name="Stock25"
 	m.room_art.add_child(self)
+	install_lights()
 	var region:int=m.campaign.region
 	no_shadow(Art.instance(self,shelf(region)))
 	for k in 3:

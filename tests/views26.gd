@@ -1,0 +1,64 @@
+extends "res://tests/find24.gd"
+## Render the same game meshes and weather on both sides of sunset.
+func setup_view()->void:
+	await spawn(true)
+	g.set_process(false)
+	g.set_meta("filming",true)
+	g.controls.get_parent().hide()
+	g.controls.modal_layer.hide()
+	for layer in g.find_children("*","CanvasLayer",true,false):layer.hide()
+	for kind in ["Label3D","Sprite3D"]:
+		for item in g.find_children("*",kind,true,false):item.hide()
+	g.guide.hide()
+	g.first17.lesson.ring.hide()
+	for marker in g.route_marks:marker.hide()
+	m.goods=[7,4,9,1,1,1,1,2]
+	m.room_art.inspect_stock(m.goods,m.LIMIT[m.storage_tier])
+	m.stock25.sync(m.goods,m.LIMIT[m.storage_tier])
+	c.profile.detail=2
+	c.profile.calm=false
+	g.apply_quality()
+	m.hud.release()
+	g.expansion.nav.stop()
+	g.player.rotation.y=.27
+
+func shoot(id:String,at:Vector3,target:Vector3,extent:float,hour:float,rain:float,orbit:=0.)->void:
+	g.player.position=at
+	g.player.velocity=Vector3.ZERO
+	g.player.motion_input=Vector2.ZERO
+	g.camera.size=extent
+	g.focus=target
+	g.book.orbit=orbit
+	c.day=hour
+	c.weather="Ясно"
+	m.daylife.previous_day=hour
+	m.daylife.dampness=rain
+	g.paving.material_override.set_shader_parameter("wet",rain)
+	g.climate.light()
+	g.wildlife.update_world(.035)
+	g.position_camera()
+	g.camera.reset_physics_interpolation()
+	g.player.reset_physics_interpolation()
+	await process_frame
+	await process_frame
+	await process_frame
+	if DisplayServer.get_name()=="headless":return
+	await RenderingServer.frame_post_draw
+	var pic:=root.get_texture().get_image()
+	check(pic and pic.save_png("res://build/yard26-"+id+".png")==OK,id)
+	print("Shot ",id," ",pic.get_size()," · draws ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+
+func run()->void:
+	DirAccess.make_dir_recursive_absolute("res://build")
+	seed(4567)
+	await setup_view()
+	var p:Vector3=m.DOCK+Vector3(-.25,0,.67)
+	await shoot("sun",p,m.DOCK+Vector3(.06,.68,-.46),10.75,52.,0.)
+	await shoot("dusk",p,m.DOCK+Vector3(.06,.68,-.46),10.75,184.,.89)
+	await shoot("garden",Vector3(-7.23,0,.34),Vector3(-7.62,.75,-.18),15.8,43.,0.)
+	await shoot("market",m.stall(0)+Vector3(-1.48,0,-.8),m.stall(0)+Vector3(0,.84,-1.),11.8,160.,.64)
+	await shoot("bloom",Vector3(-6.48,0,.23),Vector3(-5.65,.65,-.64),7.4,68.,0.)
+	await shoot("workshop",m.MILL,m.MILL+Vector3(.76,.71,-.25),12.8,70.,0.)
+	await cleanup()
+	if bad==0:print("PASS: live spring, wet dusk, shops, workstations and flowers")
+	quit(1 if bad else 0)
