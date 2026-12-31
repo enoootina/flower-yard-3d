@@ -154,6 +154,9 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/film"
           godot --headless --editor --import
+          if ! compgen -G "/usr/share/vulkan/icd.d/lvp*json" > /dev/null; then
+            sudo apt-get -q install -y --no-install-recommends mesa-vulkan-drivers || echo "Using Mesa GL"
+          fi
           method=gl_compatibility
           if compgen -G "/usr/share/vulkan/icd.d/lvp*json" > /dev/null; then
             export VK_ICD_FILENAMES="$(ls /usr/share/vulkan/icd.d/lvp*json | head -1)"
