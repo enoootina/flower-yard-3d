@@ -74,8 +74,17 @@ void fragment() {
 		float strand = UV2.y*8.15;
 		float fine = 1.-smoothstep(.16,.72,fwidth(strand));
 		float ridge = .5+.5*sin(strand*6.2831853);
-		dyed *= 1.028+fine*(.17*ridge-.115+.084*sin(17.31*strand))*(gardener?.62:1.);
+		dyed *= 1.028+fine*(.17*ridge-.115+.084*sin(17.31*strand))*(gardener?.45:1.);
 		dyed += vec3(.038,.016,.005)*ridge*ridge*fine;
+		if (gardener) {
+			// A broad highlight along each wave, with a darker root and
+			// softer tips at the neck. Use head space so it follows the pose.
+			float height = local_point.y + .26*local_point.x - .14*local_point.z;
+			float wave = .5+.5*cos(height*48.+UV2.y*2.7);
+			float gloss = wave*wave*smoothstep(-.40,.77,NORMAL.y+.62*NORMAL.z);
+			dyed *= .86+.17*smoothstep(.00,.09,local_point.y);
+			dyed += vec3(.081,.051,.030)*gloss;
+		}
 		fill += .132;
 		rough=.525;
 		spec=.303;
@@ -115,7 +124,7 @@ void fragment() {
 		dyed*=mix(1.,occlusion,textile);
 		if (UV2.y<-.50 && UV2.y>-1.90) {
 			dyed*=.875;
-			softbox*=1.12;
+			softbox*=gardener?.85:1.12;
 		}
 	}
 	ALBEDO = dyed*(1.-fill*.88);

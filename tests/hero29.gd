@@ -4,6 +4,26 @@ extends "res://tests/startup.gd"
 const Gallery=preload("res://scripts/showcase27.gd")
 const Visual=preload("res://scripts/character_visual.gd")
 
+func check_bob(mesh:Mesh)->void:
+	# Check the actual head in local space, independent of hat and camera.
+	# The hair material has a negative strand coordinate in UV2.y.
+	var arrays:=mesh.surface_get_arrays(0)
+	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var ink:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV2]
+	var width:=.0
+	var depth:=.0
+	var tucked:=Vector2i.ZERO
+	for i in points.size():
+		var p:=points[i]
+		if ink[i].y>=-.5 or p.y>.15:continue
+		width=maxf(width,absf(p.x))
+		depth=maxf(depth,-p.z)
+		if p.y>.038 and p.y<.079 and absf(p.x)>.075 and absf(p.x)<.121 and p.z>.042:
+			if p.x<0:tucked.x+=1
+			else:tucked.y+=1
+	check(width>.17 and width<.21 and depth>.15 and depth<.205,"bob follows the head behind the ears")
+	check(tucked.x>=3 and tucked.y>=3,"inner curl below each ear")
+
 func check_skin(v,rig:Skeleton3D)->void:
 	var arrays:Array=v.suit.mesh.surface_get_arrays(0)
 	var ids:PackedInt32Array=arrays[Mesh.ARRAY_BONES]
@@ -42,8 +62,10 @@ func inspect()->void:
 	check(flowers.position.y<rim and flowers.end.y>rim+.055 and flowers.end.y<rim+.19,"flowers rest on the rim")
 	check(actor.face.material_override.get_shader_parameter("gardener")==true and npc.face.material_override.get_shader_parameter("gardener")==false,"separate portrait materials")
 	var open:Mesh=actor.face.mesh
+	check_bob(open)
 	actor.blink(true)
 	check(actor.face.mesh!=open,"closed lids replace the open lashes")
+	check_bob(actor.face.mesh)
 	actor.blink(false)
 	check(actor.face.mesh==open,"open eye geometry is cached")
 	check(actor.suit.skin!=npc.suit.skin,"independent bind poses")
