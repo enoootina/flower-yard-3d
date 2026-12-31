@@ -316,17 +316,33 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 				a.normals[end]=Vector3(x*22.,.22,1.).normalized()
 				if j and i:quad(a,end-4,end-3,end-1,end,true)
 	if outfit==1:
+		# The silk crosses below the throat. Continue the neck to the
+		# crossing rather than leaving a high pink shirt between the folds.
+		for row in 9:
+			var f:=row/8.
+			var y:=lerpf(1.364,1.514,f)
+			for j in 9:
+				var u:float=(j-4)*.25
+				var x:=u*(.004+.073*f)
+				var z:=surface(SHIRT,x,y)+.0023
+				var shade:=.09*absf(u)+.14*smoothstep(.62,1.,f)
+				weave(a,Vector3(x,y,z),Color("#f8a77c").darkened(shade),Vector2.ZERO,0.)
+				var n:int=a.verts.size()-1
+				a.normals[n]=Vector3(x*5.,.13,1.).normalized()
+				a.paint(n,Vector2.ZERO,0.,.39)
+				if row and j:quad(a,n-10,n-9,n-1,n,true)
 		for side in [-1,1]:
-			for i in range(17):
-				var t:=i/16.
-				var y:=lerpf(1.47,1.205,t)
-				var x:float=side*lerpf(.062,-.105,t)
-				if side<0 and t>.387:break
+			for i in range(25):
+				var t:=i/24.
+				var y:=lerpf(1.514,1.205,t)
+				var x:float=side*lerpf(.078,-.105,t)
+				if y>1.49:x*=1.-.33*smoothstep(1.49,1.514,y)
+				if side<0 and t>.46:break
 				for k in 5:
-					var u:=x+(k-2)*.0122
-					var z:float=surface(SHIRT,u,y)+.006+.0025*side
-					var trim:=Color("#b55354") if k in [0,4] else (Color("#fff0cf") if k==1 else Color("#ea968c"))
-					var shade:=.13 if k in [1,3] else .0
+					var u:=x+(k-2)*.0129
+					var z:float=surface(SHIRT,u,y)+.0085+.003*side+.0015*sin(k*PI*.25)
+					var trim:=Color("#aa5351") if k in [0,4] else (Color("#ffe6c4") if k<=2 else Color("#ed998d"))
+					var shade:=.09 if k in [1,3] else .0
 					if side<0:shade+=.27*(1.-smoothstep(.0,.072,absf(t-.5)))
 					weave(a,Vector3(u,y,z),trim.darkened(shade),Vector2.ZERO,0.)
 					var j:int=a.verts.size()-1
@@ -401,9 +417,12 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 		var px:Vector2=[Vector2(817.+p.x*136.,391.+(1.206-p.y)*300.),Vector2(276.+p.x*120.,376.+(1.205-p.y)*395.),Vector2(818.+p.x*153.,425.+(1.205-p.y)*682.),Vector2(1318.+p.x*137.,413.+(1.205-p.y)*360.)][outfit]
 		a.paint(i,px,coverage)
 		if outfit==1:
-			a.colors[i]=Color("#a62b46").darkened(.16*sin(310.*p.y))
+			# The obi wraps over both panels, including the vent.
+			var j:=int((i-first)/28)
+			var fold:=sin(j*2.15+.77*p.x)
+			a.colors[i]=Color("#98203f").darkened(.14*fold+.12 if j in [0,1,7,8] else .15*fold)
 			a.dye[i].x=.055
-			a.verts[i].y=1.179+1.23*(p.y-1.179)
+			a.verts[i]=Vector3(p.x*(1.138+.017*fold),1.186+1.37*(p.y-1.179)+p.x*.05,p.z*(1.22+.023*fold))
 		if outfit==0 and coverage>.5:
 			var band_row:=int((i-first)/28)
 			var thread:=band_row in [2,6]
@@ -416,7 +435,7 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 		for side in [-1,1]:button(a,Vector3(.077*side,1.182,.087),.014,side*.44)
 	if outfit in [0,1,3]:
 		for side in [-1,1]:
-			shoulder_leather(a,side)
+			shoulder_leather(a,side,outfit==1)
 	a.bind_to(sk,"chest")
 	var spine:=sk.find_bone("spine")
 	for i in range(start,a.verts.size()):
@@ -439,11 +458,14 @@ static func strap(a,side:int,tint:Color)->void:
 			a.normals[a.verts.size()-1]=(across*sin(t)+Vector3.RIGHT*.24*cos(t)).normalized()
 		if i:ring(a,first+8*(i-1),8)
 
-static func shoulder_leather(a,side:int)->void:
+static func shoulder_leather(a,side:int,over_silk:bool)->void:
 	var path:=[[.115,1.306,-.128],[.119,1.345,-.10],[.12,1.428,-.078],[.122,1.48,-.049],[.12,1.494,-.023],[.119,1.497,.0],[.118,1.49,.031],[.116,1.475,.055],[.113,1.44,.073],[.112,1.39,.082],[.113,1.334,.067],[.126,1.289,.039],[.130,1.26,-.017],[.126,1.232,-.075],[.111,1.223,-.168]]
 	var first:int=a.verts.size()
 	for i in path.size():
 		var p=path[i]
+		if over_silk and i in [6,7,8,9,10,11]:
+			p[2]+=[.018,.027,.039,.043,.039,.033][i-6]
+			p[0]-=.013
 		var prev=path[maxi(0,i-1)]
 		var next=path[mini(path.size()-1,i+1)]
 		var across:=Vector3(0,prev[2]-next[2],next[1]-prev[1]).normalized()
@@ -454,7 +476,7 @@ static func shoulder_leather(a,side:int)->void:
 		var depth:=across*cos(turn)+side*Vector3.RIGHT*sin(turn)
 		for k in 8:
 			var t:=TAU*k/8.
-			var at:=Vector3(p[0]*side,p[1],p[2])+width*.014*cos(t)+depth*.0045*sin(t)
+			var at:=Vector3(p[0]*side,p[1],p[2])+width*(.021 if over_silk else .014)*cos(t)+depth*.0045*sin(t)
 			var thread:=Color("#7c3d22") if k%2==0 else Color("#bc7840")
 			weave(a,at,thread,Vector2.ZERO,0.)
 			a.normals[a.verts.size()-1]=(depth*sin(t)+width*.32*cos(t)).normalized()
@@ -475,9 +497,21 @@ static func neckwear(a,sk:Skeleton3D,red:Color,outfit:int)->void:
 	if outfit==2:
 		var hood:=Color("#ffe6bd")
 		a.form(Vector3(0,0,-.041),[[1.32,.014,.032],[1.351,.088,.089],[1.412,.124,.119],[1.46,.141,.129],[1.508,.138,.118],[1.535,.092,.085],[1.526,.042,.044]],hood,26)
+		var collar:int=a.verts.size()
+		var first_tri:int=a.indices.size()
 		a.form(Vector3.ZERO,[[1.435,.084,.085],[1.446,.111,.098],[1.469,.124,.098],[1.493,.114,.091],[1.505,.094,.087],[1.525,.08,.079],[1.537,.066,.056]],hood,24)
-		a.shape("box",Vector3(0,1.448,.106),Vector3(.012,.098,.013),Color("#855027"))
-		a.shape("post",Vector3(0,1.476,.119),Vector3(.023,.037,.018),COPPER)
+		for i in range(collar,a.verts.size()):
+			var p:Vector3=a.verts[i]
+			var fold:=int((i-collar)/24)
+			var gap:=smoothstep(.0,.065,p.z)*(1.-smoothstep(.0,.088,absf(p.x)))
+			p.y+=.115*absf(p.x)-gap*(.013+.0063*fold)
+			p.z+=.003*sin(PI*fold*.68)
+			a.verts[i]=p
+			a.colors[i]=hood.darkened(.11+.165*gap+.078*sin(PI*fold*.68))
+		tailor_normals(a,collar,first_tri)
+		a.shape("box",Vector3(0,1.438,.095),Vector3(.013,.079,.024),Color("#855027"))
+		a.shape("post",Vector3(0,1.457,.113),Vector3(.026,.037,.019),COPPER)
+		a.puff(Vector3(0,1.469,.119),Vector3(.014,.015,.013),Color("#ffe6a3"))
 		a.bind_to(sk,"chest")
 		return
 	# The scarf folds down towards the knot at the breastbone.

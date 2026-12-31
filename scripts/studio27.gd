@@ -163,8 +163,8 @@ func light_model()->void:
 		if sheet>=2:
 			# A grazing bounce lifts dark hair and models the folds of pale linen.
 			camera.environment.ambient_light_energy=.325 if linear else .261
-			key_light.rotation_degrees=Vector3(-37,23,0)
-			key_light.shadow_opacity=.63
+			key_light.rotation_degrees=Vector3(-32,21,0)
+			key_light.shadow_opacity=.49
 			key_light.shadow_bias=.027
 			key_light.shadow_normal_bias=.78
 			key_light.light_energy=.914 if linear else .564

@@ -172,20 +172,33 @@ void fragment() {
 			cloth_noise+=.015*sin(3.14*thread.x+9.42*thread.y);
 			float band=sin(dot(uv,vec2(87.,-233.))+.67*sin(uv.y*72.));
 			dyed*=1.+grain*cloth_noise+.011*band;
-			dyed*=1.025-.2*side;
+			dyed*=1.014-.185*side;
 			dyed+=.039*pow(edge,1.67)*(.53+.47*n.y);
 			float accent=smoothstep(.03,.17,max(dyed.r,dyed.b)-dyed.g);
 			float gray=dot(dyed,vec3(.2126,.7152,.0722));
-			dyed=mix(dyed,vec3(gray),.047*accent);
+			// A soft shoulder for ivory cloth, so the weave remains
+			// visible on the tops of sleeves in the direct key light.
+			dyed=mix(dyed,vec3(gray),.078*accent);
+			dyed*=1.-.084*smoothstep(.57,.98,gray);
 			spec=mix(.11,.35,brassy);
 			rough=mix(.805,.5,brassy);
 			fill*=.70;
 		}
 		if (face>.01 && UV2.y<1.01) {
 			float under_chin=smoothstep(.0,.46,-n.y);
-			dyed*=vec3(1.,.992,.982)*(1.-.134*under_chin);
+			dyed*=vec3(1.,.998,.986)*(1.-.088*under_chin);
 			dyed+=vec3(.043,.013,.004)*edge;
-			fill*=.85;
+			// Broad bounce off the cheeks. Avoid a hard terminator
+			// where the eyelid meets the malar ridge, even in profile.
+			vec2 cheek=vec2((abs(local_point.x)-.068)/.051,(local_point.y-.104)/.046);
+			float blush=exp(-dot(cheek,cheek))*smoothstep(.043,.102,local_point.z);
+			float skin=smoothstep(.12,.29,dyed.r-dyed.b)*smoothstep(.28,.65,dyed.r);
+			float bounce=skin*smoothstep(.44,.93,face);
+			float wash=blush*bounce;
+			dyed+=wash*vec3(.044,.018,.009)+bounce*vec3(.017,.014,.008);
+			NORMAL=normalize(vec3(n.x,n.y*(1.-.47*wash),n.z));
+			fill=mix(fill*.93,.639+.134*blush,bounce);
+			spec*=1.-.51*bounce;
 		}
 		if (UV2.y<-.50 && UV2.y>-1.9) {
 			dyed*=.95+.13*smoothstep(.0,.54,n.y);

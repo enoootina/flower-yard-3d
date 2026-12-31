@@ -448,6 +448,25 @@ func headwear()->Mesh:
 			if outfit_index==0:Atelier.straw(a)
 			else:Atelier.straw(a,"blossom")
 			for j in 3:
+				if outfit_index==1:
+					# Fan the flowers over the ribbon, following its curvature.
+					var center:Vector3=[Vector3(-.013,.938,.558),Vector3(.145,.884,.552),Vector3(.235,.964,.507)][j]
+					var tangent:=Vector3(center.z,0,-center.x).normalized()
+					var axis:=Vector3(center.x,.0,center.z).normalized()
+					var scale_flower:=1.066-.083*j
+					for i in 5:
+						var t:=TAU*i/5.+j*.374
+						var at:=center+(tangent*cos(t)+Vector3.UP*sin(t))*.096*scale_flower
+						var petal_start:=a.verts.size()
+						a.puff(at,Vector3(.157,.129,.072)*scale_flower,Color("#fe93a4"),t)
+						for k in range(petal_start,a.verts.size()):
+							var v:Vector3=a.verts[k]-at
+							var frame:=Basis(tangent,Vector3.UP,axis)
+							a.verts[k]=at+frame*v
+							a.normals[k]=frame*a.normals[k]
+							a.colors[k]=Color("#d03965").lerp(Color("#ffd8d5"),smoothstep(.028,.179,(a.verts[k]-center).length()))
+					a.puff(center+.034*axis,Vector3.ONE*.083*scale_flower,GOLD)
+					continue
 				var p:=Vector3(.269+j*.091,.944-.054*j,.452-.046*j)
 				var size:=.81-j*.119
 				for i in 5:
@@ -458,7 +477,10 @@ func headwear()->Mesh:
 			Atelier.straw(a,"honey")
 			veil(a)
 			for side in [-1,1]:
-				a.puff(Vector3(side*.236,1.025,.428),Vector3(.084,.083,.045),BOOTS)
+				var button:=Vector3(side*.236,.868,.463)
+				a.puff(button,Vector3(.098,.07,.042),Color("#8b4e24"))
+				a.puff(button+Vector3(.0,.005,.014),Vector3(.079,.056,.037),Color("#e4a95c"))
+				a.puff(button+Vector3(-.011,.012,.029),Vector3(.032,.014,.017),IVORY)
 		"sailor":
 			Atelier.straw(a,"marine")
 			a.bow(Vector3(-.575,.722,-.441),1.04,Color("#28365a"))
