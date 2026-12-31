@@ -88,9 +88,12 @@ static func shape_arm(a,id:String,first:int,elbow:int,hand:int)->void:
 			var trim:float=SLEEVE[id]
 			size*=lerpf(trim,1.,smoothstep(.57,.715,x))
 		if i<elbow:
-			if id in ["queen","summer","perfume"]:
+			if id in ["sailor","porter"]:
+				# Leave the curved leather braces visible above the shoulder.
+				size*=lerpf(.69,1. if id=="sailor" else 1.084,smoothstep(.204,.349,x))
+			elif id in ["queen","summer","perfume"]:
 				size*=1.+.035*(1.-smoothstep(.021,.116,absf(x-.292)))-.24*smoothstep(.376,.462,x)
-			elif id in ["driver","gardener","botanist","porter","chef"]:
+			elif id in ["driver","gardener","botanist","chef"]:
 				size*=1.13-.046*smoothstep(.231,.397,x)
 			elif id in ["seller","gatherer","mill","jam"]:
 				size*=1.05-.19*smoothstep(.24,.422,x)
@@ -130,6 +133,8 @@ static func shape_leg(a,id:String,first:int,last:int,side:int)->void:
 		if id in ["post","collector","chef","sailor","gardener","biker","porter"]:
 			p.y+=.013*(1.-smoothstep(.136,.218,h))
 		if id=="mill":scale*=.967
+		if id in ["rain","kettle","chef","mill"]:
+			scale*=1.-.41*smoothstep(.327,.551,h)
 		if id=="rain":p.y+=.019*(1.-smoothstep(.217,.28,h))
 		if id=="gatherer":
 			# Narrow only the part behind the flared apron, so the thigh
@@ -213,3 +218,42 @@ static func drape(a,first:int,id:String)->void:
 			p.x*=1.-.056*smoothstep(.103,.264,p.y)*(1.-smoothstep(.274,.402,p.y))
 		p.y+=lift*free
 		a.verts[i]=p
+
+# Weight the whole panel (including trim, pockets and embroidery) together.
+# The shorter pieces ride on the leading knee. A floor-length train must
+# follow the thigh gently instead of flipping up with a rising heel.
+static func motion(a,sk:Skeleton3D,first:int,id:String)->void:
+	var coat:=id in ["chef","kettle","rain"]
+	var folded:=id in ["perfume","seller","summer","jam"]
+	var short:=id in ["gatherer","mill","girl"]
+	var left:=sk.find_bone("foot.l" if folded else "upperleg.l")
+	var right:=sk.find_bone("foot.r" if folded else "upperleg.r")
+	var chest:=sk.find_bone("chest")
+	for i in range(first,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var side:=smoothstep(-.184,.184,p.x)
+		var lower:=1.-smoothstep(.41,.686,p.y)
+		var front:=smoothstep(-.12,.286,p.z)
+		var amount:=lower*lerpf(.15 if short else .121,.518 if short else .29,front)
+		if coat:
+			front=smoothstep(-.112,.205,p.z)
+			side=smoothstep(-.167,.167,p.x)
+			amount=lerpf(.183,.48,front)*(1.-smoothstep(.451,.675,p.y))
+			p.z+=.023*front*lower
+		elif folded:
+			amount=.399*(1.-smoothstep(.218,.58,p.y))
+		elif id=="queen":
+			amount*=.52
+		if not short and not coat and p.y<.319 and Vector2(p.x,p.z).length()<.09:
+			p=Vector3(0.,p.y+.071,0.)
+		a.verts[i]=p
+		var seam:=smoothstep(.497,.697,p.y) if coat else .0
+		amount*=1.-seam
+		var k:=i*4
+		a.bone_ids[k+1]=left
+		a.bone_ids[k+2]=right
+		a.bone_ids[k+3]=chest
+		a.weights[k]=1.-amount-seam
+		a.weights[k+1]=amount*side
+		a.weights[k+2]=amount*(1.-side)
+		a.weights[k+3]=seam

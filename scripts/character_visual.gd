@@ -28,7 +28,7 @@ const BOOTS:=Color("#76402a")
 static var garments:Dictionary={}
 static var shadow_mesh:PlaneMesh
 static var binds:Skin
-static var motions:AnimationLibrary
+static var motions:={}
 const WARDROBE:=["Садовник","Сакура","Пасечник","Морской бриз"]
 const FABRIC:=["#315969","#d26d78","#f0a42a","#344e78"]
 const SCARF:=["#d73c2d","#882a36","#ffefd2","#dc392d"]
@@ -161,7 +161,11 @@ func dress(job:String,outfit:=-1)->void:
 	phase=variant*.17
 	var sk:Skeleton3D=rig.find_children("*","Skeleton3D",true,false)[0]
 	if role=="farmer":
-		if hero_binds==null:hero_binds=sk.create_skin_from_rest_transforms()
+		if hero_binds==null:
+			hero_binds=sk.create_skin_from_rest_transforms()
+			# One additional bind lets the study open the left kimono sleeve.
+			var arm:=sk.find_bone("upperarm.l")
+			hero_binds.add_bind(arm,hero_binds.get_bind_pose(arm))
 	else:
 		CastRig.adapt(rig,sk,role,variant)
 		if binds==null:binds=preload("res://scripts/cast_grip.gd").bindings(sk)
@@ -188,12 +192,14 @@ func dress(job:String,outfit:=-1)->void:
 		var animation:=animator.get_animation(clip)
 		animation.loop_mode=Animation.LOOP_LINEAR if clip in [&"Idle",&"Running_A"] else Animation.LOOP_NONE
 	if role=="customer":
-		if not motions:
-			motions=AnimationLibrary.new()
-			motions.add_animation(&"Walk",walk_clip(false,false))
-			motions.add_animation(&"Carry",walk_clip(true,false))
-			motions.add_animation(&"Hold",walk_clip(true,true))
-		animator.add_animation_library(&"market",motions)
+		var stride:=CastRig.stride(role,variant)
+		if not motions.has(stride):
+			var clips:=AnimationLibrary.new()
+			clips.add_animation(&"Walk",walk_clip(false,false))
+			clips.add_animation(&"Carry",walk_clip(true,false))
+			clips.add_animation(&"Hold",walk_clip(true,true))
+			motions[stride]=clips
+		animator.add_animation_library(&"market",motions[stride])
 	animator.animation_finished.connect(_finished)
 	animator.play(&"Idle")
 	animator.seek(fmod(phase,1.),true)
@@ -496,7 +502,9 @@ func headwear()->Mesh:
 			for j in 3:
 				a.puff(Vector3(-.51+.047*j,.886+.077*j,.308),Vector3(.124,.24,.082),Color("#678529"),.84-j*.304)
 		"seller","bow":
-			a.form(Vector3.ZERO,[[.73,.452,.416],[.748,.472,.432],[.798,.446,.411],[.813,.422,.393]],shade,32)
+			# Taper the folded ribbon over the crown. The rear edge sits
+			# inside the curls rather than bridging above the scalp.
+			a.form(Vector3(0,0,-.013),[[.691,.425,.416],[.706,.481,.471],[.744,.467,.446],[.792,.432,.407],[.814,.395,.374],[.811,.303,.299]],shade,32)
 			a.bow(Vector3(-.089,.849,.383),1.06,shade)
 			for side in [-1,1]:
 				var start:=a.verts.size()
@@ -567,7 +575,9 @@ func headwear()->Mesh:
 				a.puff(pos+Vector3(.048*sin(u),.118,.029),Vector3.ONE*.087,Color("#f56974") if i%2 else IVORY)
 			daisy(a,Vector3(-.332,.794,.299),.485)
 		"scholar":
-			a.bow(Vector3(-.266,.495,-.467),.313,Color("#5d5839"))
+			# Two swept-back grey locks complete the nape under the temples.
+			for side in [-1,1]:
+				a.puff(Vector3(side*.214,.371,-.389),Vector3(.229,.318,.183),Color("#715952"),-.31*side)
 		"bowler":
 			a.form(Vector3.ZERO,[[.733,.422,.411],[.722,.703,.657],[.775,.706,.656],[.79,.525,.481],[1.108,.484,.413],[1.176,.31,.262],[1.19,.01,.01]],BOOTS,24)
 			a.form(Vector3.ZERO,[[.799,.537,.489],[.867,.527,.481]],Color("#702932"),24)
@@ -587,11 +597,25 @@ func headwear()->Mesh:
 				a.puff(blue+Vector3(side*.032,-.032,.024),Vector3(.091,.023,.02),GOLD,side*.54)
 			a.puff(blue+Vector3(0,.059,.025),Vector3(.039,.039,.022),GOLD)
 		"rider","ponytail":
-			a.form(Vector3.ZERO,[[.723,.402,.411],[.768,.382,.406]],shade,26)
-			if style=="rider":
+			# The raincoat has a red hairband sewn into the hair mesh.
+			# Tie the ponytail locally, without a second band round the skull.
+			if style=="ponytail":
+				a.bow(Vector3(-.237,.762,-.441),.45,Color("#c22e43"))
+			else:
 				for side in [-1,1]:
 					a.puff(Vector3(side*.165,.81,.524),Vector3(.329,.27,.11),GOLD)
 					a.puff(Vector3(side*.165,.811,.55),Vector3(.28,.219,.087),INK)
+					# The arms curve back from the hinges into the curled hair.
+					var temple:=a.verts.size()
+					for mark in [[.299,.806,.531],[.328,.79,.51],[.364,.764,.413],[.387,.72,.272],[.382,.686,.194],[.33,.67,.124]]:
+						var c:=Vector3(side*mark[0],mark[1],mark[2])
+						for j in 6:
+							var t:=TAU*j/6.
+							var n:=Vector3(cos(t),sin(t),.27*side*cos(t)-.23*sin(t)).normalized()
+							a.verts.append(c+n*.015)
+							a.colors.append(BOOTS)
+							a.normals.append(n)
+						if a.verts.size()>temple+6:Portrait.join(a,a.verts.size()-12,6)
 				a.puff(Vector3(.0,.821,.531),Vector3(.098,.035,.04),GOLD)
 		"bun","perfume":
 			a.bow(Vector3(.041,.734,-.435),.84,shade)
@@ -665,6 +689,18 @@ func veil(a:Tailor)->void:
 	# Sub-pixel threads need just four sides. Use the same sample
 	# positions for both directions so the intersections stay closed.
 	const STEPS:=28
+	# Follow the underside of the actual undulating straw brim. The
+	# crown and brim share the same 52 samples in both beekeeper outfits.
+	var seam:Array[Vector3]=[]
+	for j in STEPS+1:
+		var az:=lerpf(-1.821,1.821,j/float(STEPS))
+		var v:=fposmod(atan2(-cos(az)/.759,sin(az)/.845),TAU)*52./TAU
+		var k:=floori(v)%52
+		var next:=(k+1)%52
+		var weight:=v-floorf(v)
+		var inner:Vector3=a.verts[52+k].lerp(a.verts[52+next],weight)
+		var outer:Vector3=a.verts[104+k].lerp(a.verts[104+next],weight)
+		seam.append(inner.lerp(outer,.756)+Vector3.UP*.021)
 	# A curved sheet fills the space between the piping and the crown.
 	# Each side has its own normals. The material weaves the two threads
 	# using the unfolded coordinates of the fabric.
@@ -675,7 +711,7 @@ func veil(a:Tailor)->void:
 			var radial:=Vector3(sin(angle),.0,-cos(angle))
 			for row in 9:
 				var t:=row*.125
-				a.verts.append(veil_point(radial,t))
+				a.verts.append(veil_point(radial,t,seam[j]))
 				var normal:Vector3=(radial-Vector3.UP*(.153+.31*cos(t*PI))).normalized()
 				a.normals.append(-normal if inside else normal)
 				a.colors.append(Color("#eddbc7") if inside else Color("#ffeece"))
@@ -690,7 +726,7 @@ func veil(a:Tailor)->void:
 		var radial:=Vector3(sin(angle),.0,-cos(angle))
 		var thickness:=.011 if j==0 or j==STEPS else .0021
 		for row in 5:
-			var center:=veil_point(radial,row*.25)
+			var center:=veil_point(radial,row*.25,seam[j])
 			for k in 4:
 				var u:=k*TAU/4.
 				var n:=Vector3(cos(u),0.,sin(u))
@@ -702,7 +738,7 @@ func veil(a:Tailor)->void:
 		for j in STEPS+1:
 			var angle:=lerpf(-1.821,1.821,j/float(STEPS))
 			var radial:=Vector3(sin(angle),.0,-cos(angle))
-			var center:=veil_point(radial,row*.25)
+			var center:=veil_point(radial,row*.25,seam[j])
 			for k in 6:
 				var u:=k*TAU/6.
 				var n:=radial*cos(u)+Vector3.UP*sin(u)
@@ -711,14 +747,15 @@ func veil(a:Tailor)->void:
 				a.normals.append(n)
 			if j:Portrait.join(a,a.verts.size()-12,6)
 
-func veil_point(radial:Vector3,t:float)->Vector3:
-	return radial*(lerpf(.654,.821,t)+sin(t*PI)*.077)+Vector3.UP*lerpf(-.105+.052*radial.z,.711,t)+Vector3.BACK*(sin(t*PI)*.048)
+func veil_point(radial:Vector3,t:float,seam:Vector3)->Vector3:
+	var root:=radial*.654+Vector3.UP*(-.105+.052*radial.z)
+	return root.lerp(seam,t)+sin(t*PI)*(radial*.100+Vector3.BACK*.048)
 
 func chef_cap(a:Tailor)->void:
-	a.form(Vector3.ZERO,[[.645,.464,.441],[.688,.483,.459],[.723,.47,.451],[.925,.506,.49],[1.046,.538,.508]],IVORY,28)
+	a.form(Vector3.ZERO,[[.645,.464,.441],[.688,.483,.459],[.723,.47,.451],[.925,.506,.49],[1.018,.538,.508],[1.066,.495,.47],[1.084,.302,.288],[1.084,.001,.001]],IVORY,28)
 	for i in 5:
 		var t:=TAU*i/5.
-		a.puff(Vector3(.331*cos(t),1.083,.293*sin(t)),Vector3(.546,.49,.579),Color("#fff6e2"))
+		a.puff(Vector3(.327*cos(t),1.083,.293*sin(t)),Vector3(.559,.49,.594),Color("#fff6e2"))
 	a.puff(Vector3.UP*1.178,Vector3(.68,.417,.661),IVORY)
 
 func vip_attire(enabled:bool)->void:

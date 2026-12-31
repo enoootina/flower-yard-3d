@@ -59,9 +59,9 @@ const CUFF:=[
 
 static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,shirt:Color)->void:
 	var begin:int=a.verts.size()
-	# The wide kimono cuff opens toward the bent arm at the shoulder strap.
-	var pivot:=Vector3(.194,1.203,-.014)
-	var roll:=Quaternion(Vector3.DOWN,Vector3(-.61,-.33,.84).normalized())
+	# Both cuffs hang down in the field. Only a posed kimono needs a
+	# separate roll over the bent arm holding the basket strap.
+	var folds:=PackedFloat32Array()
 	for hem in [false,true]:
 		var profile:Array=CUFF if hem else BLOUSE
 		var start:int=a.verts.size()
@@ -84,9 +84,8 @@ static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,
 				if outfit==1:
 					p.y-=.021*lower
 					p.x+=.018*lower*side
-					if side==1 and lower>0.:
-						p.y-=rx*.31*lower
-						p=p.lerp(pivot+roll*(p-pivot)+Vector3(.01,.006,.009),lower)
+					if side==1:
+						folds.append(lower)
 				a.verts.append(p)
 				var tint:=shirt.lightened(.11) if hem else shirt
 				var crease:=.93+(.07+.05*lower)*pleat-.18*maxf(-x,0.)
@@ -117,7 +116,10 @@ static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,
 	for k in range(begin,a.verts.size()):
 		var p:Vector3=a.verts[k]
 		var fixed:float=1.-smoothstep(.096,.176,absf(p.x))
-		blend(a,k,chest,fixed*smoothstep(1.343,1.442,p.y))
+		if not folds.is_empty() and folds[k-begin]>0.:
+			blend(a,k,sk.get_bone_count(),folds[k-begin])
+		else:
+			blend(a,k,chest,fixed*smoothstep(1.343,1.442,p.y))
 
 # Continuous from the base of the fingers through wrist and elbow.
 const ARM:=[
@@ -159,7 +161,7 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 			a.verts.append(p)
 			var warmth:=.14+.26*palm+.29*exp(-pow((y-1.19)*28.,2.))
 			var tint:=skin.lerp(Color("#ed8055"),warmth)
-			if glove:tint=skin if y<1.067 else shirt
+			if glove:tint=skin if y<1.05 else shirt
 			var shade:float=.19*maxf(.0,-x)+.28*smoothstep(1.176,1.234,y)
 			if not glove:shade+=palm*(.04+.061*maxf(.0,-x))+.032*knuckle
 			a.colors.append(tint.darkened(shade))
@@ -169,12 +171,13 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 	surface(a,start,14)
 	cap(a,start,14,false)
 	if glove:
-		var sleeve_z:=.003
-		for pos in [[1.062,.242,.043],[1.067,.242,.051],[1.084,.238,.052],[1.097,.232,.049],[1.101,.231,.045],[1.101,.231,.038]]:
+		# A rolled leather edge covers the join to the padded sleeve.
+		var sleeve_z:=.009
+		for pos in [[1.048,.247,.043],[1.054,.246,.063],[1.061,.244,.073],[1.084,.234,.077],[1.092,.232,.075],[1.097,.231,.048]]:
 			for i in 14:
 				var phi:=TAU*i/14.
 				a.verts.append(Vector3(pos[1]*side+pos[2]*cos(phi),pos[0]+.012*side*cos(phi),sleeve_z+pos[2]*sin(phi)))
-				a.colors.append(Color("#ffbe43") if pos[0]>1.065 else Color("#df8323"))
+				a.colors.append(Color("#ffbe43") if pos[0]>1.059 else Color("#df8323"))
 		surface(a,a.verts.size()-84,14)
 	a.bind_to(sk,"lowerarm"+suffix)
 	var upper:=sk.find_bone("upperarm"+suffix)

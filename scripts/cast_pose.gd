@@ -166,25 +166,25 @@ const PROPS:=[
 	[-0.319,1.2216,0.181,0,12,-1.295,1.1272,0.8611,1.0801,-0.2102], # Orchard
 	[0.168,0.8633,0.311,-3,23,-3.42,1.1451,1.0176,1.1366,-0.1154], # Porter
 	[0.255,1.1142,0.205,1,23,-5.06,0.9698,1,1,0], # Seller
-	[0.481,1.2086,0.158,11,13,3.58,1.0769,0.9743,1.0093,0.1154], # Driver
+	[0.481,1.2086,0.216,11,13,3.58,1.0769,0.9743,1.0093,0.1154], # Driver
 	[0.3273,0.9698,0.243,-19,19,-4.79,1.2262,0.831,1.0257,0], # Florist
-	[0.1993,1.1764,0.221,-1,12,3.115,1.1983,1,1,-0.0012], # Preserves
-	[0.277,1.119,0.255,-6,21,19.41,1.2188,1.0426,1.093,-0.0122], # Mead
-	[0.2826,1.4567,0.115,5,10,11.35,1.0733,1,1,0], # Perfume
+	[0.1993,1.1764,0.308,-1,12,3.115,1.1983,1,1,-0.0012], # Preserves
+	[0.277,1.119,0.315,-6,21,19.41,1.2188,1.0426,1.093,-0.0122], # Mead
+	[0.2826,1.4567,0.211,5,10,11.35,1.0733,1,1,0], # Perfume
 	[-0.2511,1.0381,0.236,0,13,5.02,1.0634,1,1,0], # Regular
 	[0.1948,0.9622,0.211,-11,11,22.135,1.2382,1.0669,1.1916,0.1762], # Post
 	[0,0,0,0,0,0,1,1,1,0], # Noble
 	[0.4793,1.2657,0.155,-2,10,1.1,0.9682,0.8942,0.9206,-0.0061], # Chef
-	[-0.201,1.0223,0.217,1,10,6.125,1.0919,1,1,-0.0036], # Gardener
+	[-0.201,1.0223,0.362,1,10,6.125,1.0919,1,1,-0.0036], # Gardener
 	[-0.074,1.1423,0.174,9,2,2.45,1.0175,0.981,0.9485,-0.0462], # Rain
 	[0.205,1.1052,0.234,-7,-19,-4.11,1.1082,0.9508,0.9521,0], # Botanist
 	[0.1384,1.0164,0.211,-1,12,2.94,1.1483,1.1176,1.0694,-0.2065], # Daisies
 	[0.2139,0.8723,0.281,0,21,-4.71,0.9954,0.9721,0.8942,0], # Shopper
 	[-0.3303,0.778,0.244,0,24,-1.21,0.8691,0.9596,1.0343,-0.1008], # Sailor
-	[0.2085,0.8741,0.118,2,10,-7.47,0.8934,1,1,-0.0049], # Cyclist
+	[0.2085,0.8741,0.257,2,10,-7.47,0.8934,1,1,-0.0049], # Cyclist
 	[-0.144,0.838,0.183,0,0,0,1,1,1,0], # Collector
 	[0,0,0,0,0,0,1,1,1,0], # Sakura
-	[0.164,1.182,0.214,-6,26,6.07,0.9649,0.9838,0.9335,0], # Honey
+	[0.164,1.182,0.262,-6,26,6.07,0.9649,0.9838,0.9335,0], # Honey
 	[0,0,0,0,0,0,1,1,1,0], # Marine
 ]
 # Paired elbow landmarks. Depth carries the forearm toward the lens
@@ -344,7 +344,7 @@ func objects()->void:
 	if id==0:
 		var secateurs:=Props.extra(0)
 		base.add_child(secateurs)
-		secateurs.position=Vector3(0.3512,(1.1761)*tall,.155)
+		secateurs.position=Vector3(0.3512,1.1761*tall,.228)
 
 func pos(n:String)->Vector3:
 	return sk.get_bone_global_pose(sk.find_bone(n)).origin
@@ -524,7 +524,7 @@ func hands()->void:
 			var pitch:=.57 if id in [8,17] else .46
 			hold(side,ridge,Vector3(-.08*side,-pitch,1.),Vector3(0,1.,pitch),1.97,.83 if id==19 else .28,item)
 			match id:
-				0:hold(1,Vector3(.363,1.179,.193)*height,Vector3(-.86,.49,.28),front,1.62,1.03)
+				0:hold(1,Vector3(.363,1.179,.266)*height,Vector3(-.86,.49,.28),front,1.62,1.03)
 				8:hold(1,Vector3(.149,1.132,.218)*height,Vector3(-.25,.98,.14),front,.92,.62)
 				16:hold(-1,Vector3(-.272,.763,.106)*height,Vector3(-.17,-1.,.08),Vector3(-.83,.12,.43),.32,.08)
 				17:hold(1,Vector3(.302,.813,.256)*height,Vector3(-.49,-.96,.17),Vector3(.22,.0,.98),.47,.38)
@@ -537,19 +537,19 @@ func hands()->void:
 			hold(1,Vector3(.122,-.04,.039),Vector3(-.39,.67,.85),Vector3(.94,.21,.53),.97,.78,item)
 		3:
 			hold(-1,Vector3(-.167,.868,.172)*height,Vector3(.94,.22,.52),front,1.89,.81)
-			hold(1,Vector3(-.016,.005,.041),Vector3(-.55,.8,.39),front,.55,.69,item)
+			hold(1,Vector3(-.016,.005,.037),Vector3(-.55,.8,.39),front,.55,.69,item)
 		4:
 			hold(-1,Vector3(-.13,.052,.109),Vector3(.62,.67,.45),Vector3(-.54,.0,.89),.48,.21,item)
 			hold(1,Vector3(.022,-.107,.018),Vector3(-.59,.18,.89),Vector3(.93,.05,.47),1.79,1.03,item)
 		5:
 			for side in [-1,1]:
-				hold(side,Vector3(.108*side,-.033,.089),Vector3(-.58*side,.23,.8),Vector3(side,.01,.77),.74,.38,item)
+				hold(side,Vector3(.103*side,-.032,.092),Vector3(-.58*side,.23,.8),Vector3(side,.01,.77),.74,.38,item)
 		6:
 			for side in [-1,1]:
 				hold(side,Vector3(.197*side,.013*side,.051),Vector3(-.72*side,.11,.67),Vector3(.65*side,.0,.7),.97,.79,item)
 		7:
 			hold(-1,Vector3(.125,1.083,.221)*height,Vector3(.41,.89,.1),front,.66,.42)
-			hold(1,Vector3(.058,.024,.004),Vector3(.68,.76,.35),Vector3(.68,-.52,.68),1.01,.44,item)
+			hold(1,Vector3(.047,.013,.043),Vector3(.63,.91,.26),Vector3(.63,-.52,.83),1.11,.43,item)
 		9:
 			hold(-1,Vector3(.012,.008,.033),Vector3(.95,.11,.15),front,.48,.54,item)
 			brim()
@@ -577,6 +577,13 @@ func hands()->void:
 		20:
 			grip(-1,Vector3(-.409,1.388,.178),Vector3(-.8,-1.,-.18),Vector3(-.93,.415,.08),-2.46)
 			grip(1,Vector3(.116,1.225,.17),Vector3(1.19,-1.23,-.45),Vector3(-.46,.92,-.38),.51)
+			var skin:Skin=actor.suit.skin
+			var pivot:=Vector3(.194,1.203,-.014)
+			var roll:=Basis(Quaternion(Vector3.DOWN,Vector3(-.61,-.33,.84).normalized()))
+			# Remove the hanging cuff's slant as it rolls toward the camera.
+			roll.x-=.31*roll.y
+			var sleeve:=Transform3D(roll,pivot-roll*pivot+Vector3(.01,.006,.009))
+			skin.set_bind_pose(sk.get_bone_count(),skin.get_bind_pose(sk.find_bone("upperarm.l"))*sleeve)
 		21:
 			grip(-1,item*Vector3(-.192,-.011,.043),Vector3(-1.19,-1.23,-.45),Vector3(.9,.2,.4),-.81)
 			grip(1,item*Vector3(.192,.01,.043),Vector3(1.19,-1.23,-.45),Vector3(-.9,.2,.4),.91)

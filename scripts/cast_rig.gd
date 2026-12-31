@@ -15,6 +15,54 @@ const GUEST:=[
 	Vector3(.971,.616,1.03),Vector3(.968,.538,1.041),Vector3(1.027,.641,1.048),Vector3(.808,.56,1.061),
 	Vector3(.973,.541,1.038),Vector3(1.031,.808,1.211),Vector3(1.008,.563,1.044),Vector3(.993,.604,1.082)]
 static var library:AnimationLibrary
+static var fitted:={}
+
+# Variants are save-game indices. A long wrap or coat needs less knee lift,
+# and the wide court gown needs a little more room for the swinging arms.
+enum Stride { OPEN, COVERED, COURT }
+static func stride(role:String,variant:int)->int:
+	if role=="customer":
+		if variant==2:return Stride.COURT
+		return Stride.COVERED if variant in [1,3,5,7,8] else Stride.OPEN
+	return Stride.COVERED if role in ["gatherer","seller","mill","jam","kettle","perfume"] else Stride.OPEN
+
+static func fitted_clips(sk:Skeleton3D,style:int)->AnimationLibrary:
+	if style==Stride.OPEN:return library
+	if fitted.has(style):return fitted[style]
+	var clips:=AnimationLibrary.new()
+	var rest:=library.get_animation(&"Idle")
+	for tag in library.get_animation_list():
+		var anim:=library.get_animation(tag)
+		var run:=tag==&"Running_A"
+		if run or style==Stride.COURT:
+			anim=anim.duplicate(true) as Animation
+			for i in anim.get_track_count():
+				if anim.track_get_type(i)!=Animation.TYPE_ROTATION_3D:continue
+				var path:=anim.track_get_path(i)
+				if path.get_subname_count()!=1:continue
+				var bone:=String(path.get_subname(0))
+				var leg:=bone.contains("leg.") or bone.begins_with("foot.")
+				var shoulder:=style==Stride.COURT and bone.begins_with("upperarm.")
+				if not (run and leg or shoulder):continue
+				var ref:=rest.find_track(path,Animation.TYPE_ROTATION_3D)
+				if ref<0:continue
+				var neutral:=rest.rotation_track_interpolate(ref,0.)
+				for key in anim.track_get_key_count(i):
+					var q:Quaternion=anim.track_get_key_value(i,key)
+					if shoulder:
+						var clearance:=.12 if run else .23
+						if tag==&"Cheer":clearance=.0
+						q=Quaternion(Vector3.BACK,clearance if bone.ends_with(".l") else -clearance)*q
+					else:
+						var ease:=.33 if style==Stride.COVERED else .42
+						q=q.slerp(neutral,ease)
+					anim.track_set_key_value(i,key,q.normalized())
+			# Recompute the hips from the altered foot tracks before sharing.
+			if run:plant(sk,anim,true)
+		clips.add_animation(tag,anim)
+	fitted[style]=clips
+	return clips
+
 static func build(role:String,variant:int)->Vector3:
 	if role=="customer":return GUEST[variant]
 	return TEAM[maxi(0,ROLES.find(role))]
@@ -72,7 +120,7 @@ static func adapt(rig:Node3D,sk:Skeleton3D,role:String,variant:int)->void:
 			plant(sk,anim,tag==&"Running_A")
 			library.add_animation(tag,anim)
 	player.remove_animation_library(&"")
-	player.add_animation_library(&"",library)
+	player.add_animation_library(&"",fitted_clips(sk,stride(role,variant)))
 
 static func neckline(role:String,v:int)->float:
 	if role=="customer":

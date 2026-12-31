@@ -327,12 +327,12 @@ static func coil(a,h:Color,at:Vector3,s:float,r:float,w:float,phase:float,turn:=
 		var occlusion:=1.-smoothstep(.42,.94,Vector2(d.x,d.y).length()/r)
 		var normal:Vector3=a.normals[i]
 		a.normals[i]=normal.lerp(Vector3.BACK,.81*occlusion).normalized()
-		a.colors[i]=a.colors[i].darkened(.39*occlusion)
+		a.colors[i]=a.colors[i].darkened((.12 if h.r>.64 else .39)*occlusion)
 	# Recess the hair at the centre of the spiral, closing the sightline
 	# through freestanding curls even when the head turns.
 	var core:int=a.verts.size()
 	var base:=at+Vector3.BACK*(r*.54)
-	var dark:=h.darkened(.36)
+	var dark:=h.darkened(.145 if h.r>.64 else .36)
 	add(a,base+Vector3.BACK*(r*.34),Vector3.BACK,dark,-1.23)
 	add(a,base-Vector3.BACK*(r*1.02),Vector3.FORWARD,dark,-1.23)
 	for j in 6:
@@ -418,7 +418,9 @@ static func finish_style(a,h:Color,kind:String)->void:
 				coil(a,h,Vector3(32,262,103),1.,24.,18.,.53)
 			elif kind=="beret":
 				coil(a,h,Vector3(-108,213,94),-1.,19.,11.,.23,-1.)
-				coil(a,h.lightened(.061),Vector3(-48,238,140),-1.,22.,14.,.52,-1.)
+				lock(a,h.lightened(.061),[Vector4(-112,219,88,4),Vector4(-93,222,127,19),
+					Vector4(-64,232,144,23),Vector4(-35,249,139,17),
+					Vector4(-30,269,126,9),Vector4(-45,282,104,1)],11,.91,6)
 			else:
 				lock(a,h,[Vector4(88,258,64,16),Vector4(35,279,128,26),Vector4(-21,258,152,19),
 					Vector4(-107,233,118,14),Vector4(-111,180,88,3)],18,.72,6)

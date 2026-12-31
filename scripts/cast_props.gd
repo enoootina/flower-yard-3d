@@ -258,7 +258,13 @@ static func rattan(a:Workshop,slot:int,size:Vector3,bottom:float)->void:
 	var d:=size.z*.5
 	var h:=size.y
 	var flare:=.11 if slot==8 else .25
-	a.turn(Vector3.UP*bottom,[[.0,.0001,.0001],[.0,w*(.945-flare),d*(.945-flare)],[.016,w*(1.-flare),d*(1.-flare)],[h,w,d],[h+.004,w-.008,d-.008],[h-.016,.0001,.0001]],wood.darkened(.46),40,square)
+	# Recess the liner inside the woven rim. A flat cap cut through the
+	# stems when the camera looked into the bag over the wrist.
+	var inner:=wood.darkened(.43)
+	a.turn(Vector3.UP*bottom,[[.0,.0001,.0001],[.0,w*(.945-flare),d*(.945-flare)],
+		[.016,w*(1.-flare),d*(1.-flare)],[h,w,d],[h+.004,w-.008,d-.008,wood],
+		[h-.023,w-.016,d-.013,inner],[h-.058,w-.027,d-.026,inner.darkened(.28)],
+		[h-.073,.0001,.0001,inner.darkened(.53)]],inner,40,square)
 	var edge:=[]
 	for row in 9:
 		for j in 4:
@@ -353,8 +359,16 @@ static func basket(a:Workshop,slot:int)->void:
 				a.normals[i]=(a.normals[i]/Vector3(flare,1.,1.)).normalized()
 	elif slot==8:
 		rattan(a,slot,Vector3(.388,.241,.205),-.476)
+		# Bed of cut foliage behind the low row of daisies. Sink the
+		# stalks and both peonies below the upper braid on each side.
 		for i in 7:
-			lavender(a,Vector3(-.129+.039*i,-.253,-.02),.88+.23*sin(i*2.31),.48-.171*i)
+			var root:=Vector3(-.129+.039*i,-.253,-.02)
+			a.line(root-Vector3.UP*.052,root,.006,LEAF)
+			for side in [-1,1]:
+				var foot:=root+Vector3(.0,-.021,.025*side)
+				Flora.garden_leaf(a,foot,side*(1.71+.75*sin(2.07*i)),.079,.034,.057+.024*sin(i*2.18),LEAF.darkened(.174))
+				a.ball(foot,Vector3(.078,.08,.063),LEAF.darkened(.43))
+			lavender(a,root,.88+.23*sin(i*2.31),.48-.171*i)
 		peony(a,Vector3(.101,-.207,.034),.072,Vector3(.43,1.,.51),1.3)
 		peony(a,Vector3(.036,-.233,.055),.047,Vector3(-.49,.62,1.),.43)
 		# Embroider a single rose on the woven front. The raised petals,
@@ -388,6 +402,7 @@ static func basket(a:Workshop,slot:int)->void:
 		a.bow(Vector3(.121,-.226,.112),Color("#d44e67"),.836)
 	else:
 		rattan(a,slot,Vector3(.351,.215,.242),-.398)
+		a.ball(Vector3(0,-.217,0),Vector3(.30,.105,.19),LEAF.darkened(.39))
 		for i in 6:
 			var u:=TAU*i/6.
 			var p:=Vector3(.093*cos(u),-.173,.073*sin(u))
@@ -627,7 +642,12 @@ static func shears(a:Workshop)->void:
 		a.cord(points,.016,Color("#287c81"))
 		a.bead(points[0],.033,Color("#286771"))
 		var silver:=Color("#dedfda") if s<0 else Color("#8f9493")
-		a.cord([points[3],Vector3(-s*.024,.106,.004),Vector3(-s*.041,.152,.004),Vector3(-s*.038,.177,.004),Vector3(-s*.019,.203,.004)],.0037,CREAM)
+		# The cutting edge shares the blade profile even near its point.
+		var cutting:=[]
+		for row in [[.079,.004],[.104,.014],[.144,.023],[.165,.019],[.207,.0002]]:
+			var f:float=(row[0]-.079)/.128
+			cutting.append(Vector3(s*(.026*sin(PI*f)+.018*f-row[1]*.83),row[0],.003))
+		a.cord(cutting,.0029,CREAM)
 		var first:=a.verts.size()
 		a.turn(Vector3.ZERO,[[.079,.004,.005],[.104,.014,.006],[.144,.023,.007],[.165,.019,.005],[.207,.0002,.0002,CREAM]],silver,10)
 		for j in range(first,a.verts.size()):
@@ -730,6 +750,7 @@ static func umbrella(a:Workshop)->void:
 	var crook:=[Vector3.ZERO,shaft,Vector3(-.119,.61,.251),Vector3(-.109,.649,.244),Vector3(-.097,.681,.227),Vector3(-.081,.707,.201),Vector3(-.058,.726,.163),Vector3(-.023,.741,.079),Vector3(0,.743,.0)]
 	a.cord(crook,.0067,pole,Vector3.RIGHT,8)
 	a.line(Vector3.UP*.743,Vector3.UP*(top+.047),.012,pole)
+	a.turn(Vector3.UP*top,[[-.012,.013,.013],[-.001,.032,.032],[.009,.028,.028],[.016,.009,.009],[.034,.006,.006]],METAL,16)
 	a.line(shaft*.079,shaft*.198,.021,METAL)
 	a.bead(shaft*.96,.018,LIGHT)
 	a.bead(crook[8],.038,METAL)
@@ -767,11 +788,21 @@ static func umbrella(a:Workshop)->void:
 			cover.vertex(v,normal,tint)
 			if j==0:border.append(v)
 		if j:cover.bridge(cover.verts.size()-2*width,width)
+	# Derive the lighting from the asymmetric dome. At the top, both
+	# tangents converge in the ferrule, so keep its axial normal.
+	for j in STEPS:
+		for k in width:
+			var index:int=j*width+k
+			var across:Vector3=cover.verts[j*width+(k+1)%width]-cover.verts[j*width+posmod(k-1,width)]
+			var along:Vector3=cover.verts[index+width]-cover.verts[maxi(0,j-1)*width+k]
+			cover.normals[index]=along.cross(across).normalized()
 	a.cord(border,.0042,IVORY,Vector3.UP,6,true)
 	for i in count:
 		var rib:=[]
-		for j in STEPS+1:rib.append(cover.verts[j*width+i*PANELS])
-		a.cord(rib,.0032,Color("#d0b38c"),Vector3(-sin(TAU*i/count),0,cos(TAU*i/count)),6)
+		for j in STEPS+1:
+			var at:int=j*width+i*PANELS
+			rib.append(cover.verts[at]-cover.normals[at]*.0028)
+		a.cord(rib,.0035,Color("#d0b38c"),Vector3(-sin(TAU*i/count),0,cos(TAU*i/count)),6)
 		a.bead(rib[0],.017,LIGHT)
 		a.line(Vector3.UP*.743,rib[8],.0035,Color("#b89052"))
 		a.bead(rib[8],.012,Color("#ac844a"))
@@ -856,7 +887,7 @@ static func helmet(a:Workshop)->void:
 	# the sides solid so the shell still reads as a helmet when carried.
 	var foam:=Color("#313440")
 	var shell:=Color("#ece8dc")
-	a.turn(p,[[-.062,.129,.072],[-.038,.144,.082],[.016,.138,.076],[.072,.106,.064],[.087,.049,.036],[.091,.001,.001]],foam,28)
+	a.turn(p,[[-.062,.14,.093],[-.038,.144,.09],[.016,.138,.076],[.072,.106,.064],[.087,.049,.036],[.091,.001,.001]],foam,28)
 	var sections:=[[-.26,.0],[-.17,.0],[-.153,.0],[-.133,-.008],[-.108,-.021],[.108,-.021],[.133,-.008],[.153,.0],[.17,.0],[.26,.0]]
 	for i in 6:
 		var u:float=(i-2.5)*.52
@@ -879,15 +910,24 @@ static func helmet(a:Workshop)->void:
 				if k and j:
 					var v0:=a.verts.size()-1
 					a.indices.append_array(PackedInt32Array([v0-11,v0-10,v0-1,v0-10,v0,v0-1]))
-	a.turn(p,[[-.068,.001,.001],[-.068,.142,.094],[-.063,.17,.117],[-.052,.172,.12],[-.03,.175,.125],[-.029,.15,.1]],foam,32)
+	# An open padded liner meets the shell along the lower lip.
+	# Its inside wall is wound toward the head.
+	var pad:=foam.darkened(.55)
+	a.turn(p,[[.075,.001,.001,pad],[.061,.093,.05,pad],[.008,.123,.068,pad],
+		[-.045,.133,.08,pad],[-.059,.118,.074,pad],[-.068,.129,.084],
+		[-.068,.142,.094],[-.063,.17,.117],[-.052,.172,.12],[-.03,.175,.125],
+		[-.029,.15,.1],[-.055,.141,.095]],foam,32)
 	a.rim(Vector3.DOWN*.038,.174,.124,.004,Color("#676772"))
 	for s in [-1,1]:
-		var pin:=Vector3(.117*s,-.049,.083)
-		a.bead(pin,.018,Color("#97836a"))
-		a.cord([pin,Vector3(.105*s,-.098,.089),Vector3(.052*s,-.146,.089),Vector3(.015*s,-.158,.085)],.009,foam)
+		var pin:=Vector3(.117*s,-.049,.09)
+		a.bead(pin,.021,Color("#97836a"))
+		var yoke:=Vector3(.098*s,-.109,.089)
+		a.cord([pin,Vector3(.105*s,-.098,.089),yoke,Vector3(.052*s,-.146,.089),Vector3(.015*s,-.158,.085)],.009,foam)
+		a.cord([Vector3(.115*s,-.056,-.081),Vector3(.11*s,-.086,-.041),yoke],.007,foam)
+		a.bead(yoke,.023,Color("#454958"))
 	a.padded(Vector3(0,-.157,.085),Vector3(.047,.024,.021),foam)
 	a.padded(Vector3(-.008,-.157,.094),Vector3(.024,.014,.006),Color("#a43b34"))
-	a.sweep(start,Basis.from_euler(Vector3(.73,.13,-.39)),Vector3(.033,.097,.0))
+	a.sweep(start,Basis.from_euler(Vector3(.68,.155,-.36)),Vector3(-.077,.117,.077))
 
 static func cane(a:Workshop)->void:
 	var walnut:=Color("#74341f")
@@ -965,7 +1005,8 @@ static func stems(a:Workshop,sakura:bool)->void:
 		var stem:=OAK if sakura else green
 		a.cord([p,pivot,tip],.006,stem,Vector3.BACK,5)
 		for j in (3 if sakura else 2):
-			var q:=tip-Vector3.UP*.021*j
+			# Branches start on the bent stalk, including the low buds.
+			var q:=tip.lerp(pivot,clampf(.021*j/maxf(.001,tip.distance_to(pivot)),.0,1.))
 			var azimuth:=i*2.39+2.10*j
 			var v:=Vector3(cos(azimuth),.52,sin(azimuth))
 			var center:=q+v*(.049 if j else .027)

@@ -69,16 +69,25 @@ func check_skin(v,rig:Skeleton3D)->void:
 	var weights:PackedFloat32Array=arrays[Mesh.ARRAY_WEIGHTS]
 	var count:int=arrays[Mesh.ARRAY_VERTEX].size()
 	check(count<8200 and ids.size()==count*4,"single skinned outfit")
+	var extra:=rig.get_bone_count()
+	var arm:=rig.find_bone("upperarm.l")
+	var skin:Skin=v.suit.skin
+	check(skin.get_bind_count()==extra+1 and skin.get_bind_bone(extra)==arm,"kimono sleeve joint")
+	check(skin.get_bind_pose(extra)==skin.get_bind_pose(arm),"neutral sleeve in the field")
+	var cuff:=false
 	for i in count:
 		var total:=0.
 		for k in range(4*i,4*i+4):
-			if ids[k]>=rig.get_bone_count() or ids[k]<0 or not is_finite(weights[k]):
+			var folded:bool=ids[k]==extra and v.outfit_index==1
+			if folded and weights[k]>.2:cuff=true
+			if (ids[k]>=extra and not folded) or ids[k]<0 or not is_finite(weights[k]):
 				check(false,"invalid skin binding")
 				return
 			total+=weights[k]
 		if absf(total-1.)>.0002:
 			check(false,"non-normalised skin")
 			return
+	check(cuff==(v.outfit_index==1),"only the kimono uses the extra bind")
 	var t:Vector3=v.suit.mesh.get_aabb().size
 	check(t.y>1.63 and t.y<1.67 and t.x<.79,"body bounds")
 
@@ -156,16 +165,34 @@ func inspect()->void:
 				check(g.is_finite() and absf(g.basis.determinant()-1.)<.003,"rigid bone in "+String(key))
 	holder.free()
 
+func knee_swing(anim:Animation)->float:
+	var path:=NodePath("Rig/Skeleton3D:upperleg.l")
+	var tr:=anim.find_track(path,Animation.TYPE_ROTATION_3D)
+	if tr<0:return .0
+	var peak:=.0
+	for k in 16:
+		var t:=anim.length*k/16.
+		var a:=anim.rotation_track_interpolate(tr,t)
+		var b:=anim.rotation_track_interpolate(tr,fmod(t+anim.length*.5,anim.length))
+		peak=maxf(peak,a.angle_to(b))
+	return peak
+
 func inspect_cast()->void:
 	var holder:=Node3D.new()
 	root.add_child(holder)
 	var faces:={}
 	var clothes:={}
+	var gait:={}
 	for page in [3,4]:
 		for slot in Gallery.count(page):
 			var model:=Gallery.build(holder,page,slot)
 			var actor=model.get_child(0)
 			var name:=Gallery.item_name(page,slot)
+			var clip:=&"market/Walk" if page==4 else &"Running_A"
+			gait[Vector2i(page,slot)]=knee_swing(actor.animator.get_animation(clip))
+			if page==4:
+				var carry:=knee_swing(actor.animator.get_animation(&"market/Carry"))
+				check(is_equal_approx(carry,gait[Vector2i(page,slot)]),name+" steady legs with parcel")
 			var head:Mesh=actor.face.mesh
 			var outfit:Mesh=actor.suit.mesh
 			check(head.surface_get_array_len(0)<4600 and outfit.surface_get_array_len(0)<5400,name+" crowd budget")
@@ -192,6 +219,13 @@ func inspect_cast()->void:
 			var sk:Skeleton3D=actor.head_socket.get_parent()
 			check(sk.get_bone_global_rest(sk.find_bone("head")).origin.y>1.5,name+" body proportions")
 			model.free()
+	# Check both creation orders: a gatherer precedes the porter, and
+	# the visitor sequence switches from a skirt to a suit and back.
+	for page in [3,4]:
+		var open:float=gait[Vector2i(page,1)]
+		for slot in ([0,2,4,5,6,7] if page==3 else [0,2,3,5,7,8]):
+			var covered:float=gait[Vector2i(page,slot)]
+			check(covered>open*.42 and covered<open*.85,Gallery.item_name(page,slot)+" garment stride")
 	check(faces.size()==20 and clothes.size()==20,"all eight jobs and twelve guests")
 	holder.free()
 
@@ -239,6 +273,11 @@ func inspect_stand()->void:
 			check(walker.suit.mesh==actor.suit.mesh and walker.mood!="portrait",label+" shared wardrobe, separate expressions")
 			var sk:Skeleton3D=actor.head_socket.get_parent()
 			if page!=2:check_grip(actor,sk,shared,label)
+			elif slot==0:
+				var upper:=sk.find_bone("upperarm.l")
+				var sleeve:=sk.get_bone_count()
+				check(shared.get_bind_pose(sleeve)==shared.get_bind_pose(upper),label+" relaxed cuff")
+				check(actor.suit.skin.get_bind_pose(sleeve)!=actor.suit.skin.get_bind_pose(upper),label+" turned cuff")
 			check(not actor.animator.is_playing() and walker.animator.is_playing(),label+" isolated pose")
 			check(actor.face.transform.is_finite() and actor.cap.transform.is_finite(),label+" millinery")
 			for j in sk.get_bone_count():
