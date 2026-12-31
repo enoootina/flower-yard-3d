@@ -5,7 +5,8 @@ const Library = preload("res://scripts/model_library.gd")
 const Visual = preload("res://scripts/character_visual.gd")
 const CAPACITY := 15
 const Art = preload("res://scripts/market_art.gd")
-const BASKET_ORIGIN := Vector3(0,.55,-.58)
+const BASKET_ORIGIN := Vector3(0,.566,-.431)
+const WILLOW_SCALE := Vector3(.618,.88,.674)
 const BASE_MOVE_SPEED := 4.8
 signal harvested(kind:int)
 var speed_tier:=0
@@ -96,7 +97,7 @@ func _ready() -> void:
 	body.dress("farmer")
 	var rim:=Marker3D.new()
 	look.add_child(rim)
-	rim.position=BASKET_ORIGIN+Vector3(.44,.40,.22)
+	rim.position=BASKET_ORIGIN+Vector3(.44,.40,.22)*WILLOW_SCALE
 	var bones:Skeleton3D=body.find_children("*","Skeleton3D",true,false)[0]
 	look.add_child(harvest_tip)
 	for side in ["l","r"]:
@@ -113,6 +114,7 @@ func _ready() -> void:
 	support_arm.override_tip_basis=false
 	support_arm.target_node=support_arm.get_path_to(rim)
 	basket=Models.instance(look,Visual.basket_model(),BASKET_ORIGIN)
+	basket.scale=WILLOW_SCALE
 
 func grip_cart(value:bool)->void:
 	if pushing==value:return

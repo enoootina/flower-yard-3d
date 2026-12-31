@@ -242,7 +242,7 @@ func gesture_input(event:InputEvent)->bool:
 			clear_panel()
 			return true
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and not indoors():
-			zoom=clampf((zoom if zoom>0. else g.camera.size)*(.9 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.1),9.,max_size())
+			zoom=clampf((zoom if zoom>0. else g.camera.size)*(.9 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.1),min_size(),max_size())
 			return true
 	if event is InputEventScreenTouch:
 		var id:int=event.index
@@ -260,7 +260,7 @@ func gesture_input(event:InputEvent)->bool:
 				previous_angle=both[0].angle_to_point(both[1])
 				twist=0.
 				turning=false
-				zoom=clampf(g.camera.size,9.,max_size())
+				zoom=clampf(g.camera.size,min_size(),max_size())
 				if not free:centre_cam=g.focus+drag_draw
 				gesture=true
 				hud.release()
@@ -289,14 +289,17 @@ func gesture_input(event:InputEvent)->bool:
 					change=twist-signf(twist)*TURN_START
 				if turning:bearing=wrapf(bearing+change,-PI,PI)
 			previous_angle=angle
-			var world:=Vector3(delta.x,0,delta.y*1.414214).rotated(Vector3.UP,g.player.camera_yaw)
+			var world:=Vector3(delta.x,0,delta.y/maxf(.25,g.camera.global_basis.z.y)).rotated(Vector3.UP,g.player.camera_yaw)
 			centre_cam-=world*(zoom/maxf(size.y,1.))
-			zoom=clampf(zoom*distance/d,9.,max_size())
+			zoom=clampf(zoom*distance/d,min_size(),max_size())
 			free=true
 			clamp_centre()
 			anchor=mid
 			distance=d
 	return gesture
+func min_size()->float:
+	if e.inside or g.expansion.world.active or g.voyage.active or g.valley.zone>=0:return 9.
+	return 6.35
 func max_size()->float:return 32. if e.inside else 70.
 func clamp_centre()->void:
 	if g.expansion.world.active:

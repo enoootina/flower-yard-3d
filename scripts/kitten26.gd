@@ -40,11 +40,20 @@ func tick(game,dt:float,tier:int,calm:bool)->void:
 		desired.y=WALK.y
 		desired.z=clampf(desired.z,1.52,3.54)
 		desired.x=clampf(desired.x,-10.65,-4.41)
-	var motion:Vector3=(desired-position).limit_length(dt*.94)
+	# Take the side path to the conservatory when the farmer walks there.
+	# This is a visual companion only, with no collision or trade events.
+	var near_house:=farmer.x< -6.13 and farmer.x> -10.77 and farmer.z< -2.91 and farmer.z> -7.52
+	if near_house:
+		desired=Vector3(clampf(farmer.x+.97+.216*sin(cycle),-8.28,-7.16),.017,clampf(farmer.z-.364+.19*cos(cycle),-5.06,-3.39))
+	if near_house and position.z>-.28:desired=Vector3(-9.75,.026,-.46)
+	elif near_house and position.z> -3.48:desired=Vector3(-9.38,.026,-3.57)
+	elif not near_house and position.z< -2.98:desired=Vector3(-9.38,.026,-2.91)
+	elif not near_house and position.z<.17:desired=Vector3(-9.75,.026,.29)
+	var motion:Vector3=(desired-position).limit_length(dt*(1.9 if near_house else 1.17))
 	position+=motion
 	var speed:=minf(1.,motion.length()/maxf(dt*.68,.001))
 	step+=motion.length()*12.
-	var look:=motion if speed>.13 else -away
+	var look:=motion if speed>.35 else -away
 	if look.length_squared()>.00001:
 		rotation.y=lerp_angle(rotation.y,atan2(look.x,look.z),1.-exp(-7.*dt))
 	fur.get_child(0).rotation.z=.28*sin(time*3.13)

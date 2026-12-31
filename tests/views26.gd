@@ -20,12 +20,23 @@ func setup_view()->void:
 	g.apply_quality()
 	m.hud.release()
 	g.expansion.nav.stop()
-	g.player.rotation.y=.27
+	g.player.look.rotation.y=-.25
+	g.player.position=m.DOCK+Vector3(-.241,0,2.52)
+	m.room_art.approach(true,false,.8)
+	g.wildlife.set_process(false)
+	for i in 200:g.wildlife.tabby.tick(g,1./30.,2,false)
+	for i in 4:g.player.collect(0,g.player.position+Vector3.UP)
+	for i in 25:
+		g.player._physics_process(1./30.)
+	g.player.body.animator.play("Idle")
+	g.player.body.animator.seek(.17,true)
+	g.player.body.animator.pause()
 
 func shoot(id:String,at:Vector3,target:Vector3,extent:float,hour:float,rain:float,orbit:=0.)->void:
 	g.player.position=at
 	g.player.velocity=Vector3.ZERO
 	g.player.motion_input=Vector2.ZERO
+	for i in 5:g.player._physics_process(1./30.)
 	g.camera.size=extent
 	g.focus=target
 	g.book.orbit=orbit
@@ -52,13 +63,14 @@ func run()->void:
 	DirAccess.make_dir_recursive_absolute("res://build")
 	seed(4567)
 	await setup_view()
-	var p:Vector3=m.DOCK+Vector3(-.25,0,.67)
-	await shoot("sun",p,m.DOCK+Vector3(.06,.68,-.46),10.75,52.,0.)
-	await shoot("dusk",p,m.DOCK+Vector3(.06,.68,-.46),10.75,184.,.89)
-	await shoot("garden",Vector3(-7.23,0,.34),Vector3(-7.62,.75,-.18),15.8,43.,0.)
+	var p:Vector3=g.player.position
+	await shoot("sun",p,m.DOCK+Vector3(-.043,.68,.054),8.06,52.,0.)
+	await shoot("dusk",p,m.DOCK+Vector3(-.043,.68,.054),8.06,184.,.89)
+	await shoot("garden",p,m.DOCK+Vector3(-.09,.81,-.14),7.51,184.,.89,-.113)
+	m.room_art.approach(false,false,.85)
 	await shoot("market",m.stall(0)+Vector3(-1.48,0,-.8),m.stall(0)+Vector3(0,.84,-1.),11.8,160.,.64)
 	await shoot("bloom",Vector3(-6.48,0,.23),Vector3(-5.65,.65,-.64),7.4,68.,0.)
-	await shoot("workshop",m.MILL,m.MILL+Vector3(.76,.71,-.25),12.8,70.,0.)
+	await shoot("workshop",p,m.DOCK+Vector3(-.07,.75,.03),8.81,159.,.89,.093)
 	await cleanup()
 	if bad==0:print("PASS: live spring, wet dusk, shops, workstations and flowers")
 	quit(1 if bad else 0)

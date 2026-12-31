@@ -41,6 +41,9 @@ func rebuild(g)->void:
 		if is_instance_valid(b) and b.visible:stamp(b.position,1.28,1.11,.774)
 	stamp(m.DOCK+Vector3.FORWARD*1.52,2.93,2.38,1.)
 	stamp(m.TREASURY,1.46,1.04,.88)
+	stamp(m.DOCK+Vector3(1.83,0,-.27),.41,.4,.92)
+	stamp(m.DOCK+Vector3(-2.51,0,-1.47),1.91,2.11,.29,.69,.79)
+	stamp(m.DOCK+Vector3(-.77,0,2.57),1.84,2.39,0.,.192,.74)
 	stamp(m.DOCK+Vector3(-1.49,0,.4),1.32,.68,.91)
 	stamp(m.DOCK+Vector3(1.87,0,-1.45),.97,1.66,.86)
 	stamp(m.DOCK+Vector3(0,0,-.225),1.7,.78,.85)
@@ -112,11 +115,12 @@ func update(a)->void:
 	g.sun.rotation_degrees=Vector3(-44.+9.*cos(phase+.76),-40.+29.*sin(phase-1.6),0.)
 	g.fill.rotation_degrees=Vector3(-46.,g.sun.rotation_degrees.y+169.,0.)
 	g.fill.light_color=Color("#c1dbff").lerp(Color("#91aeff"),night)
-	g.fill.light_energy=lerpf(.125,.078,night)
+	g.fill.light_energy=lerpf(.125,.241,night)
+	g.porch27.refresh(g,detail,warm)
 	for lamp in lamps:
 		if not is_instance_valid(lamp):continue
 		lamp.visible=warm>.035 and detail>0 and g.focus.distance_squared_to(lamp.global_position)<121. and not g.estate.inside
-		lamp.light_energy=(.91+.265*night)*warm
+		lamp.light_energy=(.95+.22*night)*warm
 	if detail!=last_detail:
 		last_detail=detail
 		RenderingServer.global_shader_parameter_set("yard_quality26",float(detail))

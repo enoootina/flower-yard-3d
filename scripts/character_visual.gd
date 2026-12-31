@@ -5,7 +5,7 @@ extends Node3D
 const Atelier=preload("res://scripts/finery26.gd")
 const Models=preload("res://scripts/procedural_meshes.gd")
 const CIVILIAN:=preload("res://assets/models/characters/Rogue.glb")
-const CLOTHES:={"farmer":"#207b78","gatherer":"#93ac47","porter":"#415e99","seller":"#db4547","jam":"#c84169","mill":"#739050","kettle":"#e6a336","perfume":"#9670bc"}
+const CLOTHES:={"farmer":"#266773","gatherer":"#93ac47","porter":"#415e99","seller":"#db4547","jam":"#c84169","mill":"#739050","kettle":"#e6a336","perfume":"#9670bc"}
 # The first five slots also accept 0.8 saves, including the postman and cook.
 const CUSTOMER_COLORS:=["#3f85c6","#f2ac33","#eb6580","#46a381","#9265b9","#db6946","#4bb5c0","#c43860","#819d39","#5570af","#b86738","#db82bf"]
 const SKINS:=["#ffc18d","#b86b40","#f8b280","#df935f","#914e39","#f1a37c"]
@@ -19,11 +19,12 @@ const DENIM:=Color("#33446a")
 const BOOTS:=Color("#76402a")
 static var garments:Dictionary={}
 static var portrait_material:ShaderMaterial
+static var farmer_threads:ShaderMaterial
 static var shadow_mesh:PlaneMesh
 static var binds:Skin
 static var motions:AnimationLibrary
 const WARDROBE:=["Садовник","Сакура","Пасечник","Морской бриз"]
-const FABRIC:=["#207b78","#b93967","#ed8b26","#20568f"]
+const FABRIC:=["#266773","#b93967","#ed8b26","#20568f"]
 const SCARF:=["#e64339","#ffd96f","#332939","#ed4352"]
 var custom:=[-1,-1,-1,-1,-1]
 var outfit_index:=0
@@ -127,7 +128,7 @@ func dress(job:String,outfit:=-1)->void:
 	var rig:Node3D=CIVILIAN.instantiate()
 	for piece in rig.find_children("*","MeshInstance3D",true,false):piece.free()
 	add_child(rig)
-	rig.scale=Vector3(.733,.873,.756) if role=="farmer" else Vector3(.77,.82,.778)
+	rig.scale=Vector3(.693,.962,.701) if role=="farmer" else Vector3(.77,.82,.778)
 	if role=="customer":
 		variant=posmod(outfit,CUSTOMER_COLORS.size())
 		shade=Color(CUSTOMER_COLORS[variant])
@@ -157,10 +158,17 @@ func dress(job:String,outfit:=-1)->void:
 	var hat_key:="hat_%s_%d"%[role,variant]
 	if not garments.has(hat_key):garments[hat_key]=headwear()
 	cap=Models.instance(head_socket,garments[hat_key])
+	if role=="farmer":
+		if not farmer_threads:
+			farmer_threads=ShaderMaterial.new()
+			farmer_threads.shader=preload("res://shaders/portrait26.gdshader")
+			farmer_threads.set_shader_parameter("garment",true)
+		suit.material_override=farmer_threads
+		cap.material_override=farmer_threads
 	# Lift the chin towards the elevated camera; tilt the brim a little
 	# further so the farmer's eyes stay visible when facing the player.
-	tilt_headpiece(face,.262 if role=="farmer" else .21)
-	tilt_headpiece(cap,.399 if role=="farmer" else .21)
+	tilt_headpiece(face,.308 if role=="farmer" else .21)
+	tilt_headpiece(cap,.448 if role=="farmer" else .21)
 	animator=rig.find_children("*","AnimationPlayer",true,false)[0]
 	for clip in [&"Idle",&"Running_A",&"Interact",&"Cheer"]:
 		var animation:=animator.get_animation(clip)
@@ -216,9 +224,12 @@ func change_outfit(index:int)->void:
 	cap.mesh=garments[hat_key]
 
 func tilt_headpiece(node:Node3D,angle:float)->void:
-	var factor:=.84 if role=="farmer" else .923
+	var factor:=.711 if role=="farmer" else .923
 	node.scale=Vector3.ONE*factor
-	var pivot:=Vector3.UP*.255
+	if role=="farmer":
+		node.scale*=Vector3(1.09,.88,1.076)
+		node.rotation.z=-.064
+	var pivot:=Vector3.UP*(.067 if role=="farmer" else .255)
 	node.rotation.x=-angle
 	node.position=pivot-node.basis*pivot
 
@@ -273,7 +284,11 @@ func build_suit(sk:Skeleton3D)->Mesh:
 		shirt=Color(["#fff0cf","#ffdae0","#ffe7a4","#b5f2f4"][outfit_index])
 	if custom[1]>=0:shirt=Color(["#ffeab6","#a4d5ed","#db7d46","#99deb6"][custom[1]])
 	var boot:=BOOTS if custom[3]<0 else Color(["#bb7431","#a581cc","#ef5641","#473e46"][custom[3]])
-	var pants:=shade if role in ["farmer","porter"] or skirt else DENIM
+	if role=="farmer":
+		var scarf:=Color(SCARF[outfit_index]) if custom[4]<0 else Color(["#fcb442","#f6edce","#b82946","#767dde"][custom[4]])
+		Atelier.workwear(a,sk,shade,shirt,Color("#884628") if custom[3]<0 else boot,scarf,outfit_index)
+		return a.posed()
+	var pants:=shade if role=="porter" or skirt else DENIM
 	for side in [-1,1]:
 		var suffix:=".l" if side==1 else ".r"
 		var x:float=.171*side
@@ -284,10 +299,6 @@ func build_suit(sk:Skeleton3D)->Mesh:
 		a.bind_to(sk,"lowerleg"+suffix)
 		a.puff(Vector3(x,.107,.041),Vector3(.319,.237,.436),boot)
 		a.puff(Vector3(x,.051,.041),Vector3(.32,.106,.445),boot.darkened(.29))
-		if role=="farmer":
-			a.puff(Vector3(x,.157,.15),Vector3(.247,.079,.102),boot.lightened(.115))
-			for j in 2:
-				a.shape("box",Vector3(x,.174+j*.014,.189-j*.029),Vector3(.133,.021,.019),boot.darkened(.23),Vector3(0,side*(j-.5)*.49,0))
 		a.bind_to(sk,"foot"+suffix)
 		a.puff(Vector3(.346*side,1.107,-.003),Vector3(.41,.341,.358),shirt)
 		a.puff(Vector3(.456*side,1.107,-.009),Vector3(.19,.317,.32),shirt.lightened(.15))
@@ -302,9 +313,6 @@ func build_suit(sk:Skeleton3D)->Mesh:
 			var finger:=Vector3((.854+size*.24)*side,1.093,.079-.053*j)
 			a.puff(finger,Vector3(size,.134,.069),tone.lightened(.025*(j%2)),side*(-.356+.061*j))
 		a.puff(Vector3(.803*side,1.035,.088),Vector3(.151,.114,.098),tone.lightened(.038),side*.311)
-		if role=="farmer":
-			a.puff(Vector3(.724*side,1.116,0),Vector3(.053,.21,.217),BOOTS)
-			a.puff(Vector3(.727*side,1.197,.052),Vector3(.054,.045,.086),GOLD)
 		a.bind_to(sk,"hand"+suffix)
 	a.puff(Vector3(0,.57,0),Vector3(.68,.426,.51),pants)
 	if skirt:
@@ -319,34 +327,11 @@ func build_suit(sk:Skeleton3D)->Mesh:
 			a.puff(Vector3(0,.611,.281),Vector3(.676,.46,.188),bib)
 		a.form(Vector3.ZERO,[[.524,.275,.208],[.62,.344,.274],[.752,.337,.266],[.797,.333,.261],[.804,.308,.249]],shade)
 		a.slab(Vector3(0,.995,.236),.483,.117,.274,.04,shade,shade)
-		if role!="farmer" or outfit_index<2:
-			a.puff(Vector3(0,.795,.285),Vector3(.29,.181,.076),shade.lightened(.14))
+		a.puff(Vector3(0,.795,.285),Vector3(.29,.181,.076),shade.lightened(.14))
 		for s in [-1,1]:
 			a.shape("box",Vector3(s*.207,1.071,.184),Vector3(.11,.321,.083),shade,Vector3(-.4,0,-.112*s))
 			a.puff(Vector3(s*.203,.986,.282),Vector3(.093,.093,.052),GOLD)
-			a.shape("box",Vector3(.2*s,1.04,-.184),Vector3(.093,.34,.08),BOOTS if role=="farmer" else shade,Vector3(.39,0,0))
-		if role=="farmer":
-			var scarf:=Color(SCARF[outfit_index]) if custom[4]<0 else Color(["#fcb442","#f6edce","#b82946","#767dde"][custom[4]])
-			# Buttoned braces, crossed at the back above the stitched waistband.
-			for pin in [-1,1]:
-				a.puff(Vector3(.188*pin,.914,-.25),Vector3(.115,.125,.062),BOOTS,.22*pin)
-				a.puff(Vector3(.188*pin,.913,-.279),Vector3(.056,.05,.033),GOLD)
-				a.shape("box",Vector3(.14*pin,.826,-.278),Vector3(.17,.032,.029),shade.lightened(.36))
-				a.puff(Vector3(.24*pin,.813,.235),Vector3(.107,.067,.095),GOLD)
-			a.puff(Vector3(.03,1.152,-.201),Vector3(.437,.184,.163),scarf)
-			a.puff(Vector3(.12,1.07,-.256),Vector3(.139,.246,.093),scarf,.42)
-			a.puff(Vector3(0,1.204,0),Vector3(.625,.218,.526),scarf)
-			a.puff(Vector3(-.069,1.081,.25),Vector3(.12,.251,.078),scarf,-.44)
-			a.puff(Vector3(.08,1.073,.254),Vector3(.125,.243,.077),scarf,.49)
-			a.puff(Vector3(0,1.165,.262),Vector3(.169,.146,.094),scarf.lightened(.13))
-			if outfit_index==1:
-				a.form(Vector3.ZERO,[[.558,.368,.289],[.697,.384,.302],[.729,.374,.296]],GOLD)
-				a.bow(Vector3(-.246,.79,.252),.54,Color("#ff8499"))
-			elif outfit_index in [2,3]:
-				a.slab(Vector3(0,.987,.271),.49,.105,.264,.021,shade,shade)
-				for i in 3:
-					var y:=.767+i*.084
-					a.shape("box",Vector3(0,y,.328),Vector3(.46,.042,.016),INK if outfit_index==2 else IVORY)
+			a.shape("box",Vector3(.2*s,1.04,-.184),Vector3(.093,.34,.08),shade,Vector3(.39,0,0))
 		if role=="seller":
 			for s in [-1,0,1]:a.shape("box",Vector3(.176*s,.857,.305),Vector3(.081,.24,.016),IVORY)
 	else:
@@ -362,12 +347,6 @@ func build_suit(sk:Skeleton3D)->Mesh:
 		a.puff(Vector3(0,1.156,0),Vector3(.659,.179,.515),Color("#ed632e"))
 		a.bow(Vector3(-.075,1.111,-.263),.75,Color("#ffc740"))
 		a.puff(Vector3(.151,1.072,.285),Vector3(.131,.137,.063),GOLD)
-	if role=="farmer":
-		for side in [-1,1]:
-			a.shape("box",Vector3(.149*side,.836,.289),Vector3(.013,.109,.019),shade.lightened(.34))
-			a.puff(Vector3(.203*side,.989,.303),Vector3(.044,.045,.02),GOLD.lightened(.49))
-		a.shape("box",Vector3(0,.883,.321),Vector3(.291,.019,.016),shade.lightened(.26))
-		a.shape("box",Vector3(.093,.851,.322),Vector3(.065,.047,.021),BOOTS.lightened(.15))
 	if role=="customer":
 		a.form(Vector3.ZERO,[[.615,.342,.282],[.638,.355,.282],[.67,.355,.282],[.678,.345,.276]],BOOTS)
 		a.shape("box",Vector3(0,.653,.287),Vector3(.125,.083,.045),GOLD)
@@ -446,7 +425,7 @@ func build_face()->Mesh:
 		for side in [-1,1]:
 			a.shape("petal",Vector3(.178*side,.415,.434),Vector3(.124,.158,.069),INK)
 		return a.finish()
-	Atelier.portrait(a,variant,skin,hair,Color("#d78a3b") if role=="farmer" else IRIS[variant%IRIS.size()],mood,blinking,role=="farmer")
+	Atelier.portrait(a,variant,skin,hair,Color("#a45624") if role=="farmer" else IRIS[variant%IRIS.size()],mood,blinking,role=="farmer")
 	return a.finish()
 
 func daisy(a:Tailor,center:Vector3,s:float)->void:

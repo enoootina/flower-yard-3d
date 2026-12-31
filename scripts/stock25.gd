@@ -16,10 +16,11 @@ var levels:=[-1,-1,-1,-1,-1,-1,-1,-1]
 static func shelf(region:int)->Mesh:
 	if fixtures.has(region):return fixtures[region]
 	var a=Art.new()
-	var trim:Color=[Art.BLUE,Color("#28a693"),Color("#387d95")][region]
+	var trim:Color=[Color("#a5663a"),Color("#b77947"),Color("#90543a")][region]
 	for side in [-1,1]:
 		var x:float=.831*side
 		a.soft(Vector3(x,DISPLAY_Y-.038,1.047),Vector3(.783,.074,.395),Art.OAK,.024)
+		a.shape("box",Vector3(x,DISPLAY_Y-.069,1.244),Vector3(.784,.017,.024),Art.MAPLE)
 		a.soft(Vector3(x,DISPLAY_Y-.022,1.231),Vector3(.79,.073,.044),trim,.016)
 		for edge in [-1,1]:
 			a.soft(Vector3(x+edge*.379,DISPLAY_Y-.005,1.053),Vector3(.044,.075,.36),Art.MAPLE,.012)
@@ -53,6 +54,9 @@ func install_lights()->void:
 		var frame=Art.new()
 		Art.Nursery.lamp(frame)
 		lamp_mesh=frame.finish()
+		var lens:=ShaderMaterial.new()
+		lens.shader=preload("res://shaders/barn_lamp27.gdshader")
+		lamp_mesh.surface_set_material(0,lens)
 	for side in [-1,1]:
 		var holder:=Art.instance(self,lamp_mesh,Vector3(1.42*side,1.513,1.052))
 		holder.name="BarnLampL" if side<0 else "BarnLampR"
@@ -65,7 +69,7 @@ func install_lights()->void:
 		glass_material=StandardMaterial3D.new()
 		glass_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 		glass_material.cull_mode=BaseMaterial3D.CULL_DISABLED
-		glass_material.albedo_color=Color(.44,.76,.98,.245)
+		glass_material.albedo_color=Color(.49,.794,.985,.18)
 		glass_material.roughness=.113
 		glass_material.metallic_specular=.78
 	var window:=Art.instance(self,glass_mesh)
