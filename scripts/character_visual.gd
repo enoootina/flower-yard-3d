@@ -457,9 +457,9 @@ func headwear()->Mesh:
 				a.puff(Vector3(side*.236,1.025,.428),Vector3(.084,.083,.045),BOOTS)
 		"sailor":
 			Atelier.straw(a,"marine")
-			a.bow(Vector3(-.386,.76,-.449),.674,shade)
+			a.bow(Vector3(-.575,.722,-.441),1.04,Color("#28365a"))
 			for side in [-1,1]:
-				a.puff(Vector3(-.426+.094*side,.564,-.491),Vector3(.139,.541,.11),shade,.32*side)
+				a.puff(Vector3(-.62+.136*side,.493,-.477),Vector3(.153,.559,.092),Color("#28365a"),.42*side)
 		"farmer":
 			Portrait.hat(a)
 		"gatherer":
@@ -621,11 +621,31 @@ func veil(a:Tailor)->void:
 	# within the hat surface so the net doesn't require a transparent pass.
 	# Sub-pixel threads need just four sides. Use the same sample
 	# positions for both directions so the intersections stay closed.
-	const STEPS:=20
+	const STEPS:=28
+	# A curved sheet fills the space between the piping and the crown.
+	# Each side has its own normals. The material weaves the two threads
+	# using the unfolded coordinates of the fabric.
+	for inside in [false,true]:
+		var start:=a.verts.size()
+		for j in STEPS+1:
+			var angle:=lerpf(-1.821,1.821,j/float(STEPS))
+			var radial:=Vector3(sin(angle),.0,-cos(angle))
+			for row in 9:
+				var t:=row*.125
+				a.verts.append(veil_point(radial,t))
+				var normal:Vector3=(radial-Vector3.UP*(.153+.31*cos(t*PI))).normalized()
+				a.normals.append(-normal if inside else normal)
+				a.colors.append(Color("#eddbc7") if inside else Color("#ffeece"))
+				var idx:=a.verts.size()-1
+				a.paint(idx,Vector2(1536.*j/STEPS,1024.*t),.0,-5.)
+				if j and row:
+					var v:=start+9*(j-1)+row-1
+					if inside:a.indices.append_array(PackedInt32Array([v,v+9,v+1,v+1,v+9,v+10]))
+					else:a.indices.append_array(PackedInt32Array([v,v+1,v+9,v+1,v+10,v+9]))
 	for j in STEPS+1:
 		var angle:=lerpf(-1.821,1.821,j/float(STEPS))
 		var radial:=Vector3(sin(angle),.0,-cos(angle))
-		var thickness:=.011 if j==0 or j==STEPS else .0036
+		var thickness:=.011 if j==0 or j==STEPS else .0021
 		for row in 5:
 			var center:=veil_point(radial,row*.25)
 			for k in 4:
@@ -643,13 +663,13 @@ func veil(a:Tailor)->void:
 			for k in 6:
 				var u:=k*TAU/6.
 				var n:=radial*cos(u)+Vector3.UP*sin(u)
-				a.verts.append(center+n*(.016 if row==0 else .0035))
+				a.verts.append(center+n*(.016 if row==0 else .0021))
 				a.colors.append(IVORY)
 				a.normals.append(n)
 			if j:Portrait.join(a,a.verts.size()-12,6)
 
 func veil_point(radial:Vector3,t:float)->Vector3:
-	return radial*(lerpf(.573,.764,t)+sin(t*PI)*.077)+Vector3.UP*lerpf(-.014+.082*radial.z,.703,t)+Vector3.BACK*(sin(t*PI)*.048)
+	return radial*(lerpf(.654,.821,t)+sin(t*PI)*.077)+Vector3.UP*lerpf(-.105+.052*radial.z,.711,t)+Vector3.BACK*(sin(t*PI)*.048)
 
 func chef_cap(a:Tailor)->void:
 	a.form(Vector3.ZERO,[[.645,.464,.441],[.688,.483,.459],[.723,.47,.451],[.925,.506,.49],[1.046,.538,.508]],IVORY,28)

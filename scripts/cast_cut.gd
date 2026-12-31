@@ -170,3 +170,33 @@ static func pleat(a,first:int,last:int,id:String,hem:float)->void:
 		a.normals[i]=(a.normals[i]+Vector3(-d*cos(angle),0.,d*sin(angle))).normalized()
 		var tone:=.16 if i<last else .096
 		a.colors[i]=a.colors[i].darkened(tone*flare*(1.-crease))
+
+
+# Adjust the finished hem, including lace, pockets, piping and embroidery,
+# after the shared foot weights have lifted the fabric for walking.
+static func drape(a,first:int,id:String)->void:
+	var lift:float={"girl":.172,"mill":.048,"jam":.067,"perfume":.056,"grandma":.061,"queen":-.037,"gatherer":.023}.get(id,.0)
+	var short_skirt:=id in ["girl","mill","gatherer"]
+	var base:=.35 if short_skirt else .218
+	for i in range(first,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var free:=1.-smoothstep(base,.683,p.y)
+		var right:=smoothstep(-.223,.232,p.x)
+		if id=="girl":
+			free=lerpf(1.,.392,clampf((p.y-.342)/.362,.0,1.))
+			p.x*=1.+.022*free
+			p.x+=.019*free
+		elif id=="gatherer":
+			p.x*=1.-(.037+.176*right)*free
+			p.z*=1.-.053*free
+		elif id=="mill":
+			p.x*=1.-.041*free
+			p.x+=.019*free
+		elif id=="summer":
+			p.x*=1.-(.023+.068*right)*free
+		elif id=="perfume":
+			p.x*=1.+.106*smoothstep(.292,.554,p.y)*(1.-smoothstep(.567,.707,p.y))
+		elif id=="queen":
+			p.x*=1.-.056*smoothstep(.103,.264,p.y)*(1.-smoothstep(.274,.402,p.y))
+		p.y+=lift*free
+		a.verts[i]=p

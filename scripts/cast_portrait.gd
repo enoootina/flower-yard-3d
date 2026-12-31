@@ -16,7 +16,7 @@ const SCULPTS:={
 	"gatherer":[Vector4(.98,.89,2,-1),Vector4(.99,.97,2,4.2),Vector4(.92,1.08,-1.7,1),"75411e","803614"],
 	"porter":[Vector4(1.13,1.30,7,5),Vector4(.78,.66,-1,8.5),Vector4(1.37,.68,2.4,6),"533425","301b1b"],
 	"seller":[Vector4(1.04,1.03,-4,2),Vector4(.98,1.01,4,5.3),Vector4(1.16,.94,2.8,5),"512819","27141b"],
-	"driver":[Vector4(1.01,1.20,13,12),Vector4(.72,.65,-2,7.3),Vector4(1.22,.50,-1.2,3),"5b4233","c1a291"],
+	"driver":[Vector4(1.01,1.20,13,12),Vector4(.72,.66,-2,7.6),Vector4(1.22,.50,-1.2,3),"5b4233","af8978"],
 	"mill":[Vector4(.96,.88,4,-2),Vector4(.95,.68,5,4.4),Vector4(.89,.71,-2.5,1),"67321a","2e1d20"],
 	"jam":[Vector4(1.15,1.27,-4,4),Vector4(.78,.67,2,4.5),Vector4(1.17,.77,1.4,10),"62381a","926653"],
 	"kettle":[Vector4(1.1,1.25,8,7),Vector4(.81,.69,1,7.7),Vector4(1.27,.83,2.,5),"603313","412018"],
@@ -38,10 +38,10 @@ const SCULPTS:={
 const LOOK:={
 	"gatherer":Vector2(3.2,-2.8),"porter":Vector2(-1.,1.),"seller":Vector2(-2.,.4),
 	"driver":Vector2(-.8,1.3),"mill":Vector2(3.8,-3.3),"jam":Vector2(.6,1.),
-	"kettle":Vector2(-.5,1.7),"perfume":Vector2(4.5,1.6),"post":Vector2(2.4,1.8),
-	"tiara":Vector2(2.6,.4),"beret":Vector2(3.5,1.6),"gardener":Vector2(2.5,1.4),
-	"rain":Vector2(3.,1.4),"scholar":Vector2(2.,2.),"child":Vector2(3.6,2.4),
-	"ribbon":Vector2(2.8,.7),"sailor":Vector2(1.7,1.2),"rider":Vector2(2.2,1.1)}
+	"kettle":Vector2(-.5,1.7),"perfume":Vector2(5.7,3.8),"post":Vector2(2.4,1.8),
+	"tiara":Vector2(2.8,1.5),"beret":Vector2(3.5,1.6),"gardener":Vector2(2.8,3.1),
+	"rain":Vector2(3.4,2.9),"scholar":Vector2(2.,2.),"child":Vector2(3.7,4.0),
+	"ribbon":Vector2(2.8,.7),"sailor":Vector2(2.0,2.4),"rider":Vector2(2.5,2.1)}
 static var materials:Dictionary={}
 
 static func material(role:String,v:int)->ShaderMaterial:
@@ -113,8 +113,12 @@ static func build(a,role:String,v:int,mood:String,blink:bool)->void:
 			if absf(fill.y-1.72)<.001:weight=.0
 			c=c.lerp(Color(c.r*tint.x,c.g*tint.y,c.b*tint.z),weight)
 			if name=="porter" and p.z>.0 and fill.y<=1.:
-				var stubble:float=(1.-smoothstep(.036,.087,p.y))*.56
-				c=c.lerp(Color("#65372b"),stubble)
+				# Keep the shave line below the corners of the grin and
+				# graduate it into the dark sideburns at the ear.
+				var line:=.027+.067*smoothstep(.02,.114,ax)
+				var grain:=.78+.115*sin(1204.*p.x+507.*p.y)*cos(1722.*p.y)
+				var stubble:float=(1.-smoothstep(line-.012,line+.023,p.y))*grain
+				c=c.lerp(Color("#61352b"),stubble)
 			if nose_weight>.0 and fill.x>.0:
 				var nostril:=exp(-Vector2((ax-.013)/.007,(p.y-.094)/.0048).length_squared())
 				c=c.lerp(skin.darkened(.26),nose_weight*nostril)
@@ -279,9 +283,9 @@ static func glasses(a,col:Color)->void:
 
 static func moustache(a,hair:Color,name:String,laughing:bool)->void:
 	var size:Vector3={
-		"driver":Vector3(1.36,1.69,1.58),"collector":Vector3(1.42,1.89,1.68),
+		"driver":Vector3(1.47,1.36,1.50),"collector":Vector3(1.42,1.89,1.68),
 		"scholar":Vector3(1.13,1.03,.86),"chef":Vector3(1.56,1.96,2.07),
-		"sailor":Vector3(1.35,1.51,.92),"kettle":Vector3(1.24,1.37,.94)}[name]
+		"sailor":Vector3(1.44,1.58,1.16),"kettle":Vector3(1.24,1.37,.94)}[name]
 	for side in [-1.,1.]:
 		var s:float=side
 		var path:=[]
@@ -303,7 +307,7 @@ static func beard(a,hair:Color,name:String)->void:
 	var base:int=a.verts.size()
 	var short:=name=="scholar"
 	var sailor:=name=="sailor"
-	var count:=24 if short else 36
+	var count:=24 if short else (48 if sailor else 36)
 	# Lower lip, rounded chin, sideburns and the upper cut of the beard
 	# all share an arc. Turn both edges back into the skin.
 	for row in 7:
@@ -312,13 +316,18 @@ static func beard(a,hair:Color,name:String)->void:
 			var angle:=t*1.49
 			var w:=absf(t)
 			var line:=.036+.091*pow(w,1.58)+.002*cos(14.*angle)
-			var bottom:=(-.016 if short else (-.034 if sailor else -.025))+.063*w*w
+			var bottom:=(-.016 if short else (-.052 if sailor else -.025))+.063*w*w
 			var h:float=[.0,.03,.19,.53,.81,1.,1.02][row]
 			var width:float=[.048,.079,.095,.106,.114,.112,.096][row]
 			var depth:float=[.02,.083,.101,.112,.119,.118,.096][row]
-			var swell:=sin(h*PI)*(.014 if short else (.034 if sailor else .025))
+			var swell:=sin(h*PI)*(.014 if short else (.045 if sailor else .025))
 			var strand:=.5+.5*cos(angle*26.+h)
 			swell+=.003*strand
+			if sailor:
+				var wave:=cos(16.*angle+1.4*h)
+				swell+=.007*(1.-h)+.004*wave
+				bottom+=.005*wave-.006*w
+				line+=.011*smoothstep(.15,.55,w)-.033*smoothstep(.72,1.,w)
 			var p:=Vector3(sin(angle)*(width+swell),lerpf(bottom,line,h),.014+cos(angle)*(depth+swell))
 			var n:=Vector3(sin(angle),h*1.5-.91,cos(angle)).normalized()
 			if row==0:n=Vector3.DOWN

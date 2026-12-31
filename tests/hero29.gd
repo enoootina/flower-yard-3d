@@ -195,6 +195,39 @@ func inspect_cast()->void:
 	check(faces.size()==20 and clothes.size()==20,"all eight jobs and twelve guests")
 	holder.free()
 
+func inspect_stand()->void:
+	var holder:=Node3D.new()
+	root.add_child(holder)
+	# Exercise the posed gallery itself, including alternate outfits. Keep
+	# an identically dressed walker alive to check shared mesh and skin state.
+	for page in [2,3,4]:
+		for slot in Gallery.count(page):
+			var label:=Gallery.item_name(page,slot)
+			var model:=Gallery.build(holder,page,slot)
+			var actor=model.get_child(0)
+			var shared:Skin=actor.suit.skin
+			var bind:=shared.get_bind_pose(1)
+			var live:=Gallery.build(holder,page,slot)
+			var walker=live.get_child(0)
+			preload("res://scripts/cast_pose.gd").stage(model,page,slot)
+			check(actor.suit.skin!=shared and shared.get_bind_pose(1)==bind,label+" private binds")
+			check(walker.suit.mesh==actor.suit.mesh and walker.mood!="portrait",label+" shared wardrobe, separate expressions")
+			var sk:Skeleton3D=actor.head_socket.get_parent()
+			check(not actor.animator.is_playing() and walker.animator.is_playing(),label+" isolated pose")
+			check(actor.face.transform.is_finite() and actor.cap.transform.is_finite(),label+" millinery")
+			for j in sk.get_bone_count():
+				var g:=sk.get_bone_global_pose(j)
+				check(g.is_finite() and absf(g.basis.determinant()-1.)<.003,label+" rigid bone "+sk.get_bone_name(j))
+			for j in actor.suit.skin.get_bind_count():
+				var f:Transform3D=actor.suit.skin.get_bind_pose(j)
+				check(f.is_finite() and f.basis.determinant()>.29,label+" intact skin")
+			for suffix in [".l",".r"]:
+				var ankle:=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("foot"+suffix)).origin
+				check(ankle.y>.005 and ankle.y<.34,label+" ankle height")
+			live.free()
+			model.free()
+	holder.free()
+
 func capture(view,label:String,viewport:=false)->void:
 	await settle(4)
 	await RenderingServer.frame_post_draw
@@ -215,6 +248,7 @@ func capture(view,label:String,viewport:=false)->void:
 func run()->void:
 	inspect()
 	inspect_cast()
+	inspect_stand()
 	if DisplayServer.get_name()!="headless":
 		DirAccess.make_dir_recursive_absolute("res://build")
 		change_scene_to_file("res://scenes/title.tscn")

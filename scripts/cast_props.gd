@@ -307,6 +307,15 @@ static func basket(a:Workshop,slot:int)->void:
 			peony(a,p,.09+.013*sin(2.45*u),Vector3.UP+d*.95,u)
 		peony(a,Vector3(-.048,-.208,-.021),.112,Vector3(-.13,1.,.51),.21)
 		peony(a,Vector3(.08,-.198,.006),.099,Vector3(.4,1.,.62),2.82)
+		# The carrier grips just off centre. Widen the outer half of the
+		# willow bowl while keeping the handle closed around the hand.
+		for i in a.verts.size():
+			var p:=a.verts[i]
+			var flare:=1.+.223*smoothstep(.04,.18,-p.y)
+			if p.x<0.:
+				p.x*=flare
+				a.verts[i]=p
+				a.normals[i]=(a.normals[i]/Vector3(flare,1.,1.)).normalized()
 	elif slot==8:
 		rattan(a,slot,Vector3(.388,.241,.205),-.476)
 		for i in 7:
@@ -327,7 +336,18 @@ static func basket(a:Workshop,slot:int)->void:
 			a.ball(p,Vector3(.108,.113,.108),Color("#e99540") if i%2 else Color("#cb3232"))
 			a.line(p+Vector3.UP*.042,p+Vector3(.013,.081,0),.007,OAK)
 			Flora.garden_leaf(a,p+Vector3.UP*.06,u,.086,.029,.026,LEAF)
-		for i in 4:lavender(a,Vector3(.088,-.19+.016*i,.004),.907-.046*i,-.17-.16*i)
+		# The tall cut stems fan above the fruit, leaving the centre
+		# of the handle clear for the shopper's fingers.
+		for i in 6:
+			var foot:=Vector3(.069+.008*i,-.173+.005*cos(i),.027*sin(i*2.39))
+			var lean:=-.017-.091*i
+			var height:=1.63+.166*sin(i*1.72)-i*.041
+			lavender(a,foot,height,lean)
+			Flora.garden_leaf(a,foot,.48+i*.81,.095,.023,.12,LEAF)
+		for j in 3:
+			var stem:=Vector3(.115+.029*j,.057+.024*sin(j*2.2),-.031)
+			a.line(Vector3(.083,-.18,.01),stem,.0045,LEAF)
+			a.daisy(stem,.019,CREAM,7,j*.4)
 
 static func crate(a:Workshop)->void:
 	a.padded(Vector3(.0,-.012,.0),Vector3(.571,.217,.28),Color("#50311c"))
@@ -351,11 +371,11 @@ static func crate(a:Workshop)->void:
 				a.bead(p+Vector3.BACK*.003*end,.012,METAL)
 	for i in 9:
 		var u:=TAU*i/9.
-		Flora.garden_leaf(a,Vector3(.13*cos(u),.098,.041*sin(u)),u,.194,.055,.059,LEAF)
+		Flora.garden_leaf(a,Vector3(.141*cos(u),.116,.051*sin(u)),u,.212,.059,.071,LEAF)
 	for i in 3:
-		peony(a,Vector3(-.173+.102*i,.135+.069*(i%2),.039-.083*(i%2)),.109,Vector3(-.19,1.,.52),i*1.84)
-	sprig(a,Vector3(.145,.183,-.021),Vector3(.43,1.,.57),.113,7)
-	sprig(a,Vector3(.201,.156,.085),Vector3(.39,.68,1.),.087,5)
+		peony(a,Vector3(-.204+.126*i,.139+.079*(i%2),.061-.099*(i%2)),.123,Vector3(-.19,1.,.52),i*1.84)
+	sprig(a,Vector3(.153,.192,-.027),Vector3(.44,1.,.57),.122,7)
+	sprig(a,Vector3(.219,.157,.081),Vector3(.41,.68,1.),.098,5)
 
 static func bouquet(a:Workshop)->void:
 	var axis:=Basis(Vector3.BACK,-.344)
@@ -377,10 +397,14 @@ static func bouquet(a:Workshop)->void:
 		Flora.garden_leaf(a,Vector3(.091*cos(u),.098,.071*sin(u)),u,.163,.048,.101,LEAF)
 	for i in 4:
 		var u:=i*TAU/4.
-		peony(a,Vector3(.132*cos(u),.116+.035*sin(2.46*u),.076*sin(u)),.102,Vector3(.72*cos(u),1.,.75*sin(u)),u)
-	for i in 3:lavender(a,Vector3(.017*i,.119,.0),1.12,-.19-i*.16)
-	peony(a,Vector3(-.067,.19,.018),.118,Vector3(.026,1.,.36),1.7)
-	sprig(a,Vector3(.117,.137,.077),Vector3(.35,.64,1.),.079,5)
+		peony(a,Vector3(.138*cos(u),.127+.041*sin(2.46*u),.084*sin(u)),.115,Vector3(.72*cos(u),1.,.75*sin(u)),u)
+	for i in 4:lavender(a,Vector3(.027*i,.132,.0),1.29,-.19-i*.16)
+	peony(a,Vector3(-.064,.197,.018),.124,Vector3(.026,1.,.36),1.7)
+	sprig(a,Vector3(.114,.156,.089),Vector3(.35,.64,1.),.089,5)
+	for j in 4:
+		var p:=Vector3(.019+.048*j,.236+.017*sin(j*4.),.089-.018*j)
+		a.line(Vector3(.057,.104,.0),p,.004,LEAF)
+		a.daisy(p,.027-.002*(j%2),CREAM,8,j*.62)
 	a.turn(Vector3.ZERO,[[-.114,.042,.037],[-.103,.051,.041],[-.081,.056,.046]],RUBY,16)
 	a.sweep(0,axis)
 	a.bow(Vector3(-.027,-.091,.055),Color("#ec637b"),1.18)
@@ -603,6 +627,29 @@ static func cake(a:Workshop)->void:
 		var p:=Vector3(cos(i*2.39)*.045,.22+.003*i,sin(i*2.39)*.045)
 		a.ball(p,Vector3(.054,.048,.057),RUBY if i%2 else ROSE)
 		Flora.garden_leaf(a,p,i*.85,.066,.019,.057,LEAF)
+	# A raised centre of small berries, pale piping and a twin
+	# mint leaf make the top legible above the baker's hand.
+	for i in 6:
+		var u:=i*TAU/6.
+		var p:=Vector3(cos(u)*.054,.253+.009*sin(u*3.),sin(u)*.05)
+		a.ball(p,Vector3(.053,.056,.053),Color("#8b2437") if i%2 else ROSE)
+		a.bead(p+Vector3(-.012,.018,.012),.009,Color("#ffd7bc"))
+		a.bead(Vector3(cos(u)*.157,.13,sin(u)*.157),.023,RUBY)
+	a.ball(Vector3(.0,.279,.0),Vector3(.078,.071,.074),Color("#cf2736"))
+	a.bead(Vector3(-.019,.303,.02),.013,Color("#fee7bc"))
+	Flora.garden_leaf(a,Vector3(-.01,.298,.0),.43,.055,.017,.041,LEAF)
+	Flora.garden_leaf(a,Vector3(-.01,.298,.0),3.12,.052,.016,.045,LEAF)
+	for i in 36:
+		var u:=TAU*i/36.
+		a.bead(Vector3(.152*cos(u),.053,.152*sin(u)),.018,CREAM)
+	# Pipe a second flourish on the left of the berry crown.
+	for i in 4:
+		var theta:=TAU*i/4.
+		var p:=Vector3(-.072+.019*cos(theta),.255+.024*i/3.,.01+.019*sin(theta))
+		a.ball(p,Vector3(.049,.061,.047),CREAM,.45*cos(theta))
+	a.ball(Vector3(-.072,.308,.011),Vector3(.058,.055,.06),Color("#c22a42"))
+	a.bead(Vector3(-.089,.321,.031),.008,Color("#ffdca1"))
+	a.sweep(0,Basis.from_scale(Vector3(1.19,1.197,1.16)),Vector3(-.075,.012,0))
 
 # The clear canopy is a separate translucent surface; its stitched hem,
 # spokes and wooden handle stay in the opaque batch. The shaft leans back
@@ -612,29 +659,44 @@ static func umbrella(a:Workshop)->void:
 	var frame:=Basis.from_euler(Vector3(-.57,.0,.203))
 	var top:=.829
 	var pole:=Color("#73502b")
-	a.line(Vector3.UP*.012,Vector3.UP*(top+.047),.012,pole)
-	a.line(Vector3.UP*.051,Vector3.UP*.122,.021,METAL)
+	# A crook at the crown brings the grip in front of the shoulder,
+	# leaving room for the ponytail below the off-centre canopy.
+	var shaft:=Vector3(-.125,.568,.245)
+	var crook:=[Vector3.ZERO,shaft,Vector3(-.119,.61,.251),Vector3(-.109,.649,.244),Vector3(-.097,.681,.227),Vector3(-.081,.707,.201),Vector3(-.058,.726,.163),Vector3(-.023,.741,.079),Vector3(0,.743,.0)]
+	a.cord(crook,.0067,pole,Vector3.RIGHT,8)
+	a.line(Vector3.UP*.743,Vector3.UP*(top+.047),.012,pole)
+	a.line(shaft*.079,shaft*.198,.021,METAL)
+	a.bead(shaft*.96,.018,LIGHT)
+	a.bead(crook[8],.038,METAL)
 	var handle:=[Vector3.UP*.072,Vector3.DOWN*.106]
 	for i in 14:
 		var u:float=(i+1)*PI/14.
 		handle.append(Vector3(.041*cos(u)-.041,-.106-.041*sin(u),0.))
+	var grip:=a.verts.size()
 	a.cord(handle,.014,WOOD)
 	a.bead(handle.back(),.035,METAL)
+	a.sweep(grip,Basis(Quaternion(Vector3.UP,shaft.normalized())))
 	a.bead(Vector3.UP*(top+.047),.03,LIGHT)
 	var border:=[]
 	var count:=10
 	var width:=count*6
 	for j in 10:
 		var t:=1.-j/9.
-		var r:=.388*sin(t*1.204)/sin(1.204)+.0001
-		var h:=top-.184*(1.-cos(t*1.204))/(1.-cos(1.204))
+		var r:=.392*sin(t*1.38)/sin(1.38)+.0001
+		var h:=top-.3312*(1.-cos(t*1.38))/(1.-cos(1.38))
 		for k in width:
 			var u:=TAU*k/width
 			var edge:=.5-.5*cos(u*count)
 			var radial:=Vector3(cos(u),0,sin(u))
-			var v:=radial*r*(1.-.031*t*edge)+Vector3.UP*(h+.018*t*t*edge)
-			var normal:=Vector3.UP+radial*t*.987
-			cover.vertex(v,normal,SKY.lightened(.51*t+.18*edge))
+			# Let the windward panel fall over the ponytail and open
+			# the opposite side to leave room for the lifted face.
+			var dip:=.162*smoothstep(-.235,.62,-radial.x)
+			var lift:=.061*smoothstep(.15,.83,radial.x)
+			var reach:=1.+.083*smoothstep(-.18,.87,radial.x)+.137*smoothstep(.23,.71,-radial.x)
+			var rise:=(lift-dip)*t*t
+			var v:=radial*r*reach*(1.-.031*t*edge)+Vector3.UP*(h+rise+.018*t*t*edge)
+			var normal:=Vector3.UP*cos(t*1.38)+radial*sin(t*1.38)
+			cover.vertex(v,normal,SKY.lightened(.31*t+.095*edge))
 			if j==0:border.append(v)
 		if j:cover.bridge(cover.verts.size()-2*width,width)
 	a.cord(border,.0042,IVORY,Vector3.UP,6,true)
@@ -643,18 +705,19 @@ static func umbrella(a:Workshop)->void:
 		for j in 10:rib.append(cover.verts[j*width+i*6])
 		a.cord(rib,.0037,IVORY,Vector3(-sin(TAU*i/count),0,cos(TAU*i/count)),6)
 		a.bead(rib[0],.017,LIGHT)
-		a.line(Vector3.UP*.552,rib[5],.005,METAL)
+		a.line(Vector3.UP*.743,rib[5],.0042,METAL)
 		a.bead(rib[5],.011,METAL)
-		if i%2==0:
-			var p:=cover.verts[width*2+i*6+3]
-			a.ball(p,Vector3(.008,.015,.008),CREAM)
+		for k in 2:
+			var j:=width*(2+3*k+i%2)+i*6+2+k
+			var p:=cover.verts[j]+cover.normals[j]*.002
+			a.ball(p,Vector3(.007,.013,.007),CREAM)
 	a.sweep(0,frame)
 	cover.sweep(0,frame)
 	var sheet:=cover.finish()
 	var film:=StandardMaterial3D.new()
 	film.vertex_color_use_as_albedo=true
 	film.vertex_color_is_srgb=true
-	film.albedo_color=Color(1.,1.,1.,.24)
+	film.albedo_color=Color(.86,.94,1.,.39)
 	film.roughness=.29
 	film.cull_mode=BaseMaterial3D.CULL_DISABLED
 	film.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -665,7 +728,7 @@ static func book(a:Workshop)->void:
 	for side in [-1,1]:
 		var first:=a.verts.size()
 		var p:=Vector3(.074*side,0,0)
-		var linen:=Color("#cbb88c")
+		var linen:=Color("#b2ad7b")
 		a.padded(p,Vector3(.152,.217,.022),IVORY,.003)
 		a.padded(p+Vector3.BACK*.015,Vector3(.154,.226,.011),linen,.004)
 		for j in 4:
@@ -682,10 +745,16 @@ static func book(a:Workshop)->void:
 			a.line(p+Vector3(-.031,-.084,.025),p+Vector3(.031,-.084,.025),.003,WOOD)
 		else:
 			for j in 2:a.line(p+Vector3(-.056,.092-j*.184,.022),p+Vector3(.056,.092-j*.184,.022),.005,METAL)
-		a.sweep(first,Basis(Vector3.UP,side*.569))
+		# Paired flyleaves catch the light beyond the covers.
+		for j in 3:
+			var leaf_start:=a.verts.size()
+			a.shape("box",p+Vector3(.0,.009*j,-.012),Vector3(.144,.219,.003),IVORY.darkened(.07*j))
+			a.sweep(leaf_start,Basis(Vector3.UP,side*(.205+.123*j)))
+		a.sweep(first,Basis(Vector3.UP,side*.455))
 	a.line(Vector3(0,-.115,.012),Vector3(0,.115,.012),.029,Color("#9a6942"))
 	for y in [-.076,.076]:a.rim(Vector3(0,y,.012),.016,.016,.003,METAL)
-	a.sweep(0,Basis.IDENTITY,Vector3.BACK*.056)
+	a.line(Vector3(.015,-.094,-.008),Vector3(.036,-.151,-.009),.009,RUBY)
+	a.sweep(0,Basis.from_scale(Vector3(1.18,1.16,1.)),Vector3(.0,.015,.047))
 
 static func case_model(a:Workshop)->void:
 	var p:=Vector3(0,-.228,.0)

@@ -63,7 +63,20 @@ void fragment() {
 	float rough = .81-.17*brassy;
 	float spec = .118+.138*brassy;
 	vec3 rim = vec3(.128,.078,.042)*(.41+dusk);
-	if (UV2.y < -1.90) {
+	if (UV2.y < -4.85) {
+		// Honey-coloured tulle. At a distance shade the average of all
+		// the threads instead of drawing a flickering sub-pixel pattern.
+		vec2 knot = vec2(UV.x*86.+UV.y*27., UV.x*86.-UV.y*27.);
+		float density = 1.-smoothstep(.15,.83,length(fwidth(knot)));
+		vec2 gap = abs(fract(knot)-.5);
+		float net = 1.-smoothstep(.035,.19,min(gap.x,gap.y));
+		float mesh_light = mix(.29,net,density);
+		vec3 ground = mix(vec3(.39,.343,.337),vec3(.558,.49,.426),UV.y);
+		dyed = mix(OUTPUT_IS_SRGB?ground:pow(ground,vec3(2.2)),paint,.053+.85*mesh_light);
+		fill = .49;
+		spec = .12;
+		rough = .8;
+	} else if (UV2.y < -1.90) {
 		// Darken the join between successive straw bands. The vertical
 		// stitches on alternating rows are offset by half a stitch.
 		float lengthwise = -UV2.y-2.;
