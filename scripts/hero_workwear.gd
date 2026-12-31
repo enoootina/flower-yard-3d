@@ -13,9 +13,10 @@ const TROUSER:=[
 	[.381,.124,.082,.084,-.007],[.402,.123,.079,.084,-.006],
 	[.451,.120,.075,.088,.001],[.497,.115,.076,.085,.007],
 	[.524,.112,.078,.084,.013],[.543,.110,.077,.082,.014],
-	[.561,.108,.073,.082,.015],[.584,.107,.074,.084,.013],
+	[.561,.108,.074,.085,.015],[.584,.107,.074,.084,.013],
 	[.608,.106,.073,.082,.011],[.66,.105,.075,.085,.008],
-	[.741,.103,.08,.096,.003],[.834,.101,.087,.108,-.004],
+	[.741,.103,.08,.096,.003],[.785,.102,.083,.102,-.001],
+	[.834,.101,.087,.108,-.004],[.863,.1,.090,.111,-.006],
 	[.891,.099,.093,.113,-.008],[.93,.098,.096,.116,-.008],
 	[.962,.098,.097,.117,-.007],[1.008,.097,.097,.121,-.006]]
 # y, width, depth, centre z
@@ -91,6 +92,8 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 		for row in TROUSER.size():
 			var r=TROUSER[row]
 			var y:float=r[0]
+			var from_top:=TROUSER.size()-1-row
+			var f:float=[1.,.54,.17][from_top] if from_top<3 else 0.
 			for i in N:
 				var t:=TAU*i/N
 				var c:=cos(t)
@@ -100,7 +103,6 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 				var z:float=r[4]+s*r[3]
 				# At the crotch, half the tube fans out to a half-ellipse.
 				# The inside folds down and meets the other side edge to edge.
-				var f:float=[.17,.54,1.][row-17] if row>=17 else 0.
 				x=lerpf(x,maxf(0.,c)*.194,f)
 				z=lerpf(z,-.006+s*.121,f)
 				var drop:float=-.053*pow(maxf(0.,-c),1.6)*f
@@ -112,10 +114,13 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 				# The eased front panel bunches at the kneecap and rolls
 				# once more before the cuff. Keep the inseam undisturbed.
 				var fold_front:=smoothstep(.05,.91,s)
-				var fold:=fold_front*smoothstep(.316,.36,y)*(1.-smoothstep(.54,.617,y))
+				var fold:=fold_front*smoothstep(.316,.36,y)*(1.-smoothstep(.484,.56,y))
 				var ridge:=sin(70.*(y-.474)+c*2.7+.27*side)
 				ripple+=.009*fold*ridge
-				drop-=.009*fold*c
+				drop-=.007*fold*c
+				var knee:=1.-smoothstep(.035,.151,absf(y-.563))
+				ripple*=1.-.84*knee
+				drop*=1.-.81*knee
 				var p:=Vector3(side*(x+c*ripple),y+drop,z+s*ripple)
 				var uv:=denim_uv(p,side,c*side,outfit)
 				var fade:=smoothstep(-.05,.82,s)
@@ -134,9 +139,19 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 		var calf:=sk.find_bone("lowerleg"+suffix)
 		for j in range(first,a.verts.size()):
 			var p:Vector3=a.verts[j]
-			if p.y<.68:influence(a,j,calf,1.-smoothstep(.483,.634,p.y))
-			elif p.y>.83:
-				var t:=maxf(smoothstep(.836,1.008,p.y),1.-smoothstep(.0,.062,absf(p.x)))
+			# Both sides of the fabric should roll across the kneecap.
+			# Spread the bend over more cloth behind the knee to avoid
+			# folding the back of the trouser tube over itself.
+			if p.y<.72:
+				var width:=lerpf(.153,.092,smoothstep(-.072,.081,p.z))
+				influence(a,j,calf,1.-smoothstep(.563-width,.563+width,p.y))
+			else:
+				# Ease the front into the pelvis earlier on a high step.
+				# Keep the two sides fully welded along the inseam.
+				var front:=smoothstep(-.112,.1,p.z)
+				var seat:=smoothstep(.782-.073*front,1.008,p.y)
+				var inseam:=(1.-smoothstep(.0,.082,absf(p.x)))*smoothstep(.789,.954,p.y)
+				var t:=lerpf(seat,1.,inseam)
 				influence(a,j,hips,t)
 		tops.append(a.verts.size()-N)
 	var last:Array=[]
@@ -260,9 +275,9 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 		for j in 4:
 			var y:=1.405+.021*j
 			for i in 3:
-				var x:=(i-1)*.003
+				var x:=(i-1)*.0024
 				var z:=surface(SHIRT,x,y)+(.002 if i==1 else .0007)
-				weave(a,Vector3(x,y,z),linen.darkened(.17 if i==1 else .07),Vector2.ZERO,0.)
+				weave(a,Vector3(x,y,z),linen.darkened(.29 if i==1 else .17),Vector2(748.,297.),.24*tint)
 				var end:int=a.verts.size()-1
 				a.normals[end]=Vector3(x*22.,.22,1.).normalized()
 				if j and i:quad(a,end-4,end-3,end-1,end,true)
@@ -275,7 +290,10 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 				for k in 5:
 					var u:=x+(k-2)*.0076
 					var z:float=surface(SHIRT,u,y)+.006+.0025*side
-					weave(a,Vector3(u,y,z),CREAM if k in [1,2,3] else Color("#bc443f"),Vector2.ZERO,0.)
+					var trim:=Color("#994036") if k in [0,4] else Color("#dcaa86")
+					var shade:=.13 if k in [1,3] else .0
+					if side<0:shade+=.27*(1.-smoothstep(.0,.072,absf(t-.5)))
+					weave(a,Vector3(u,y,z),trim.darkened(shade),Vector2.ZERO,0.)
 					var j:int=a.verts.size()-1
 					a.normals[j]=Vector3(3.*u,.2,1.).normalized()
 					if i and k:quad(a,j-6,j-5,j-1,j)
@@ -321,16 +339,18 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 						quad(a,n-18,n-17,n-1,n,true)
 			tailor_normals(a,first,faces)
 		if outfit==0:
-			# Short courses of topstitching on either side of the pocket.
-			# The pocket itself has a separate UV pattern.
+			# Run the denim grain through a shadowed flat-felled seam.
+			# Keep the thread close in value to the cloth at play distance.
 			for ends in [Vector2(1.207,1.254),Vector2(1.36,1.406)]:
 				for j in 4:
 					var y:=lerpf(ends.x,ends.y,j/3.)
 					for i in 5:
-						var x:=(i-2)*.002
+						var x:=(i-2)*.00165
 						var z:=surface(SHIRT,x,y)+(.007 if i==2 else .006)
-						var seam:=denim.lerp(STITCH,.43 if i in [1,3] else .0)
-						weave(a,Vector3(x,y,z),seam,Vector2.ZERO,0.)
+						var seam:=denim.darkened(.31 if i==2 else .12)
+						if i in [1,3]:seam=seam.lerp(STITCH,.19)
+						var uv:=Vector2(773.+200.*x,610.-87.*(y-1.183)/.225)
+						weave(a,Vector3(x,y,z),seam,uv,coverage*.48)
 						var end:int=a.verts.size()-1
 						a.normals[end]=Vector3(x*38.,.055,1.).normalized()
 						if j and i:quad(a,end-6,end-5,end-1,end,true)

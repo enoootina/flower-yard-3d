@@ -269,21 +269,22 @@ static func curls(a)->void:
 			Vector4(.207*s,.111+raise,.041,.019),Vector4(.216*s,.085+raise,.050,.016),
 			Vector4(.206*s,.061+raise,.054,.013),Vector4(.188*s,.043+raise,.053,.010),
 			Vector4(.179*s,.020+raise,.030,.001)],Vector3(.49*s,0.,.87),.75,.39,18)
-		# Sideburns disappear just above the earlobes.
-		wave(a,[Vector4(.081*s,.269,.121,.026),Vector4(.121*s,.195,.099,.021),
-			Vector4(.106*s,.151,.078,.011),Vector4(.101*s,.130,.074,.005),
-			Vector4(.098*s,.119,.078,.001)],
-			Vector3(.56*s,0.,.83),.8,-.01,11)
+		# Follow the temple around the eye, turning the tip back into the
+		# hairline above the ear. Leave space for the outermost eyelash.
+		wave(a,[Vector4(.081*s,.269,.121,.026),Vector4(.125*s,.195,.092,.021),
+			Vector4(.116*s,.159,.070,.013),Vector4(.111*s,.144,.062,.010),
+			Vector4(.109*s,.134,.055,.006),Vector4(.115*s,.134,.042,.001)],
+			Vector3(.56*s,0.,.83),.8,-.01,12)
 	# The high part descends over the brow, billows above the ear and
 	# tapers into an upturned wisp. The smaller ridge follows its upper edge.
 	wave(a,[Vector4(.016,.296,.104,.045),Vector4(-.020,.280,.132,.039),
 		Vector4(-.054,.253,.152,.029),Vector4(-.099,.225,.138,.025),
 		Vector4(-.134,.222,.122,.025),Vector4(-.160,.199,.085,.023),
 		Vector4(-.147,.156,.037,.005)],Vector3(0,0,1),.90,.13,24)
-	wave(a,[Vector4(.018,.298,.139,.014),Vector4(-.022,.266,.178,.018),
-		Vector4(-.073,.236,.173,.020),Vector4(-.118,.237,.151,.017),
-		Vector4(-.151,.227,.120,.015),Vector4(-.169,.179,.093,.003)],
-		Vector3(.0,.0,1),.78,.23,18)
+	wave(a,[Vector4(.013,.302,.111,.014),Vector4(-.022,.267,.155,.018),
+		Vector4(-.071,.223,.165,.019),Vector4(-.116,.221,.142,.017),
+		Vector4(-.154,.212,.109,.016),Vector4(-.166,.185,.084,.013),
+		Vector4(-.150,.165,.063,.001)],Vector3(.0,.0,1),.78,.23,21)
 	wave(a,[Vector4(.009,.293,.115,.045),Vector4(.055,.277,.140,.043),
 		Vector4(.107,.231,.118,.027),Vector4(.154,.197,.089,.026),
 		Vector4(.165,.173,.077,.020),Vector4(.154,.151,.058,.014),

@@ -35,8 +35,8 @@ void fragment() {
 		// cheeks. Preserve the dark pupil and the white of the eye.
 		float skin = smoothstep(.075,.24,dyed.r-dyed.b);
 		float turn = clamp(.48-.50*NORMAL.y+.32*NORMAL.x,.0,1.);
-		dyed*=mix(vec3(1.),vec3(.998,.992,1.012)-vec3(.09,.134,.084)*turn,skin);
-		dyed+=vec3(.019,.007,.012)*skin*(1.-turn);
+		dyed*=mix(vec3(1.),vec3(.998,1.011,1.027)-vec3(.081,.091,.072)*turn,skin);
+		dyed+=vec3(.019,.013,.012)*skin*(1.-turn);
 	}
 	float dusk = clamp(yard_dusk26,0.,1.);
 	float edge = 1.-clamp(dot(NORMAL,VIEW),0.,1.);
