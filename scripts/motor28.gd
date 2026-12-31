@@ -1,0 +1,678 @@
+extends "res://scripts/coachwork28.gd"
+
+const PALETTE := [Color("dc3836"),Color("2769a6"),Color("ef7993"),Color("369579"),Color("3fa98c"),Color("f09a23"),Color("a574d1"),Color("176470")]
+const TRUCK_SCALE:=.692
+const AXLES:=[2.342,.455,-.398,-1.818,-2.671]
+static var stock:={}
+static var rims:={}
+
+static func rim(big:bool,terrain:=false)->Mesh:
+	var k:=int(big)*2+int(terrain)
+	if not rims.has(k):
+		var g=new()
+		g.wheel(.411 if big else .378,.312 if big else .322,terrain)
+		rims[k]=g.finish()
+	return rims[k]
+
+static func wheels(parent:Node3D,slot:int)->void:
+	var wheel_group:=Node3D.new()
+	wheel_group.name="RoadWheels"
+	parent.add_child(wheel_group)
+	var big:=slot==7
+	for z in (AXLES if big else [-.902,.902]):
+		for s in [-1,1]:
+			var tire:=MeshInstance3D.new()
+			tire.mesh=rim(big,slot==2)
+			tire.position=Vector3(s*(.732 if big else .774),.411 if big else .378,z)
+			wheel_group.add_child(tire)
+
+static func roll(body:Node3D,angle:float)->void:
+	var group:=body.get_node_or_null("RoadWheels")
+	if group:
+		for item in group.get_children():item.rotation.x=fposmod(item.rotation.x+angle,TAU)
+
+static func delivery(vessel:Node3D)->void:
+	var body:=vessel.get_child(0) as MeshInstance3D
+	if body.has_node("RoadWheels"):return
+	body.mesh=part(13,7,false)
+	body.material_override=null
+	body.set_surface_override_material(0,null)
+	body.transform=Transform3D(Basis(UP,PI).scaled(Vector3.ONE*TRUCK_SCALE),UP*.013)
+	wheels(body,7)
+
+static func drive(vessel:Node3D,previous_x:float)->void:
+	if not vessel.get_child_count():return
+	var body:=vessel.get_child(0) as Node3D
+	roll(body,(previous_x-vessel.position.x)/(.411*TRUCK_SCALE))
+	# Short plank bridge, with a lowered lip for the front axle.
+	var x:=vessel.position.x
+	vessel.position.y=.163*smoothstep(-10.,-11.68,x)*(1.-smoothstep(-13.33,-15.58,x))
+
+static func crate_offset(i:int)->Vector3:
+	# Two rows, both sitting directly on the roof rack over the trailer.
+	return Vector3(.935+.469*((i%4)-1.5),1.766,.393*(floori(i/4.)-.5))
+
+static func part(sheet:int,slot:int,complete:=true,tint:Color=Color.TRANSPARENT)->Mesh:
+	var id:="%d:%d:%s:%s"%[sheet,slot,complete,tint.to_html()]
+	if not stock.has(id):
+		var g=new()
+		match sheet:
+			13:
+				if slot==3:g.bicycle(complete)
+				else:g.truck(slot,complete,tint)
+			12:g.equipment(slot,complete,tint)
+			22:
+				match slot:
+					2:g.engine()
+					7:g.airplane()
+					_:g.boat(slot)
+			_:g.boat(1)
+		stock[id]=g.finish()
+	return stock[id]
+
+static func fitted(m:Mesh,width:float,yaw:=0.,along_z:=false)->Mesh:
+	var key:="%d_%s_%s_%s"%[m.get_instance_id(),width,yaw,along_z]
+	if not stock.has(key):
+		var rot:=Basis(UP,yaw)
+		var data:=m.surface_get_arrays(0)
+		var points:PackedVector3Array=Transform3D(rot,Vector3.ZERO)*data[Mesh.ARRAY_VERTEX]
+		var bounds:=AABB(points[0],Vector3.ZERO)
+		for p in points:bounds=bounds.expand(p)
+		var factor:=width/(bounds.size.z if along_z else bounds.size.x)
+		var center:=bounds.get_center()
+		center.y=bounds.position.y
+		var b=new()
+		b.stamp(m,-center*factor,rot,factor)
+		stock[key]=b.finish()
+	return stock[key]
+
+static func model(sheet:int,slot:int,width:float)->Mesh:
+	var yaw:=-1.03 if sheet==13 and slot==7 else -.904
+	if sheet==12 and slot>=3:yaw=-.48
+	if sheet==13 and slot==3:yaw=-1.153
+	return fitted(part(sheet,slot),width,yaw)
+
+static func display(parent:Node3D,sheet:int,slot:int)->MeshInstance3D:
+	var art:=MeshInstance3D.new()
+	art.mesh=model(sheet,slot,2.14)
+	parent.add_child(art)
+	var bounds:=art.mesh.get_aabb()
+	art.scale=Vector3.ONE*minf(1.,1.95/bounds.size.y)
+	return art
+
+func lamp(pos:Vector3,r:float)->void:
+	pin(pos,Z,r,r*.79,GOLD,METAL)
+	pin(pos+Z*r*.418,Z,r*.816,r*.18,SUN,METAL)
+	ball(pos+Z*r*.48,Vector3(1.37,1.37,.67)*r,IVORY,LIGHT)
+
+func fender(pos:Vector3,r:float,w:float,c:Color)->void:
+	var path:=[Vector2(-.49,-.076),Vector2(-.55,-.04),Vector2(-.55,.02),Vector2(-.43,.06),Vector2(.43,.06),Vector2(.55,.02),Vector2(.55,-.04),Vector2(.49,-.076)]
+	for i in 17:
+		var dir:=UP.rotated(X,(i/16.-.5)*3.11)
+		for j in path.size():
+			var q:Vector2=path[j]
+			var t:Vector2=(path[(j+1)%path.size()]-path[(j+path.size()-1)%path.size()]).normalized()
+			point(pos+X*q.x*w+dir*(r+q.y),(dir*t.x-X*t.y).normalized(),c,0)
+			if i and j:
+				var k:=v.size()-1
+				face(k-9,k-8,k,k-1)
+
+func truck(slot:int,complete:bool,tint:Color)->void:
+	var c:Color=PALETTE[slot] if tint.a==0 else tint
+	var big:=slot==7
+	var jeep:=slot==2
+	var flat:=slot==4
+	var nose:=3.038 if big else 1.484
+	var z:=1.363 if big else (.42 if flat else .295)
+	var floor_y:=1.302 if big else 1.074
+	var roof:=2.244 if big else 1.86
+	if flat:roof=2.008
+	var length:=1.115 if big or flat else .987
+	var front:=z+length*.5
+	var grille_top:=1.543 if big else 1.125
+	var grille_bottom:=.46 if big else .416
+	var track:=.732 if big else .774
+	var radius:=.411 if big else .378
+	var paint:Color=IVORY if slot==1 else c
+	panel(UP*.503,Vector3(1.253,.356,nose*1.946),SHADE,.067,MATTE)
+	for axle in (AXLES if big else [-.902,.902]):
+		pin(Vector3(0,radius,axle),X,.099,track*2.,TREAD,MATTE,8)
+		for s in [-1,1]:
+			var hub:=Vector3(s*track,radius,axle)
+			if complete:stamp(rim(big,jeep),hub)
+			if axle>1. or not big:fender(hub,radius+.09,.406,IVORY if jeep else c)
+	panel(Vector3(0,(floor_y+.545)*.5,z),Vector3(1.518,floor_y-.545+.2,length+.169),c,.144)
+	# Inset curved glazing, ivory gasket, central split windshield and sun visor.
+	var glass_h:=roof-floor_y
+	panel(Vector3(0,floor_y+glass_h*.5,z),Vector3(1.403,glass_h,length),GLASS,.114,WINDOW)
+	panel(Vector3(0,floor_y,z),Vector3(1.517,.083,length+.14),SUN,.039,METAL)
+	if not jeep:
+		panel(Vector3(0,roof,z),Vector3(1.539,.213,length+.216),paint,.102)
+		panel(Vector3(0,roof-.086,front-.011),Vector3(1.496,.047,.36),IVORY,.02,METAL)
+		for k in range(-2,3) if big else [-1,1]:
+			ball(Vector3(k*(.256 if big else .442),roof+.106,front-.078),Vector3(.126,.108,.174),GOLD,LIGHT)
+	else:
+		for k in [-1,0,1]:lamp(Vector3(k*.333,roof+.138,z-.427),.129)
+		panel(Vector3(0,roof,z-.427),Vector3(1.373,.081,.09),SUN,.04,METAL)
+		panel(Vector3(0,roof,front),Vector3(1.387,.081,.09),c,.04)
+	if big:panel(Vector3(0,(roof+floor_y)*.5,front),Vector3(.049,glass_h,.058),IVORY,.018,METAL)
+	for s in [-1,1]:
+		for t in [-1,1]:
+			var pillar:=Vector3(.662*s,(floor_y+roof)*.5,z+t*(length*.5-.057))
+			panel(pillar,Vector3(.134,glass_h+.013,.142),c if t==1 or not jeep else GOLD,.061)
+		var at:=Vector3(.747*s,(floor_y+.537)*.5,z)
+		panel(at,Vector3(.055,floor_y-.44,length*.823),c.darkened(.4),.026)
+		panel(at+X*.017*s,Vector3(.058,floor_y-.478,length*.785),c,.027)
+		panel(Vector3(.787*s,floor_y-.114,z-.227),Vector3(.061,.053,.206),SUN,.026,METAL)
+		panel(Vector3(.776*s,.379,z-.145),Vector3(.328,.108,.857),IVORY,.052,METAL)
+		if not big:daisy(Vector3(.81*s,.817,z-.017),X*s,.149)
+		var mirror:=Vector3(.947*s,floor_y+.223,front-.183)
+		rod(mirror,Vector3(.688*s,floor_y+.065,front-.19),.033,GOLD)
+		ball(mirror,Vector3(.124,.256,.194),SUN,METAL)
+		if not flat:
+			panel(Vector3(.638*s,.958 if big else .789,(nose+front)*.5),Vector3(.36,.445,nose-front-.032),c,.129)
+			if big:panel(Vector3(.82*s,1.052,(nose+front)*.5),Vector3(.026,.085,nose-front-.063),SUN,.011,METAL)
+		lamp(Vector3(.594*s,.943 if big else .783,nose-.068),.174 if big else .15)
+		for t in [0,1]:ball(Vector3(.648*s,.436 if t==0 else .652,-nose+.032),Vector3(.126,.116,.085),RUBY,LIGHT)
+	# Hood, radiator, enamel bumper and inset headlamps.
+	if not flat:
+		var depth:=nose-front+.166
+		panel(Vector3(0,(grille_top+.566)*.5,nose-depth*.5),Vector3(1.067,grille_top-.486,depth),c,.193)
+		rod(Vector3(0,grille_top+.041,front),Vector3(0,grille_top+.041,nose-.141),.022,SUN)
+	else:
+		panel(Vector3(0,.847,1.143),Vector3(1.524,.787,.699),c,.16)
+		panel(Vector3(0,1.563,1.179),Vector3(1.401,.672,.606),GLASS,.142,WINDOW)
+		panel(Vector3(0,1.956,1.136),Vector3(1.546,.197,.902),c,.092)
+		for side in [-1,1]:panel(Vector3(.661*side,1.579,1.383),Vector3(.137,.79,.162),c,.055)
+		grille_top=.805
+	var h:=grille_top-grille_bottom
+	var mid:=Vector3(0,grille_bottom+h*.5,nose)
+	panel(mid,Vector3(.864,h,.155),IVORY,.075,METAL)
+	panel(mid+Z*.064,Vector3(.741,h-.108,.084),SHADE,.039,MATTE)
+	if big or jeep:
+		for i in range(-4,5):panel(mid+Vector3(i*.077,0,.104),Vector3(.032,h-.117,.033),SUN if jeep else IVORY,.012,METAL)
+	else:
+		for i in range(-1,2):panel(mid+Vector3(0,i*(h-.098)*.267,.111),Vector3(.751,.05,.058),SUN,.023,METAL)
+	panel(Vector3(0,.37,nose+.02),Vector3(1.674,.224,.258),IVORY,.099,METAL)
+	for side in [-1,1]:
+		panel(Vector3(side*.554,.376,nose+.126),Vector3(.123,.333,.132),GOLD,.05,METAL)
+	daisy(Vector3(0,grille_top+.103,nose-.08),Vector3(0,.669,.743).normalized(),.156)
+	if big:semi()
+	elif slot in [5,6]:box_van(slot,c)
+	elif jeep:jeep_back(c)
+	else:pickup(slot,c)
+
+func semi()->void:
+	# Twin brass exhausts with turned tips, fuel tanks and boarding steps.
+	for s in [-1,1]:
+		var foot:=Vector3(.855*s,.774,.786)
+		rod(foot,foot+UP*1.649,.055,GOLD)
+		pin(foot+UP*.655,UP,.103,.75,GOLD)
+		for y in [.286,.957,1.576]:pin(foot+UP*y,UP,.115,.057,SUN)
+		var tip:=foot+UP*1.645
+		ball(tip,Vector3.ONE*.121,SUN,METAL)
+		rod(tip,tip+Vector3(0,.063,-.143),.062,SUN)
+		pin(tip+Vector3(0,.063,-.143),Vector3(0,.4,-.92).normalized(),.053,.011,SHADE,MATTE)
+		pin(Vector3(.773*s,.624,1.367),Z,.194,.777,GOLD,METAL,16)
+		for t in [-1,1]:pin(Vector3(.773*s,.624,1.367+.224*t),Z,.201,.06,IVORY)
+		panel(Vector3(.686*s,.893,-1.17),Vector3(.498,.111,3.728),TEAL,.048)
+	# Separate trailer with twin green coachlines, riveted gilded cornice,
+	# embossed medallions on both sides, a hinged pair of locking rear doors.
+	var center:=Vector3(0,1.731,-1.351)
+	panel(center,Vector3(1.843,1.502,3.431),IVORY,.112)
+	for side in [-1,1]:
+		for t in [-1,1]:
+			panel(center+UP*t*.652,Vector3(1.866,.066,3.447),GOLD,.031,METAL)
+			panel(center+Vector3(side*.919,t*.087,0),Vector3(.027,.109,3.324),TEAL,.01)
+			panel(center+Vector3(side*.885,0,t*1.664),Vector3(.091,1.385,.106),GOLD,.041,METAL)
+			for j in 10:
+				ball(center+Vector3(side*.933,t*.647,(j-4.5)*.331),Vector3(.063,.082,.082),SUN,METAL,Basis.IDENTITY,6)
+		var badge:Vector3=center+X*.948*side
+		pin(badge,X*side,.44,.066,GOLD,METAL,28)
+		pin(badge+X*.035*side,X*side,.397,.036,TEAL,0,28)
+		daisy(badge+X*.07*side,X*side,.367)
+		var door:=Vector3(.433*side,1.731,-3.074)
+		panel(door,Vector3(.843,1.233,.04),WHITE,.018)
+		rod(door+Vector3(-.25*side,-.58,-.06),door+Vector3(-.25*side,.58,-.06),.033,GOLD)
+		for y in [-.435,.435]:panel(door+Vector3(.344*side,y,-.041),Vector3(.174,.089,.056),SUN,.021,METAL)
+	# Reinforced rack panels are part of the shell. Crates sit on these planks.
+	for k in range(-2,3):panel(Vector3(0,2.493,-1.351+k*.619),Vector3(1.352,.065,.601),WHITE,.015)
+
+func box_van(slot:int,c:Color)->void:
+	var cooler:=slot==6
+	var p:=Vector3(0,1.475,-.897)
+	panel(p,Vector3(1.484,1.212,1.496),c if cooler else IVORY,.156)
+	if cooler:
+		panel(Vector3(0,2.008,.492),Vector3(1.038,.311,.624),IVORY,.071)
+		for j in [-1,0,1]:panel(Vector3(0,2.008+j*.073,.811),Vector3(.84,.039,.034),SHADE,.012)
+	else:
+		for i in 4:
+			var a:=p+Z*(i-1.5)*.374
+			panel(a,Vector3(1.535,1.276,.406),Color("ebbe91"),.19,MATTE)
+	for s in [-1,1]:
+		for k in [-1,1]:
+			panel(p+Vector3(.75*s,.507*k,0),Vector3(.048,.059,1.401),SUN if cooler else WOOD,.022,METAL)
+			rod(p+Vector3(.752*s,-.525,.676*k),p+Vector3(.752*s,.525,.676*k),.023,GOLD)
+		if cooler:daisy(p+X*.772*s,X*s,.259)
+		else:
+			for i in 4:
+				var a:=p+Vector3(.792*s,0,(i-1.5)*.374)
+				rod(a-UP*.547,a+UP*.434,.021,WOOD,TIMBER)
+				pin(a-UP*.473,X,.061,.079,SUN)
+
+func jeep_back(c:Color)->void:
+	panel(Vector3(0,.881,-.823),Vector3(1.476,.604,1.339),c,.106)
+	for k in [-1,1]:
+		var a:=Vector3(k*.621,1.794,-.174)
+		rod(a,a-Vector3(0,.639,1.036),.068,GOLD)
+		panel(Vector3(k*.571,1.025,-.918),Vector3(.125,.512,1.012),IVORY,.061)
+	stamp(rim(false,true),Vector3(0,1.119,-1.496),Basis(UP,PI*.5))
+
+func pickup(slot:int,c:Color)->void:
+	var p:=Vector3(0,.984,-.865)
+	panel(p-UP*.097,Vector3(1.517,.487,1.3),c,.113)
+	crate(p+UP*.123,Vector3(1.438,.447,1.123),slot==0)
+
+func crate(p:Vector3,size:Vector3,apples:=false)->void:
+	var a:=size.x*.5
+	var b:=size.z*.5
+	var h:=size.y
+	panel(p+UP*.04,Vector3(size.x,.084,size.z),WOOD,.022,TIMBER)
+	for side in [-1,1]:
+		for row in 2:
+			var y:=h*(.25+.5*row)
+			panel(p+Vector3(a*side,y,0),Vector3(.07,h*.448,size.z),HONEY if row else WOOD,.024,TIMBER)
+			panel(p+Vector3(0,y,b*side),Vector3(size.x,h*.448,.071),HONEY if row else WOOD,.024,TIMBER)
+		for s in [-1,1]:
+			panel(p+Vector3(a*side,h*.5,b*s),Vector3(.115,h+.042,.113),GOLD,.031,METAL)
+			for y in [.23,.76]:ball(p+Vector3((a+.061)*side,y*h,b*s),Vector3.ONE*.056,IVORY,METAL,Basis.IDENTITY,6)
+	bouquet(p+UP*h,minf(a,b)*1.038,apples)
+
+func bouquet(p:Vector3,r:float,apples:=false)->void:
+	for i in 9:
+		var a:=i*TAU/9.
+		var rot:=Basis(UP,a)
+		var pos:=p+rot*Vector3(0,.093*r,r*.584)
+		ball(pos+rot*Z*r*.24,Vector3(.39,.313,.864)*r,Color("65a43f") if i%2 else Color("378347"),MATTE,rot*Basis(X,-.48),6)
+		if apples:ball(pos+UP*r*.138,Vector3.ONE*r*.581,RUBY if i%2 else Color("f45333"),0)
+	for i in 5:
+		var dir:=UP if not i else Vector3(sin(i*1.571),.723,cos(i*1.571)).normalized()
+		var pos:=p+dir*r*.594
+		if apples:ball(pos,Vector3.ONE*r*.592,RUBY,0)
+		else:
+			var petal:Color=[Color("ec548a"),Color("ff95c3"),IVORY,Color("ffacc2"),Color("f4658c")][i]
+			ball(pos,Vector3.ONE*r*.763,petal.darkened(.18),MATTE)
+			daisy(pos+dir*r*.25,dir,r*.487,petal)
+
+func loop(p:Vector3,axis:Vector3,r:float,w:float,c:Color,kind:=METAL,n:=20)->void:
+	var path:=PackedVector2Array()
+	for i in 7:
+		var a:=TAU*i/6.
+		path.append(Vector2(-w*sin(a),r+w*cos(a)))
+	lathe(p,axis,path,c,kind,n)
+
+func bicycle(complete:bool)->void:
+	var pedal:=Vector3(0,.348,-.119)
+	var saddle:=Vector3(0,.846,-.242)
+	var stem:=Vector3(0,1.144,.415)
+	var crown:=Vector3(0,.804,.482)
+	for z in [-.552,.529]:
+		var hub:=Vector3(0,.307,z)
+		if complete:
+			for i in 14:rod(hub,hub+UP.rotated(X,i*TAU/14.)*.285,.0054,SUN)
+			pin(hub,X,.051,.133,GOLD)
+		loop(hub,X,.283,.024,TYRE,MATTE,28)
+		loop(hub,X,.263,.015,GOLD,METAL,28)
+		for s in [-1,1]:
+			var end:Vector3=hub+X*.043*s
+			rod(end,(saddle if z<0 else crown)+X*.03*s,.018,PALETTE[3],0)
+			if z<0:rod(end,pedal,.021,PALETTE[3],0)
+	rod(saddle,pedal,.027,PALETTE[3],0)
+	rod(crown,stem,.026,GOLD)
+	rod(pedal,crown,.034,PALETTE[3],0)
+	var last:=saddle-UP*.132
+	for i in range(1,11):
+		var t:=i/10.
+		var q:Vector3=(saddle-UP*.132).lerp(crown,t)-UP*.173*sin(t*PI)
+		rod(last,q,.024,PALETTE[3],0)
+		last=q
+	for s in [-1,1]:
+		var grip:=stem+Vector3(.242*s,.047,-.093)
+		rod(stem,grip,.018,GOLD)
+		pin(grip,X,.036,.118,WOOD,TIMBER)
+		pin(pedal+X*.064*s,X,.106,.022,TEAL,0)
+		daisy(pedal+X*.079*s,X*s,.077)
+	ball(saddle,Vector3(.255,.103,.288),WOOD,TIMBER)
+	panel(Vector3(0,.738,-.574),Vector3(.361,.262,.256),WOOD,.077,TIMBER)
+	panel(Vector3(0,.828,-.574),Vector3(.387,.127,.267),HONEY,.048,TIMBER)
+	daisy(Vector3(.203,.738,-.574),X,.067)
+	rod(Vector3(0,.612,-.574),Vector3(0,.672,-.201),.026,GOLD)
+	for i in 7:pin(Vector3(0,.728+.039*i,.641),UP,.162+i*.009,.046,HONEY if i%2 else WOOD,TIMBER,16)
+	bouquet(Vector3(0,.993,.65),.221)
+	lamp(Vector3(0,.728,.802),.086)
+
+static func road(kind:int,paint:int,complete:bool)->Mesh:
+	var c:Color=PALETTE[[0,4,5,1,2][clampi(paint,0,4)]]
+	if kind==0:return part(13,1,complete,c)
+	return part(12,9,complete,c)
+
+func equipment(slot:int,complete:bool,tint:Color)->void:
+	match slot:
+		0,9:
+			var c:Color=TEAL if tint.a==0 else tint
+			tractor(c)
+			if complete:
+				for s in [-1,1]:
+					stamp(part(12,8),Vector3(.614*s,.414,-.23),Basis.IDENTITY,.827)
+					stamp(part(12,8),Vector3(.49*s,.277,.845),Basis.IDENTITY,.553)
+				if slot==0:
+					var tow:=Vector3(0,0,-2.083)
+					stamp(part(12,6),tow)
+					bouquet(tow+UP*.81,.604)
+					for s in [-1,1]:stamp(part(12,8),tow+Vector3(s*.661,.264,.017),Basis.IDENTITY,.527)
+			if slot==9:
+				panel(Vector3(0,.827,-1.05),Vector3(1.47,.138,.642),HONEY,.043,TIMBER)
+				for s in [-1,1]:
+					rod(Vector3(.394*s,.395,-.503),Vector3(.394*s,.828,-1.206),.058,TEAL)
+					panel(Vector3(.712*s,.932,-1.05),Vector3(.077,.151,.63),GOLD,.029,METAL)
+		1:mower(complete)
+		2,7:cart(slot==2)
+		3:sprinkler(complete)
+		4,5:belt(slot==5,complete)
+		6:trailer()
+		8:wheel(.477,.362,true)
+
+func tractor(c:Color)->void:
+	panel(Vector3(0,.409,.184),Vector3(.791,.246,1.748),c.darkened(.32),.072)
+	panel(Vector3(0,.781,.756),Vector3(.821,.721,.925),c,.173)
+	panel(Vector3(0,.837,.756),Vector3(.832,.041,.901),GOLD,.019,METAL)
+	panel(Vector3(0,.693,1.189),Vector3(.571,.511,.107),IVORY,.053,METAL)
+	panel(Vector3(0,.693,1.232),Vector3(.49,.456,.062),SHADE,.028)
+	for i in 5:panel(Vector3(0,.545+.075*i,1.269),Vector3(.451,.039,.037),SUN,.017,METAL)
+	daisy(Vector3(0,1.044,1.214),Vector3(0,.224,.974).normalized(),.119)
+	panel(Vector3(0,.67,-.208),Vector3(.618,.153,.659),WOOD,.074,TIMBER)
+	panel(Vector3(0,.866,-.474),Vector3(.591,.465,.156),WOOD,.077,TIMBER,Basis(X,-.147))
+	for i in range(-2,3):panel(Vector3(.103*i,.862,-.418),Vector3(.099,.396,.095),HONEY,.047,TIMBER,Basis(X,-.147))
+	for s in [-1,1]:
+		fender(Vector3(.614*s,.414,-.23),.501,.346,c)
+		fender(Vector3(.49*s,.277,.845),.32,.228,c)
+		lamp(Vector3(s*.366,.865,1.213),.124)
+		for k in 3:pin(Vector3(.419*s,.711,.516+.142*k),UP,.063,.193,GOLD)
+	var pipe:=Vector3(.268,1.069,.791)
+	rod(pipe,pipe+UP*.524,.042,GOLD)
+	pin(pipe+UP*.222,UP,.076,.226,GOLD)
+	pin(pipe+UP*.315,UP,.092,.032,SUN)
+	rod(pipe+UP*.523,pipe+Vector3(0,.574,-.084),.044,GOLD)
+	ball(pipe+UP*.523,Vector3.ONE*.094,GOLD,METAL)
+	var handle:=Vector3(0,1.108,.091)
+	rod(Vector3(0,.61,.364),handle,.034,GOLD)
+	loop(handle,Vector3(0,.694,-.72).normalized(),.223,.022,SHADE,MATTE)
+	for i in 3:rod(handle,handle+X.rotated(Vector3(0,.694,-.72).normalized(),TAU*i/3.)*.22,.013,SUN)
+	ball(handle,Vector3.ONE*.107,GOLD,METAL)
+	rod(Vector3(0,.392,-.667),Vector3(0,.392,-.984),.055,GOLD)
+	ball(Vector3(0,.392,-.984),Vector3.ONE*.146,GOLD,METAL)
+
+func trailer()->void:
+	panel(Vector3(0,.4,0),Vector3(1.324,.184,1.46),WOOD,.047,TIMBER)
+	for side in [-1,1]:
+		for i in 2:
+			var y:=.55+.149*i
+			panel(Vector3(.618*side,y,0),Vector3(.094,.14,1.405),HONEY if i else WOOD,.021,TIMBER)
+			panel(Vector3(0,y,.695*side),Vector3(1.275,.14,.088),HONEY if i else WOOD,.021,TIMBER)
+		for z in [-.664,.664]:
+			panel(Vector3(.655*side,.623,z),Vector3(.079,.437,.102),TEAL,.022)
+			ball(Vector3(.708*side,.67,z),Vector3.ONE*.067,SUN,METAL)
+		rod(Vector3(.497*side,.355,.552),Vector3(0,.397,1.122),.05,GOLD)
+		fender(Vector3(.661*side,.264,.017),.33,.266,TEAL)
+		daisy(Vector3(.684*side,.697,.023),X*side,.135)
+
+func mower(complete:bool)->void:
+	if complete:
+		for i in 8:panel(Vector3(0,.229+.046*i,-.37),Vector3(.765,.06,.815),HONEY if i%2 else WOOD,.026,TIMBER)
+		panel(Vector3(0,.559,-.37),Vector3(.73,.043,.762),Color("798538"),.019,MATTE)
+		pin(Vector3(0,.24,.373),X,.19,.81,TYRE,MATTE)
+		for i in 6:
+			var a:=TAU*i/6.
+			for j in 8:
+				var p:=Vector3(-.4,.24,.373)
+				rod(p+X*j*.1+UP.rotated(X,a+j*.19)*.193,p+X*(j+1)*.1+UP.rotated(X,a+(j+1)*.19)*.193,.019,IVORY)
+		pin(Vector3(0,.121,.618),X,.079,.931,SUN)
+		for s in [-1,1]:
+			panel(Vector3(.443*s,.284,.329),Vector3(.132,.452,.604),RUBY,.064)
+			daisy(Vector3(.521*s,.36,.357),X*s,.088)
+			stamp(part(12,8),Vector3(.531*s,.137,.52),Basis.IDENTITY,.269)
+			var corner:=Vector3(.353*s,1.246,-.607)
+			rod(Vector3(.389*s,.317,.196),corner,.029,GOLD)
+			rod(corner,corner+Z*.113,.032,SUN)
+		pin(Vector3(0,1.246,-.607),X,.052,.756,WOOD,TIMBER)
+		panel(Vector3(0,.924,-.326),Vector3(.713,.218,.048),TEAL,.023,0,Basis(X,-.71))
+		daisy(Vector3(0,.939,-.304),Vector3(0,.652,.758).normalized(),.084)
+	else:
+		panel(Vector3(0,.284,.846),Vector3(1.587,.236,.862),TEAL,.108)
+		panel(Vector3(0,.395,.855),Vector3(1.496,.148,.754),RUBY,.072)
+		pin(Vector3(0,.273,1.267),X,.139,1.476,SHADE,MATTE)
+		pin(Vector3(0,.142,1.391),X,.083,1.486,GOLD)
+		for s in [-1,1]:
+			panel(Vector3(.689*s,.442,.845),Vector3(.164,.197,.788),RUBY,.081)
+			daisy(Vector3(.682*s,.487,1.254),Z,.094)
+			rod(Vector3(.42*s,.442,.61),Vector3(.292*s,.714,.276),.036,GOLD)
+			pin(Vector3(.292*s,.714,.276),X,.053,.172,SHADE)
+		panel(Vector3(0,.574,.731),Vector3(.526,.341,.461),GOLD,.073,METAL)
+		for i in 4:panel(Vector3((i-1.5)*.11,.745,.731),Vector3(.043,.027,.29),SHADE,.009)
+
+func cart(loaded:bool)->void:
+	var mid:=Vector3(0,.424,0)
+	panel(mid,Vector3(.896,.11,1.027),WOOD,.044,TIMBER)
+	for s in [-1,1]:
+		for i in 2:
+			var y:=.526+.126*i
+			panel(Vector3(.419*s,y,0),Vector3(.07,.118,.954),HONEY if i else WOOD,.019,TIMBER)
+			panel(Vector3(0,y,.477*s),Vector3(.845,.118,.075),HONEY if i else WOOD,.019,TIMBER)
+		for z in [-.439,.439]:
+			panel(Vector3(.42*s,.574,z),Vector3(.083,.328,.085),TEAL,.021)
+			ball(Vector3(.465*s,.643,z),Vector3.ONE*.045,GOLD,METAL)
+		for z in [-.297,.297]:stamp(part(12,8),Vector3(.47*s,.212,z),Basis.IDENTITY,.424)
+		daisy(Vector3(s*.458,.593,0),X*s,.101)
+		rod(Vector3(.356*s,.396,.267),Vector3(0,.27,.711),.039,GOLD)
+	rod(Vector3(0,.27,.711),Vector3(0,1.069,.912),.052,GOLD)
+	for s in [-1,1]:rod(Vector3(0,1.029,.904),Vector3(.157*s,1.157,.937),.029,SUN)
+	pin(Vector3(0,1.157,.937),X,.041,.369,WOOD,TIMBER)
+	if loaded:bouquet(Vector3(0,.764,0),.454)
+
+func sprinkler(complete:bool)->void:
+	pin(UP*.091,UP,.337,.155,GOLD,METAL,24)
+	lathe(Vector3.ZERO,UP,PackedVector2Array([Vector2(.137,.307),Vector2(.251,.278),Vector2(.347,.192),Vector2(.38,.099)]),TEAL,0,24)
+	pin(UP*.447,UP,.085,.202,GOLD)
+	for i in 3:
+		rod(UP*.556,UP*.556+Vector3(.226,.046,0).rotated(UP,i*TAU/3.),.043,GOLD)
+	daisy(Z*.286+UP*.246,Vector3(0,.46,.888).normalized(),.092)
+	for i in 3:loop(Vector3(.537,.046+i*.07,-.24),UP,.216,.038,TEAL,0)
+	rod(Vector3(.206,.124,0),Vector3(.57,.059,-.036),.039,TEAL)
+	pin(Vector3(.716,.21,-.034),Z,.052,.186,GOLD)
+	if complete:
+		for i in 5:
+			for j in 11:
+				var t:=j*.091
+				var p:=Vector3(.208+.604*t,.604+.706*t-1.278*t*t,0).rotated(UP,TAU*i/5.)
+				ball(p,Vector3(.092,.04,.04),Color("86d9ec"),LIGHT,Basis(UP,TAU*i/5.)*Basis(Z,atan2(.706-2.556*t,.604)),6)
+
+func belt(wrap:bool,complete:bool)->void:
+	var y:=.41 if wrap else .584
+	for side in [-1,1]:
+		for z in [-.244,.253]:
+			panel(Vector3(.734*side,y*.46,z),Vector3(.148,y*.926,.151),WOOD,.022,TIMBER)
+			panel(Vector3(.734*side,.057,z),Vector3(.188,.112,.192),IVORY,.025)
+		panel(Vector3(0,y-.089,.247*side),Vector3(1.919,.177,.094),TEAL,.044)
+		rod(Vector3(-.919,y,.247*side),Vector3(.919,y,.247*side),.019,SUN)
+		for i in 8:pin(Vector3((i-3.5)*.234,y-.093,.303*side),Z,.026,.032,GOLD,METAL,8)
+	for i in 15:pin(Vector3((i-7)*.127,y-.061,0),Z,.06,.482,IVORY,0,8)
+	if wrap:
+		panel(Vector3(.122,.681,-.264),Vector3(.872,.761,.227),TEAL,.111)
+		panel(Vector3(.122,1.022,-.078),Vector3(.854,.19,.587),TEAL,.088)
+		pin(Vector3(.122,.851,-.016),X,.102,.573,RUBY,0)
+		for i in [-1,1]:
+			pin(Vector3(.122+i*.244,.851,-.016),X,.143,.044,SUN)
+			panel(Vector3(.122+.365*i,.705,.092),Vector3(.104,.68,.119),GOLD,.042,METAL)
+		daisy(Vector3(.122,1.019,.228),Z,.101)
+	else:
+		for i in 12:
+			var a:=i/11.*PI
+			pin(Vector3(.649+.295*sin(a),y-.061,-.297+.297*cos(a)),Vector3(sin(a),0,cos(a)),.044,.435,IVORY)
+		for i in 11:pin(Vector3(.652-i*.137,y-.061,-.594),Z,.066,.427,IVORY)
+		for s in [-1,1]:panel(Vector3(0,y-.089,-.594+.221*s),Vector3(1.407,.173,.082),TEAL,.028)
+	if complete:
+		var center:=Vector3(.487,.429,.332) if wrap else Vector3(-.639,.362,.312)
+		loop(center,Z,.173,.032,GOLD)
+		for i in 6:rod(center,center+UP.rotated(Z,i*TAU/6.)*.163,.021,SUN)
+		pin(center,Z,.047,.154,GOLD)
+		if wrap:
+			panel(Vector3(-.424,y+.135,0),Vector3(.347,.278,.344),HONEY,.033,TIMBER)
+			panel(Vector3(-.424,y+.135,0),Vector3(.062,.29,.357),RUBY,.018)
+			daisy(Vector3(-.424,y+.295,0),UP,.093,Color("ed607e"))
+		else:
+			crate(Vector3(-.212,y,-.594),Vector3(.423,.159,.319))
+			for i in 3:
+				pin(Vector3(i*.309-.47,y+.123,0),UP,.103,.242,RUBY,0)
+				pin(Vector3(i*.309-.47,y+.251,0),UP,.115,.049,IVORY)
+
+func boat(slot:int)->void:
+	var speed:=slot==1
+	var barge:=slot==8
+	var length:=3.678 if speed else (5.52 if barge else 7.212)
+	var girth:=.788 if speed else 1.104
+	var deck:=.682 if speed else (.853 if barge else 1.368)
+	# Continuous splayed hull sections. Waterline slices through the keel.
+	var sections:=PackedVector3Array([Vector3(-.285,.676,.936),Vector3(-.067,.894,.966),Vector3(.126,.898,.974),Vector3(.161,.903,.978),Vector3(.816,1.,1.),Vector3(.844,1.016,1.),Vector3(.887,1.016,1.),Vector3(.937,.981,.991),Vector3(.98,.966,.98),Vector3(1.,.952,.97),Vector3(1.,0.,0.)])
+	var bands:=[RUBY,RUBY,RUBY,IVORY,TEAL,TEAL,GOLD,IVORY,RUBY,WOOD,HONEY]
+	for i in 41:
+		var a:=i/40.*TAU
+		var u:=sin(a)
+		var w:=cos(a)
+		var x:=signf(u)*pow(absf(u),.607)*girth*(1.-maxf(w,0.)*.17)
+		var z:=signf(w)*pow(absf(w),.672)*length*.5
+		for j in sections.size():
+			var q:=sections[j]
+			var normal:=Vector3(u,.04,w*.33).normalized() if j<9 else UP
+			point(Vector3(x*q.y,(q.x+.089*maxf(0.,w)*maxf(0.,w))*deck,z*q.z),normal,bands[j],TIMBER if j>=9 else 0)
+			if i and j:
+				var k:=v.size()-1
+				face(k-1,k-sections.size()-1,k-sections.size(),k)
+	if speed:
+		for i in 7:panel(Vector3((i-3)*.131,deck+.057,.924),Vector3(.121,.065,.802),HONEY,.014,TIMBER)
+		panel(Vector3(0,deck+.208,-.539),Vector3(1.116,.405,.586),IVORY,.106)
+		panel(Vector3(0,deck+.367,-.763),Vector3(1.194,.523,.188),HONEY,.088)
+		panel(Vector3(0,deck+.307,.538),Vector3(1.216,.561,.061),GLASS,.029,WINDOW,Basis(X,-.438))
+		for s in [-1,1]:
+			rod(Vector3(s*.611,deck+.031,.676),Vector3(s*.611,deck+.579,.422),.037,IVORY)
+			rod(Vector3(s*.693,deck+.01,-.314),Vector3(s*.611,deck+.579,.422),.033,IVORY)
+		rod(Vector3(-.611,deck+.579,.422),Vector3(.611,deck+.579,.422),.042,SUN)
+		loop(Vector3(.324,deck+.369,.174),Vector3(0,.573,-.82).normalized(),.171,.028,GOLD)
+		panel(Vector3(0,deck+.306,-1.647),Vector3(.573,.838,.446),TEAL,.147)
+		panel(Vector3(0,deck+.412,-1.647),Vector3(.589,.075,.458),IVORY,.037)
+		rod(Vector3(.498,deck,-1.027),Vector3(.377,deck+1.238,-1.716),.022,GOLD)
+	else:
+		var pos:=Vector3(0,deck,-1.684 if barge else 1.693)
+		for j in (1 if barge else 2):
+			var at:=pos+UP*(.34+.622*j)
+			panel(at,Vector3(1.412,.656,1.422),WOOD if barge else IVORY,.066)
+			for s in [-1,1]:
+				for i in range(-1,2):
+					panel(at+Vector3(.714*s,.06,.372*i),Vector3(.043,.267,.249),GLASS,.021,WINDOW)
+					panel(at+Vector3(.363*i,.06,.71*s),Vector3(.25,.263,.043),GLASS,.02,WINDOW)
+			panel(at+UP*.321,Vector3(1.556,.096,1.537),RUBY if barge else SUN,.046)
+		pin(Vector3(0,deck+.803,-1.902 if barge else -2.626),UP,.207 if barge else .352,1.641,TEAL if barge else RUBY,0)
+		pin(Vector3(0,deck+1.623,-1.902 if barge else -2.626),UP,.256 if barge else .414,.173,SHADE)
+		if barge:
+			for i in range(-1,2):
+				for j in 3:panel(Vector3(.502*i,deck+.28,-.352+j*.622),Vector3(.477,.552,.581),HONEY,.043,TIMBER)
+				pin(Vector3(.518*i,deck+.329,1.613),UP,.244,.626,WOOD,TIMBER)
+				for h in [.165,.525]:pin(Vector3(.518*i,deck+h,1.613),UP,.258,.066,SUN)
+			bouquet(Vector3(.247,deck+.58,.671),.489)
+		else:
+			for s in [-1,1]:
+				for j in 2:
+					var at:=Vector3(.397*s,deck+.436,-.139-j*1.393)
+					panel(at,Vector3(.756,.86,1.319),RUBY if j else TEAL,.046)
+					for i in 8:panel(at+Vector3(.385*s,0,(i-3.5)*.157),Vector3(.067,.761,.041),GOLD if j else Color("378794"),.013)
+			rod(pos+UP*1.242,pos+UP*2.173,.043,SUN)
+			for j in 2:pin(pos+UP*(1.676+j*.234),X,.025,.864-j*.284,GOLD)
+			ball(pos+UP*2.181,Vector3.ONE*.142,RUBY,LIGHT)
+	for side in [-1,1]:
+		for i in range(-1,2):
+			var at:=Vector3(girth*.952*side,deck*.659,i*length*.173)
+			if not speed and i==0:daisy(at+X*(.06*side),X*side,.193)
+			else:ball(at,Vector3(.19,.587,.211),IVORY)
+			rod(at,at+UP*deck*.461,.025,GOLD)
+		var last:=Vector3.ZERO
+		for i in 14:
+			var a:=i/13.*PI
+			var x:float=side*girth*.954*pow(sin(a) if i<13 else 0.,.607)*(1.-maxf(cos(a),0.)*.17)
+			var z:=signf(cos(a))*pow(absf(cos(a)),.672)*length*.481
+			var q:=Vector3(x,deck*(1.016+.089*pow(maxf(0.,cos(a)),2.)),z)
+			if not speed:
+				rod(q,q+UP*.228,.013,IVORY)
+				q+=UP*.228
+			if i:rod(last,q,.022,GOLD)
+			last=q
+
+func engine()->void:
+	panel(Vector3(0,.497,1.39),Vector3(1.456,.19,4.17),RUBY,.087)
+	pin(Vector3(0,1.204,1.895),Z,.623,2.833,TEAL,0,24)
+	for z in [.708,1.662,2.736,3.271]:pin(Vector3(0,1.204,z),Z,.644,.079,SUN,METAL,24)
+	pin(Vector3(0,1.204,3.326),Z,.561,.132,SHADE,MATTE,24)
+	daisy(Vector3(0,1.204,3.413),Z,.322)
+	for i in 12:ball(Vector3(0,1.204,3.417)+UP.rotated(Z,i*TAU/12.)*.465,Vector3.ONE*.074,SUN,METAL,Basis.IDENTITY,6)
+	pin(Vector3(0,2.023,2.742),UP,.213,.694,TYRE,MATTE)
+	for h in [1.829,2.334]:pin(Vector3(0,h,2.742),UP,.278,.102,SUN)
+	ball(Vector3(0,1.851,1.831),Vector3(.421,.609,.421),GOLD,METAL)
+	lamp(Vector3(0,1.936,3.175),.207)
+	panel(Vector3(0,1.298,.122),Vector3(1.272,1.534,1.334),TEAL,.104)
+	for side in [-1,1]:
+		for k in [-1,1]:
+			panel(Vector3(.646*side,1.536,.113+.272*k),Vector3(.092,.522,.428),SUN,.042)
+			panel(Vector3(.688*side,1.536,.113+.272*k),Vector3(.039,.442,.361),GLASS,.018,WINDOW)
+		for z in [.337,1.692,2.804,-1.629,-2.974]:
+			var r:=.493 if z>0. and z<2. else .338
+			var p:=Vector3(.672*side,r,z)
+			loop(p,X,r*.868,r*.132,IVORY,METAL)
+			for k in 8:rod(p,p+UP.rotated(X,TAU*k/8.)*r*.801,.039,RUBY,0)
+			pin(p,X,r*.342,.187,GOLD)
+		rod(Vector3(.779*side,.394,.337),Vector3(.779*side,.394,1.692),.05,SUN)
+		rod(Vector3(.676*side,1.039,.592),Vector3(.676*side,1.039,3.231),.038,SUN)
+	panel(Vector3(0,2.091,.122),Vector3(1.522,.241,1.632),TEAL,.117)
+	panel(Vector3(0,2.002,.122),Vector3(1.534,.076,1.644),GOLD,.037,METAL)
+	for i in range(-4,5):rod(Vector3(i*.131,.526,3.351),Vector3(i*.183,.094,3.708),.046,RUBY,0)
+	rod(Vector3(0,.499,-.641),Vector3(0,.499,-1.752),.092,SHADE)
+	panel(Vector3(0,.657,-2.291),Vector3(1.326,.433,2.348),RUBY,.075)
+	crate(Vector3(0,.852,-2.284),Vector3(1.213,.429,2.143))
+
+func airplane()->void:
+	ball(Vector3(0,1.073,.089),Vector3(1.273,1.371,5.63),IVORY,0,Basis.IDENTITY,24)
+	for side in [-1,1]:
+		var s:float=side
+		ball(Vector3(1.532*s,1.073,.264),Vector3(3.973,.218,1.457),IVORY,0,Basis(UP,s*.093),16)
+		ball(Vector3(3.332*s,1.069,.127),Vector3(.47,.212,.79),RUBY)
+		ball(Vector3(.811*s,1.232,-2.267),Vector3(2.025,.148,.959),IVORY)
+		for i in 6:
+			var z:=1.812-i*.507
+			var x:=sqrt(1.-pow((z-.089)/2.815,2.))*.584
+			ball(Vector3(x*s,1.311,z),Vector3(.088,.248,.291),GLASS,WINDOW)
+		ball(Vector3(.185*s,1.451,2.198),Vector3(.401,.176,.481),GLASS,WINDOW,Basis(X,.327))
+		var p:=Vector3(1.354*s,.978,.721)
+		pin(p,Z,.366,1.351,RUBY,0,16)
+		pin(p+Z*.676,Z,.369,.109,GOLD)
+		var hub:=p+Z*.826
+		for k in 4:
+			var a:=TAU*k/4.+.617
+			var axis:=UP.rotated(Z,a)
+			ball(hub+axis*.447,Vector3(.158,.778,.078),TYRE,MATTE,Basis(Z,a))
+			ball(hub+axis*.772,Vector3(.136,.161,.079),SUN,METAL,Basis(Z,a))
+		ball(hub,Vector3(.385,.385,.48),SUN,METAL)
+		rod(p,p-UP*.704,.056,GOLD)
+		stamp(rim(false),p-UP*.732,Basis.IDENTITY,.65)
+		ball(Vector3(.463*s,.913,.28),Vector3(.366,.185,4.364),RUBY)
+	ball(Vector3(0,1.798,-2.127),Vector3(.254,1.793,.888),RUBY,0,Basis(X,-.493),16)
+	daisy(Vector3(.134,2.038,-2.196),X,.213)
+	ball(Vector3(0,1.057,2.781),Vector3(.46,.456,.434),TYRE)
+	rod(Vector3(0,.664,2.021),Vector3(0,.208,2.144),.064,GOLD)
+	stamp(rim(false),Vector3(0,.211,2.144),Basis.IDENTITY,.558)

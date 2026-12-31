@@ -11,17 +11,6 @@ const CHERRY:=Color("#de5541")
 const WATER:=Color("#89e6ee")
 const BED:=Color("#be7144")
 static var parts:={}
-static var paints:={}
-
-static func equipment_paint(cart:bool)->ShaderMaterial:
-	if not paints.has(cart):
-		var paint:=ShaderMaterial.new()
-		paint.shader=preload("res://shaders/equipment.gdshader")
-		paint.set_shader_parameter("atlas",preload("res://scripts/folio.gd").ink(12).get_shader_parameter("atlas"))
-		paint.set_shader_parameter("cart",cart)
-		paints[cart]=paint
-	return paints[cart]
-
 static func model(id:String)->Mesh:
 	if not parts.has(id):
 		var a=load("res://scripts/machine_art.gd").new()
@@ -163,14 +152,13 @@ func spray()->void:
 			shape("petal",p,Vector3(.158,.083,.086),WATER if j%2==0 else PALE,Vector3(0,0,side*atan2(2.57-6.46*t,1.93)))
 
 func truck_rack()->void:
-	# Two brass stanchions on the loading deck. Each additional freight
-	# rank installs one of the beacons at the ends of the top rail.
-	for z in [-.674,1.544]:
-		soft(Vector3(-.847,.796,z),.082,.854,.094,.021,ENAMEL)
-		soft(Vector3(-.847,1.173,z),.197,.097,.192,.029,RIM)
-		for y in [.523,.923]:
-			soft(Vector3(-.847,y,z),.121,.08,.113,.021,PALE)
-	soft(Vector3(-.89,.455,.435),.092,.106,2.238,.026,RIM)
+	# Two longitudinal rails and tie-downs above the reinforced trailer roof.
+	for side in [-1,1]:
+		var x:float=.481*side
+		soft(Vector3(x,1.821,.935),.057,.069,2.078,.022,RIM)
+		for z in [-.069,.434,.935,1.436,1.939]:
+			soft(Vector3(x,1.785,z),.075,.127,.067,.021,ENAMEL)
+		soft(Vector3(0,1.789,.935+1.004*side),1.019,.087,.073,.02,RIM)
 
 func boat_rack()->void:
 	for s in [-1,1]:

@@ -155,7 +155,7 @@ func refresh_freight()->void:
 	freight_rank=state.freight
 	for i in range(1,freight_rank):
 		var side:=1. if i==1 else -1.
-		Art.instance(cargo_rack,Art.model("light"),Vector3(-.43,1.435,side*.374) if c.region==1 else Vector3(-.847,1.222,.435+1.109*side))
+		Art.instance(cargo_rack,Art.model("light"),Vector3(-.43,1.435,side*.374) if c.region==1 else Vector3(-.481,1.855,.935+1.004*side))
 
 # The trailer is a separate inventory. Stored goods never use the basket's slots.
 func drive(id:String)->bool:
@@ -529,8 +529,7 @@ func irrigate()->void:
 				near=true
 				break
 		if near:continue
-		var stand:=Folio.place(self,12,3,1.018,bed.position+Vector3(.51,0,.446))
-		stand.material_override=Art.equipment_paint(false)
+		var stand:=Art.instance(self,preload("res://scripts/motor28.gd").part(12,3,false),bed.position+Vector3(.51,0,.446))
 		var nozzle:=Art.instance(stand,Art.model("water"),Vector3.UP*.569)
 		sprayers.append({"stand":stand,"nozzle":nozzle})
 	spray_time=.92

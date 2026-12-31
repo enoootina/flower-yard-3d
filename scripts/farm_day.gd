@@ -143,7 +143,7 @@ func fade_roof(r:MeshInstance3D,covered:bool)->void:
 
 func booth(view:Node3D,_k:int)->void:
 	var awn:MeshInstance3D=view.get_child(0)
-	if m and not roof_parts.has(awn):roof_parts.append(awn)
+	# A fixed canopy must stay solid when the player walks along the back.
 	awnings.append(awn)
 
 func near(p:Vector3,r:=1.8)->bool:return m.game.player.position.distance_squared_to(p)<r*r
@@ -942,7 +942,7 @@ func tick(dt:float)->void:
 		var center:Vector3=r.global_transform*r.get_aabb().get_center()
 		var covers:bool=m.game.camera.unproject_position(center).distance_to(screen)<m.game.get_viewport().get_visible_rect().size.y*.08 and center.distance_to(m.game.camera.global_position)<point.distance_to(m.game.camera.global_position)
 		fade_roof(r,covers)
-	for a in awnings:a.scale.z=lerpf(a.scale.z,1.34 if c.weather=="Дождь" else 1.,.2)
+	for a in awnings:a.scale.z=lerpf(a.scale.z,1.055 if c.weather=="Дождь" else 1.,.2)
 	if c.evening() and state.days%3==0 and state.silver_day!=state.days and not silver_patch:
 		for b in m.game.bushes:
 			if b.visible and b.kind==1 and not b.infested:

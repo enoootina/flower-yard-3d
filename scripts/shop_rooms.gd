@@ -162,3 +162,46 @@ func florist(z:float,y:float)->void:
 			orb(at+Vector3.UP*.218,.506,.521,.52,MARINE)
 			rod(at+Vector3.UP*.284,at+Vector3.UP*.91,.06,LEAF)
 			rosette((j+int(side+1))%3,at+Vector3.UP*.982,.732)
+
+func caddy(p:Vector3,i:int)->void:
+	soft(p+Vector3.UP*.18,.278,.358,.223,.032,MARINE if i%2 else ROSE)
+	soft(p+Vector3.UP*.36,.285,.054,.238,.02,GOLD)
+	orb(p+Vector3(0,.18,.108),.13,.124,.019,LINEN)
+
+func kitchen(i:int,hue:Color,z:float,y:float)->void:
+	var at:=Vector3(-1.017,y,z+.866)
+	var east:=table(Vector3(.678,y,z+.834),1.761,.852,hue.darkened(.076))
+	for k in 2:product(i,east+Vector3(.353-.71*k,0,.011),1.09)
+	match i:
+		6,11:
+			soft(at+Vector3.UP*.406,1.27,.815,1.03,.095,BRICK if i==6 else INK)
+			soft(at+Vector3(0,.392,.512),.87,.557,.068,.07,INK if i==6 else CERAMIC)
+			for j in 4:orb(at+Vector3(-.313+j*.20,.308,.565),.174,.198+.16*(j%2),.15,STRAW if j%2 else BERRY)
+			if i==6:
+				orb(at+Vector3.UP*.804,1.31,.739,1.07,BRICK)
+				soft(at+Vector3(0,.166,.624),1.12,.133,.313,.046,BARK)
+				product(6,at+Vector3(0,.248,.761),.9)
+			else:
+				shape("post",at+Vector3.UP*1.02,Vector3(.806,.397,.806),BARK)
+				orb(at+Vector3.UP*1.23,.862,.145,.875,ZINC)
+				orb(at+Vector3.UP*1.32,.161,.152,.168,INK)
+		7,9:
+			shape("post",at+Vector3.UP*.419,Vector3(1.112,.805,1.112),WOOD)
+			for h in [.133,.604,.821]:
+				shape("post",at+Vector3.UP*h,Vector3(1.133,.075,1.133),BARK)
+			shape("post",at+Vector3.UP*.843,Vector3(1.016,.071,1.016),LINEN if i==7 else STRAW)
+			rod(at+Vector3(.13,.617,0),at+Vector3(.451,1.377,0),.094,BARK)
+			if i==9:
+				for j in 4:spool(Vector3(-1.15+j*.534,y,.016),j,.82)
+		8:
+			for j in 3:
+				var tier:=Vector3(1.141-.233*j,.302,1.141-.233*j)
+				var p:=at+Vector3.UP*(.158+j*.309)
+				shape("post",p,tier,LINEN if j!=1 else ROSE)
+				for k in 9:
+					orb(p+Vector3(cos(k*TAU/9.)*tier.x*.429,.15,sin(k*TAU/9.)*tier.x*.429),.123,.133,.119,BERRY if j%2==0 else FUR)
+			product(9,at+Vector3.UP*.912,.86)
+		10:
+			var bench:=table(at,1.073,1.031,TAILOR)
+			product(10,bench,1.54)
+			for j in 4:caddy(Vector3(-.932+j*.415,y,.055),j)

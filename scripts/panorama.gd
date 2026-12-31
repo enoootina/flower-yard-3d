@@ -99,8 +99,8 @@ func peel(shop:Dictionary,dt:float)->void:
 		if workbench.visible and shop.phase<1.:
 			if not shop.has("reveal"):
 				var reveal:=ShaderMaterial.new()
-				reveal.shader=preload("res://shaders/district_folio_cut.gdshader")
-				reveal.set_shader_parameter("atlas",Room.WorkshopFolio.ink(25).get_shader_parameter("atlas"))
+				reveal.shader=preload("res://shaders/roof_cutaway.gdshader")
+				reveal.set_shader_parameter("painted",true)
 				shop.reveal=reveal
 			shop.reveal.set_shader_parameter("cut",1.-smoothstep(.5,.91,shop.phase))
 			workbench.material_override=shop.reveal

@@ -32,8 +32,6 @@ func setup(parent:Node3D,id:String,biome:int,at:Vector3)->void:
 	if kind!="barn":
 		var machine:=Facades.workshop(self,kind,region)
 		working_height=machine.get_aabb().size.y
-	elif region>0:
-		Facades.seasonal_barn(self,region)
 	else:
 		model(kind)
 		model("roof").add_to_group("yard_roof")

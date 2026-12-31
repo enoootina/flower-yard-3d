@@ -51,9 +51,11 @@ const PROFILE:=[
 
 static func offset(x:float,y:float)->float:
 	var bridge:=Vector2(x/.061,(y-.314)/.106)
-	var nose:=Vector2(x/.064,(y-.256)/.039)
+	var nose:=Vector2(x/.071,(y-.258)/.041)
 	var eye:=Vector2((absf(x)-.19)/.125,(y-.385)/.086)
-	return .028*exp(-bridge.length_squared())+.051*exp(-nose.length_squared())-.016*exp(-eye.length_squared())
+	var lip:=Vector2(x/.14,(y-.172)/.037)
+	var cheek:=Vector2((absf(x)-.231)/.11,(y-.268)/.073)
+	return .028*exp(-bridge.length_squared())+.065*exp(-nose.length_squared())-.012*exp(-eye.length_squared())+.017*exp(-lip.length_squared())+.022*exp(-cheek.length_squared())
 
 static func chin(y:float)->float:
 	return .256*pow(1.-smoothstep(-.05,.26,y),1.33)
@@ -80,7 +82,7 @@ static func face(a,role:String,variant:int,skin:Color,mood:String,blink:bool)->v
 	if role=="customer":
 		scale_y=[4.58,4.87,3.98,3.53,3.93,4.28,4.62,3.59,3.61,4.46,3.89,4.17][variant]
 	elif not farmer:scale_y=[3.78,4.03,3.55,3.87,3.24,3.57,3.59,3.27][CREW.get(role,0)]
-	var count:=56 if farmer else 36
+	var count:=56 if farmer else 44
 	var closed:=blink or mood=="joy"
 	var sad:=mood=="sad"
 	var first:int=a.verts.size()
@@ -90,16 +92,31 @@ static func face(a,role:String,variant:int,skin:Color,mood:String,blink:bool)->v
 		var x:=absf(p.x)
 		var y:=p.y
 		var front:=smoothstep(.097,.254,p.z)
-		var px:=p.x/.392
+		var px:=p.x/(.383 if farmer else .374)
 		var py:=(.385-y)*(scale_y if y<.385 else minf(scale_y,3.42))
-		if not farmer:px+=.092*signf(-axis.y)*smoothstep(.0,.79,py)
+		if not farmer:
+			var smile:=smoothstep(.182,.803,py)
+			px=px*(1.+.242*smile)+.136*signf(-axis.y)*smile
+			py+=.029*smile
+			if role=="perfume" or role=="customer" and variant in [0,2,5,7,8,10]:
+				var corner:=smoothstep(.751,1.114,py)
+				px=minf(px,.663-.177*corner)
+		var at:=mid+axis*clampf(px,-1.,1.)+down*clampf(py,-.984,1.26)
 		var fade:=front*(1.-smoothstep(.327,.412,x))*(1.-smoothstep(.546,.649,y))*smoothstep(.036,.104,y)
 		if not farmer:
 			# The other sittings are three-quarter views. Ease in the far cheek.
-			var far:=p.x*(1. if axis.y<0. else -1.)
-			fade*=1.-smoothstep(.246,.357,far)
+			var lip_fade:=smoothstep(.182,.527,py)
+			var limit:=.338-.13*lip_fade-.061*smoothstep(.818,1.216,py)
+			fade*=1.-smoothstep(limit-.071,limit+.003,p.x)
+			fade*=1.-smoothstep(.203,.284,x)*smoothstep(.401,.701,py)
+			fade*=smoothstep(.072,.144,y)
+			if role=="driver" or role=="customer" and variant in [1,11]:
+				fade*=smoothstep(.12,.214,y)
 		var flush:=Vector2((x-.278)/.138,(y-.269)/.09)
-		var dye:=skin.lerp(Color("#ed6550"),front*.38*exp(-flush.length_squared()))
+		var dye:=skin.lerp(Color("#ed6550"),front*.42*exp(-flush.length_squared()))
+		if not farmer:
+			fade*=1.-.24*(1.-smoothstep(.03,.138,absf(y-.258)))
+		dye=dye.darkened(.16*smoothstep(.47,.653,y))
 		# Fade only the eye or mouth patch. Preserve brows, nose and cheek
 		# colour as the eyelids close or the corners of the smile drop.
 		if closed:
@@ -117,16 +134,16 @@ static func face(a,role:String,variant:int,skin:Color,mood:String,blink:bool)->v
 		p.z+=chin(y)
 		a.verts[i]=p
 		a.colors[i]=dye.darkened(.13*clampf(.46-y,0.,1.))
-		a.paint(i,mid+axis*clampf(px,-1.,1.)+down*clampf(py,-.984,1.26),fade,front)
+		a.paint(i,at,fade,front)
 
 # Each rectangle contains just the stitched cloth. Sampling tapers around
 # the side seams, keeping skin, carried goods and the backdrop off the model.
 const STAFF_TOP:=[
-	Vector4(209,171,262,229),Vector4(567,120,670,178),Vector4(945,155,993,219),Vector4(1271,130,1356,232),
-	Vector4(203,646,224,676),Vector4(581,644,619,690),Vector4(933,629,973,697),Vector4(1332,632,1368,673)]
+	Vector4(209,171,262,229),Vector4(567,120,670,178),Vector4(941,183,992,217),Vector4(1271,130,1356,232),
+	Vector4(203,646,224,676),Vector4(581,644,619,690),Vector4(933,629,973,697),Vector4(1346,658,1368,684)]
 const GUEST_TOP:=[
 	Vector4(371,115,436,200),Vector4(866,149,963,230),Vector4(634,141,687,211),Vector4(153,169,208,201),
-	Vector4(1160,123,1216,223),Vector4(1381,246,1427,315),Vector4(92,611,160,658),Vector4(346,683,376,722),
+	Vector4(1160,123,1216,223),Vector4(1381,246,1427,315),Vector4(92,611,160,658),Vector4(348,695,374,724),
 	Vector4(588,633,632,691),Vector4(874,615,964,716),Vector4(1110,611,1181,713),Vector4(1360,613,1436,736)]
 const STAFF_SKIRT:=[
 	Vector4(220,267,284,360),Vector4.ZERO,Vector4(905,272,999,410),Vector4.ZERO,
@@ -146,7 +163,7 @@ static func sample_region(a,first:int,rect:Vector4,center:float,width:float,top:
 		var p:Vector3=a.verts[i]
 		var u:=clampf(.5+.5*(p.x-center)/width,0.,1.)
 		var v:=clampf((p.y-top)/(bottom-top),0.,1.)
-		var fade:=smoothstep(.032,.169,p.z) if front else 1.
+		var fade:=smoothstep(.032,.169,p.z) if front else .73+.27*smoothstep(-.044,.092,p.z)
 		if top>1.:fade*=smoothstep(.64,.713,p.y)
 		var px:=Vector2(lerpf(rect.x,rect.z,u),lerpf(rect.y,rect.w,v))
 		a.paint(i,px,strength*fade)
@@ -157,8 +174,27 @@ static func calf(a,first:int,x:float,role:String,variant:int)->void:
 
 static func jacket(a,first:int,role:String,variant:int)->void:
 	var rect:Vector4=GUEST_TOP[variant] if role=="customer" else STAFF_TOP[CREW.get(role,0)]
-	sample_region(a,first,rect,0.,.26,1.174,.707,.915 if role=="customer" else .82)
+	sample_region(a,first,rect,0.,.26,1.174,.726,.859 if role=="customer" else .781)
+	if role in ["seller","jam","perfume","mill","gatherer"] or role=="customer" and variant in [2,3,7,8]:
+		for i in range(first,a.verts.size()):
+			var p:Vector3=a.verts[i]
+			a.dye[i].x*=1.-.49*smoothstep(.983,1.169,p.y)
+
 
 static func skirting(a,first:int,hem:float,role:String,variant:int)->void:
 	var rect:Vector4=GUEST_SKIRT.get(variant,Vector4.ZERO) if role=="customer" else STAFF_SKIRT[CREW.get(role,0)]
 	sample_region(a,first,rect,0.,.32,.702,hem+.018,.954)
+	for i in range(first,a.verts.size()):
+		var p:Vector3=a.verts[i]
+		var angle:=atan2(p.x,p.z)
+		var pleat:float=sin(angle*10.+p.y*2.)
+		var flare:float=1.-smoothstep(hem,.674,p.y)
+		var stride:float=.045*pleat*flare
+		if role=="customer" and variant in [2,8]:
+			stride+=.107*flare
+		p.x*=1.+stride
+		p.z*=1.+stride
+		p.y+=.008*flare*cos(5.*angle+.7)
+		var d:=.236*flare*cos(angle*10.+p.y*2.)
+		a.normals[i]=(a.normals[i]+Vector3(-d*cos(angle),0,d*sin(angle))).normalized()
+		a.verts[i]=p
