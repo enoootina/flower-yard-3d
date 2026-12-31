@@ -96,6 +96,7 @@ func run()->void:
 		check(image.save_jpg(dir+"%04d.jpg"%i,.975)==OK,"save frame")
 		if i%48==0:print("frame ",i)
 		await process_frame
+	check(await preload("res://tests/cast29.gd").record(view,dir),"cast portraits")
 	view.free()
 	if failures==0:print("PASS: wardrobe orbit and movement")
 	quit(1 if failures>0 else 0)

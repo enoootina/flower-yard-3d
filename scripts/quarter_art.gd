@@ -63,32 +63,38 @@ func stems(n:int)->void:
 		orb(head+Vector3.UP*.047,.135,.13,.135,PIP[n])
 
 func trim(n:int)->void:
-	# Follows the head bone independently of hairstyle and arm animations.
+	# Local to the portrait. The same transform as the face compensates
+	# for the wearer's proportions and follows the tilt of the head.
 	match n:
-		0:
-			var center:=Vector3(-.442,.649,.273)
-			for i in 5:
-				var a:=i*TAU/5.
-				orb(center+Vector3(.102*cos(a),.105*sin(a),0),.14,.135,.106,BLOOM[0])
-			orb(center+Vector3(0,0,.057),.12,.121,.072,GOLD)
+		0,4:
+			var summer:=n==4
+			var center:=Vector3(-.122,.202,.110)
+			var count:=8 if summer else 5
+			for i in count:
+				var a:=i*TAU/count
+				var offset:=Vector3(.026*cos(a),.026*sin(a),.010*cos(a))
+				orb(center+offset,.038 if summer else .044,.026,.023,BLOOM[1 if summer else 0],Vector3(0,-.34,a))
+			orb(center+Vector3(-.004,0,.012),.036,.036,.023,PIP[1] if summer else GOLD)
 		1:
-			# Tinted sun glasses and a gold bridge.
+			# The bridge clears the nose. Arms run from the outer rims to
+			# the ears rather than through the tinted lenses.
 			for side in [-1,1]:
-				var pos:=Vector3(side*.188,.477,.463)
-				orb(pos,.316,.242,.062,Color("#fac869"))
-				orb(pos+Vector3.BACK*.025,.263,.20,.061,Color("#305363"))
-				orb(pos+Vector3(-.027,.049,.053),.079,.035,.02,PALE)
-				rod(pos,Vector3(side*.435,.422,.1),.033,GOLD)
-			rod(Vector3(-.057,.487,.471),Vector3(.057,.487,.471),.033,GOLD)
+				var pos:=Vector3(side*.056,.150,.142)
+				var turn:=Vector3(0,side*.18,0)
+				orb(pos,.095,.073,.018,Color("#fac869"),turn)
+				orb(pos+Vector3.BACK*.006,.081,.061,.018,Color("#305363"),turn)
+				orb(pos+Vector3(-.010,.012,.014),.022,.008,.006,PALE,Vector3(0,side*.18,.4))
+				rod(Vector3(side*.100,.155,.134),Vector3(side*.123,.144,.041),.006,GOLD)
+			rod(Vector3(-.016,.154,.150),Vector3(.016,.154,.150),.007,GOLD)
 		2:
-			orb(Vector3(0,.01,0),.845,.221,.75,Color("#b34521"))
-			for j in 2:soft(Vector3(-.135-j*.116,-.162+j*.03,.335),.126,.396,.118,.026,WOOD,Vector3(-.15,0,-.213-j*.35))
+			orb(Vector3(0,-.026,0),.274,.068,.230,Color("#b34521"))
+			for j in 2:soft(Vector3(-.040-j*.036,-.080+j*.010,.103),.043,.133,.037,.008,WOOD,Vector3(-.15,0,-.213-j*.35))
 		3:
-			orb(Vector3(0,.03,0),.917,.254,.775,Color("#388194"))
+			orb(Vector3(0,-.023,0),.278,.071,.232,Color("#388194"))
 			for side in [-1,1]:
-				var pos:=Vector3(side*.512,.351,0)
-				orb(pos,.25,.375,.327,Color("#d24769"))
-				orb(pos+Vector3(side*.069,.0,.0),.183,.246,.197,PALE)
+				var pos:=Vector3(side*.141,.117,.037)
+				orb(pos,.074,.104,.096,Color("#d24769"))
+				orb(pos+Vector3(side*.020,.0,.0),.052,.073,.063,PALE)
 
 func bracket()->void:
 	for i in 2:

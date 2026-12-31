@@ -227,13 +227,17 @@ func seasonal_dress()->void:
 		if g.focus.distance_squared_to(v.position)>105.:continue
 		if not g.camera.is_position_in_frustum(v.position+Vector3.UP):continue
 		var who=v.get_instance_id()
+		# Guests with glasses or riding goggles wear a summer bloom
+		# instead of a second frame in front of their eyes.
+		var style:=4 if rendered==1 and v.skin.variant in [3,6,10] else rendered
 		var trim:MeshInstance3D=details.get(who)
 		if not is_instance_valid(trim):
-			trim=Art.instance(v.skin.head_socket,Art.mesh_for_season("trim",rendered))
+			trim=Art.instance(v.skin.head_socket,Art.mesh_for_season("trim",style))
 			trim.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			trim.name="SeasonalTrim"
-		elif trim.get_meta("quarter",-1)!=rendered:trim.mesh=Art.mesh_for_season("trim",rendered)
-		trim.set_meta("quarter",rendered)
+			trim.transform=v.skin.face.transform
+		elif trim.get_meta("style",-1)!=style:trim.mesh=Art.mesh_for_season("trim",style)
+		trim.set_meta("style",style)
 		keep[who]=trim
 		remaining-=1
 	for key in details:

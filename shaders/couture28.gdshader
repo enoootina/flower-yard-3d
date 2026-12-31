@@ -5,6 +5,10 @@ global uniform float yard_dusk26;
 uniform sampler2D folio : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool portrait_studio = false;
 uniform bool gardener = false;
+uniform bool cast_face = false;
+uniform vec3 complexion = vec3(1.);
+uniform vec3 eye_tone : source_color = vec3(.38,.21,.10);
+uniform vec3 brow_tone : source_color = vec3(.22,.10,.08);
 varying vec3 paint;
 varying vec3 local_point;
 
@@ -29,8 +33,19 @@ void fragment() {
 			+textureLod(folio,UV-vec2(.0,texel.y),.0).rgb)*.25;
 		dye = clamp(dye+.44*(dye-around)*(1.-smoothstep(.48,1.,footprint)),vec3(.012),vec3(1.));
 	}
+	// One high-resolution eye and nose study shared by the human cast.
+	// Keep the whites, pupil and catchlights independent of skin tone.
+	if (cast_face && coverage > .001) {
+		vec2 eye = vec2(abs(local_point.x)-.057,local_point.y-.15);
+		float patch = 1.-smoothstep(.76,1.08,length(eye/vec2(.036,.030)));
+		float iris = (1.-smoothstep(.022,.028,length(eye)))*smoothstep(.028,.22,dye.r)*(1.-smoothstep(.54,.77,dye.r));
+		vec3 base = dye*(OUTPUT_IS_SRGB?complexion:pow(complexion,vec3(2.2)));
+		vec3 detail = mix(dye,eye_tone*(dye.r*1.93+.09),iris*.79);
+		float brow = smoothstep(.177,.196,local_point.y)*(1.-smoothstep(.21,.56,dye.r));
+		dye = mix(mix(base,detail,patch),brow_tone*(.64+dye.r),brow*.86);
+	}
 	vec3 dyed = mix(paint,dye,coverage);
-	if (gardener && face>.12) {
+	if ((gardener || cast_face) && face>.12) {
 		// The hat is open underneath and reflects warm light onto the
 		// cheeks. Preserve the dark pupil and the white of the eye.
 		float skin = smoothstep(.075,.24,dyed.r-dyed.b);
@@ -74,9 +89,9 @@ void fragment() {
 		float strand = UV2.y*8.15;
 		float fine = 1.-smoothstep(.16,.72,fwidth(strand));
 		float ridge = .5+.5*sin(strand*6.2831853);
-		dyed *= 1.028+fine*(.17*ridge-.115+.084*sin(17.31*strand))*(gardener?.45:1.);
+		dyed *= 1.028+fine*(.17*ridge-.115+.084*sin(17.31*strand))*((gardener || cast_face)?.45:1.);
 		dyed += vec3(.038,.016,.005)*ridge*ridge*fine;
-		if (gardener) {
+		if (gardener || cast_face) {
 			// A broad highlight along each wave, with a darker root and
 			// softer tips at the neck. Use head space so it follows the pose.
 			float height = local_point.y + .26*local_point.x - .14*local_point.z;
@@ -131,7 +146,7 @@ void fragment() {
 	}
 	// Occlusion increases along the inside of the lips. The lamp cannot
 	// illuminate the back of the mouth through the cheeks in profile.
-	float mouth = gardener ? clamp(UV2.y-1.,0.,1.) : 0.;
+	float mouth = (gardener || cast_face) ? clamp(UV2.y-1.,0.,1.) : 0.;
 	rim *= 1.-mouth;
 	softbox *= 1.-mouth;
 	spec *= 1.-mouth;

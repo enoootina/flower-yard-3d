@@ -1,0 +1,90 @@
+extends RefCounted
+## Shoot the production crew and guest entries on the same sweep as the farmer.
+## Measure each frozen pose once so boots, tall hats and the basket fit the frame.
+const GALLERY=preload("res://scripts/showcase27.gd")
+const FULL:=Vector2i(640,800)
+const PROOF:=Vector2i(368,460)
+
+static func posed_points(model:Node3D)->PackedVector3Array:
+	var points:=PackedVector3Array()
+	for node in model.find_children("*","MeshInstance3D",true,false):
+		var part:=node as MeshInstance3D
+		if not part.is_visible_in_tree() or not part.mesh or part.name=="ContactShadow":continue
+		for surface in part.mesh.get_surface_count():
+			var data:=part.mesh.surface_get_arrays(surface)
+			var vertices:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+			if part.skin and data[Mesh.ARRAY_BONES]!=null:
+				var skeleton:=part.get_node(part.skeleton) as Skeleton3D
+				var ids:PackedInt32Array=data[Mesh.ARRAY_BONES]
+				var weights:PackedFloat32Array=data[Mesh.ARRAY_WEIGHTS]
+				var poses:Array[Transform3D]=[]
+				for k in part.skin.get_bind_count():
+					var bone:=part.skin.get_bind_bone(k)
+					if bone<0:bone=skeleton.find_bone(part.skin.get_bind_name(k))
+					poses.append(skeleton.get_bone_global_pose(bone)*part.skin.get_bind_pose(k))
+				for i in vertices.size():
+					var p:=Vector3.ZERO
+					for j in range(4*i,4*i+4):
+						if weights[j]>0.:p+=(poses[ids[j]]*vertices[i])*weights[j]
+					vertices[i]=p
+			points.append_array(part.global_transform*vertices)
+	return points
+
+static func frame(view,points:PackedVector3Array,pose:String)->void:
+	var head:MeshInstance3D=view.model.get_child(0).face
+	var close:=pose=="face"
+	var size:=FULL if close or pose=="full" else PROOF
+	view.stage.size=size
+	view.yaw=deg_to_rad({"full":.0,"face":4.,"side":-78.,"back":174.}[pose])
+	view.pitch=deg_to_rad(3. if close else 4.)
+	view.zoom=1.
+	view.centre_y=.0
+	view.frame_model()
+	var camera:Camera3D=view.camera
+	var project:=camera.global_basis.transposed()
+	var origin:=project*points[0]
+	var bounds:=Rect2(Vector2(origin.x,origin.y),Vector2.ZERO)
+	for p in points:
+		var q:=project*p
+		bounds=bounds.expand(Vector2(q.x,q.y))
+	var focus:=bounds.get_center()
+	var height:=maxf(bounds.size.y/.904,bounds.size.x*float(size.y)/(size.x*.90))
+	if close:
+		var chin:=project*(head.global_transform*Vector3(0,.005,.088))
+		var brow:=project*(head.global_transform*Vector3(0,.31,0))
+		# Keep some room below the chin for the collar and shoulders.
+		height=maxf((bounds.end.y-chin.y)/.655,(brow.y-chin.y)*1.88)
+		focus.y=bounds.end.y-height*.446
+		focus.x=lerpf(chin.x,brow.x,.48)
+	view.zoom=camera.size/height
+	view.centre_y=(focus.y-camera.global_position.dot(camera.global_basis.y))/cos(view.pitch)
+	view.frame_model()
+	camera.global_position+=camera.global_basis.x*focus.x
+
+static func record(view,dir:String)->bool:
+	var tree:SceneTree=view.get_tree()
+	for sheet in [3,4]:
+		view.sheet=sheet
+		for slot in GALLERY.count(sheet):
+			view.slot=slot
+			view.show_item()
+			var actor=view.model.get_child(0)
+			actor.animator.play(&"Idle",0.)
+			actor.animator.seek(.2,true)
+			actor.animator.pause()
+			# Let the skeleton apply its attachments once before measuring.
+			await tree.process_frame
+			var points:=posed_points(view.model)
+			if points.is_empty():return false
+			var prefix:="crew" if sheet==3 else "guest"
+			for pose in ["full","face","side","back"]:
+				frame(view,points,pose)
+				await RenderingServer.frame_post_draw
+				var shot:Image=view.stage.get_texture().get_image()
+				var path:=dir+"%s-%02d-%s.png"%[prefix,slot,pose]
+				if not shot or shot.get_size()!=view.stage.size or shot.save_png(path)!=OK:
+					push_error("Missing cast view "+path)
+					return false
+				await tree.process_frame
+			print("Cast ",prefix," ",slot,"  ",GALLERY.item_name(sheet,slot))
+	return true

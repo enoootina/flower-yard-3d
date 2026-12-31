@@ -1,0 +1,87 @@
+extends RefCounted
+## Fit the original civilian animations to a longer stride. Retain the
+## customer hand, café seating and worker IK sockets in the same rig.
+const LIFT:=.294
+const FLOOR_JOINT:=.145237
+const HIP:=.519251
+const LEG_SCALE:=1.+LIFT/(HIP-FLOOR_JOINT)
+const ROLES:=["gatherer","porter","seller","driver","mill","jam","kettle","perfume"]
+# Height, shoulder width, head size. Indices follow the save format.
+const TEAM:=[
+	Vector3(.98,.534,1.),Vector3(1.075,.726,1.05),Vector3(.97,.591,1.02),Vector3(1.04,.60,.995),
+	Vector3(.977,.529,.982),Vector3(.945,.67,1.035),Vector3(1.02,.715,1.055),Vector3(.998,.526,.98)]
+const GUEST:=[
+	Vector3(1.035,.558,.976),Vector3(.99,.738,1.035),Vector3(1.02,.532,.981),Vector3(.91,.619,1.037),
+	Vector3(.986,.557,.96),Vector3(.968,.519,.977),Vector3(1.042,.585,1.01),Vector3(.804,.49,.977),
+	Vector3(.973,.531,.991),Vector3(1.031,.752,1.07),Vector3(1.008,.535,.972),Vector3(.993,.585,1.012)]
+static var library:AnimationLibrary
+static func build(role:String,variant:int)->Vector3:
+	if role=="customer":return GUEST[variant]
+	return TEAM[maxi(0,ROLES.find(role))]
+
+static func height(y:float)->float:
+	return y+clampf((y-FLOOR_JOINT)/(HIP-FLOOR_JOINT),0.,1.)*LIFT
+
+static func fit(a)->void:
+	for i in a.verts.size():
+		var p:Vector3=a.verts[i]
+		if p.y>FLOOR_JOINT and p.y<HIP:
+			var n:Vector3=a.normals[i]
+			n.y/=LEG_SCALE
+			a.normals[i]=n.normalized()
+		p.y=height(p.y)
+		a.verts[i]=p
+
+static func adapt(rig:Node3D,sk:Skeleton3D,role:String,variant:int)->void:
+	var size:=build(role,variant)
+	rig.scale=Vector3(size.y,.912*size.x,size.y*.85+.104)
+	var old:Array[Transform3D]=[]
+	for i in sk.get_bone_count():old.append(sk.get_bone_global_rest(i))
+	for i in sk.get_bone_count():
+		var current:=old[i]
+		current.origin.y=height(current.origin.y)
+		var parent:=sk.get_bone_parent(i)
+		if parent>=0:
+			var base:=old[parent]
+			base.origin.y=height(base.origin.y)
+			current=base.affine_inverse()*current
+		sk.set_bone_rest(i,current)
+	sk.reset_bone_poses()
+	# Work on private clips. Neither the source asset nor the player's
+	# animation library should be modified as more visitors arrive.
+	var player:AnimationPlayer=rig.find_children("*","AnimationPlayer",true,false)[0]
+	if not library:
+		library=AnimationLibrary.new()
+		for tag in [&"Idle",&"Running_A",&"Cheer",&"Interact"]:
+			var anim:=player.get_animation(tag).duplicate(true) as Animation
+			for i in anim.get_track_count():
+				if anim.track_get_type(i)!=Animation.TYPE_POSITION_3D:continue
+				var path:=anim.track_get_path(i)
+				if path.get_subname_count()!=1:continue
+				var bone:=String(path.get_subname(0))
+				if bone!="hips" and not bone.begins_with("upperleg."):continue
+				var id:=sk.find_bone(bone)
+				var j:=sk.get_bone_parent(id)
+				var orig:=old[j].affine_inverse()*old[id]
+				var delta:=sk.get_bone_rest(id).origin-orig.origin
+				for key in anim.track_get_key_count(i):
+					var p:Vector3=anim.track_get_key_value(i,key)
+					if bone=="hips":
+						p.y+=.8*(p.y-orig.origin.y)
+					anim.track_set_key_value(i,key,p+delta)
+			library.add_animation(tag,anim)
+	player.remove_animation_library(&"")
+	player.add_animation_library(&"",library)
+
+static func mount(node:Node3D,role:String,variant:int,hat:bool,angle:float)->void:
+	var size:=build(role,variant)
+	var actual:=Vector3(size.y,.912*size.x,size.y*.85+.104)
+	var scale3:=Vector3.ONE*size.z/actual
+	var local:=Basis(Vector3.RIGHT,-angle)
+	var offset:=Vector3(0,.002,.003)
+	if hat:
+		offset.y+=.012
+		local=local*Basis.from_scale(Vector3(.323,.34,.33))
+	# Rotate in head space before compensating for the build of the
+	# wearer. Round hats and faces should not stretch on tall people.
+	node.transform=Transform3D(Basis.from_scale(scale3)*local,scale3*offset)

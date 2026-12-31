@@ -72,21 +72,21 @@ static func build(parent:Node3D,sheet:int,slot:int)->Node3D:
 				chest.add_child(mount)
 				var bind:=bones.get_bone_global_rest(bones.find_bone("chest"))
 				mount.transform=(Transform3D(Basis.from_scale(Vector3.ONE*Visual.PLAYER_SCALE),Vector3.ZERO)*bind).affine_inverse()
-			var basket:=Models.instance(mount,Visual.basket_model(),Visual.PACK_ORIGIN if sheet<=2 else Vector3(0,.566,-.431))
+			var basket:=Models.instance(mount,Visual.basket_model(),Visual.PACK_ORIGIN if sheet<=2 else Vector3(0,.792,-.356))
 			basket.scale=Visual.PACK_SCALE if sheet<=2 else Vector3(.618,.88,.674)
 			# The flower study uses a fixed coordinate system. Adjust it
 			# with the strap length so the heads stay seated on the rim.
 			if sheet<=2:Models.instance(mount,peonies(),Visual.PACK_ORIGIN-Vector3(0,.981,-.246))
 			else:
 				for i in 3:
-					Folio.place(root,8,(i%2)*3+1,.30,Vector3((i-1)*.177,.93+.05*(i%2),-.47),.42*(i-1))
+					Folio.place(root,8,(i%2)*3+1,.30,Vector3((i-1)*.177,1.148+.05*(i%2),-.39),.42*(i-1))
 		if sheet<=2:actor.get_node("ContactShadow").position.y=.006
 		actor.locomotion(.0)
 		actor.animator.advance(.2)
 		# Sheet 1 is drawn almost straight on. Keep the camera square to
 		# the bib and straps, and let the head joint provide the turn.
-		root.rotation.y=0. if sheet<=2 else deg_to_rad(17. if role=="gatherer" else 10.)
-		root.scale=Vector3.ONE*(.976 if sheet<=2 else 1.061)
+		root.rotation.y=0. if sheet<=2 else deg_to_rad(12. if role=="gatherer" else 8.)
+		root.scale=Vector3.ONE*(.976 if sheet<=2 else 1.0)
 	elif Folio.mobile(sheet,slot):
 		preload("res://scripts/motor28.gd").display(root,sheet,slot)
 	elif sheet==7 or (sheet in [14,16] and slot==3):

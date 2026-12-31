@@ -140,14 +140,14 @@ func light_model()->void:
 	fill_light.light_energy=.278 if portrait else .203
 	rim_light.light_energy=.69 if portrait else .57
 	# Keep the eyes clear of the brim shadow in the wardrobe.
-	key_light.rotation_degrees=Vector3(-19,-29,0) if sheet<=2 else Vector3(-43,-32,0)
-	key_light.shadow_opacity=.46 if sheet<=2 else 1.
-	podium.visible=sheet>2
-	sweep.visible=sheet<=2
-	stage.transparent_bg=sheet>2
+	key_light.rotation_degrees=Vector3(-19,-29,0) if sheet<=4 else Vector3(-43,-32,0)
+	key_light.shadow_opacity=.46 if sheet<=4 else 1.
+	podium.visible=sheet>4
+	sweep.visible=sheet<=4
+	stage.transparent_bg=sheet>4
 	camera.environment.tonemap_exposure=1.046
 	rim_light.rotation_degrees=Vector3(-35,162,0)
-	if sheet<=2:
+	if sheet<=4:
 		var linear:=RenderingServer.get_current_rendering_method()!="gl_compatibility"
 		# Warm grazing light like the study, with a large cool fill.
 		# Reduce the exposure of the linen, skin and polished buckles.
@@ -181,7 +181,7 @@ func plinth(radius:float,y:float,h:float,paint:Color)->void:
 	podium.add_child(disk)
 
 func _draw()->void:
-	if sheet<=2:
+	if sheet<=4:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("#263449"))
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#103c35"))
@@ -255,7 +255,7 @@ func layout()->void:
 		fit_text(row.value,39,free-87.*u)
 		put(row.value,first,y+47.*u,free,105.*u)
 	var pixels:=screen.size*get_viewport().get_final_transform().get_scale()
-	var cap:=1490. if sheet<=2 else 1060.
+	var cap:=1490. if sheet<=4 else 1060.
 	stage.size=Vector2i((pixels*minf(1.55,cap/maxf(pixels.x,pixels.y))).ceil().max(Vector2(32.,32.)))
 	frame_model()
 	queue_redraw()
@@ -264,7 +264,7 @@ func layout()->void:
 func show_item()->void:
 	if model:model.free()
 	model=Collection.build(rig,sheet,slot)
-	if sheet<=2:
+	if sheet<=4:
 		# The gallery has its own lens and rim. Do not tint the cached
 		# material used by the live player or by the title preview.
 		var actor=model.get_child(0)
@@ -277,7 +277,7 @@ func show_item()->void:
 				materials[source]=copy
 			piece.material_override=materials[source]
 	light_model()
-	tip.text="Поворот пальцем  •  Двойное касание для приближения" if sheet<=2 else "Вращайте одним пальцем, меняйте масштаб двумя"
+	tip.text="Поворот пальцем  •  Двойное касание для приближения" if sheet<=4 else "Вращайте одним пальцем, меняйте масштаб двумя"
 	selectors[0].subtitle.text="Раздел %d из %d"%[sheet,SHEETS]
 	selectors[0].value.text=Collection.title(sheet)
 	selectors[1].subtitle.text="Модель %d из %d"%[slot+1,Collection.count(sheet)]
@@ -303,7 +303,7 @@ func step_item(delta:int)->void:
 func reset_view()->void:
 	clear_drag()
 	yaw=deg_to_rad(22.) if sheet==7 else 0.
-	pitch=deg_to_rad(FIGURE_PITCH if sheet<=2 else 17.)
+	pitch=deg_to_rad(FIGURE_PITCH if sheet<=4 else 17.)
 	centre_y=.0
 	zoom=1.
 	frame_model()
@@ -315,18 +315,18 @@ func frame_model()->void:
 	if sheet<=4:
 		# Frame upright figures by height and leave enough room for turning
 		# the backpack and full brim through a side view on narrow phones.
-		target.y=.895 if sheet<=2 else .878
-		height=maxf(2.123,1.29*aspect) if sheet<=2 else maxf(2.63,1.88*aspect)
+		target.y=.895 if sheet<=2 else .902
+		height=maxf(2.123,1.29*aspect) if sheet<=2 else maxf(2.156,1.29*aspect)
 		podium.scale=Vector3(.736,.85,.736)
 	else:
 		podium.scale=Vector3.ONE
 	# Pan along camera up. At steep pitch the centre of a tall figure
 	# moves less in screen space, so compensate when changing the angle.
-	if sheet<=2:target.y+=centre_y
+	if sheet<=4:target.y+=centre_y
 	camera.position=target+Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*6.
 	camera.look_at(target)
 	camera.size=height/zoom
-	if sheet<=2:
+	if sheet<=4:
 		# Project the shadow onto the same studio floor at every zoom.
 		var floor_y:=.5+target.y*cos(pitch)/camera.size
 		var ratio:=float(stage.size.x)/maxf(1.,stage.size.y)
@@ -340,8 +340,8 @@ func clear_drag()->void:
 
 func focus_at(previous:Vector2,current:Vector2,factor:float)->void:
 	var old_zoom:=zoom
-	zoom=clampf(zoom*factor,.72,2.4 if sheet<=2 else 1.91)
-	if sheet<=2:
+	zoom=clampf(zoom*factor,.72,2.4 if sheet<=4 else 1.91)
+	if sheet<=4:
 		var middle:=screen.get_global_rect().get_center().y
 		var units:=camera.size/maxf(1.,screen.size.y)/maxf(.48,cos(pitch))
 		var limit:=maxf(.0,1.04-1.04/zoom)
@@ -357,7 +357,7 @@ func detail(at:Vector2)->void:
 func orbit(delta:Vector2)->void:
 	var factor:=TAU/maxf(1.,minf(screen.size.x,screen.size.y))
 	yaw=wrapf(yaw-delta.x*factor,-PI,PI)
-	pitch=clampf(pitch+delta.y*factor*.49,deg_to_rad(.0 if sheet<=2 else 4.),deg_to_rad(69.))
+	pitch=clampf(pitch+delta.y*factor*.49,deg_to_rad(.0 if sheet<=4 else 4.),deg_to_rad(69.))
 	frame_model()
 
 func _input(e:InputEvent)->void:
@@ -366,7 +366,7 @@ func _input(e:InputEvent)->void:
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			if not area.has_point(e.position):return
-			if e.double_tap and sheet<=2:
+			if e.double_tap and sheet<=4:
 				clear_drag()
 				detail(e.position)
 				get_viewport().set_input_as_handled()
@@ -388,7 +388,7 @@ func _input(e:InputEvent)->void:
 	elif e is InputEventMouseButton and fingers.is_empty():
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			if not dragging and not area.has_point(e.position):return
-			if e.double_click and e.pressed and sheet<=2:detail(e.position)
+			if e.double_click and e.pressed and sheet<=4:detail(e.position)
 			dragging=e.pressed
 			last=e.position
 		elif area.has_point(e.position) and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:

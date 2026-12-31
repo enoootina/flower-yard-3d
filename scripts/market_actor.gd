@@ -107,19 +107,19 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 	add_child(bubble)
 	bubble.hide()
 	skin.add_child(pack)
-	pack.position=Vector3(0,.49,-.56)
+	pack.position=Vector3(0,.705,-.416)
 	if role=="gatherer":
 		tray=Visual.Models.instance(skin,Visual.basket_model(),pack.position)
 		# Place the pivot just beyond the thumb in the suit's rest pose.
 		var sk:Skeleton3D=skin.head_socket.get_parent()
 		var mount:=Node3D.new()
 		skin.socket(sk,"hand.r").add_child(mount)
-		mount.transform=sk.get_bone_global_rest(sk.find_bone("hand.r")).affine_inverse()*Transform3D(Basis.IDENTITY,Vector3(-.84,1.10,.17))
+		mount.transform=sk.get_bone_global_rest(sk.find_bone("hand.r")).affine_inverse()*Transform3D(Basis.IDENTITY,Vector3(-.84,1.10+Visual.CastRig.LIFT,.17))
 		for side in [-1,1]:
 			shears.append(Visual.Models.instance(mount,Visual.shear_model(side)))
 		set_shears(.035)
 	elif role=="porter":
-		pack.position=Vector3(0,.389,.484)
+		pack.position=Vector3(0,.632,.484)
 		tray=Visual.Models.instance(skin,Visual.basket_model(true),pack.position)
 		tray.scale=Vector3(.83,.82,.83)
 		pack.scale=tray.scale

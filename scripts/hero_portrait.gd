@@ -77,7 +77,7 @@ static func expression_line(a,at:Vector2,half:float,bend:float,r:float,hue:Color
 			a.paint(a.verts.size()-1,Vector2.ZERO,0.,.61)
 		if i:join(a,first+(i-1)*6,6)
 
-static func face(a,mood:String,blink:bool)->void:
+static func face(a,mood:String,blink:bool,with_bob:=true)->void:
 	# Keep all 28 front segments around the eyes. Fewer samples on the
 	# hidden back of the skull leave room for the mouth in one draw.
 	const N:=40
@@ -177,7 +177,7 @@ static func face(a,mood:String,blink:bool)->void:
 		var s:float=sign_side
 		ear(a,s)
 		if closed:expression_line(a,Vector2(.057*s,.144),.031,.011 if mood=="joy" else -.006,.0044,LASH,.002*s)
-	curls(a)
+	if with_bob:curls(a)
 
 static func ear(a,s:float)->void:
 	# A broad lower lobe flows into the cheek. The folded inner ridge
