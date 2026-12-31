@@ -112,7 +112,7 @@ static func satchel(a,id:String)->void:
 			dye=Color("#c37323")
 			w=.089
 			h=.103
-			anchor=Vector3(.306,.632,.117)
+			anchor=Vector3(.298,.607,.152)
 			tilt=.74
 		"rain","biker":
 			dye=Color("#996134") if id=="rain" else Color("#bc9051")
@@ -124,8 +124,8 @@ static func satchel(a,id:String)->void:
 			dye=Color("#673921")
 			w=.113
 			h=.093
-			anchor=Vector3(.319,.658,.109)
-			tilt=.85
+			anchor=Vector3(.299,.642,.153)
+			tilt=.66
 	var first:int=a.verts.size()
 	var width:float=.55 if id in ["post","driver","botanist"] else .79
 	var rows:=[[-h,.01,.004],[-h*.99,w*.53,.037],[-h*.89,w*.84,.054],[-h*.69,w*.98,.066],[-h*.29,w,.07],[.47*h,w*.977,.068],[.76*h,w*.94,.063],[h*.9,w*.81,.05],[h*.93,.002,.001]]
@@ -191,7 +191,7 @@ static func shoe(a,x:float,side:int,leather:Color,id:String)->void:
 	else:
 		var lace:=IVORY if trainer else leather.lerp(Color("#ffe3a3"),.72)
 		for j in 3:
-			var center:=Vector3(x,.106+j*.013,.218-j*.029)
+			var center:=Vector3(x,.108+j*.013,.219-j*.029)
 			for facing in [-1,1]:
 				a.shape("box",center,Vector3(.098,.011,.012),lace,Vector3(-.4,.239*facing,.07*facing))
 	var pivot:=Vector3(x,0,-.012)
@@ -245,8 +245,6 @@ static func suit_trim(a,id:String,shade:Color)->void:
 			a.form(Vector3.ZERO,[[1.145,.162,.141],[1.169,.213,.184],[1.216,.164,.149]],TOMATO if id=="chef" else IVORY,18)
 			if id=="chef":
 				for s in [-1,1]:buttons(a,.253*s,BROWN,4,.09)
-				band(a,JACKET,APRON,[[.55,-1.23,1.23],[.59,-1.23,1.23],[.652,-1.22,1.22],[.713,-1.22,1.22]],.017,12,true)
-				flower(a,on_cloth(JACKET,-.56,.652,.03),TOMATO,.05)
 			else:
 				token(a,.0,1.092,Color("#702849") if id=="perfume" else HONEY)
 				buttons(a,.0,GOLD,3,.084,.964)
@@ -301,7 +299,7 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		"gardener":shirt=HONEY
 		"botanist":shirt=IVORY
 		"post","sailor":shirt=NAVY
-		"summer","queen":shirt=IVORY if id=="summer" else shade
+		"summer":shirt=IVORY
 		"girl":boot=TOMATO
 		"queen","perfume","summer":boot=Color("#633028")
 		"driver","post","collector","grandma":boot=Color("#603433")
@@ -320,14 +318,23 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 			Couture.calf(a,leg,x,sitter,variant)
 			for k in range(leg,a.verts.size()):
 				a.dye[k].x*=.03 if id in ["rain","biker","chef"] else .22
-				if id=="chef":a.colors[k]=pants.lightened(.08*absf(a.normals[k].y))
+				if id=="chef":a.colors[k]=pants.lightened(.23 if (k-leg)%2 else .0)
+			# Unify shading across the seat and the two upper legs.
+			# Their patterns meet under the same trouser yoke.
+			for k in range(leg,a.verts.size()):
+				var p:Vector3=a.verts[k]
+				var weight:=smoothstep(.386,.526,p.y)
+				var curved:=Vector3(p.x*.62,.0,p.z).normalized()
+				a.normals[k]=a.normals[k].lerp(curved,weight).normalized()
+				a.colors[k]=a.colors[k].lerp(pants,weight)
+				a.dye[k].x*=1.-weight
 			a.bind_to(sk,"upperleg"+suffix)
 			leg=a.verts.size()
 			a.form(Vector3(x,0,0),[[.137,.119,.122],[.183,.133,.145],[.255,.14,.151],[.295,.142,.152],[.334,.134,.144],[.378,.12,.113]],pants,14)
 			Couture.calf(a,leg,x,sitter,variant)
 			for k in range(leg,a.verts.size()):
 				a.dye[k].x*=.03 if id in ["rain","biker","chef"] else .22
-				if id=="chef":a.colors[k]=pants.lightened(.08*absf(a.normals[k].y))
+				if id=="chef":a.colors[k]=pants.lightened(.23 if (k-leg)%2 else .0)
 			a.form(Vector3(x,0,0),[[.153,.125,.133],[.162,.154,.162],[.21,.149,.158],[.222,.129,.143]],Color("#e3b989") if role!="customer" or variant in [4,5,10] else pants.lightened(.13),14)
 		a.bind_to(sk,"lowerleg"+suffix)
 		shoe(a,x,side,boot,id)
@@ -358,10 +365,28 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		a.form(Vector3.ZERO,[[.489,.036,.046],[.5,.153,.102],[.526,.25,.145],[.567,.311,.176],[.628,.316,.212],[.697,.273,.211]],pants,24)
 		for i in range(seat,a.verts.size()):
 			var p:Vector3=a.verts[i]
-			a.colors[i]=pants.darkened(.052*(1.-smoothstep(.49,.57,p.y)))
+			a.colors[i]=pants
+			a.normals[i]=Vector3(p.x*.62,.0,p.z).normalized()
+	# Hip-bound hems stay with the legs as the chest turns. Keep the
+	# applied flower and rolled edge on this same bone.
+	if id=="chef":
+		a.form(Vector3.ZERO,[[.449,.357,.227],[.456,.381,.251],[.479,.38,.254],[.596,.356,.263],[.69,.325,.253]],APRON,28)
+		a.form(Vector3.ZERO,[[.454,.383,.252],[.467,.384,.256]],Color("#dca579"),28)
+		flower(a,on_cloth(JACKET,-.56,.618,.039),TOMATO,.05)
+	elif id=="kettle":
+		a.form(Vector3.ZERO,[[.415,.358,.238],[.421,.375,.264],[.441,.378,.265],[.533,.36,.269],[.609,.341,.267],[.689,.321,.25]],shade,24)
+		a.form(Vector3.ZERO,[[.422,.378,.268],[.439,.381,.269]],APRON,24)
+	elif id=="rain":
+		var raincoat:=[[.404,.371,.256],[.41,.386,.267],[.441,.382,.269],[.575,.361,.263],[.686,.323,.251],[.731,.309,.245]]
+		a.form(Vector3.ZERO,raincoat,shirt,28)
+		band(a,raincoat,HONEY,[[.41,-.047,.047],[.54,-.055,.055],[.721,-.055,.055]],.014,2,true)
+		for side in [-1,1]:
+			var u:float=side*.779
+			band(a,raincoat,shirt.lightened(.16),[[.497,u-.171,u+.171],[.571,u-.214,u+.214],[.6,u-.192,u+.192]],.014,5)
+			stud(a,on_cloth(raincoat,u,.584,.03),BROWN,.035)
 	if skirt:
 		var long_dress:=role in ["jam","perfume","seller"] or (role=="customer" and variant in [2,3,8])
-		var hem:=.118 if long_dress else .309
+		var hem:=.077 if id=="queen" else (.118 if long_dress else .309)
 		var bottom:=shade
 		if role=="customer" and variant==7:bottom=Color("#506080")
 		if role=="customer" and variant==3:
@@ -372,6 +397,8 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		else:
 			var base:int=a.verts.size()
 			var rows:=[[hem-.009,.03,.024],[hem,.439,.357],[hem+.024,.466,.371],[hem+.054,.464,.366],[.468,.397,.312],[.583,.347,.274],[.678,.301,.222],[.735,.268,.203]]
+			if id=="queen":
+				rows=[[hem-.009,.03,.024],[hem,.581,.389],[hem+.024,.609,.399],[hem+.054,.604,.395],[.284,.554,.363],[.468,.461,.317],[.583,.361,.274],[.678,.301,.222],[.735,.268,.203]]
 			a.form(Vector3.ZERO,rows,bottom,32)
 			Couture.skirting(a,base,hem,sitter,variant)
 			for i in range(base,a.verts.size()):
@@ -379,7 +406,18 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 				if 32<=i-base and i-base<96:
 					a.dye[i].x=0.
 					a.colors[i]=HONEY if id=="queen" else bottom.lightened(.27)
-			if id in ["seller","jam"]:
+			if id=="queen":
+				# The inset follows the same pleats and weights as the green
+				# overskirt. Use a single mesh so the trim never separates.
+				for i in range(base,a.verts.size()):
+					var p:Vector3=a.verts[i]
+					if p.z<=0.:continue
+					var width:=.455*(1.-smoothstep(.121,.702,p.y))
+					var angle:=absf(atan2(p.x,p.z))
+					if angle<=width+.105:
+						a.dye[i].x=0.
+						a.colors[i]=APRON if angle<=width else HONEY
+			elif id in ["seller","jam"]:
 				smock(a,rows,APRON if id=="jam" else PINK.lightened(.12),hem,.91)
 			elif id in ["gatherer","mill","perfume"]:
 				var u:=.442
@@ -391,8 +429,15 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 				var trim:=GOLD if id=="queen" else IVORY
 				for i in 7:
 					var u:float=(i-3)*.417
-					var p:=on_cloth(rows,u,hem+.092+.036*(i%2),.037 if id in ["queen","summer"] else .009)
+					if id=="queen" and not i in [0,1,5,6]:continue
+					var p:=on_cloth(rows,u,hem+.092+.036*(i%2),.051 if id=="queen" else (.037 if id=="summer" else .009))
 					flower(a,p,trim,.040 if id=="girl" else .053)
+				if id=="queen":
+					for side in [-1,1]:
+						for j in 3:
+							var u:float=side*(.744-.152*j)
+							var p:=on_cloth(rows,u,.23+.084*j,.06-.017*j)
+							flower(a,p,APRON if j%2==0 else GOLD,.057-.005*j)
 			a.bind_to(sk,"hips")
 			if long_dress:Couture.fit_skirt(a,sk,base)
 		if role in ["seller","mill","jam"]:a.bow(Vector3(0,.709,-.273),.8,shade.lightened(.125))

@@ -53,24 +53,33 @@ func seat()->void:
 		var child:=i==1
 		var side:=1. if i==1 else -1.
 		patron.scale=Vector3.ONE*(.635 if child else .818)
-		patron.position=Vector3(4.01 if i<2 else 6.50,.24 if child else .163,-1.36+side*.769)
+		patron.position=Vector3(4.01 if i<2 else 6.50,0.,-1.36+side*.710)
 		patron.rotation.y=PI if side>0. else 0.
 		patron.animator.seek(.2,true)
 		patron.animator.advance(0.)
 		patron.animator.pause()
 		var sk:Skeleton3D=patron.head_socket.get_parent()
+		patron.position.y=Town.seat_height(patron,.475)
 		for suffix in [".r",".l"]:
+			var foot:=sk.find_bone("foot"+suffix)
+			var flat:=sk.get_bone_global_pose(foot).basis.get_rotation_quaternion()
 			for part in ["upperleg","lowerleg"]:
 				var id:=sk.find_bone(part+suffix)
 				var pose:=sk.get_bone_global_pose(id).basis.get_rotation_quaternion()
-				var axis:=Vector3(0,-.17,.98) if part=="upperleg" else Vector3(0,-.98,.202)
+				var axis:=Vector3(0,-.29,.957) if part=="upperleg" else Vector3(0,-.98,.202)
 				var desired:=Quaternion(pose*Vector3.UP,axis.normalized())*pose
 				var parent:=sk.get_bone_global_pose(sk.get_bone_parent(id)).basis.get_rotation_quaternion()
 				sk.set_bone_pose_rotation(id,parent.inverse()*desired)
+			var shin:=sk.get_bone_global_pose(sk.get_bone_parent(foot)).basis.get_rotation_quaternion()
+			sk.set_bone_pose_rotation(foot,shin.inverse()*flat)
 		var mug:=Art.instance(patron,Family.shape_for("snack" if child else "tea"))
 		var tip:=Marker3D.new()
 		mug.add_child(tip)
-		tip.position=Vector3(.137,.079,0)
+		tip.position=Vector3(.132,.093,-.012)
+		# The table is at y=.780. The drink and the child's snack use
+		# the guest's scale, so convert the tabletop to the same space.
+		var rest:=Vector3(.095,(.783-patron.position.y)/patron.scale.y,.312 if child else .264)
+		mug.position=rest
 		var arm:=SkeletonIK3D.new()
 		arm.root_bone="upperarm.l"
 		arm.tip_bone="hand.l"
@@ -78,7 +87,7 @@ func seat()->void:
 		sk.add_child(arm)
 		arm.target_node=arm.get_path_to(tip)
 		arm.start()
-		patrons.append({"guest":patron,"mug":mug,"arm":arm})
+		patrons.append({"guest":patron,"mug":mug,"arm":arm,"rest":rest})
 
 func cover(person:Node3D,i:int)->void:
 	if i==rain.size():
@@ -97,7 +106,7 @@ func cover(person:Node3D,i:int)->void:
 			grip.name="CafeGrip"
 		item.socket=grip
 	item.holder.show()
-	var peak:Vector3=person.global_position+Vector3(-.116,1.821,-.218)
+	var peak:=Town.rain_peak(person)
 	var wrist:Vector3=item.socket.global_position
 	if wrist.distance_squared_to(peak)>5.:wrist=person.global_position+Vector3(.26,.69,.19)
 	var axis:=peak-wrist
@@ -136,5 +145,14 @@ func update(dt:float,g,detail:int,calm:bool)->void:
 		entry.guest.rotation.y=(PI if i==1 else 0.)+(.084*sin(phase*1.092) if not calm else 0.)
 		entry.guest.blink(not calm and phase>2.66 and phase<2.77)
 		entry.guest.expression("joy" if lift>.56 else "smile")
-		entry.mug.position=Vector3(.164-.122*lift,.82+.187*lift,.497-.143*lift)
-		entry.mug.rotation.x=-.44*lift
+		var person:Node3D=entry.guest
+		var mug:MeshInstance3D=entry.mug
+		# Bring the near rim or bun edge to the lips in local space,
+		# keeping it clear of the table as it moves toward the face.
+		var sk:Skeleton3D=person.head_socket.get_parent()
+		var head:=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("head"))
+		var mouth:=person.to_local(head*person.face.transform*Vector3(0,.059,.137))
+		var rim:=Vector3(0,.132,-.134) if i==1 else Vector3(0,.19,-.097)
+		mug.rotation.x=(-.1 if i==1 else -.43)*lift
+		var rest:Vector3=entry.rest
+		mug.position=rest.lerp(mouth-mug.basis*rim,lift)+Vector3.UP*(.055*sin(PI*lift))

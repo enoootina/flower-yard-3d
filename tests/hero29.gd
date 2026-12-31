@@ -156,6 +156,45 @@ func inspect()->void:
 				check(g.is_finite() and absf(g.basis.determinant()-1.)<.003,"rigid bone in "+String(key))
 	holder.free()
 
+func inspect_cast()->void:
+	var holder:=Node3D.new()
+	root.add_child(holder)
+	var faces:={}
+	var clothes:={}
+	for page in [3,4]:
+		for slot in Gallery.count(page):
+			var model:=Gallery.build(holder,page,slot)
+			var actor=model.get_child(0)
+			var name:=Gallery.item_name(page,slot)
+			var head:Mesh=actor.face.mesh
+			var outfit:Mesh=actor.suit.mesh
+			check(head.surface_get_array_len(0)<4600 and outfit.surface_get_array_len(0)<5400,name+" crowd budget")
+			check(actor.face.material_override.get_shader_parameter("cast_face")==true,name+" cast skin")
+			check(not faces.has(head) and not clothes.has(outfit),name+" owns a complete outfit")
+			faces[head]=true
+			clothes[outfit]=true
+			var gap:=mouth_gap(head,true)
+			check(gap>=.0005 and gap<.0025,name+" resting smile")
+			actor.blink(true)
+			check(is_equal_approx(mouth_gap(actor.face.mesh,true),gap),name+" steady lips when blinking")
+			actor.blink(false)
+			actor.expression("joy")
+			check(mouth_gap(actor.face.mesh)>.019,name+" cheer")
+			actor.expression("sad")
+			check(mouth_gap(actor.face.mesh)<.004,name+" sad")
+			actor.expression("smile")
+			check(actor.face.mesh==head,name+" cached head")
+			if page==4:
+				actor.distance_detail(true)
+				check(actor.face.mesh.surface_get_array_len(0)<300 and actor.face.mesh.get_aabb().size.y<.4,name+" distance silhouette")
+				actor.distance_detail(false)
+				check(actor.face.mesh==head and actor.suit.mesh==outfit,name+" returns to full detail")
+			var sk:Skeleton3D=actor.head_socket.get_parent()
+			check(sk.get_bone_global_rest(sk.find_bone("head")).origin.y>1.5,name+" body proportions")
+			model.free()
+	check(faces.size()==20 and clothes.size()==20,"all eight jobs and twelve guests")
+	holder.free()
+
 func capture(view,label:String,viewport:=false)->void:
 	await settle(4)
 	await RenderingServer.frame_post_draw
@@ -175,6 +214,7 @@ func capture(view,label:String,viewport:=false)->void:
 
 func run()->void:
 	inspect()
+	inspect_cast()
 	if DisplayServer.get_name()!="headless":
 		DirAccess.make_dir_recursive_absolute("res://build")
 		change_scene_to_file("res://scenes/title.tscn")

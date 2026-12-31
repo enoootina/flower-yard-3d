@@ -80,7 +80,7 @@ static func build(parent:Node3D,sheet:int,slot:int)->Node3D:
 			else:
 				for i in 3:
 					Folio.place(root,8,(i%2)*3+1,.30,Vector3((i-1)*.177,1.148+.05*(i%2),-.39),.42*(i-1))
-		if sheet<=2:actor.get_node("ContactShadow").position.y=.006
+		actor.get_node("ContactShadow").position.y=.006
 		actor.locomotion(.0)
 		actor.animator.advance(.2)
 		# Sheet 1 is drawn almost straight on. Keep the camera square to

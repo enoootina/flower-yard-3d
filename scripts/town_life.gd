@@ -21,6 +21,8 @@ var park:=Node3D.new()
 var sitting:Human
 var legs:Array=[]
 var bag:MeshInstance3D
+var bag_grip:Marker3D
+var seat_offset:=.0
 var meadow:=Node3D.new()
 var children:Array[Human]=[]
 var butterfly:MeshInstance3D
@@ -121,6 +123,14 @@ func setup(owner_game)->void:
 	Art.instance(meadow,mesh("lawn"))
 	refresh(.01)
 
+# Measure the hip joint in the wearer's parent space after posing.
+# A folded thigh rests about one trouser radius above the seat.
+static func seat_height(person:Node3D,surface:float)->float:
+	var sk:Skeleton3D=person.head_socket.get_parent()
+	var bind:Transform3D=person.get_parent().global_transform.affine_inverse()*sk.global_transform
+	var hip:=sk.get_bone_global_pose(sk.find_bone("upperleg.l")).origin
+	return person.position.y+surface+.138*bind.basis.y.length()-(bind*hip).y
+
 func setup_bench()->void:
 	sitting=person(park,5,Vector3.ZERO)
 	sitting.expression("joy")
@@ -131,13 +141,25 @@ func setup_bench()->void:
 	sitting.animator.advance(0.)
 	sitting.animator.pause()
 	var rig:Skeleton3D=sitting.head_socket.get_parent()
+	seat_offset=seat_height(sitting,.5165)
+	# The hand reaches the handle, leaving the bag upright beside the knee.
+	bag_grip=Marker3D.new()
+	bag.add_child(bag_grip)
+	bag_grip.position=Vector3.UP*.105
+	var arm:=SkeletonIK3D.new()
+	arm.root_bone="upperarm.r"
+	arm.tip_bone="hand.r"
+	arm.override_tip_basis=false
+	rig.add_child(arm)
+	arm.target_node=arm.get_path_to(bag_grip)
+	arm.start()
 	for side in [".r",".l"]:
 		for part in ["upperleg","lowerleg","foot"]:
 			var id:=rig.find_bone(part+side)
 			var original:Quaternion=rig.get_bone_global_pose(id).basis.get_rotation_quaternion()
 			var desired:=original
 			if part!="foot":
-				var axis:=Vector3(0,-.20,.98) if part=="upperleg" else Vector3(0,-.98,.20)
+				var axis:=Vector3(0,-.236,.972) if part=="upperleg" else Vector3(0,-.98,.20)
 				desired=Quaternion(original*Vector3.UP,axis.normalized())*original
 			legs.append([id,original,desired])
 
@@ -156,7 +178,7 @@ func bench_motion(time:float)->void:
 	var sit:=1.-smoothstep(4.05,4.87,phase)+smoothstep(11.9,12.74,phase)
 	var moving:=smoothstep(5.,6.05,phase)-smoothstep(10.3,11.38,phase)
 	var walking:bool=(phase>4.95 and phase<6.12) or (phase>10.23 and phase<11.46)
-	sitting.position=Vector3(-.225,.285*sit,.493-.315*sit+.653*moving)
+	sitting.position=Vector3(-.225,seat_offset*sit,.493-.288*sit+.653*moving)
 	sitting.rotation.y=-.12+.32*sin(time*1.94)+.71*moving
 	if walking:
 		if not sitting.animator.is_playing():sitting.animator.play(&"market/Walk",.19)
@@ -171,7 +193,7 @@ func bench_motion(time:float)->void:
 		if not is_equal_approx(last_pose,sit):rest_pose(sit)
 		last_pose=sit
 	# Keep the purchased flowers upright as the shopper sits and stands.
-	bag.position=sitting.position+Vector3(-.414,.535,.207).rotated(Vector3.UP,sitting.rotation.y)
+	bag.position=sitting.position+Vector3(-.316,.842+.20*sit,.112+.065*sit).rotated(Vector3.UP,sitting.rotation.y)
 	bag.rotation.y=sitting.rotation.y
 	bag.rotation.z=.066*sin(time*2.9)
 	if OS.has_feature("mobile"):
@@ -219,7 +241,7 @@ func setup_photo()->void:
 	photographer.rotation.y=atan2(delta.x,delta.z)
 	traveller.rotation.y=photographer.rotation.y+PI
 	camera_prop=Art.instance(photographer,mesh("camera"))
-	camera_prop.position=Vector3(0,.72,.471)
+	camera_prop.position=Vector3(0,1.077,.249)
 	flash=Art.instance(camera_prop,mesh("glint"),Vector3(-.14,.218,.14))
 	flash.hide()
 	# The camera is rigid. Both hands follow the grips during the lift.
@@ -241,7 +263,7 @@ func photo_motion(time:float,calm:bool)->void:
 	if not photographer:setup_photo()
 	var t:=fmod(time+1.4,6.83)
 	var lift:=smoothstep(.88,1.91,t)*(1.-smoothstep(3.29,4.11,t))
-	camera_prop.position=Vector3(0,.736+.375*lift,.385+.031*lift)
+	camera_prop.position=Vector3(0,1.077+.447*lift,.249+.006*lift)
 	camera_prop.rotation.x=-.071*lift
 	traveller.rotation.y=photographer.rotation.y+PI+.376*sin(t)*(.99-lift)
 	var smile:=lift>.47
@@ -288,6 +310,14 @@ func update_rain(enabled:bool,detail:int)->void:
 		umbrellas[i].owner=null
 		umbrellas[i].socket=null
 
+# Keep the canopy above the actual haircut, with the pole outside
+# the cheek on the carrying side, including when walking or turning.
+static func rain_peak(person:Node3D)->Vector3:
+	var head:Transform3D=person.face.global_transform
+	var height:=maxf(person.global_position.y+1.79,head.origin.y+.434)
+	var side:=person.global_basis.orthonormalized()*Vector3(.191,0,-.03)
+	return Vector3(head.origin.x,height,head.origin.z)+side
+
 func canopy_motion()->void:
 	for i in umbrellas_open:
 		var v:Dictionary=umbrellas[i]
@@ -296,7 +326,7 @@ func canopy_motion()->void:
 			continue
 		var actor=v.owner
 		var wrist:Vector3=v.socket.global_position
-		var peak:Vector3=actor.global_position+Vector3(-.11,1.821,-.26)+Vector3.UP*.014*sin(elapsed*3.+i)
+		var peak:=rain_peak(actor.skin)+Vector3.UP*.014*sin(elapsed*3.+i)
 		var axis:=peak-wrist
 		v.handle.global_position=wrist
 		v.shade.global_position=peak

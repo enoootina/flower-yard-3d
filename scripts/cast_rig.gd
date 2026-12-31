@@ -69,6 +69,7 @@ static func adapt(rig:Node3D,sk:Skeleton3D,role:String,variant:int)->void:
 					if bone=="hips":
 						p.y+=.8*(p.y-orig.origin.y)
 					anim.track_set_key_value(i,key,p+delta)
+			plant(sk,anim,tag==&"Running_A")
 			library.add_animation(tag,anim)
 	player.remove_animation_library(&"")
 	player.add_animation_library(&"",library)
@@ -85,3 +86,49 @@ static func mount(node:Node3D,role:String,variant:int,hat:bool,angle:float)->voi
 	# Rotate in head space before compensating for the build of the
 	# wearer. Round hats and faces should not stretch on tall people.
 	node.transform=Transform3D(Basis.from_scale(scale3)*local,scale3*offset)
+
+# Retiming the hip alone is insufficient when the old knees bend.
+# Bake ground contact into each shared clip once, using the heel, ball and
+# toe of the new shoe. Only a run has a flight phase.
+static func plant(sk:Skeleton3D,clip:Animation,run:=false)->void:
+	var path:=NodePath("Rig/Skeleton3D:hips")
+	var track:=clip.find_track(path,Animation.TYPE_POSITION_3D)
+	if track<0:return
+	var chains:=[]
+	for side in [".l",".r"]:
+		var chain:=[]
+		for part in ["root","hips","upperleg"+side,"lowerleg"+side,"foot"+side]:
+			var id:=sk.find_bone(part)
+			var node:=NodePath("Rig/Skeleton3D:"+part)
+			chain.append([sk.get_bone_rest(id),clip.find_track(node,Animation.TYPE_POSITION_3D),clip.find_track(node,Animation.TYPE_ROTATION_3D)])
+		var inv:=sk.get_bone_global_rest(sk.find_bone("foot"+side)).affine_inverse()
+		var s:=1. if side==".l" else -1.
+		var samples:=PackedVector3Array()
+		for j in 12:
+			var t:=TAU*j/12.
+			var p:=Vector3(.124*cos(t),.005,.067+.191*sin(t))
+			p.y+=.018*smoothstep(.159,.272,p.z)
+			samples.append(inv*(Vector3(.161*s,.0,-.012)+p.rotated(Vector3.UP,.18*s)))
+		chains.append([chain,samples])
+	var keys:=maxi(20,ceili(clip.length*55.))
+	var poses:=PackedVector3Array()
+	for k in keys+1:
+		var t:=clip.length*k/keys
+		var clearance:=INF
+		for pair in chains:
+			var foot:=Transform3D.IDENTITY
+			for info in pair[0]:
+				var local:Transform3D=info[0]
+				if info[1]>=0:local.origin=clip.position_track_interpolate(info[1],t)
+				if info[2]>=0:local.basis=Basis(clip.rotation_track_interpolate(info[2],t))
+				foot=foot*local
+			for pt in pair[1]:
+				var point:Vector3=foot*pt
+				clearance=minf(clearance,point.y)
+		var hip:=clip.position_track_interpolate(track,t)
+		var flight:=.55*maxf(0.,clearance-.042) if run else 0.
+		hip.y+=.006+flight-clearance
+		poses.append(hip)
+	while clip.track_get_key_count(track)>0:clip.track_remove_key(track,clip.track_get_key_count(track)-1)
+	for k in keys+1:
+		clip.position_track_insert_key(track,clip.length*k/keys,poses[k])

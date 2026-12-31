@@ -50,13 +50,18 @@ func join_party(actor,kind:int)->void:
 			child=Visual.new()
 			add_child(child)
 			child.dress("customer",[2,6,7,9][posmod(actor.outfit,4)])
-			child.scale=Vector3(.533,.589,.533)
+			# Match shoulder height across the four outfits and leave room
+			# for both elbows to bend at the shared wrist target.
+			var size:=Visual.CastRig.build("customer",child.variant)
+			var parent_size:=Visual.CastRig.build("customer",actor.skin.variant)
+			child.scale=Vector3(.566,.647/size.x,.566)
+			position=Vector3(side*(.327+.272*parent_size.y),.008,.052)
 			child.expression("smile")
 			# Parent and child reach the same point until the shopping hand
 			# is needed. Their ticket and queue spacing stay unchanged.
 			grip=Marker3D.new()
 			add_child(grip)
-			grip.position=Vector3(-.236*side,.529,.042)
+			grip.position=Vector3(-.143*side,.747+.198*parent_size.x,-.012)
 			push=hand_solver(customer,grip,"l" if side>0. else "r")
 			var rig:Skeleton3D=child.head_socket.get_parent()
 			clasp=SkeletonIK3D.new()
@@ -68,13 +73,16 @@ func join_party(actor,kind:int)->void:
 			clasp.target_node=clasp.get_path_to(grip)
 			clasp.start()
 		1:
+			var size:=Visual.CastRig.build("customer",actor.skin.variant)
+			position=Vector3(side*(.367+.31*size.y),.012,.393)
 			seat=Art.instance(self,shape_for("carriage"))
+			seat.scale.y=.35+.65*size.x
 			for j in 2:
 				var axle:=Art.instance(seat,shape_for("axle"),Vector3(0,.122,.174 if j else -.174))
 				wheels.append(axle)
 			grip=Marker3D.new()
 			seat.add_child(grip)
-			grip.position=Vector3(-.103*side,.694,-.296)
+			grip.position=Vector3(-.183*side,1.006,-.381)
 			push=hand_solver(customer,grip,"l" if side>0. else "r")
 		2:
 			pet=Art.instance(self,shape_for("pup"))
@@ -116,14 +124,14 @@ func _process(dt:float)->void:
 	if child:
 		child.locomotion(.99 if customer.skin.moving else 0.)
 		child.rotation.y=.27*sin(pose_time*2.7) if customer.skin.moving else -.58*side+.16*cos(pose_time*2.3)
-		child.rotation.x=-.088-.09*cos(pose_time*2.4)
+		child.rotation.x=-.025-.029*cos(pose_time*2.4)
 		if customer.purchased and not child.has_meta("happy"):
 			child.set_meta("happy",true)
 			child.expression("joy")
 			child.action(&"Cheer")
 	elif seat:
 		for axle in wheels:axle.rotation.x+=d/.106
-		seat.position.y=(.011*sin(step_phase*1.72) if customer.skin.moving else .004*cos(pose_time*1.4))
+		seat.position.y=.006*(seat.scale.y-1.)+(.007*sin(step_phase*1.72) if customer.skin.moving else .003*cos(pose_time*1.4))
 	elif pet:
 		pet.position.y=absf(sin(step_phase))*.054 if customer.skin.moving else .009*cos(pose_time*3.)
 		pet.rotation.y=.21*sin(pose_time*2.7)
@@ -147,8 +155,8 @@ static func shape_for(key:String)->Mesh:
 		"carriage":
 			for s in [-1,1]:
 				for j in [-1,1]:a.rod(Vector3(s*.159,.121,j*.18),Vector3(s*.159,.41,-j*.14),.036,NAVY)
-				a.rod(Vector3(.17*s,.39,-.17),Vector3(.17*s,.694,-.296),.038,NAVY)
-			a.rod(Vector3(-.177,.694,-.296),Vector3(.177,.694,-.296),.063,INK)
+				a.rod(Vector3(.17*s,.39,-.17),Vector3(.193*s,1.006,-.381),.038,NAVY)
+			a.rod(Vector3(-.214,1.006,-.381),Vector3(.214,1.006,-.381),.063,INK)
 			a.soft(Vector3(0,.354,0),.415,.195,.546,.071,ROSE)
 			a.orb(Vector3(0,.455,-.048),.364,.164,.366,MINT)
 			a.orb(Vector3(0,.551,-.104),.259,.251,.251,Color("#ffc494"))

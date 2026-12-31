@@ -291,6 +291,7 @@ func walk_clip(carrying:bool,standing:bool)->Animation:
 				var q:Quaternion=clip.track_get_key_value(track,k)
 				clip.track_set_key_value(track,k,q.slerp(relaxed,blend).normalized())
 	clip.loop_mode=Animation.LOOP_LINEAR
+	CastRig.plant(head_socket.get_parent() as Skeleton3D,clip)
 	return clip
 
 func separate(items:Array)->void:
@@ -463,9 +464,8 @@ func headwear()->Mesh:
 			daisy(a,Vector3(-.338,.882,.436),.69)
 			daisy(a,Vector3(-.15,.85,.53),.47)
 		"seller","bow":
-			a.form(Vector3.ZERO,[[.744,.505,.46],[.77,.521,.475],[.839,.519,.481],[.856,.49,.462]],shade,28)
-			a.bow(Vector3(-.092,.908,.399),1.05,shade)
-			for side in [-1,1]:a.puff(Vector3(.522*side,.261,.079),Vector3(.093,.104,.085),IVORY)
+			a.form(Vector3.ZERO,[[.73,.452,.416],[.748,.472,.432],[.798,.446,.411],[.813,.422,.393]],shade,32)
+			a.bow(Vector3(-.089,.849,.383),.97,shade)
 		"porter","bill","driver":
 			var felt:=shade if style!="driver" else Color("#36405c")
 			var visor:=felt.darkened(.36)
@@ -496,16 +496,18 @@ func headwear()->Mesh:
 		"kettle":
 			Atelier.straw(a,"apiary")
 			daisy(a,Vector3(-.338,.925,.402),.57)
+			veil(a)
 		"straw":
 			Atelier.straw(a,"summer")
 			daisy(a,Vector3(-.292,.864,.44),.6)
 		"tiara":
-			a.form(Vector3.ZERO,[[.781,.512,.438],[.835,.51,.444],[.864,.5,.434]],GOLD,20)
+			a.form(Vector3.ZERO,[[.739,.433,.389],[.771,.437,.39],[.817,.411,.37]],GOLD,28)
 			for i in 7:
-				var pos:=Vector3(.473*sin(i*.36-1.08),.906+.106*(1.-absf(i-3.)/3.),.437*cos(i*.36-1.08))
-				a.puff(pos,Vector3(.123,.308,.085),GOLD)
-				a.puff(pos+Vector3(.0,.136,.04),Vector3.ONE*.121,Color("#f56974") if i%2 else IVORY)
-			daisy(a,Vector3(-.368,.866,.361),.538)
+				var u:=(i-3)*.365
+				var pos:=Vector3(.425*sin(u),.815+.104*(1.-absf(i-3.)/3.),.382*cos(u))
+				a.puff(pos,Vector3(.126,.268,.093),GOLD,-u*.45)
+				a.puff(pos+Vector3(.048*sin(u),.118,.029),Vector3.ONE*.087,Color("#f56974") if i%2 else IVORY)
+			daisy(a,Vector3(-.332,.794,.299),.485)
 		"scholar":
 			a.bow(Vector3(-.266,.495,-.467),.313,Color("#5d5839"))
 		"bowler":
@@ -516,11 +518,12 @@ func headwear()->Mesh:
 			a.form(Vector3.ZERO,[[.705,.571,.557],[.736,.615,.572],[.863,.622,.587],[.881,.584,.534]],DENIM.lightened(.075),24)
 			a.puff(Vector3(0,.81,.574),Vector3(.153,.15,.057),GOLD)
 		"rider","ponytail":
-			a.form(Vector3.ZERO,[[.741,.441,.455],[.812,.433,.453]],shade,26)
+			a.form(Vector3.ZERO,[[.723,.402,.411],[.768,.382,.406]],shade,26)
 			if style=="rider":
 				for side in [-1,1]:
-					a.puff(Vector3(side*.17,.829,.459),Vector3(.305,.247,.089),GOLD)
-					a.puff(Vector3(side*.17,.832,.48),Vector3(.258,.213,.077),INK)
+					a.puff(Vector3(side*.161,.807,.432),Vector3(.301,.245,.097),GOLD)
+					a.puff(Vector3(side*.161,.809,.456),Vector3(.258,.212,.079),INK)
+				a.puff(Vector3(.0,.825,.432),Vector3(.098,.035,.04),GOLD)
 		"bun","perfume":
 			a.bow(Vector3(.041,.734,-.435),.84,shade)
 			if role=="perfume":daisy(a,Vector3(.308,.789,.294),.76)
@@ -528,7 +531,7 @@ func headwear()->Mesh:
 			braids(a,Couture.hair_color(sitter(),variant),shade)
 		"curls":
 			# Thin woven band below the curls.
-			a.form(Vector3.ZERO,[[.702,.421,.42],[.745,.432,.418]],shade.darkened(.18),20)
+			a.form(Vector3.ZERO,[[.685,.374,.383],[.71,.36,.373]],shade.darkened(.18),20)
 		"bob":
 			a.bow(Vector3(-.372,.717,.292),.65,IVORY)
 		_:
@@ -568,8 +571,33 @@ func braids(a:Tailor,hair:Color,bow:Color)->void:
 						a.indices.append_array(PackedInt32Array([j,j+6,m,m,j+6,m+6]))
 		a.bow(Vector3(side*.457,-.079,.268),.369,bow)
 
+func veil(a:Tailor)->void:
+	# The veil opens in front. Stitched rings run around the nape, all
+	# within the hat surface so the net doesn't require a transparent pass.
+	for j in 25:
+		var angle:=lerpf(-1.821,1.821,j/24.)
+		var radial:=Vector3(sin(angle),.0,-cos(angle))
+		var top:=radial*.729+Vector3.UP*.703
+		var hem:=radial*.594+Vector3.UP*(.04-.074*cos(angle))
+		var edge:=j in [0,24]
+		Atelier.lock(a,top,hem,.012 if edge else .004,.0,.012 if edge else .004,IVORY)
+	for row in 4:
+		var t:=row*.25
+		for j in 37:
+			var angle:=lerpf(-1.821,1.821,j/36.)
+			var radial:=Vector3(sin(angle),.0,-cos(angle))
+			var center:=radial*lerpf(.594,.729,t)+Vector3.UP*lerpf(.04-.074*cos(angle),.703,t)
+			center.z+=sin(t*PI)*.035
+			for k in 6:
+				var u:=k*TAU/6.
+				var n:=radial*cos(u)+Vector3.UP*sin(u)
+				a.verts.append(center+n*(.016 if row==0 else .0035))
+				a.colors.append(IVORY)
+				a.normals.append(n)
+			if j:Portrait.join(a,a.verts.size()-12,6)
+
 func chef_cap(a:Tailor)->void:
-	a.shape("post",Vector3(0,.872,0),Vector3(1.017,.362,.94),IVORY)
+	a.form(Vector3.ZERO,[[.645,.464,.441],[.688,.483,.459],[.723,.47,.451],[.925,.506,.49],[1.046,.538,.508]],IVORY,28)
 	for i in 5:
 		var t:=TAU*i/5.
 		a.puff(Vector3(.331*cos(t),1.083,.293*sin(t)),Vector3(.546,.49,.579),Color("#fff6e2"))
@@ -584,9 +612,9 @@ func vip_attire(enabled:bool)->void:
 		if enabled and not vip_hat:
 			if not garments.has("emerald"):
 				var pin:=Tailor.new()
-				pin.puff(Vector3(0,1.027,.47),Vector3(.191,.237,.106),GOLD)
-				pin.puff(Vector3(0,1.027,.502),Vector3(.129,.166,.085),Color("#19836a"))
-				pin.shape("petal",Vector3(-.017,1.055,.542),Vector3(.036,.054,.021),IVORY)
+				pin.puff(Vector3(0,.915,.412),Vector3(.174,.216,.104),GOLD)
+				pin.puff(Vector3(0,.915,.448),Vector3(.12,.148,.085),Color("#19836a"))
+				pin.shape("petal",Vector3(-.017,.943,.488),Vector3(.036,.054,.021),IVORY)
 				garments["emerald"]=pin.finish()
 			vip_hat=Models.instance(head_socket,garments["emerald"])
 		if vip_hat:
