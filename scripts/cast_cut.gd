@@ -122,6 +122,10 @@ static func shape_leg(a,id:String,first:int,last:int,side:int)->void:
 		else:scale*=1.+.055*pinch*ridge
 		n.y+=.385*pinch*cos(wave)
 		if id=="girl":scale*=.87
+		if id=="gatherer":
+			# Narrow only the part behind the flared apron, so the thigh
+			# stays inside the back pleat on the long walking stride.
+			scale*=1.-.39*smoothstep(.35,.52,h)
 		if boot:
 			var rise:=.063 if id in ["gatherer","mill","girl","rain"] else .035
 			p.y+=rise*(1.-smoothstep(.219,.343,h))

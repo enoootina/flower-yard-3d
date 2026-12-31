@@ -276,6 +276,11 @@ static func satchel(a,id:String)->void:
 			h=.094
 			anchor=Vector3(.318,.655,.079)
 			tilt=.95
+			if id=="rain":
+				anchor=Vector3(-.342,.717,.024)
+				tilt=-.9
+				w=.108
+				h=.108
 		"porter","sailor":
 			dye=Color("#673921")
 			w=.113

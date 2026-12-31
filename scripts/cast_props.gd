@@ -692,10 +692,10 @@ static func umbrella(a:Workshop)->void:
 			var radial:=Vector3(cos(u),0,sin(u))
 			# Let the windward panel fall over the ponytail and open
 			# the opposite side to leave room for the lifted face.
-			var dip:=.162*smoothstep(-.235,.62,-radial.x)
-			var lift:=.061*smoothstep(.15,.83,radial.x)
-			var reach:=1.+.083*smoothstep(-.18,.87,radial.x)+.137*smoothstep(.23,.71,-radial.x)
-			var rise:=(lift-dip)*t*t
+			var dip:=.165*smoothstep(-.235,.62,-radial.x)
+			var lift:=.125*smoothstep(.15,.83,radial.x)
+			var reach:=1.+.121*smoothstep(-.18,.87,radial.x)+.137*smoothstep(.23,.71,-radial.x)
+			var rise:=(lift-dip)*t*t-.066*smoothstep(.43,1.,radial.z)*t*maxf(0.,1.-absf(radial.x+.13))
 			var v:=radial*r*reach*(1.-.031*t*edge)+Vector3.UP*(h+rise+.018*t*t*edge)
 			var normal:=Vector3.UP*cos(t*1.38)+radial*sin(t*1.38)
 			cover.vertex(v,normal,SKY.lightened(.31*t+.095*edge))
@@ -861,20 +861,25 @@ static func stems(a:Workshop,sakura:bool)->void:
 		var p:=Vector3(.149*cos(u),1.348,-.264+.053*sin(u))
 		a.ball(p,Vector3(.123,.101,.099),green)
 		Peonies.leaves(a,p,u,.057)
-	for i in 9:
+	for i in (12 if sakura else 9):
 		var x:float=(i%5-2)*.098
 		if i>=5:x+=.05
 		var p:=Vector3(x,1.319,-.221-.117*floorf(i/5.))
-		var height:float=(.163 if sakura else .091)+.042*sin(2.4*i)
+		if i>=9:
+			x=.091+.037*(i-9)
+			p=Vector3(x,1.309,-.193-.021*(i-9))
+		var height:float=(.157 if sakura else .091)+.042*sin(2.4*i)
 		if absf(x)<.096:height*=.82
 		var side:=signf(x+.014)
 		var tip:=p+Vector3(side*.034,height,-.029)
 		if sakura and x>.16:
-			tip.x+=.094
-			tip.y-=.005
+			tip.x+=.042
+			tip.y-=.076
 		if sakura and x>.09 and i>4:
-			tip.x+=.083
-			tip.y+=.063
+			tip.x+=.04
+			tip.y+=.011
+		if i>=9:
+			tip=p+Vector3(.09,.131-.034*(i-9),.012)
 		var pivot:=p.lerp(tip,.51)+Vector3(-.009*side,.018,.0)
 		var stem:=OAK if sakura else green
 		a.cord([p,pivot,tip],.006,stem,Vector3.BACK,5)
@@ -891,6 +896,6 @@ static func stems(a:Workshop,sakura:bool)->void:
 				if j==2:
 					a.ball(Vector3.ZERO,Vector3(.029,.04,.031),Color("#ff8faa"))
 				else:
-					a.daisy(Vector3.ZERO,.042-.006*j,Color("#ff92af").lerp(Color("#ffe0d9"),.23*(i%3)),5,azimuth)
+					a.daisy(Vector3.ZERO,.055-.008*j,Color("#ff92af").lerp(Color("#ffe0d9"),.23*(i%3)),5,azimuth)
 			else:a.daisy(Vector3.ZERO,.054-.007*j,CREAM,7,azimuth)
 			a.sweep(start,Basis(Quaternion(Vector3.BACK,v.normalized())),center)

@@ -191,6 +191,15 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 	for i in range(waist,a.verts.size()):
 		var p:Vector3=a.verts[i]
 		influence(a,i,sk.find_bone("spine"),smoothstep(1.024,1.175,p.y))
+	if outfit==1:
+		# Tuck the trouser yoke below the wrap. Leave room behind the
+		# high thigh on a stride, including at the two side seams.
+		for i in range(begin,a.verts.size()):
+			var p:Vector3=a.verts[i]
+			var taper:=smoothstep(.817,.971,p.y)
+			p.x*=1.-.226*taper
+			p.z*=1.-.371*taper
+			a.verts[i]=p
 	tailor_normals(a,begin,face_start)
 	for j in range(6,19):
 		var i:int=tops[0]+j
@@ -535,11 +544,11 @@ static func kimono(a,sk:Skeleton3D,linen:Color)->void:
 		var row:Array=shape[j]
 		for k in 37:
 			var u:=k/36.
-			var slit:=.061*(1.-smoothstep(.92,1.117,row[0]))
+			var slit:=.035*(1.-smoothstep(.92,1.089,row[0]))
 			var t:=lerpf(slit,TAU-slit,u)-.361
 			var x:float=sin(t)*row[1]
-			var y:float=row[0]+.097*x
-			var z:float=cos(t)*row[2]
+			var y:float=row[0]+.114*x+.014
+			var z:float=cos(t)*row[2]*(1.+.117*(1.-smoothstep(.947,1.173,y)))
 			var colour:=linen.darkened(.05+.18*(.5+.5*sin(t*4.1+2.*y)))
 			if j==0 or k==0 or k==36:colour=Color("#b14652")
 			if j==1:colour=linen.lightened(.13)
@@ -548,14 +557,14 @@ static func kimono(a,sk:Skeleton3D,linen:Color)->void:
 			a.normals[idx]=Vector3(sin(t),.32,cos(t)).normalized()
 			if j and k:quad(a,idx-38,idx-37,idx-1,idx,true)
 	for j in 3:
-		var at:=Vector3(.013+j*.039,.976+j*.03,.154-j*.013)
+		var at:=Vector3(.013+j*.039,.976+j*.03,.17-j*.013)
 		for k in 5:
 			var t:=TAU*k/5.
 			a.shape("petal",at+Vector3(sin(t)*.018,cos(t)*.018,-.008*sin(t)),Vector3(.024,.024,.016),Color("#ffafa8"))
 		a.shape("petal",at+Vector3(0.,0.,.007),Vector3.ONE*.016,COPPER)
 	for side in [-1,1]:
-		var stem:=Vector3(-.097,1.173,.132)
-		a.shape("box",stem+Vector3(-.039*side-.018,-.103,.026),Vector3(.054,.226,.018),Color("#a6374b"),Vector3(-.31,-.23,-.183-side*.37))
+		var stem:=Vector3(-.093,1.173,.132)
+		a.shape("box",stem+Vector3(-.039*side-.018,-.103,.026),Vector3(.054,.226,.018),Color("#a6374b"),Vector3(-.31,-.23,-.105-side*.31))
 	a.bind_to(sk,"hips")
 	var spine:=sk.find_bone("spine")
 	for i in range(start,a.verts.size()):influence(a,i,spine,smoothstep(.993,1.165,a.verts[i].y))

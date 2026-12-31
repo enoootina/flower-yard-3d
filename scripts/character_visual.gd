@@ -593,12 +593,12 @@ func headwear()->Mesh:
 		for i in mini(12*52,a.verts.size()):
 			var p:=a.verts[i]
 			var edge:=smoothstep(.535,.869,Vector2(p.x,p.z).length())
-			var dip:=.355 if style=="gatherer" else (.207 if style=="blossom" else .123)
+			var dip:=.355 if style=="gatherer" else (.241 if style=="blossom" else .123)
 			p.y-=edge*dip*smoothstep(-.123,.71,-p.z)
 			if style=="gatherer":
 				p.x+=edge*(.043-.024*p.x)
 			if style=="blossom":
-				p.x-=edge*.051
+				p.x-=edge*.068
 				p.z*=1.+.102*edge
 			a.verts[i]=p
 	# Rotate the brim and crown as a unit.
