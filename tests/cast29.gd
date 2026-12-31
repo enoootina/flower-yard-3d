@@ -84,6 +84,7 @@ static func record(view,dir:String)->bool:
 					push_error("Missing cast view "+path)
 					return false
 				await tree.process_frame
+			if not await inspect(view,dir+"details/","%s-%02d"%[prefix,slot],points):return false
 			print("Cast ",prefix," ",slot,"  ",GALLERY.item_name(sheet,slot))
 	return await strides(view,dir+"strides/")
 
@@ -126,4 +127,60 @@ static func strides(view,dir:String)->bool:
 					return false
 				await tree.process_frame
 			print("Stride ",prefix," ",slot,"  ",period)
+	return true
+
+# Use bone and mesh anchors instead of a fixed face crop: a bent elbow,
+# a child and a tall hat need different framing at the same camera pitch.
+const DETAIL:=Vector2i(384,480)
+static func inspect(view,folder:String,label:String,points:PackedVector3Array)->bool:
+	if DirAccess.make_dir_recursive_absolute(folder)!=OK:return false
+	var actor=view.model.get_child(0)
+	var head:Transform3D=actor.face.global_transform
+	var sk:Skeleton3D=actor.head_socket.get_parent()
+	var bottom:=INF
+	for p in points:bottom=minf(bottom,p.y)
+	var feet:Vector3=Vector3.ZERO
+	var hands:Array[Vector3]=[]
+	for side in [".r",".l"]:
+		feet+=.5*(sk.global_transform*sk.get_bone_global_pose(sk.find_bone("foot"+side)).origin)
+		hands.append(sk.global_transform*sk.get_bone_global_pose(sk.find_bone("hand"+side)).origin)
+	var scale:=clampf(head.basis.y.length(),.74,1.15)
+	var face:=head*Vector3(0,.122,.069)
+	var neck:=head*Vector3(0,-.013,.051)
+	var aim:=rad_to_deg(atan2(head.basis.z.x,head.basis.z.z))
+	var chest:Vector3=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("chest")).origin
+	var hips:Vector3=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("hips")).origin
+	var poses:=[
+		["eyes",aim,0.,face,.49*scale],
+		["ear",aim+72.,-4.,face,.595*scale],
+		["neck",aim-46.,-17.,neck,.637*scale],
+		["nape",aim+142.,-14.,neck,.795*scale],
+		["hat",aim-36.,42.,face,.957],
+		["left",42.,13.,hands[1],.546],
+		["right",-34.,12.,hands[0],.546],
+		["body",21.,-12.,chest,.978],
+		["waist",153.,-14.,hips,.985],
+		["hem",-15.,-26.,hips.lerp(feet,.28),1.109],
+		["boots",17.,13.,Vector3(feet.x,bottom+.245,feet.z),1.018],
+		["heels",-150.,-13.,Vector3(feet.x,bottom+.23,feet.z),1.058]]
+	view.stage.size=DETAIL
+	for row in poses:
+		view.yaw=deg_to_rad(row[1])
+		view.pitch=deg_to_rad(row[2])
+		view.zoom=1.
+		view.centre_y=.0
+		view.frame_model()
+		var camera:Camera3D=view.camera
+		var point:Vector3=row[3]
+		var offset:=camera.to_local(point)
+		view.zoom=camera.size/row[4]
+		view.centre_y=offset.y/cos(view.pitch)
+		view.frame_model()
+		camera.global_position+=camera.global_basis.x*offset.x
+		await RenderingServer.frame_post_draw
+		var pic:Image=view.stage.get_texture().get_image()
+		if not pic or pic.get_size()!=DETAIL or pic.save_webp(folder+label+"-"+row[0]+".webp",true,.965)!=OK:
+			push_error("Missing detail "+label+" "+row[0])
+			return false
+		await view.get_tree().process_frame
 	return true
