@@ -565,6 +565,9 @@ static func braces(a,id:String,side:int,shade:Color)->void:
 		var angle:=lerpf(.547,.823,smoothstep(.995,1.157,y))+.091*(1.-smoothstep(.751,.97,y))
 		if leather:
 			angle=lerpf(.556,.549,smoothstep(.995,1.157,y))
+			if id=="sailor" and side==1:
+				# Angle the brace away from the raised cuff.
+				angle-=.04*smoothstep(.767,1.016,y)*(1.-smoothstep(1.122,1.176,y))
 			if id=="porter":
 				# Keep the leather outside the folded collar. The yoke
 				# tapers faster than the shoulders above the buckle.
@@ -596,12 +599,14 @@ static func braces(a,id:String,side:int,shade:Color)->void:
 	var end:Vector3=points[-3] if leather else points[-1]
 	stud(a,end+Vector3.BACK*.019,GOLD,.062)
 	if leather:
+		var shift:=.04 if id=="sailor" and side==1 else 0.
+		var low:=1.011+.31*shift
 		for j in 2:
-			var h:=1.011+.067*j
-			side_band(a,HONEY if j==0 else GOLD,[[h,.39,.759],[h+.014,.409,.774]],side,.058,4)
+			var h:=low+.067*j
+			side_band(a,HONEY if j==0 else GOLD,[[h,.39-shift,.759-shift],[h+.014,.409-shift,.774-shift]],side,.058,4)
 		for j in [0,1]:
-			var u:float=.385+.32*j
-			side_band(a,GOLD,[[1.011,u,u+.049],[1.097,u+.031,u+.081]],side,.053,2)
+			var u:float=.385+.32*j-shift
+			side_band(a,GOLD,[[low,u,u+.049],[low+.086,u+.031,u+.081]],side,.053,2)
 
 # Treat the shoulder yoke, placket and folded collar as nested shells,
 # matching the upper chest profile even on broad, rounded body types.
@@ -668,7 +673,7 @@ static func sweater(a,shade:Color)->void:
 		for i in 13:
 			var t:=i/12.
 			var u:=PI*t
-			var center:=Vector3(-.241-.031*j,.819+.382*sin(u),(.151+.103*sin(u))*cos(u))
+			var center:=Vector3(-.238-.031*j+.055*minf(0.,cos(u)),.818+.399*sin(u),(.197+.092*sin(u))*cos(u))
 			var up:=Vector3(0.,sin(u),cos(u))
 			for k in 6:
 				var v:=TAU*k/6.

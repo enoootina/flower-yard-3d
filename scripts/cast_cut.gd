@@ -99,6 +99,8 @@ static func shape_arm(a,id:String,first:int,elbow:int,hand:int)->void:
 				size*=1.05-.19*smoothstep(.24,.422,x)
 		elif not fabric:
 			size*=1.-.13*smoothstep(.56,.717,x)+.09*(1.-smoothstep(.0,.074,absf(x-.538)))
+		if id=="sailor":
+			size*=1.-.119*smoothstep(.22,.348,x)*(1.-smoothstep(.495,.63,x))
 		if fabric:
 			var pleat:=sin(t*5.0+sin(x*42.+t))*.46+sin(62.*x+sin(t+.13)*1.8)*.54
 			var edge:=smoothstep(.27,.423,x)*(1.-smoothstep(.679,.717,x))
