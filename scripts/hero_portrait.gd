@@ -3,6 +3,7 @@ extends RefCounted
 ## passes through y=.15, the underside of the chin through y=.005. The face
 ## and hat are each a single surface attached to the same head joint.
 
+const Mouth=preload("res://scripts/hero_mouth.gd")
 const SKIN:=Color("#ffb386")
 const HAIR:=Color("#311b17")
 const LASH:=Color("#371b19")
@@ -12,8 +13,8 @@ const LEAN:=.278
 # Height, half breadth, foremost and rearmost points on the cranium.
 const PROFILE:=[
 	[.005,.002,.088,.084],[.009,.020,.101,.069],[.015,.034,.110,.047],
-	[.022,.048,.115,.021],[.031,.061,.118,-.004],[.042,.073,.122,-.031],
-	[.055,.088,.126,-.057],[.069,.099,.128,-.081],[.084,.108,.130,-.102],
+	[.022,.048,.115,.021],[.031,.061,.120,-.004],[.042,.073,.1245,-.031],
+	[.055,.088,.127,-.057],[.069,.099,.128,-.081],[.084,.108,.130,-.102],
 	[.094,.113,.132,-.114],[.102,.117,.133,-.123],[.110,.119,.133,-.128],
 	[.119,.120,.133,-.131],[.129,.121,.133,-.134],[.139,.122,.133,-.136],
 	[.150,.124,.134,-.139],[.163,.126,.136,-.142],[.177,.128,.139,-.143],
@@ -42,11 +43,11 @@ static func feature(x:float,y:float)->float:
 	var nose:=Vector2(x/.021,(y-.103)/.020)
 	var orbit:=Vector2((absf(x)-.057)/.039,(y-.153)/.032)
 	var iris:=Vector2((absf(x)-.057)/.024,(y-.149)/.021)
-	var lip:=Vector2(x/.048,(y-.062)/.019)
+	var muzzle:=Vector2(x/.042,(y-.054)/.027)
 	var cheek:=Vector2((absf(x)-.070)/.041,(y-.102)/.029)
 	return (.011*exp(-bridge.length_squared())+.018*exp(-nose.length_squared())
 			-.011*exp(-orbit.length_squared())+.008*exp(-iris.length_squared())
-			+.012*exp(-lip.length_squared())+.012*exp(-cheek.length_squared()))
+			+.004*exp(-muzzle.length_squared())+.012*exp(-cheek.length_squared()))
 
 static func surface(x:float,y:float)->float:
 	for i in range(1,PROFILE.size()):
@@ -77,15 +78,24 @@ static func expression_line(a,at:Vector2,half:float,bend:float,r:float,hue:Color
 		if i:join(a,first+(i-1)*6,6)
 
 static func face(a,mood:String,blink:bool)->void:
-	const N:=56
-	var first:int=a.verts.size()
+	# Keep all 28 front segments around the eyes. Fewer samples on the
+	# hidden back of the skull leave room for the mouth in one draw.
+	const N:=40
+	const FRONT:=28
+	const LO:=3
+	const HI:=8
+	const LEFT:=8
+	const RIGHT:=20
+	const CORNER:=7
 	var closed:=blink or mood=="joy"
-	var sad:=mood=="sad"
+	var lattice:=PackedVector3Array()
+	var ids:=PackedInt32Array()
+	var rim:=PackedInt32Array()
 	for row in PROFILE.size():
 		var band=PROFILE[row]
 		var y:float=band[0]
 		for k in N:
-			var angle:=TAU*k/N
+			var angle:=PI*k/FRONT if k<=FRONT else PI+PI*(k-FRONT)/(N-FRONT)
 			var x:float=cos(angle)*band[1]
 			var front:=smoothstep(.15,.55,sin(angle))
 			var z:=lerpf(band[3],band[2],.5+.5*sin(angle))
@@ -94,6 +104,14 @@ static func face(a,mood:String,blink:bool)->void:
 			var jaw:=smoothstep(.015,.055,y)*(1.-smoothstep(.082,.124,y))
 			x*=1.-.104*jaw*(1.-smoothstep(.013,.071,z))
 			z+=front*feature(x,y)
+			# Raise the cheeks slightly with the corners of the smile.
+			var lift:=Vector2((absf(x)-.055)/.025,(y-.085)/.021)
+			if mood!="sad":z+=front*(.0038 if mood=="joy" else .0018)*exp(-lift.length_squared())
+			lattice.append(Vector3(x,y,z))
+			if row>LO and row<HI and k>LEFT and k<RIGHT:
+				ids.append(-1)
+				continue
+			ids.append(a.verts.size())
 			# The original sheet has a slight turn and tilt. Rotate the eye
 			# baseline back to horizontal and keep coverage away from the hair.
 			var pixel:=Vector2(831.,169.)+Vector2(.989*x+.179*(z-.129),.15-y).rotated(.117)*438.
@@ -106,10 +124,9 @@ static func face(a,mood:String,blink:bool)->void:
 			if closed:
 				var lid:=Vector2((ax-.057)/.046,(y-.154)/.036)
 				coverage*=smoothstep(.97,1.24,lid.length())
-			if sad:
-				var lip:=Vector2(x/.060,(y-.065)/.038)
-				var tip:=smoothstep(.082,.097,y)*(1.-smoothstep(.016,.033,ax))
-				coverage*=maxf(tip,smoothstep(.94,1.23,lip.length()))
+			# Discard every atlas sample of the original painted mouth.
+			# Keep the nose and cheek colour outside the lip contour.
+			if y<=.084:coverage*=smoothstep(.050,.069,ax)
 			var flush:=Vector2((ax-.087)/.046,(y-.103)/.034)
 			var col:=SKIN.lerp(Color("#ec6757"),.52*front*exp(-flush.length_squared()))
 			var lower:=1.-smoothstep(.008,.075,y)
@@ -126,21 +143,33 @@ static func face(a,mood:String,blink:bool)->void:
 			a.colors.append(col.lerp(HAIR,scalp))
 			a.normals.append(Vector3(cos(angle),0,sin(angle)))
 			a.paint(a.verts.size()-1,pixel,coverage*(1.-scalp),lerpf(.58,1.,front))
-		if row:join(a,first+(row-1)*N,N)
-	polish(a,first,PROFILE.size(),N)
-	# Relax the abrupt line where the chin turns underneath, keeping
-	# the cheek, nose and eyelid normals from the sculpted profile.
-	for j in range(first,a.verts.size()):
-		var p:Vector3=a.verts[j]
-		if p.y>.112:continue
-		var soft:Vector3=Vector3(p.x*.81,(p.y-.112)*.52,p.z+.022).normalized()
-		var weight:float=(1.-smoothstep(.028,.110,p.y))*smoothstep(-.032,.059,p.z)
-		a.normals[j]=a.normals[j].lerp(soft,.59*weight).normalized()
+	# Stitch the regular strips except for the mouth opening. Use the
+	# uncut lattice to keep the boundary normals continuous with the skin.
+	for row in PROFILE.size():
+		for k in N:
+			var idx:=row*N+k
+			var at:=ids[idx]
+			if at<0:continue
+			var nxt:=row*N+(k+1)%N
+			if row<PROFILE.size()-1 and not (row>=LO and row<HI and k>=LEFT and k<RIGHT):
+				a.indices.append_array(PackedInt32Array([at,ids[nxt],ids[idx+N],ids[nxt],ids[nxt+N],ids[idx+N]]))
+			var across:=lattice[nxt]-lattice[row*N+(k+N-1)%N]
+			var along:=lattice[idx+(N if row+1<PROFILE.size() else 0)]-lattice[idx-(N if row else 0)]
+			var p:=lattice[idx]
+			var soft:=Vector3(p.x*.81,(p.y-.112)*.52,p.z+.022).normalized()
+			var weight:float=(1.-smoothstep(.028,.110,p.y))*smoothstep(-.032,.059,p.z)
+			a.normals[at]=along.cross(across).normalized().lerp(soft,.59*weight).normalized()
+	# Counterclockwise from the right corner, through the upper lip first.
+	for r in range(CORNER,HI):rim.append(ids[r*N+LEFT])
+	for c in range(LEFT,RIGHT):rim.append(ids[HI*N+c])
+	for r in range(HI,LO,-1):rim.append(ids[r*N+RIGHT])
+	for c in range(RIGHT,LEFT,-1):rim.append(ids[LO*N+c])
+	for r in range(LO,CORNER):rim.append(ids[r*N+LEFT])
+	Mouth.sculpt(a,rim,RIGHT-LEFT+2*(HI-CORNER),mood,surface)
 	for sign_side in [-1.,1.]:
 		var s:float=sign_side
 		ear(a,s)
 		if closed:expression_line(a,Vector2(.057*s,.144),.031,.011 if mood=="joy" else -.006,.0044,LASH,.002*s)
-	if sad:expression_line(a,Vector2(0,.054),.031,.013,.0047,Color("#a73b37"),0.)
 	curls(a)
 
 static func ear(a,s:float)->void:

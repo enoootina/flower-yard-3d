@@ -24,6 +24,34 @@ func check_bob(mesh:Mesh)->void:
 	check(width>.17 and width<.21 and depth>.15 and depth<.205,"bob follows the head behind the ears")
 	check(tucked.x>=3 and tucked.y>=3,"inner curl below each ear")
 
+func mouth_gap(mesh:Mesh)->float:
+	var arrays:=mesh.surface_get_arrays(0)
+	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var ink:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV2]
+	var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+	var high:=-INF
+	var low:=INF
+	var front:=INF
+	var back:=INF
+	var teeth:=-INF
+	check(mesh.get_surface_count()==1 and points.size()<5700,"head stays within one surface and the vertex budget")
+	for i in points.size():
+		var p:=points[i]
+		var shadow:=ink[i].y-1.
+		if shadow<.05:continue
+		check(normals[i].is_finite() and ink[i].x<.001,"mouth uses its own shading without the painted smile")
+		if shadow>.98:back=minf(back,p.z)
+		if shadow>.70 and shadow<.74:teeth=maxf(teeth,p.z)
+		if shadow<.20 and absf(p.x)<.005:
+			high=maxf(high,p.y)
+			low=minf(low,p.y)
+			front=minf(front,p.z)
+	var gap:=high-low
+	check(is_finite(gap) and gap>0. and front-back>.025,"recess behind the lips")
+	if gap>.005:check(teeth>.11 and teeth<front-.002,"teeth behind the lip contour")
+	else:check(teeth==-INF,"closed expression hides the teeth")
+	return gap
+
 func check_skin(v,rig:Skeleton3D)->void:
 	var arrays:Array=v.suit.mesh.surface_get_arrays(0)
 	var ids:PackedInt32Array=arrays[Mesh.ARRAY_BONES]
@@ -63,11 +91,21 @@ func inspect()->void:
 	check(actor.face.material_override.get_shader_parameter("gardener")==true and npc.face.material_override.get_shader_parameter("gardener")==false,"separate portrait materials")
 	var open:Mesh=actor.face.mesh
 	check_bob(open)
+	var rest:String=actor.mood
+	var gap:=mouth_gap(open)
+	check(gap>.010 and gap<.020,"relaxed smile")
 	actor.blink(true)
 	check(actor.face.mesh!=open,"closed lids replace the open lashes")
 	check_bob(actor.face.mesh)
+	check(is_equal_approx(mouth_gap(actor.face.mesh),gap),"blinking preserves the smile")
 	actor.blink(false)
 	check(actor.face.mesh==open,"open eye geometry is cached")
+	actor.expression("joy")
+	check(mouth_gap(actor.face.mesh)>gap+.006,"cheer opens the smile")
+	actor.expression("sad")
+	check(mouth_gap(actor.face.mesh)<.004,"closed lips when sad")
+	actor.expression(rest)
+	check(actor.face.mesh==open,"cached smile after expression change")
 	check(actor.suit.skin!=npc.suit.skin,"independent bind poses")
 	check(rig.get_bone_count()==17,"farmer joints")
 	check(actor.animator.get_animation_library(&"market")!=npc.animator.get_animation_library(&"market"),"independent strides")

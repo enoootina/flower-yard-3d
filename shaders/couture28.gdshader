@@ -129,6 +129,13 @@ void fragment() {
 			softbox*=gardener?mix(.85,.28,under_brim):1.12;
 		}
 	}
+	// Occlusion increases along the inside of the lips. The lamp cannot
+	// illuminate the back of the mouth through the cheeks in profile.
+	float mouth = gardener ? clamp(UV2.y-1.,0.,1.) : 0.;
+	rim *= 1.-mouth;
+	softbox *= 1.-mouth;
+	spec *= 1.-mouth;
+	fill = mix(fill,.94,mouth);
 	ALBEDO = dyed*(1.-fill*.88);
 	EMISSION = dyed*(vec3(fill)+dusk*lift*vec3(.23,.144,.095)*(1.-.54*coverage))
 			+rim*edge*edge*light*lift+softbox;
