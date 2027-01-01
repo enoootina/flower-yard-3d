@@ -1,0 +1,65 @@
+name: Verify both arms on the farm
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codex/flower-yard-0.29.2-farm-take
+permissions:
+  actions: read
+  contents: read
+jobs:
+  movement:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [previous, current]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@v4
+      - name: Save the identical camera and input sequence
+        if: matrix.version == 'previous'
+        run: cp tests/running_film30.gd tests/views26.gd "$RUNNER_TEMP/"
+      - uses: actions/checkout@v4
+        if: matrix.version == 'previous'
+        with:
+          ref: e6eca90a4ffef99e2c5344054eaaa6dff5fb407d
+      - name: Measure the released 0.29.1 in the same scene
+        if: matrix.version == 'previous'
+        run: cp "$RUNNER_TEMP/running_film30.gd" "$RUNNER_TEMP/views26.gd" tests/
+      - name: Set up Godot 4.5.1 for automated tests
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable
+          editor=Godot_v4.5.1-stable_linux.x86_64
+          for asset in "$editor.zip" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 "$base/$asset" -o "$asset"
+          done
+          grep -F "$editor.zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor.zip"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Capture the live playfield and the moving cast
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          method=gl_compatibility
+          if compgen -G "/usr/share/vulkan/icd.d/lvp*json" > /dev/null; then
+            export VK_ICD_FILENAMES="$(ls /usr/share/vulkan/icd.d/lvp*json | head -1)"
+            method=mobile
+          fi
+          export LP_NUM_THREADS=3 LIBGL_ALWAYS_SOFTWARE=1
+          timeout 810 xvfb-run -a -s '-screen 0 1280x1200x24' godot --rendering-method "$method" --resolution 720x900 --audio-driver Dummy --fixed-fps 24 --disable-vsync --script res://tests/running_film30.gd 2>&1 | tee build/running30-film.log
+          grep -q '^PASS: 288 live gait frames' build/running30-film.log
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/running30-film.log; then exit 1; fi
+          test "$(find build/running30 -name '*.jpg' | wc -l)" -eq 288
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: running-${{ matrix.version }}
+          path: build/running30*
+          retention-days: 2
+          compression-level: 0
