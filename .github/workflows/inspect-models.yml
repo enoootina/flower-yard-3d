@@ -1,0 +1,23 @@
+name: Model review inputs
+on:
+  push:
+    branches:
+      - codex/flower-yard-0.29.3-model-review
+permissions:
+  contents: read
+jobs:
+  inspection:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a089f8d415e5692afa9f17548a817ec75d2a5cef
+          persist-credentials: false
+      - name: Gather the versioned Godot project for offline inspection
+        run: |
+          git archive --format=tar HEAD -- scripts scenes tests art assets shaders project.godot export_presets.cfg android/store_preset.py android/check_pages.py .github/workflows > field.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: field-inputs
+          path: field.tar
+          retention-days: 1
