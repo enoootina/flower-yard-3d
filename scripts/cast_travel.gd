@@ -212,6 +212,10 @@ func available()->bool:
 	return true
 
 func _process_modification()->void:
+	# A final skeleton notification can arrive after the player selects
+	# Save & Exit. The visitor and its prop no longer have world transforms.
+	if not is_inside_tree() or not is_instance_valid(actor) or not actor.is_inside_tree():return
+	if not is_instance_valid(object) or not object.is_inside_tree():return
 	var show_item:=available()
 	if show_item!=object.visible:object.visible=show_item
 	var sk:=get_skeleton()

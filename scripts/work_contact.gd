@@ -115,27 +115,31 @@ func move_cup()->void:
 	cup.position=start.lerp(target,lift)+Vector3.BACK*(.065*sin(PI*lift))
 
 func _process_modification()->void:
+	if not is_inside_tree() or not is_instance_valid(actor) or not actor.is_inside_tree():return
 	var sk:=get_skeleton()
 	pose.rig=actor.global_transform.affine_inverse()*sk.global_transform
 	if workpiece:
+		if not workpiece.is_inside_tree():return
 		var frame:Transform3D=actor.global_transform.affine_inverse()*workpiece.global_transform
 		var forward:=frame.basis.orthonormalized()
 		# Support the bottom, wrapping the other hand around the side.
 		hold(-1,frame*base_contact,forward*Vector3(.84,-.04,.55),forward*Vector3(-.07,-.99,.06),-.265,-.06)
 		hold(1,frame*side_contact,forward*Vector3(.084,.04,1.),forward*Vector3(1.,.04,-.084),.29 if pose.id==4 else .01,.1)
 	elif cup:
+		if not cup.is_inside_tree():return
 		move_cup()
 		var frame:Transform3D=actor.global_transform.affine_inverse()*cup.global_transform
 		var contact:=Vector3(.143,.071,.004) if snack else Vector3(.192,.095,.004)
 		hold(1,frame*contact,frame.basis.z,frame.basis*Vector3(1.,-.16 if snack else .0,.0),.46 if snack else 1.61,.39)
 	elif carrier and carrier.cart_view:
+		if not carrier.cart_view.is_inside_tree():return
 		if actor.suit.mesh!=grasp:fit_handles(sk)
 		var frame:Transform3D=actor.global_transform.affine_inverse()*carrier.cart_view.global_transform
 		for side in [-1,1]:
 			var bar:=(Cart.GRIP+Cart.PALM)*Vector3(side,1,1)-Vector3.BACK*Cart.OFFSET
 			var out:=Vector3(side*.96,.28,0)
 			hold(side,frame*(bar+out*(Cart.HANDLE_RADIUS+.009)),frame.basis*Vector3(.28*side,-.96,0),frame.basis*out,.68,.0)
-	elif carrier and carrier.tray and carrier.tray.visible:
+	elif carrier and carrier.tray and carrier.tray.is_visible_in_tree():
 		# Four fingers outside each side plank (x = ±.5275), thumb
 		# over the rim (y = .5125). Clear the higher rear corner posts.
 		var frame:Transform3D=actor.global_transform.affine_inverse()*carrier.tray.global_transform

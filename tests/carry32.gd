@@ -86,6 +86,13 @@ func run()->void:
 		check(absf(tip.y-floor_y-.003)<.0002,"off-path or on-path ferrule "+str(tip))
 	paving.queue_free()
 	print("Near-floor pairs ",planted,", peak movement ",peak)
+	# Deterministically exercise a late skeleton notification when leaving
+	# the live scene. No transform may be sampled once the visitor is gone.
+	var planted_at:Vector3=cane.step_anchor
+	area.remove_child(guest)
+	cane._process_modification()
+	check(cane.step_anchor==planted_at,"late cane callback on exit")
+	guest.free()
 	area.free()
 	print("PASS" if failures==0 else "FAILED",": ",checks," carry checks, ",failures," failures")
 	quit(1 if failures>0 else 0)
