@@ -67,6 +67,9 @@ static func build(role:String,variant:int)->Vector3:
 	if role=="customer":return GUEST[variant]
 	return TEAM[maxi(0,ROLES.find(role))]
 
+static func depth(size:Vector3)->float:
+	return size.y*.85+.104
+
 static func height(y:float)->float:
 	return y+clampf((y-FLOOR_JOINT)/(HIP-FLOOR_JOINT),0.,1.)*LIFT
 
@@ -82,7 +85,7 @@ static func fit(a)->void:
 
 static func adapt(rig:Node3D,sk:Skeleton3D,role:String,variant:int)->void:
 	var size:=build(role,variant)
-	rig.scale=Vector3(size.y,.912*size.x,size.y*.85+.104)
+	rig.scale=Vector3(size.y,.912*size.x,depth(size))
 	var old:Array[Transform3D]=[]
 	for i in sk.get_bone_count():old.append(sk.get_bone_global_rest(i))
 	for i in sk.get_bone_count():
@@ -163,7 +166,7 @@ static func neckline(role:String,v:int)->float:
 
 static func mount(node:Node3D,role:String,variant:int,hat:bool,angle:float)->void:
 	var size:=build(role,variant)
-	var actual:=Vector3(size.y,.912*size.x,size.y*.85+.104)
+	var actual:=Vector3(size.y,.912*size.x,depth(size))
 	var scale3:=Vector3.ONE*size.z/actual
 	var local:=Basis(Vector3.RIGHT,-angle)
 	var offset:=Vector3(0,.002+neckline(role,variant),.003)

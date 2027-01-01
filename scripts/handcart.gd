@@ -7,6 +7,7 @@ const RADIUS:=.212
 # Inverse kinematics tracks the wrist. The palm closes around the
 # wooden handle just below it, with clearance for the basket behind.
 const GRIP:=Vector3(.260,.955,.272)
+const HANDLE_RADIUS:=.042
 const PALM:=Vector3(-.028,-.071,.038)
 var wheels:Array[MeshInstance3D]=[]
 var body:MeshInstance3D
@@ -31,7 +32,7 @@ func build(heavy:=false)->void:
 				a.axle(.485*s,.635,z,.05,.024,a.PALE)
 			var grip:=(GRIP+PALM)*Vector3(s,1,1)-Vector3.BACK*OFFSET
 			a.rod(Vector3(s*.341,.39,-.27),grip+Vector3.BACK*.105,.078,a.DARK)
-			a.rod(grip+Vector3.BACK*.128,grip-Vector3.BACK*.126,.084,enamel)
+			a.rod(grip+Vector3.BACK*.128,grip-Vector3.BACK*.126,2.*HANDLE_RADIUS,enamel)
 			a.rod(grip-Vector3.BACK*.122,grip-Vector3.BACK*.151,.1,a.GOLD)
 		for z in [-.297,.297]:
 			a.axle(0,RADIUS,z,.088,1.044,a.IRON)

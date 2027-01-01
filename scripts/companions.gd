@@ -112,7 +112,6 @@ func _process(dt:float)->void:
 		elif not push.is_running() and clasp.is_running():clasp.stop()
 		child.animator.active=visible and running
 		if child.distant!=customer.skin.distant:child.distance_detail(customer.skin.distant)
-		child.blink(running and fmod(pose_time,3.717)>.12 and fmod(pose_time,3.717)<.231)
 	if not visible:return
 	var d:=minf(.17,global_position.distance_to(previous))
 	previous=global_position

@@ -175,8 +175,10 @@ func fit_cart()->void:
 		grip.position=Cart.GRIP*Vector3(-1 if i==0 else 1,1,1)-Vector3.BACK*Cart.OFFSET
 		arm.target_node=arm.get_path_to(grip)
 		if not drinking:arm.start()
+	preload("res://scripts/work_contact.gd").cart(self)
 
 var idle_time:=0.
+var sleep_lean:=.0
 var queue_worry:=0.
 func wait_in_line(index:int,dt:float)->void:
 	idle_time+=dt
@@ -186,7 +188,10 @@ func wait_in_line(index:int,dt:float)->void:
 	var impatient:=(patience>0. and patience<5.) or (patience<=0. and idle_time>9. and beat<2.6)
 	queue_worry=.38 if impatient else 0.
 	var nod:=maxf(0.,sin(beat*2.9))*.05 if index==0 else 0.
-	var front_lean:=(.15+nod if index==0 else .015)+(.091 if impatient else 0.)
+	var front_lean:=(.074+nod*.6 if index==0 else .015)+(.048 if impatient else 0.)
+	if beat<dt or (beat>3.1 and beat-dt<=3.1):
+		var side:=.39 if lane%2==0 else -.39
+		skin.look_at_point(global_position+Vector3(side if index>0 else .0,1.05 if index==0 else 1.33,-1.34),.75)
 	skin.expression("sad" if impatient else "smile")
 	skin.rotation.x=lerpf(skin.rotation.x,front_lean,1.-exp(-5.*dt))
 	var peek:=.122*(1. if lane%2==0 else -1.) if index==1 else 0.
@@ -210,6 +215,8 @@ func walk(goal:Vector3,dt:float,speed:float) -> bool:
 	if step.length()>.012:
 		var old:=position
 		var goal_yaw:=atan2(step.x,step.z)
+		if absf(angle_difference(rotation.y,goal_yaw))>.47:
+			skin.look_at_point(global_position+step.normalized()*1.46+Vector3.UP*1.14,.24)
 		if cart_view:
 			var turn_delta:=clampf(angle_difference(rotation.y,goal_yaw),-17.*dt,17.*dt)
 			rotation.y+=turn_delta
@@ -223,7 +230,8 @@ func walk(goal:Vector3,dt:float,speed:float) -> bool:
 		else:
 			position=get_parent().routes.separated_step(self,position.move_toward(next,dt*speed),dt)
 			rotation.y=lerp_angle(rotation.y,goal_yaw,1-exp(-11*dt))
-		skin.locomotion(speed/3.)
+		var actual:=position-old
+		skin.locomotion(Vector2(actual.x,actual.z).length()/(maxf(.00001,dt)*3.))
 	else: skin.locomotion(0)
 	return position.distance_to(goal)<.23
 
@@ -363,7 +371,8 @@ func receive_item(item:Node3D)->void:
 			wrap.name="Wrapping"
 			wrap.scale=Vector3.ONE*(1.13 if order>3 else 1.)
 		skin.expression("joy")
-		reaction=2.15
+		reaction=.96
+		skin.look_at_point(skin.shopping_hand.global_position+global_basis.z*.21,.48)
 	# Keep every unit in the order. The first row rests at the rim, larger
 	# purchases fill the centre as well. A single item needs no wrapping.
 	item.reparent(parcel,false)
@@ -389,8 +398,9 @@ func receive_item(item:Node3D)->void:
 func pose_parcel()->void:
 	var flowers:=District.region_of(self)==0 and shop_id<=3
 	var swing:=sin(parcel_swing)
-	parcel.global_basis=global_basis*Basis.from_euler(Vector3(.11+swing*.067,.14,.322 if flowers else .064))
-	parcel.global_position=skin.shopping_hand.global_position+global_basis*Vector3(-.07,.008,.077)
+	var side:=1. if skin.shopping_hand.bone_name=="hand.l" else -1.
+	parcel.global_basis=global_basis*Basis.from_euler(Vector3(.11+swing*.05,-side*.14,-side*(.29 if flowers else .064)))
+	parcel.global_position=skin.shopping_hand.global_position+global_basis*Vector3(side*.053,.012,.064)
 
 var emotion:MeshInstance3D
 var coffee_cup:MeshInstance3D
@@ -416,6 +426,7 @@ func emote(id:String,at:Vector3,size:float)->void:
 func end_break()->void:
 	if drinking:
 		coffee_cup.hide()
+		preload("res://scripts/work_contact.gd").release(self)
 		sip_arm.stop()
 		if role=="porter" and tray and not cart:tray.show()
 		for solver in carrying_arms:solver.start()
@@ -441,9 +452,8 @@ func coffee_pose(progress:float,lunch:=false)->void:
 		coffee_cup.show()
 		drinking=true
 	var lift:=smoothstep(.0,.32,progress)*(1.-smoothstep(.65,.97,progress))
-	coffee_cup.position=Vector3(.294-.222*lift,.802+.21*lift,.37)
-	coffee_cup.rotation.x=-lift*.56
-	skin.expression("joy" if lift>.53 else "smile")
+	skin.expression("sip" if lift>.53 else "smile")
+	preload("res://scripts/work_contact.gd").drink(self,lift,lunch)
 
 func watch_break(dt:float)->void:
 	var m=get_parent()
@@ -479,6 +489,7 @@ func watch_break(dt:float)->void:
 	var cycle:=fposmod(m.campaign.day*.69+(0. if my_turn else 1.),2.)
 	var other:=talk_target-position
 	if not coffee:
+		skin.look_at_point(global_position+other+Vector3.UP*1.34,.22)
 		skin.rotation.y=lerp_angle(skin.rotation.y,atan2(other.x,other.z)-rotation.y,1.-exp(-dt*7.))
 		skin.expression("joy" if cycle<.9 else "smile")
 	# Offset away from the work status badge.
@@ -489,11 +500,16 @@ func _process(dt:float)->void:
 	if emotion and emotion.visible:emotion.hide()
 	if role!="customer":
 		if role!="":watch_break(dt)
+		if rest=="sleep" or sleep_lean>.0001:
+			var before:=sleep_lean
+			sleep_lean=lerpf(before,.108 if rest=="sleep" else .0,1.-exp(-dt*5.))
+			if rest=="sleep":skin.rotation.x=sleep_lean
+			elif not skin.moving:skin.rotation.x=move_toward(skin.rotation.x,0.,before-sleep_lean)
 		return
 	if queue_worry>0:queue_worry=maxf(0.,queue_worry-dt)
 	if skin.animator.active and (reaction>0. or queue_worry>0.) and get_parent() and get_parent().get("campaign") and not get_parent().campaign.profile.calm:
-		if reaction>.31:
-			var p:=clampf(1.-(reaction-.31)/1.84,0.,1.)
+		if reaction>.10:
+			var p:=clampf(1.-(reaction-.10)/.86,0.,1.)
 			emote("happy",Vector3(.442-.276*p,1.32+.528*p,1.59),1.+.418*sin(PI*p))
 		elif queue_worry>0. and not leaving:
 			emote("waiting",Vector3(.462+.037*sin(idle_time*8.),1.221,1.59),1.)
@@ -507,6 +523,7 @@ func _process(dt:float)->void:
 
 func admire_purchase()->void:
 	if parcel:
-		reaction=1.34
+		reaction=.96
+		skin.look_at_point(parcel.global_position,.58)
 		skin.expression("joy")
 		skin.action(&"Interact")

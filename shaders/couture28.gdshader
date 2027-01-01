@@ -7,6 +7,8 @@ uniform bool portrait_studio = false;
 uniform bool tailored_study = false;
 uniform bool gardener = false;
 uniform bool cast_face = false;
+// Iris offset in iris radii, lid closure and return to the resting smile.
+uniform vec4 face_motion = vec4(0.);
 uniform vec3 complexion = vec3(1.);
 uniform vec3 eye_tone : source_color = vec3(.38,.21,.10);
 uniform vec3 brow_tone : source_color = vec3(.22,.10,.08);
@@ -14,6 +16,15 @@ varying vec3 paint;
 varying vec3 local_point;
 
 void vertex() {
+	if (face_motion.z > 0. || face_motion.w > 0.) {
+		if (CUSTOM0.w > .5) {
+			VERTEX += CUSTOM0.xyz * face_motion.z;
+			// Keep the iris round as the lid closes over it.
+			if (CUSTOM0.w > 2.) UV.y += CUSTOM0.y * face_motion.z * CUSTOM0.w;
+		} else {
+			VERTEX += CUSTOM0.xyz * face_motion.w;
+		}
+	}
 	paint = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
 	local_point = VERTEX;
 }
@@ -290,7 +301,7 @@ void fragment() {
 	// Cornea marker. UV follows the iris, the second UV records normalized
 	// distance to the eyelid. A blink removes this dome with its lashes.
 	if (UV2.y>2.85 && (gardener || cast_face)) {
-		vec2 q=(UV-vec2(.5))*4.;
+		vec2 q=(UV-vec2(.5))*4.-face_motion.xy;
 		float aperture=UV2.y-3.;
 		float r=length(q);
 		float aa=clamp(.47*fwidth(r),.014,.29);
@@ -313,6 +324,7 @@ void fragment() {
 		glass+=vec3(.77,.78,.85)*gleam;
 		glass=mix(glass,vec3(1.,1.,.978),max(spec_pin,.88*lower_pin));
 		glass=mix(glass,mix(vec3(.321,.107,.079),vec3(.107,.036,.041),top),edge_lash);
+		glass=mix(glass,vec3(.21,.081,.065),smoothstep(.77,.96,face_motion.z));
 		vec3 finish_eye=OUTPUT_IS_SRGB?glass:pow(glass,vec3(2.2));
 		ALBEDO=.14*finish_eye;
 		EMISSION=.87*finish_eye;

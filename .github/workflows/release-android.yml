@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - codex/flower-yard-0.29.0-release
+      - codex/flower-yard-0.29.1-release
 permissions:
   actions: read
   contents: read
@@ -42,12 +42,62 @@ jobs:
           grep -q '^PASS: .*new farmer' build/hero29-engine.log
           if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/hero29-engine.log; then exit 1; fi
           test "$(find build -name 'hero29-*.png' | wc -l)" -eq 11
+      - name: Verify stride, grip, facial expressions and purchases
+        run: |
+          set -euo pipefail
+          for probe in motion29 stride29 transfer29 expressions29 grip29; do
+            log="build/hero29-$probe.log"
+            XDG_DATA_HOME="$RUNNER_TEMP/$probe" timeout 115 godot --headless --audio-driver Dummy --fixed-fps 60 --script "res://tests/$probe.gd" 2>&1 | tee "$log"
+            grep -q '^PASS:' "$log"
+            if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$log"; then exit 1; fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: wardrobe-views
           path: build/hero29-*
           retention-days: 2
+  movement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Godot 4.5.1 for automated tests
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable
+          editor=Godot_v4.5.1-stable_linux.x86_64
+          for asset in "$editor.zip" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 "$base/$asset" -o "$asset"
+          done
+          grep -F "$editor.zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor.zip"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Capture the live playfield and the moving cast
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          method=gl_compatibility
+          if compgen -G "/usr/share/vulkan/icd.d/lvp*json" > /dev/null; then
+            export VK_ICD_FILENAMES="$(ls /usr/share/vulkan/icd.d/lvp*json | head -1)"
+            method=mobile
+          fi
+          export LP_NUM_THREADS=3 LIBGL_ALWAYS_SOFTWARE=1
+          timeout 810 xvfb-run -a -s '-screen 0 1280x1200x24' godot --rendering-method "$method" --resolution 720x900 --audio-driver Dummy --fixed-fps 24 --disable-vsync --script res://tests/movement_film29.gd 2>&1 | tee build/motion29-film.log
+          grep -q '^PASS: 240 live animation frames' build/motion29-film.log
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/motion29-film.log; then exit 1; fi
+          test "$(find build/motion29 -name '*.jpg' | wc -l)" -eq 240
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: motion-frames
+          path: build/motion29*
+          retention-days: 2
+          compression-level: 0
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -96,7 +146,7 @@ jobs:
           "$tools/zipalign" -c -P 16 4 build/flower-yard.apk
           python3 android/check_pages.py build/flower-yard.apk
           "$tools/aapt" dump badging build/flower-yard.apk >build/package.txt
-          grep "^package: name='com.enoootina.floweryard' versionCode='66' versionName='0.29.0'" build/package.txt
+          grep "^package: name='com.enoootina.floweryard' versionCode='67' versionName='0.29.1'" build/package.txt
           grep -F "application-label:'Цветочный дворик'" build/package.txt
           ! grep application-debuggable build/package.txt || exit 1
           "$tools/aapt" dump xmltree build/flower-yard.apk AndroidManifest.xml >build/manifest.txt
@@ -177,7 +227,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52957047361
+          run-id: 53068340483
           name: android-local-signing
           path: before
       - name: Apply a temporary CI-only certificate for the installation test
@@ -189,7 +239,7 @@ jobs:
           keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/probe.p12" -storepass:env STOREPASS -alias probe -keyalg RSA -keysize 3072 -dname "CN=CI Fixture" -validity 3
           java -jar unsigned/apksigner.jar sign --ks "$RUNNER_TEMP/probe.p12" --ks-pass env:STOREPASS --out "$RUNNER_TEMP/check.apk" unsigned/flower-yard.apk
           java -jar unsigned/apksigner.jar verify --print-certs "$RUNNER_TEMP/check.apk"
-          echo "55f2dfaba693cdcc050e46878ff7cbe28abf6ec3d596bbc740de240c502d0763  before/flower-yard.apk" | sha256sum -c -
+          echo "b3f061fea3522af0fcd38ff3859dd49d6255c37eb14933b9ef4298fa1efcb9cd  before/flower-yard.apk" | sha256sum -c -
           java -jar unsigned/apksigner.jar sign --ks "$RUNNER_TEMP/probe.p12" --ks-pass env:STOREPASS --out "$RUNNER_TEMP/previous.apk" before/flower-yard.apk
           rm "$RUNNER_TEMP/probe.p12"
       - name: Boot with 16 KiB pages and play the packaged build
@@ -256,10 +306,10 @@ jobs:
           grep -Fx 16384 result/page-size.txt
           sha256sum before/*.apk unsigned/flower-yard.apk | tee result/packages.txt
           adb install "$RUNNER_TEMP/previous.apk"
-          adb shell dumpsys package "$PKG" | grep -F 'versionName=0.28.0' | tee result/previous.txt
+          adb shell dumpsys package "$PKG" | grep -F 'versionName=0.29.0' | tee result/previous.txt
           adb install -r "$RUNNER_TEMP/check.apk"
           adb shell pm list packages | grep -Fx "package:$PKG" | tee result/installed.txt
-          adb shell dumpsys package "$PKG" | grep -F 'versionName=0.29.0' | tee result/version.txt
+          adb shell dumpsys package "$PKG" | grep -F 'versionName=0.29.1' | tee result/version.txt
           python -m pip -q install Pillow
           cat >"$RUNNER_TEMP/yard-frame.py" <<'PY'
           from PIL import Image

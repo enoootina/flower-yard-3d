@@ -193,14 +193,22 @@ func dress(job:String,outfit:=-1)->void:
 		var animation:=animator.get_animation(clip)
 		animation.loop_mode=Animation.LOOP_LINEAR if clip in [&"Idle",&"Running_A"] else Animation.LOOP_NONE
 	if role=="customer":
-		var stride:=CastRig.stride(role,variant)
-		if not motions.has(stride):
+		if not motions.has(key):
 			var clips:=AnimationLibrary.new()
 			clips.add_animation(&"Walk",walk_clip(false,false))
 			clips.add_animation(&"Carry",walk_clip(true,false))
 			clips.add_animation(&"Hold",walk_clip(true,true))
-			motions[stride]=clips
-		animator.add_animation_library(&"market",motions[stride])
+			motions[key]=clips
+		animator.add_animation_library(&"market",motions[key])
+	elif role!="farmer":
+		if not motions.has(key):
+			var clips:=AnimationLibrary.new()
+			for name in animator.get_animation_library(&"").get_animation_list():
+				clips.add_animation(name,walk_clip(false,false) if name==&"Running_A" else animator.get_animation(name))
+			motions[key]=clips
+		animator.remove_animation_library(&"")
+		animator.add_animation_library(&"",motions[key])
+	if role!="farmer":preload("res://scripts/cast_action_stride.gd").new().setup(self,sk)
 	animator.animation_finished.connect(_finished)
 	animator.play(&"Idle")
 	animator.seek(fmod(phase,1.),true)
@@ -268,39 +276,24 @@ func field_gaze()->void:
 		piece.rotation.x=-.231 if piece==face else -.282
 		piece.position=pivot-piece.basis*pivot
 
-# Reuse one baked walk cycle for the whole queue. Smaller arm swings and
-# a steadier torso distinguish a stroll with a package from a running worker.
+# Match the bag socket to the standing grip while the free arm swings.
 func walk_clip(carrying:bool,standing:bool)->Animation:
+	var sk:=head_socket.get_parent() as Skeleton3D
 	var idle:=animator.get_animation(&"Idle")
-	var reach:=animator.get_animation(&"Interact")
-	var clip:=animator.get_animation(&"Idle" if standing else &"Running_A").duplicate(true) as Animation
-	for track in clip.get_track_count():
-		var path:=clip.track_get_path(track)
-		if path.get_subname_count()!=1:continue
-		var bone:=String(path.get_subname(0))
-		var hold:=carrying and bone in ["upperarm.r","lowerarm.r","hand.r"]
-		var kind:=clip.track_get_type(track)
-		var ref:=reach if hold else idle
-		var source:=ref.find_track(path,kind)
-		if source<0:continue
-		if kind==Animation.TYPE_POSITION_3D and bone=="hips" and not standing:
-			var rest:=ref.position_track_interpolate(source,0.)
-			for k in clip.track_get_key_count(track):
-				var point:Vector3=clip.track_get_key_value(track,k)
-				clip.track_set_key_value(track,k,rest.lerp(point,.46))
-		elif kind==Animation.TYPE_ROTATION_3D:
-			var relaxed:=ref.rotation_track_interpolate(source,.307 if hold else .0)
-			var blend:=.36
-			if hold:blend=.912
-			elif bone in ["spine","chest","hips","head"]:blend=.61
-			elif bone.contains("leg") or bone.begins_with("foot"):blend=.18
-			elif standing:continue
-			for k in clip.track_get_key_count(track):
-				var q:Quaternion=clip.track_get_key_value(track,k)
-				clip.track_set_key_value(track,k,q.slerp(relaxed,blend).normalized())
-	clip.loop_mode=Animation.LOOP_LINEAR
-	CastRig.plant(head_socket.get_parent() as Skeleton3D,clip)
-	return clip
+	if carrying:
+		idle=idle.duplicate(true) as Animation
+		var reach:=animator.get_animation(&"Interact")
+		for bone in ["upperarm.r","lowerarm.r","hand.r"]:
+			var path:=NodePath("Rig/Skeleton3D:"+bone)
+			var track:=idle.find_track(path,Animation.TYPE_ROTATION_3D)
+			var ref:=reach.find_track(path,Animation.TYPE_ROTATION_3D)
+			if track<0 or ref<0:continue
+			var hold:=reach.rotation_track_interpolate(ref,.307)
+			for k in idle.track_get_key_count(track):
+				var q:Quaternion=idle.track_get_key_value(track,k)
+				idle.track_set_key_value(track,k,q.slerp(hold,.912).normalized())
+	if standing:return idle
+	return preload("res://scripts/cast_stride.gd").new().bake(sk,suit.mesh,role,variant,idle,carrying)
 
 func separate(items:Array)->void:
 	if role!="farmer" or not is_instance_valid(suit):return
@@ -369,6 +362,35 @@ func greet()->void:
 			for part in [face,cap]:part.transform=head_socket.get_meta(&"market_gaze")*part.transform
 	if mood=="smile":expression("welcome")
 
+var _attention:=Vector3.ZERO
+var _attention_left:=0.
+
+# Track a point in the world, not a screen-space offset. Inverting the
+# mounted face below also accounts for the head turn and the hat tilt.
+func look_at_point(world_point:Vector3,hold_seconds:float=.36)->void:
+	_attention=world_point
+	_attention_left=maxf(.0,hold_seconds)
+
+const FaceMotion=preload("res://scripts/face_motion29.gd")
+var _face_material:ShaderMaterial
+var _face_clock:=0.
+var _expression_age:=0.
+var _face_rng:=RandomNumberGenerator.new()
+var _next_blink:=0.
+var _blink_span:=.19
+var _lid:=0.
+var _gaze:=Vector2.ZERO
+var _fixation:=Vector2.ZERO
+var _refocus:=0.
+var _pose:=""
+var _weight:=1.
+var _jaw_release:=0.
+var _animated_face:=false
+var _sleeping:=false
+var _face_drive:=Vector4.ZERO
+
+# Manual posing for the studio and stills is immediate. The live blink
+# instead closes over a round iris without changing the surface or hair.
 func blink(enabled:bool)->void:
 	if blinking==enabled:return
 	blinking=enabled
@@ -378,15 +400,149 @@ func expression(value:String)->void:
 	if greeting and value=="smile":value="welcome"
 	if mood==value:return
 	mood=value
+	_expression_age=0.
+	if _animated_face and mood!="portrait":
+		if value=="joy":_next_blink=maxf(_next_blink,.47)
+		return
+	_pose=value
+	_weight=1.
 	show_face()
 
+func _anchor(pose:String)->String:
+	return "welcome" if greeting and pose=="joy" else "smile"
+
+func _head(pose:String,closed:bool)->Mesh:
+	var anchor:=_anchor(pose)
+	var key:="face_%s_%d_%s_%s"%[sitter(),variant,pose+("_blink" if closed else ""),anchor]
+	if not garments.has(key):
+		var source:Mesh
+		if not closed and pose!=anchor and pose!="portrait":source=_head(anchor,false)
+		garments[key]=build_face(pose,closed,source)
+	return garments[key]
+
 func show_face()->void:
-	var key:="face_%s_%d_%s"%[sitter(),variant,mood+("_blink" if blinking else "")]
-	if not garments.has(key):garments[key]=build_face()
+	var head:=_head(_pose,blinking)
 	if not face:
-		face=Models.instance(head_socket,garments[key])
+		add_to_group(&"human_faces29")
+		face=Models.instance(head_socket,head)
 		face.material_override=Couture.material(1) if role=="farmer" else CastFace.material(sitter(),variant)
-	else:face.mesh=garments[key]
+	else:face.mesh=head
+	if _animated_face:_apply_face()
+
+func _apply_face()->void:
+	# The cloth and the other sitters keep their shared material. These
+	# two eyes belong to this character, even for twins in the same queue.
+	if not _face_material or face.material_override!=_face_material:
+		_face_material=face.material_override.duplicate(false)
+		face.material_override=_face_material
+		_face_drive=Vector4.INF
+	var strength:=smoothstep(0.,1.,_weight)
+	if _pose in ["joy","welcome"]:strength*=1.-_jaw_release
+	var value:=Vector4(_gaze.x,_gaze.y,_lid,1.-strength)
+	if blinking or _pose=="portrait":value=Vector4.ZERO
+	if _face_drive!=value:
+		_face_material.set_shader_parameter(&"face_motion",value)
+		_face_drive=value
+
+func pause_face()->void:
+	if not _animated_face:return
+	_animated_face=false
+	_attention_left=0.
+	_gaze=Vector2.ZERO
+	_pose=mood
+	_weight=1.
+	_jaw_release=0.
+	if _sleeping:_sleeping=get_parent().get("rest")=="sleep"
+	_lid=1. if _sleeping else .0
+	blinking=_sleeping
+	show_face()
+	_apply_face()
+
+func _animate_mouth(dt:float,target:String)->void:
+	# Each sculpt knows its parent pose. A turn from disappointment to
+	# delight passes through a relaxed mouth. From a greeting, the jaw
+	# can open directly into a laugh without first closing the lips.
+	if _pose!=target and (_pose=="smile" or _anchor(target)==_pose) and _weight>=1. and _jaw_release<=.001:
+		_pose="welcome" if target=="joy" and greeting and _pose=="smile" else target
+		_weight=0.
+		show_face()
+	var approach:=target==_pose or _anchor(target)==_pose
+	var duration:=.195 if approach else .145
+	if _pose=="sip":duration=.117
+	elif _pose=="sad":duration=.255 if approach else .174
+	_weight=move_toward(_weight,1. if approach else 0.,dt/duration)
+	if _weight<=0. and not approach:
+		_pose=_anchor(_pose)
+		_weight=1.
+		show_face()
+
+func _eye_focus(dt:float)->void:
+	_refocus-=dt
+	if _refocus<=0.:
+		_refocus=_face_rng.randf_range(.62,2.24)
+		_fixation=Vector2(_face_rng.randf_range(-.118,.118),_face_rng.randf_range(-.064,.074))
+	var aim:=_fixation
+	if _attention_left>0.:
+		var frame:=face.global_transform
+		if absf(frame.basis.determinant())>1.e-7:
+			var ray:Vector3=(frame.affine_inverse()*_attention-Vector3(0.,.148,.13)).normalized()
+			aim=Vector2(ray.x*.42,ray.y*.31).limit_length(.36)+_fixation*.19
+	elif acting or mood=="sip":
+		aim.y-=.206
+	elif moving:
+		aim=aim*.45+Vector2(0.,-.065)
+	elif mood=="sad":
+		aim.y-=.14
+	_gaze=_gaze.lerp(aim,1.-exp(-dt*(26. if _attention_left>0. else 19.)))
+	if _gaze.distance_squared_to(aim)<.000001:_gaze=aim
+
+func play_face(dt:float,calm:bool=false)->void:
+	if not face or mood=="portrait":return
+	if not _animated_face:
+		_animated_face=true
+		if _face_clock==0.:
+			# Keep these small movements independent of the save's RNG.
+			_face_rng.seed=int(get_instance_id())+variant*71
+			_next_blink=_face_rng.randf_range(.64,4.2)
+		if greeting and mood=="welcome" and _face_clock==0.:_weight=.32
+	_face_clock+=dt
+	_expression_age+=dt
+	var actor:=get_parent()
+	_sleeping=role in ["seller","porter","gatherer"] and actor and actor.get("rest")=="sleep"
+	var target:="smile" if _sleeping else mood
+	var close:=0.
+	if not calm and not _sleeping:
+		_eye_focus(dt)
+		_next_blink-=dt
+		if _next_blink<0.:
+			var t:=-_next_blink/_blink_span
+			close=smoothstep(.0,.34,t)*(1.-smoothstep(.47,1.,t))
+			if t>=1.:
+				_next_blink=_face_rng.randf_range(2.46,5.63)
+				_blink_span=_face_rng.randf_range(.164,.215)
+		# A smiling cheek lifts the lower lid without closing the eyes.
+		var warmth:=.108 if _pose=="joy" else (.057 if _pose=="welcome" else .0)
+		close=maxf(close,warmth*smoothstep(.0,1.,_weight))
+		if mood=="sip":close=maxf(close,.36*smoothstep(.0,.145,_expression_age))
+	else:
+		_gaze=Vector2.ZERO
+	_attention_left=maxf(0.,_attention_left-dt)
+	if _sleeping:
+		_lid=move_toward(_lid,1.,dt*4.2) if not calm else 1.
+	elif calm:_lid=0.
+	else:_lid=maxf(close,_lid-dt*8.6)
+	# After the peak of a laugh the jaw settles before the smile fades.
+	# Ease this out if the next interaction interrupts a long greeting.
+	var relax:=.0
+	if not calm and target==_pose and target in ["joy","welcome"]:
+		relax=(.36 if target=="joy" else .19)*smoothstep(.56,1.52,_expression_age)
+	_jaw_release=move_toward(_jaw_release,relax,dt*1.7) if not calm else .0
+	_animate_mouth(dt if not calm else 1.,target)
+	# Fully sleeping actors also have closed geometry in distant LOD.
+	if blinking!=(_sleeping and _lid>=1.):
+		blinking=_sleeping and _lid>=1.
+		show_face()
+	_apply_face()
 
 # Six tapered lashes follow the upper lids. The free ends lift slightly
 # from the cheeks so they still read at a three-quarter angle. They belong
@@ -413,15 +569,25 @@ static func upper_lashes(a:Tailor)->void:
 				var j:=start+i
 				a.indices.append_array(PackedInt32Array([j,j+1,j+2,j+2,j+1,j]))
 
-func build_face()->Mesh:
+func build_face(pose:String=mood,closed:bool=blinking,source:Mesh=null)->Mesh:
 	var a:=Tailor.new()
+	var eyes:=Vector4(1.,1.,2.,.0)
+	var child:=false
 	if role=="farmer":
-		Portrait.face(a,"joy" if mood in ["portrait","welcome"] else mood,blinking,true,mood in ["portrait","welcome"])
-		if not blinking and mood!="joy":upper_lashes(a)
-		return a.sewn()
-	CastFace.build(a,sitter(),variant,mood,blinking)
-	Finish.finish(a,Finish.slot(sitter(),variant,0),Finish.LOCKS)
-	return a.sewn()
+		var studio:=pose in ["portrait","welcome"]
+		Portrait.face(a,"joy" if studio else pose,closed,true,studio or pose=="joy")
+		if not closed:
+			var start:=a.verts.size()
+			upper_lashes(a)
+			a.set_meta(&"lash_left",Vector2i(start,a.verts.size()))
+	else:
+		CastFace.build(a,sitter(),variant,pose,closed)
+		Finish.finish(a,Finish.slot(sitter(),variant,0),Finish.LOCKS)
+		var who:String=CastFace.GUEST[variant] if role=="customer" else sitter()
+		eyes=CastFace.SCULPTS[who][1]
+		child=who=="child"
+	if closed or pose=="portrait":return a.sewn()
+	return FaceMotion.sew(a,source,eyes,child)
 
 func blossom(a:Tailor,p:Vector3,size:float,colour:Color)->void:
 	for j in 6:
@@ -845,6 +1011,20 @@ func locomotion(speed:float)->void:
 	if role=="customer":
 		if has_package:clip=&"market/Carry" if moving else &"market/Hold"
 		elif moving:clip=&"market/Walk"
+	if role!="farmer":
+		if animator.current_animation!=clip:
+			# Picking up a parcel part-way through a stride must preserve
+			# the planted foot. Both customer cycles use the same timeline.
+			var same_step:=moving and animator.current_animation in [&"market/Walk",&"market/Carry"]
+			var progress:=animator.current_animation_position if same_step else .0
+			var legs=head_socket.get_parent().get_node("ActionStride")
+			if moving and legs.active and legs.weight>.0:
+				same_step=true
+				progress=legs.phase
+			animator.play(clip,.12 if moving else .17)
+			if same_step:animator.seek(progress)
+		animator.speed_scale=3.*speed/float(animator.get_animation(clip).get_meta(&"travel")) if moving else cadence
+		return
 	if animator.current_animation!=clip:animator.play(clip,.17)
 	var rhythm:=speed*cadence
 	if role=="farmer" and clip==&"market/Walk":rhythm=speed*1.72
@@ -858,6 +1038,7 @@ func handoff()->void:
 
 func action(clip:StringName)->void:
 	if acting and (animator.current_animation==clip or animator.current_animation==&"Cheer"):return
+	if role!="farmer":head_socket.get_parent().get_node("ActionStride").begin()
 	acting=true
 	if clip==&"Cheer":expression("joy")
 	animator.speed_scale=1.27 if clip==&"Interact" else 1.

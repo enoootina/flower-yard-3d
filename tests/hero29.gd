@@ -433,7 +433,11 @@ func inspect_visitors()->void:
 			carry._process_modification()
 			check(model.suit.mesh==before and model.suit.skin==first,label+"stable clothing")
 			for j in carry.joints.size():
-				check(sk.get_bone_pose(carry.joints[j]).is_equal_approx(carry.poses[j]),label+"holding pose")
+				if carry.is_cane:
+					var item:Transform3D=carry.object.global_transform
+					check(sk.get_bone_pose(carry.joints[j]).is_finite(),label+"solved arm")
+					check(absf((item*Vector3(0,-.838,0)).y-.009)<.0001,label+"cane tip planted")
+				else:check(sk.get_bone_pose(carry.joints[j]).is_equal_approx(carry.poses[j]),label+"holding pose")
 			check(carry.object.transform.is_finite(),label+"grip transform")
 			for part in carry.meshes:check((part.cast_shadow==0)==model.distant,label+"shadow")
 		for reason in ["acting","has_package","purchased","drinking","Stroller","Puppy","Junior","rain"]:
@@ -446,14 +450,14 @@ func inspect_visitors()->void:
 				extra.name=reason
 				guest.add_child(extra)
 			carry._process_modification()
-			var keep:bool=reason=="rain" and not carry.needs_left
-			check(carry.object.visible==keep and model.suit.skin==(first if keep else carry.normal),label+reason)
+			var keep:bool=reason in ["acting","has_package","purchased"] or (reason=="rain" and not carry.needs_left)
+			check(carry.object.visible==keep and (model.suit.skin in carry.grips if keep else model.suit.skin==carry.normal),label+reason)
 			if extra:extra.free()
 			elif reason=="rain":guest.remove_meta(&"rain_canopy")
 			elif reason in ["acting","has_package"]:model.set(reason,false)
 			else:guest.set(reason,false)
 			carry._process_modification()
-			check(carry.object.visible and model.suit.skin==first,label+"resumed pose")
+			check(carry.object.visible and model.suit.skin in carry.grips,label+"resumed pose")
 		guest.free()
 	market.free()
 

@@ -13,6 +13,16 @@ var joints:=PackedInt32Array()
 var poses:Array[Transform3D]=[]
 var needs_left:=false
 var meshes:Array[MeshInstance3D]=[]
+var free_side:=-1
+var receiving:=PackedInt32Array()
+var reach:Array[Transform3D]=[]
+var grips:Array[Skin]=[]
+var take:=.0
+var step_anchor:=Vector3.INF
+var last_root:=Vector3.INF
+var cane_stride:=.0
+var previous_tip:=Vector3.INF
+var cane_scale:=.0
 var is_cane:=false
 var item_rest:=Transform3D.IDENTITY
 # All customers of the same kind use the same local arm pose and
@@ -30,9 +40,11 @@ static func mount(visual,customer:Node3D=null)->void:
 	modifier.actor=visual
 	modifier.guest=customer
 	modifier.normal=visual.suit.skin
+	modifier.free_side=1 if id in [8,9,12,13,17,19] else -1
+	if modifier.free_side==1:visual.shopping_hand.bone_name="hand.l"
 	if not patterns.has(id):
 		modifier.fit(sk,id)
-		patterns[id]=[modifier.carrying,modifier.joints,modifier.poses,modifier.item_rest,modifier.needs_left]
+		patterns[id]=[modifier.carrying,modifier.joints,modifier.poses,modifier.item_rest,modifier.needs_left,modifier.receiving,modifier.reach,modifier.grips]
 	else:
 		var record:Array=patterns[id]
 		modifier.carrying=record[0]
@@ -40,11 +52,18 @@ static func mount(visual,customer:Node3D=null)->void:
 		modifier.poses=record[2]
 		modifier.item_rest=record[3]
 		modifier.needs_left=record[4]
+		modifier.receiving=record[5]
+		modifier.reach=record[6]
+		modifier.grips=record[7]
 		visual.suit.skin=modifier.carrying
 	modifier.is_cane=id==19
 	modifier.object=Props.make(id)
-	visual.socket(sk,"chest").add_child(modifier.object)
-	modifier.object.transform=modifier.item_rest
+	if modifier.is_cane:
+		visual.add_child(modifier.object)
+		modifier.object.global_transform=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("chest"))*modifier.item_rest
+	else:
+		visual.socket(sk,"chest").add_child(modifier.object)
+		modifier.object.transform=modifier.item_rest
 	for part in modifier.object.find_children("*","MeshInstance3D",true,false):
 		modifier.meshes.append(part)
 	visual.keepsake=modifier
@@ -83,7 +102,7 @@ func fit(sk:Skeleton3D,id:int)->void:
 	if id==13:pose.item.basis=Basis(Vector3.BACK,.135)*pose.item.basis
 	if id==19:
 		pose.item.origin.y=.876*ratio
-		pose.item.basis=Basis(Vector3(.99,0,0),Vector3(.072,.955,-.127),Vector3(0,0,1.)).scaled(Vector3.ONE*ratio)
+		pose.item.basis=Basis(Quaternion(Vector3.UP,Vector3(.072,.955,-.127).normalized())).scaled(Vector3.ONE*ratio*1.044)
 	var sides:=[1] if id in [11,16,18] else [-1]
 	if id in [10,11,12,13,14,15,18]:sides=[-1,1]
 	needs_left=1 in sides
@@ -115,29 +134,122 @@ func fit(sk:Skeleton3D,id:int)->void:
 			joints.append(n)
 			poses.append(sk.get_bone_pose(n))
 	item_rest=(pose.rig*sk.get_bone_global_pose(sk.find_bone("chest"))).affine_inverse()*pose.item
+	# The order goes into the hand opposite the cane, umbrella, basket, etc.
+	# Bake only the receiving arm, including the three finger control binds.
+	var suffix:=".l" if free_side==1 else ".r"
+	var binds:=PackedInt32Array()
+	var held:Skin=carrying.duplicate()
+	for part in ["upperarm","lowerarm","wrist","hand"]:
+		var j:=sk.find_bone(part+suffix)
+		receiving.append(j)
+		binds.append(j)
+		sk.set_bone_pose(j,sk.get_bone_rest(j))
+	for k in 3:binds.append(sk.get_bone_count()+(3 if free_side==1 else 0)+k)
+	for j in binds:held.set_bind_pose(j,normal.get_bind_pose(j))
+	actor.suit.skin=held
+	var width:=.37 if id in [10,14,15,17] else .308
+	var grip:=Vector3(free_side*width,.94*pose.tall,.346)
+	pose.hold(free_side,grip,Vector3(.28*free_side,.04,.96),Vector3(.89*free_side,.18,-.21),1.92,.88)
+	for j in receiving:reach.append(sk.get_bone_pose(j))
+	grips.append(carrying)
+	for k in range(1,10):
+		var blend:Skin=carrying.duplicate()
+		for j in binds:
+			blend.set_bind_pose(j,carrying.get_bind_pose(j).interpolate_with(held.get_bind_pose(j),k*.1))
+		grips.append(blend)
+	grips.append(held)
+	actor.suit.skin=carrying
 	for i in saved.size():sk.set_bone_pose(i,saved[i])
 
 func available()->bool:
-	if actor.acting or actor.has_package:return false
 	if not guest:return true
-	if guest.purchased or guest.drinking or guest.has_node("Stroller") or guest.has_node("Puppy") or guest.has_node("Junior"):return false
+	if guest.drinking or guest.has_node("Stroller") or guest.has_node("Puppy") or guest.has_node("Junior"):return false
 	if needs_left and guest.get_meta(&"rain_canopy",false):return false
 	return true
 
 func _process_modification()->void:
 	var show_item:=available()
-	if show_item!=object.visible:
-		object.visible=show_item
-		actor.suit.skin=carrying if show_item else normal
-	if not show_item:return
+	if show_item!=object.visible:object.visible=show_item
+	if not show_item:
+		if actor.suit.skin!=normal:actor.suit.skin=normal
+		step_anchor=Vector3.INF
+		return
 	var sk:=get_skeleton()
-	if is_cane:
-		# Keep the brass tip clear of the pavement as the chest sways.
-		# Pivot at the handle; only the shaft length needs a correction.
-		var chest:Transform3D=actor.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_pose(sk.find_bone("chest"))
-		var local:Transform3D=item_rest
-		var handle:Transform3D=chest*local
-		var lift:=.014+maxf(.0,handle.origin.y-.838)*.48
-		local.basis.y*=clampf((handle.origin.y-lift)/maxf(.1,handle.basis.y.y*.838),.76,1.19)
-		object.transform=local
+	var buying:bool=actor.has_package or (guest!=null and (guest.purchased or guest.has_meta("choosing")))
+	var dt:=get_process_delta_time()
+	take=move_toward(take,1. if buying else 0.,dt*4.6)
+	var weight:=smoothstep(.0,1.,take)
+	var skin:=grips[roundi(weight*10.)]
+	if actor.suit.skin!=skin:actor.suit.skin=skin
 	for i in joints.size():sk.set_bone_pose(joints[i],poses[i])
+	if weight>.0:
+		for i in receiving.size():
+			var joint:=receiving[i]
+			sk.set_bone_pose(joint,sk.get_bone_pose(joint).interpolate_with(reach[i],weight))
+	if is_cane:plant_cane(sk)
+
+# Move the ferrule in world space. During support it stays put on the path,
+# then clears the paving and swings forward. The shaft never stretches.
+func plant_cane(sk:Skeleton3D)->void:
+	var chest:=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("chest"))
+	var base:=chest*item_rest
+	var root:Vector3=actor.global_position
+	var floor_y:=root.y+.009
+	var ahead:Vector3=actor.global_basis.z.normalized()
+	var natural:=base*Vector3(0,-.838,0)
+	natural.y=floor_y
+	var travel:=root.distance_to(last_root) if last_root.is_finite() else 0.
+	last_root=root
+	if not step_anchor.is_finite() or travel>.36 or (cane_stride<=.20 and step_anchor.distance_to(natural)>.76):
+		step_anchor=natural
+		cane_stride=.0
+		travel=.0
+	var cycle:=1.52
+	if actor.animator.is_playing():
+		var clip:Animation=actor.animator.get_animation(actor.animator.current_animation)
+		cycle=clampf(float(clip.get_meta(&"travel",cycle)),1.18,2.4)
+	var target:=step_anchor
+	if travel>.00001:
+		cane_stride=fposmod(cane_stride+travel/cycle,1.)
+		var lift:=smoothstep(.20,.95,cane_stride)
+		if cane_stride>.20:
+			var next:=natural+ahead*(cycle*(1.-cane_stride)+.115)
+			target=step_anchor.lerp(next,lift)
+			target.y=floor_y+.095*sin(PI*lift)
+			if cane_stride>=.95:step_anchor=target
+	elif cane_stride>.20:
+		# Set the tip down at a stop, including halfway through a swing.
+		target=previous_tip if previous_tip.is_finite() else natural
+		target.y=move_toward(target.y,floor_y,get_process_delta_time()*.88)
+		step_anchor=target
+		if is_equal_approx(target.y,floor_y):cane_stride=.0
+	previous_tip=target
+	var axis:=(base.origin-target).normalized()
+	if cane_scale==.0:cane_scale=base.basis.y.length()
+	var ortho:=base.basis.orthonormalized()
+	var direction:=Basis(Quaternion(ortho.y,axis))*ortho
+	var goal:=Transform3D(direction.scaled(Vector3.ONE*cane_scale),target+axis*cane_scale*.838)
+	object.global_transform=goal
+	var rel:=sk.global_transform.affine_inverse()*goal*base.affine_inverse()*sk.global_transform
+	# Two-segment solve. Keep the original wrist-to-handle transform, and
+	# choose the bend closest to the carried pose to avoid elbow flips.
+	var arm:=sk.get_bone_global_pose(joints[0])
+	var fore:=sk.get_bone_global_pose(joints[1])
+	var cuff:=sk.get_bone_global_pose(joints[2])
+	var hand:=sk.get_bone_global_pose(joints[3])
+	var end:=rel*hand
+	var a:=fore.origin-arm.origin
+	var b:=hand.origin-fore.origin
+	var ray:=end.origin-arm.origin
+	var d:=maxf(.001,ray.length())
+	var along:=(a.length_squared()-b.length_squared()+d*d)/(2.*d)
+	var middle:=arm.origin+ray.normalized()*along+a.slide(ray.normalized()).normalized()*sqrt(maxf(0.,a.length_squared()-along*along))
+	arm.basis=Basis(Quaternion(a.normalized(),arm.origin.direction_to(middle)))*arm.basis
+	fore.basis=Basis(Quaternion(b.normalized(),middle.direction_to(end.origin)))*fore.basis
+	fore.origin=middle
+	cuff.origin=middle.lerp(end.origin,.779)
+	cuff.basis=rel.basis*cuff.basis
+	var solved:=[arm,fore,cuff,end]
+	for k in 4:
+		var j:=joints[k]
+		sk.set_bone_pose(j,sk.get_bone_global_pose(sk.get_bone_parent(j)).affine_inverse()*solved[k])

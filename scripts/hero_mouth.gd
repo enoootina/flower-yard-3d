@@ -40,12 +40,18 @@ static func point(a,p:Vector3,colour:Color,normal:Vector3,shade:float)->int:
 static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Callable)->void:
 	var sad:=mood=="sad"
 	var joy:=mood=="joy"
+	var sip:=mood=="sip"
 	var resting:=not sad and not joy
 	var folds:=REST if resting else FOLDS
 	var half:=.031 if sad else (.0405 if joy else .0315)
 	var corner:=.053 if sad else (.077 if joy else .072)
 	var high:=.062 if sad else (.069 if joy else .0634)
 	var low:=.061 if sad else (.0448 if joy else .0623)
+	if sip:
+		half=.025
+		corner=.062
+		high=.063
+		low=.059
 	var n:=rim.size()
 	var base:int=a.verts.size()
 	var last:=rim
@@ -85,6 +91,7 @@ static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Calla
 			var relief:float=f[3] if upper else f[4]
 			var crease:=smoothstep(.72,1.,edge)
 			z+=relief*(.15+.85*thickness if relief>0. else 1.)
+			if sip:z+=.0055*mid*smoothstep(.0,3.,layer)
 			z-=crease*(.0015 if layer==0 else .0026)*(.60 if resting else 1.)
 			var tint:=outer if upper else lower
 			if joy:
@@ -129,8 +136,10 @@ static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Calla
 			var soft:=Vector3(p.x*11.,(p.y-.088)*4.,1.).normalized()
 			a.normals[at]=normal.lerp(soft,[.67,.43,.31,.25,.16,.08,.04,.0,.0][r]).normalized()
 	if joy:
+		var arch_start:int=a.verts.size()
 		arch(a,half,high,false)
 		arch(a,half,low,true)
+		a.set_meta(&"dental_arch",Vector2i(arch_start,a.verts.size()))
 
 # Each cross-section folds back on itself. The warm upper shadow and
 # rounded lower edge of the dental arch remain behind the upper lip.

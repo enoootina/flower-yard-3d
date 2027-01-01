@@ -113,14 +113,18 @@ static func _leg(frame:Dictionary,side:float,hips:Vector3,pelvis:Quaternion,ankl
 # z travels linearly relative to the hip during stance. Roll about the heel
 # on landing and the ball of the foot before toe-off. A Hermite return
 # keeps the boot travelling backwards through both contact transitions.
-static func _stride(frame:Dictionary,side:float,hips:Vector3,pelvis:Quaternion,phase:float,running:bool)->void:
-	var contact:=.29 if running else .5
-	# The rig is scaled to .936. Both strides advance 4.8 game units
-	# per second after the walk tempo multiplier in CharacterVisual.
-	var travel:=2.36 if running else 1.40
+static func _stride(frame:Dictionary,side:float,hips:Vector3,pelvis:Quaternion,phase:float,running:bool,distance:=.0)->void:
+	var travel:=distance if distance>.0 else (2.36 if running else 1.40)
+	var contact:=minf(.35,.68/travel) if running else minf(.535,.72/travel)
 	var plant:=travel*contact
 	var t:=clampf((phase-contact)/(1.-contact),0.,1.)
-	var z:=plant*.5-travel*phase+travel*(t*t*(3.-2.*t))
+	var z:=plant*.5-travel*phase
+	if t>0.:
+		# Match foot velocity on both sides of contact. Bound the kick at
+		# unusually high speeds without changing limb lengths.
+		var curve:=t*(1.-t)
+		var arc:=(travel-plant)*curve*(1.-2.*t)/(1.+maxf(.0,travel-2.65)*2.1*curve)
+		z=plant*(smoothstep(.0,1.,t)-.5)-arc
 	var heel:=(-.115 if running else -.185)*(1.-smoothstep(.0,.09,phase)+smoothstep(.75,1.,phase))
 	var lift:=smoothstep(contact*.62,contact+.17,phase)*(1.-smoothstep(contact+.17,.93,phase))
 	var pitch:=heel+lift*(1.025 if running else .65)
@@ -134,7 +138,7 @@ static func _stride(frame:Dictionary,side:float,hips:Vector3,pelvis:Quaternion,p
 	var ankle:=Vector3(side*(.099+.018*air),height,z)
 	_leg(frame,side,hips,pelvis,ankle,pitch,running and phase>contact)
 
-static func _pose(frame:Dictionary,kind:String,t:float)->Vector3:
+static func _pose(frame:Dictionary,kind:String,t:float,distance:=.0)->Vector3:
 	var hips:=PELVIS
 	var stride:=kind=="Walk" or kind=="Run"
 	var run:=kind=="Run"
@@ -168,7 +172,7 @@ static func _pose(frame:Dictionary,kind:String,t:float)->Vector3:
 		var side:=float(s)
 		var tag:=".l" if side>0. else ".r"
 		if stride:
-			_stride(frame,side,hips,pelvis,fposmod(t+(.0 if side>0. else .5),1.),run)
+			_stride(frame,side,hips,pelvis,fposmod(t+(.0 if side>0. else .5),1.),run,distance)
 		elif sink>.0001:
 			_leg(frame,side,hips,pelvis,ANKLE*Vector3(side,1,1),.0)
 		var swing:=side*(.95*plant+.24*sway)

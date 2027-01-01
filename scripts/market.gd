@@ -586,8 +586,9 @@ func staff_workshop(id:String,station:Node3D)->void:
 	artisans[id]=person
 	var workpiece:=product(person,{"mill":3,"jam":4,"kettle":5,"perfume":7}[id])
 	workpiece.name="Workpiece"
-	workpiece.position=Vector3(.27,.87,.27)
+	workpiece.position=Vector3(.012,{"mill":.948,"jam":.954,"kettle":.996,"perfume":1.038}[id],.341)
 	workpiece.scale=Vector3.ONE*.64
+	preload("res://scripts/work_contact.gd").work(person,workpiece)
 
 func artisan_rate(id:String,source:="")->float:
 	return game.machines.rate(id if source.is_empty() else source)*growth.bonus(id if source.is_empty() else source)*(1.75 if life.helping==id else 1.0)*(ARTISAN_RATE if campaign.hired_artisans.has(id) else 1.0)*(1.5 if campaign.exhibition(2) else 1.)
@@ -605,15 +606,24 @@ func work_gesture(id:String)->void:
 			aside.tween_callback(prop.queue_free)
 		artisans[id].action(&"Interact")
 		var artisan:Node3D=artisans[id]
-		var gesture:=artisan.create_tween()
-		gesture.tween_property(artisan,"rotation:z",{"mill":-.17,"kettle":.22,"jam":.16,"perfume":-.11}[id],.27)
-		gesture.tween_property(artisan,"rotation:z",0.,.26)
+		var gesture:=artisan.create_tween().set_trans(Tween.TRANS_SINE)
+		gesture.tween_property(artisan,"rotation:z",{"mill":-.048,"kettle":.036,"jam":.029,"perfume":-.031}[id],.33)
+		gesture.tween_property(artisan,"rotation:z",0.,.39)
 		var tool:Node3D=artisan.get_node_or_null("Workpiece")
 		if tool:
-			var tween:=tool.create_tween()
-			tool.rotation=Vector3.ZERO
-			tween.tween_property(tool,"rotation",Vector3(.18,.8,.44) if id=="mill" else (Vector3(.06,1.8,.12) if id in ["kettle","jam"] else Vector3(.85,0,0)),.4)
-			tween.tween_property(tool,"rotation",Vector3.ZERO,.28)
+			artisans[id].look_at_point(tool.global_position,.72)
+			var rest:Vector3=tool.get_meta("home",tool.position)
+			tool.set_meta("home",rest)
+			var motion:Tween=tool.get_meta("gesture",null)
+			if motion and motion.is_valid():motion.kill()
+			motion=tool.create_tween().set_trans(Tween.TRANS_SINE)
+			tool.set_meta("gesture",motion)
+			var up:float={"mill":.101,"kettle":.068,"jam":.074,"perfume":.144}[id]
+			var tilt:Vector3={"mill":Vector3(.084,.28,.16),"kettle":Vector3(.044,-.23,-.063),"jam":Vector3(.05,.34,.049),"perfume":Vector3(-.147,-.188,.02)}[id]
+			motion.tween_property(tool,"position",rest+Vector3(.025,up,.017),.35)
+			motion.parallel().tween_property(tool,"rotation",tilt,.35)
+			motion.tween_property(tool,"position",rest,.37)
+			motion.parallel().tween_property(tool,"rotation",Vector3.ZERO,.37)
 
 func finish_product(id:String,k:int,away:=false)->void:
 	daylife.finished(k)
@@ -1111,6 +1121,7 @@ func clients(dt:float)->void:
 			if shops[k].stock>=c.order and service(k):
 				if not c.has_meta("choosing"):
 					c.set_meta("choosing",0.)
+					c.skin.look_at_point(to_global(stall(k)+Vector3.UP*.91),.55)
 					c.skin.action(&"Interact")
 				var choosing:=float(c.get_meta("choosing"))+dt
 				c.set_meta("choosing",choosing)
@@ -1140,6 +1151,7 @@ func clients(dt:float)->void:
 				c.tag("",Color.WHITE)
 				var seller=available_seller(k)
 				if seller:
+					seller.skin.look_at_point(c.global_position+Vector3.UP*1.27,.85)
 					seller.skin.action(&"Interact")
 					crew.record(seller)
 		elif not c.vip:c.tag("",Color.WHITE)

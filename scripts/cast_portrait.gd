@@ -95,14 +95,19 @@ static func build(a,role:String,v:int,mood:String,blink:bool)->void:
 	var portrait:=mood=="portrait"
 	var greeting:=mood=="welcome"
 	var glance:Vector4=GLANCES.get(name,Vector4.ZERO)
-	var beaming:=(portrait or greeting) and name not in ["driver","collector","scholar"]
-	var closed:=blink or mood=="joy" or (portrait and name in ["chef","collector"])
+	var beaming:=mood=="joy" or ((portrait or greeting) and name not in ["driver","collector","scholar"])
+	var closed:=blink or (portrait and name in ["chef","collector"])
 	Head.face(a,"joy" if beaming else ("smile" if portrait or greeting else mood),closed,false,not closed)
 	# The live greeting uses the same recessed mouth and dental arch
 	# as the studio pose but the jaw is less open and the eyes still blink.
 	if greeting:
 		smile.y=lerpf(.42,smile.y,.58)
 		smile.x=lerpf(.91,smile.x,.79)
+	elif mood=="joy":
+		# Keep individual asymmetry, even when the jaw opens further
+		# than the greeting. Raise the cheeks with the corners.
+		smile.y=lerpf(1.,smile.y,.34)+.046
+		smile.x=lerpf(1.,smile.x,.78)
 	var surface_end:int=a.verts.size()
 	var gaze:Vector2=LOOK.get(name,Vector2.ZERO) if portrait else Vector2(glance.x,glance.y)
 	if closed:gaze=Vector2.ZERO
@@ -203,6 +208,7 @@ static func build(a,role:String,v:int,mood:String,blink:bool)->void:
 			radii.append(radius*sqrt(1.001-pow((u-.35)/.65,2.))*smoothstep(-.029,.247,u))
 		stroke(a,path,radii,brow,6)
 		if not male and not closed:
+			var lash_start:int=a.verts.size()
 			for k in 2:
 				var x:float=s*(.057+(.024-.0038*k)*eyes.x)
 				var y:float=.15+(.005+.004*k)*eyes.y+eyes.z*.00068
@@ -212,12 +218,13 @@ static func build(a,role:String,v:int,mood:String,blink:bool)->void:
 				var mid:=p+Vector3(.0056*s,.0033,.0011)
 				var tip:=p+Vector3((.012-.002*k)*s,.009+.003*k,.0004)
 				stroke(a,[root,mid,tip],[.00255,.00182,.00014],Color("#351b1b"),4)
+			a.set_meta(&"lash_left" if s<0. else &"lash_right",Vector2i(lash_start,a.verts.size()))
 		if name in ["driver","collector","beret","scholar","jam","sailor"]:
 			creases(a,s,skin,name in ["driver","collector"])
 	if not closed:
 		Head.cornea(a,eyes,gaze,male)
 	var marks_end:int=a.verts.size()
-	sculpt(a,surface_end,marks_end,skull,smile,name,portrait,beaming,closed,mood=="smile" or greeting)
+	sculpt(a,surface_end,marks_end,skull,smile,name,portrait,beaming,closed,mood=="smile" or greeting,mood=="joy")
 	Hair.build(a,role,v,hair)
 	if name in ["kettle","scholar","sailor"]:
 		beard(a,hair,name)
@@ -246,7 +253,7 @@ static func creases(a,s:float,skin:Color,deep:bool)->void:
 
 # Sculpt intact tissue, including the continuous rings inside the mouth.
 # Only the outer jaw expands on a broad face. The lips keep their own scale.
-static func sculpt(a,surface_end:int,marks_end:int,skull:Vector4,smile:Vector4,name:String,portrait:bool,beaming:bool,closed:bool,smiling:bool)->void:
+static func sculpt(a,surface_end:int,marks_end:int,skull:Vector4,smile:Vector4,name:String,portrait:bool,beaming:bool,closed:bool,smiling:bool,joy:bool)->void:
 	var at_rest:=smiling and not beaming
 	var horizontal:=smile.x if portrait or beaming else lerpf(1.,smile.x,.85 if at_rest else .57)
 	var lift:=.00183*smile.y if at_rest else .0
@@ -294,7 +301,8 @@ static func sculpt(a,surface_end:int,marks_end:int,skull:Vector4,smile:Vector4,n
 			var normal:=Vector3(p.x*.81,(y-.133)*.55,p.z+.022).normalized()
 			n=n.normalized().lerp(normal,wash*(.24+.60*rim))
 		p.y-=.001*skull.z*chin
-		p.y+=.0015*cheek_vol*(1.9 if portrait or beaming else (1.45 if at_rest else .7))
+		var fullness:=2.8 if joy else (1.9 if portrait or beaming else (1.45 if at_rest else .7))
+		p.y+=.0015*cheek_vol*fullness
 		if at_rest and lip>.0:
 			# Carry the lip corners back and up into the cheek, moving the
 			# folds and the surrounding tissue together. Keep the seam intact.

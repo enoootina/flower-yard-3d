@@ -97,7 +97,7 @@ func patrons(dt:float,w,detail:int,wet:bool,calm:bool,watch:Vector3)->void:
 				add_child(shade)
 			shade.cover(b,covered)
 			covered+=1
-		b.blink(not calm and fposmod(clock+ch.entry.x,4.59)<.132)
+		if b.moving:b.look_at_point(b.get_parent().to_global(ch.route[ch.target]+Vector3.UP))
 	if shade:
 		for i in range(covered,shade.rain.size()):shade.rain[i].holder.hide()
 

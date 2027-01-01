@@ -143,8 +143,8 @@ func update(dt:float,g,detail:int,calm:bool)->void:
 		var phase:=fposmod(clock+1.79*i,5.75)
 		var lift:=0. if calm else smoothstep(0.,.71,phase)*(1.-smoothstep(1.41,2.1,phase))
 		entry.guest.rotation.y=(PI if i==1 else 0.)+(.084*sin(phase*1.092) if not calm else 0.)
-		entry.guest.blink(not calm and phase>2.66 and phase<2.77)
-		entry.guest.expression("joy" if lift>.56 else "smile")
+		entry.guest.expression("sip" if lift>.56 else "smile")
+		if lift>.12:entry.guest.look_at_point(entry.mug.global_position,.18)
 		var person:Node3D=entry.guest
 		var mug:MeshInstance3D=entry.mug
 		# Bring the near rim or bun edge to the lips in local space,

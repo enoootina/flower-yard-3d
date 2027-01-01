@@ -80,10 +80,11 @@ func sample(dt:float)->void:
 	g.sun.directional_shadow_max_distance=[25.,43.,58.,72.][quality]
 
 func visible_faces(place:int)->void:
-	for face in faces:
-		if is_instance_valid(face):face.blink(false)
-	faces.clear()
-	faces.append(g.player.body)
+	# Rebuild the visibility list without reopening a blink halfway
+	# through or waking a worker on each distance update.
+	var previous_faces:=faces
+	var managed:={}
+	faces=[g.player.body]
 	if place==-1:
 		var close:Vector3=g.focus+g.book.drag_draw
 		var radius:float=[6.,10.,14.,21.][quality]
@@ -91,17 +92,33 @@ func visible_faces(place:int)->void:
 			for actor in group:
 				if not is_instance_valid(actor) or actor.is_queued_for_deletion():continue
 				var skin=actor.skin
+				managed[skin]=true
 				if not skin.animator or not skin.animator.active or not actor.is_visible_in_tree():continue
 				var threshold:=radius+(0. if skin.distant else 1.7)
 				var distant:bool=g.overview or g.camera.size>31. or actor.position.distance_squared_to(close)>threshold*threshold
 				skin.distance_detail(distant)
-				if not distant:faces.append(skin)
+				if not distant or actor.rest=="sleep":faces.append(skin)
+		for artisan in g.market.artisans.values():
+			if is_instance_valid(artisan) and artisan.is_visible_in_tree():faces.append(artisan)
 		if is_instance_valid(g.town_life.sitting):faces.append(g.town_life.sitting)
 	elif place==0:
 		for person in g.valley.village.people:faces.append(person.node)
 	elif place in [3,4,5]:
 		for visitor in g.valley.outlands.hosts:
 			if is_instance_valid(visitor) and visitor.has_method("blink"):faces.append(visitor)
+	# Other residents include companions, diners, spectators, couriers
+	# and the visitors walking around town. Only animate faces in this
+	# world and this camera. The gallery has its own SubViewport.
+	if not g.overview and g.camera.size<=31.:
+		for person in g.get_tree().get_nodes_in_group(&"human_faces29"):
+			if managed.has(person) or faces.has(person) or person.distant:continue
+			if person.get_viewport()!=g.get_viewport() or not g.is_ancestor_of(person):continue
+			if not person.is_visible_in_tree() or not person.animator or not person.animator.active:continue
+			if g.camera.is_position_in_frustum(person.global_position+Vector3.UP):faces.append(person)
+	for face in previous_faces:
+		if is_instance_valid(face) and not faces.has(face):
+			if face.has_method("pause_face"):face.pause_face()
+			else:face.blink(false)
 
 func drive(dt:float,lights:bool,calm:bool)->void:
 	var machines=g.machines
@@ -196,8 +213,10 @@ func tick(dt:float)->void:
 		last_place=place
 	for face in faces:
 		if is_instance_valid(face):
-			var phase:=float(face.get_instance_id()%349)*.01
-			face.blink(not calm and fposmod(elapsed+phase,3.8+.41*sin(phase))<.122)
+			if face.has_method("play_face"):face.play_face(dt,calm)
+			else:
+				var phase:=float(face.get_instance_id()%349)*.01
+				face.blink(not calm and fposmod(elapsed+phase,3.8+.41*sin(phase))<.122)
 	var farm:=place==-1
 	var in_view:bool=farm and (g.focus.z+g.book.drag_draw.z< -15.+g.camera.size*1.12 or g.overview)
 	if in_view:

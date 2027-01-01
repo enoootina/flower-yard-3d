@@ -27,6 +27,7 @@ var pack_bone:int
 var pack_inverse:Transform3D
 var pack_scale:Transform3D
 var foot_phase:=0.
+var steps:=preload("res://scripts/field_stride.gd").new()
 var body := Visual.new()
 var bundles: Array[Node3D] = []
 var cut_arc:=MeshInstance3D.new()
@@ -106,6 +107,7 @@ func _ready() -> void:
 	rim.position=BASKET_ORIGIN+Vector3(.44,.40,.22)*WILLOW_SCALE
 	var bones:Skeleton3D=body.find_children("*","Skeleton3D",true,false)[0]
 	pack_rig=bones
+	steps.setup(bones,body)
 	pack_bone=bones.find_bone("chest")
 	pack_scale=Transform3D(Basis.from_scale(Vector3.ONE*Visual.PLAYER_SCALE),Vector3.ZERO)
 	pack_inverse=(pack_scale*bones.get_bone_global_rest(pack_bone)).affine_inverse()
@@ -149,6 +151,7 @@ func grip_cart(value:bool)->void:
 		arm.target_node=arm.get_path_to(grips[i] if value else harvest_tip)
 		arm.interpolation=1.
 		if value:arm.start()
+	preload("res://scripts/cart_hands.gd").attach(body,look,value)
 
 func recalculate_player_speed()->float:
 	return BASE_MOVE_SPEED * (1.0 + 0.25 * speed_tier) * (1.8 if has_speed_boost else 1.0)
@@ -174,27 +177,46 @@ func _physics_process(dt: float) -> void:
 		velocity=forward*speed
 		pace=clampf(speed/BASE_MOVE_SPEED,0.,1.)
 	else:
-		velocity=desired
+		var steering:=pace>.01 and driving==""
 		if pace>.01:
-			look.rotation.y=lerp_angle(look.rotation.y,atan2(direction.x,direction.z),1.-exp(-14*dt))
+			var heading:=atan2(direction.x,direction.z)
+			var error:=angle_difference(look.rotation.y,heading)
+			if steering and absf(error)>.39:
+				body.look_at_point(global_position+direction.normalized()*2.2+Vector3.UP*1.35,.20)
+			look.rotation.y+=clampf(error*(1.-exp(-19.*dt)),-16.*dt,16.*dt)
+		if steering:
+			# Check the stride before reversing. The old velocity first
+			# comes to rest, then the new lead leg pushes off.
+			var turn:=maxf(.0,look.basis.z.dot(direction.normalized()))
+			var target_speed:=desired*(.09+.91*turn)
+			var rate:=maxf(40.,recalculate_player_speed()*9.)
+			velocity=velocity.move_toward(target_speed,rate*dt)
+		else:velocity=desired
 	move_and_slide()
+	var travelled:=get_position_delta()
 	if pushing:
-		get_parent().market.daylife.align_cart(get_position_delta().dot(look.global_basis.z),cart_turn)
-	body.locomotion(0. if driving=="tractor" else pace)
+		get_parent().market.daylife.align_cart(travelled.dot(look.global_basis.z),cart_turn)
+	var motion:=Vector3.ZERO if driving=="tractor" else travelled
+	pace=motion.length()/(maxf(.0001,dt)*BASE_MOVE_SPEED)
+	if motion.length_squared()<.0000001:pace=0.
+	var aim:=angle_difference(look.rotation.y,atan2(direction.x,direction.z)) if direction.length_squared()>.01 else .0
+	body.locomotion(pace)
+	steps.advance(motion,dt,aim)
+	pace=minf(1.,pace)
 	if driving!="":get_parent().machines.move_vehicle(dt)
 	settle_time=maxf(0.,settle_time-dt)
 	gather_bend=gather_bend.lerp(Vector2.ZERO,1.-exp(-8.*dt))
-	body.rotation.x=.098 if pushing else gather_bend.y
-	body.rotation.z=-gather_bend.x
+	steps.torso.x=.098 if pushing else gather_bend.y
+	steps.torso.z=-gather_bend.x
 	if support_arm.is_running():
 		support_arm.interpolation=smoothstep(0.,.10,settle_time)*.86
 		if settle_time<=0.:support_arm.stop()
 	var settle:float=sin((1.-settle_time/.30)*PI)*settle_time/.30
 
 	if last_step.is_finite():
-		var travelled:=position.distance_to(last_step)
-		if travelled<.5:stride_distance+=travelled
-		elif travelled>9.:
+		var distance_moved:=position.distance_to(last_step)
+		if distance_moved<.5:stride_distance+=distance_moved
+		elif distance_moved>9.:
 			for mark in tracks:mark.hide()
 			working=-1
 	last_step=position
@@ -204,12 +226,12 @@ func _physics_process(dt: float) -> void:
 			stamp.set_meta("life",life)
 			stamp.visible=life>0.
 			stamp.scale=Vector3.ONE*maxf(.02,smoothstep(0.,.48,life))
-	if stride_distance>.64 and pace>.12 and driving!="tractor":
+	if steps.planting!=0 and pace>.08 and driving!="tractor":
 		stride_distance=0.
 		var stamp:=tracks[track_cursor]
-		var side:=1. if track_cursor%2==0 else -1.
+		var side:=float(steps.planting)
 		track_cursor=(track_cursor+1)%tracks.size()
-		stamp.global_position=global_position+look.basis.x*.13*side-look.basis.z*.15
+		stamp.global_position=global_position+look.basis.x*.104*side+look.basis.z*.29
 		stamp.position.y=.095 if position.z>1. and position.z<9.95 else .025
 		stamp.rotation.y=look.rotation.y
 		stamp.scale=Vector3.ONE
@@ -224,7 +246,7 @@ func _physics_process(dt: float) -> void:
 		if working<0:
 			var tuck:=smoothstep(.32,1.,t)
 			harvest_tip.position=cut_origin.lerp(BASKET_ORIGIN+Vector3(signf(cut_origin.x)*.39,.46,0)*WILLOW_SCALE,tuck)+Vector3.UP*.206*amount
-			body.rotation.y=signf(cut_origin.x)*.22*amount
+			steps.torso.y=signf(cut_origin.x)*.22*amount
 		else:
 			if pace<.02:look.rotation.y=lerp_angle(look.rotation.y,pose_facing,1.-exp(-18.*dt))
 			var cooking:=working>5
@@ -232,9 +254,9 @@ func _physics_process(dt: float) -> void:
 			var stretch:=smoothstep(.05,.73,t)
 			var a:=1.-stretch if picking_up else stretch
 			harvest_tip.position=Vector3(-.292,.826,.138).lerp(cut_origin,a)+turn
-			body.rotation.y=-.22*amount
-			body.rotation.x=(.146 if cooking else .323)*amount
-	else:body.rotation.y=lerp_angle(body.rotation.y,0.,minf(1.,dt*10.))
+			steps.torso.y=-.22*amount
+			steps.torso.x=(.146 if cooking else .323)*amount
+	else:steps.torso.y=lerp_angle(steps.torso.y,0.,minf(1.,dt*10.))
 	for arm in harvest_arms:
 		if not pushing and arm.is_running():
 			arm.interpolation=.75*sin(PI*reach_time/.48)
@@ -282,6 +304,7 @@ func _physics_process(dt: float) -> void:
 func work_pose(aim:Vector3,i:int,t:float)->void:
 	if pushing:return
 	pose_facing=atan2(aim.x,aim.z)
+	body.look_at_point(global_position+aim+Vector3.UP*.94,.48)
 	working=i
 	picking_up=t==0.
 	cut_origin=Vector3(-.305,.97 if i>5 else .566,.639)
@@ -303,6 +326,7 @@ func collect(kind: int, from: Vector3) -> bool:
 		return false
 	var reach:=look.to_local(from)
 	if kind<3 and driving=="" and not pushing:
+		body.look_at_point(from,.36)
 		working=-1
 		harvest_tip.position=Vector3(clampf(reach.x,-.77,.77),.79,clampf(reach.z,-.22,.65))
 		var hand:=0 if reach.x>0 else 1
@@ -354,6 +378,7 @@ func unload(k:int,destination:Vector3,display:Node3D=null) -> bool:
 		bundles.remove_at(i)
 		if driving=="" and not pushing:
 			settle_time=.30
+			body.look_at_point(destination,.4)
 			support_arm.start()
 			body.action(&"Interact")
 			gather_bend=Vector2(.16,-.12)
