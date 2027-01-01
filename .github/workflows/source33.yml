@@ -1,0 +1,23 @@
+name: Field audit baseline
+on:
+  push:
+    branches:
+      - codex/flower-yard-0.29.4-visual-audit
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f68cbb3135c1c936f5cfb09c8882027450a8b42b
+          persist-credentials: false
+      - run: |
+          git archive --format=tar HEAD scripts scenes shaders art assets android tests .github/workflows project.godot export_presets.cfg > "$RUNNER_TEMP/field.tar"
+          git ls-files | cut -d/ -f1 | sort | uniq -c
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audit-input
+          retention-days: 1
+          path: ${{ runner.temp }}/field.tar
