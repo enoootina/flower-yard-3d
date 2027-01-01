@@ -141,7 +141,7 @@ static func smock(a,rows:Array,c:Color,hem:float,w:float,id:String)->void:
 	if not striped:
 		for i in range(first,a.verts.size()):
 			var p:Vector3=a.verts[i]
-			p.z+=.038*smoothstep(.542,.668,p.y)
+			p.z+=.054*smoothstep(.537,.669,p.y)
 			a.verts[i]=p
 	if striped:
 		for i in 9:
@@ -768,7 +768,7 @@ static func personal(a,id:String,shade:Color)->void:
 			# Longer jacket skirts fall outside the belt, with an angled
 			# notch at the front. The opening still reveals the waistcoat.
 			var jacket:=shade.darkened(.083 if id=="collector" else .018)
-			var hem:=.506 if id=="collector" else .559
+			var hem:=.506 if id=="collector" else .554
 			var start:int=a.verts.size()
 			var rows:=[[hem,.723,.049],[hem+.024,.568,.064],[.625,.466,.056],[.701,.419,.049],[.762,.408,.041],[.813,.393,.026],[.905,.375,.012],[.937,.352,-.01]]
 			for i in rows.size():
@@ -868,6 +868,9 @@ static func finish_guest(a,id:String,shade:Color)->void:
 				side_band(a,shade.lightened(.19),[[.926,lo+.063,hi-.071],[.947,lo-.018,hi+.018],[.97,lo,hi]],s,.022,5,true)
 				stud(a,on_cloth(JACKET,(lo+hi)*.5*s,.946,.027),HONEY if vest else IVORY,.027)
 				if not vest:
+					# Embroidered side seam and folded lapel of the linen jacket.
+					side_band(a,shade.darkened(.134),[[.611,1.311,1.352],[.694,1.262,1.303],[.769,1.251,1.295],[.821,1.274,1.307]],s,.062,2)
+					side_band(a,shade.lightened(.148),[[.621,1.327,1.354],[.694,1.284,1.309],[.769,1.27,1.295],[.821,1.287,1.315]],s,.064,2)
 					side_band(a,shade.lightened(.29),[[.601,.59,.63],[.657,.505,.547],[.744,.446,.483]],s,.052,3)
 					side_band(a,shade.darkened(.179),[[.752,1.133,PI],[.784,1.132,PI]],s,.047,12)
 					side_band(a,shade.lightened(.198),[[.765,1.152,PI],[.781,1.157,PI]],s,.051,12)
@@ -1181,13 +1184,14 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 			trouser(a,sk,suffix,side,id,pants,sitter,variant)
 		if id in ["porter","biker","botanist"]:
 			var patch:int=a.verts.size()
+			var hip:=sk.find_bone("hips")
 			lug(a,side,id,x,pants)
 			a.bind_to(sk,"upperleg"+suffix)
 			# The top of a cargo pocket reaches the hip binding. Keep
 			# its fold joined to the fabric as the leg swings forward.
 			for k in range(patch,a.verts.size()):
 				var t:=smoothstep(.475,.627,a.verts[k].y)
-				a.bone_ids[k*4+1]=sk.find_bone("hips")
+				a.bone_ids[k*4+1]=hip
 				a.weights[k*4]=1.-t
 				a.weights[k*4+1]=t
 				a.verts[k].x*=1.-.312*t
@@ -1334,12 +1338,12 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 	if id in ["rain","kettle","chef"]:
 		# Ease the hem into the tied waist. Warp the decorations
 		# too so the apron, pockets and piping stay in contact.
+		var wear:=.015 if id=="chef" else .031
 		for k in range(apron_start,a.verts.size()):
 			var p:Vector3=a.verts[k]
 			var u:=atan2(p.x,p.z)
 			var g:=u*9.+.8*sin(3.*u)+p.y*4.
 			var amount:=1.-smoothstep(.423,.697,p.y)
-			var wear:=.015 if id=="chef" else .031
 			var wave:=wear*amount*sin(g)
 			var slope:=4.85*wear*amount*cos(g)
 			a.verts[k]=Vector3(p.x*(1.+wave),p.y,p.z*(1.+wave))

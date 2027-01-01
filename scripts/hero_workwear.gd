@@ -134,6 +134,8 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 				drop*=1.-.81*knee
 				var p:=Vector3(side*(x+c*ripple),y+drop,z+s*ripple)
 				if outfit==3:
+					# Blend the outer fold into the waist, including on the lifted leg.
+					p.x*=1.-.048*smoothstep(.842,.999,y)
 					var shin:=1.-smoothstep(.283,.725,y)
 					p.x=lerpf(p.x,.127*side,.093*shin)
 					p.y+=.179*shin
@@ -212,6 +214,7 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 			var x:=cos(angle)
 			var z:=sin(angle)
 			var p:=Vector3(row[1]*x,row[0],row[3]+row[2]*z)
+			if outfit==3:p.x*=1.-.048*(1.-smoothstep(1.007,1.15,p.y))
 			var uv:=denim_uv(p,signf(x),x,outfit)
 			var grain:=.046+.95*smoothstep(-.01,.57,z)
 			if outfit==2:
@@ -246,24 +249,57 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 		var normal:Vector3=(a.normals[i]+a.normals[k]).normalized()
 		a.normals[i]=normal
 		a.normals[k]=normal
+	if outfit==3:
+		# Rolled pocket welts, with a dark opening and two rows of topstitching.
+		for side in [-1,1]:
+			var first:int=a.verts.size()
+			for j in 9:
+				var t:=j/8.
+				var cx:=.081+.092*t
+				var cy:=1.154-.134*(1.-pow(1.-t,1.82))
+				for i in 5:
+					var d:=.005*(i-2)
+					var x:float=side*(cx+d*(1.-t))
+					var y:=cy+d*t
+					var z:=surface(YOKE,x/(1.-.048*(1.-smoothstep(1.007,1.15,y))),y)
+					z+=[.003,.007,.012,.011,.002][i]
+					var ink:=tone.darkened(.48 if i<2 else .0)
+					if i in [2,3]:ink=ink.lerp(STITCH,.77 if j%2==0 else .44)
+					a.verts.append(Vector3(x,y,z))
+					a.normals.append(Vector3(side*cx*3.,.21,1.).normalized())
+					a.colors.append(ink)
+					var k:int=a.verts.size()-1
+					if i and j:quad(a,k-6,k-5,k-1,k,side>0)
+			var rivet:int=a.verts.size()
+			a.form(Vector3.ZERO,[[-.005,.011,.011],[.002,.012,.012],[.006,.009,.009],[.006,.0001,.0001]],COPPER,7)
+			var b:=Basis(Vector3.UP,side*.73)*Basis(Vector3.RIGHT,PI*.5)
+			for k in range(rivet,a.verts.size()):
+				a.verts[k]=Vector3(side*.165,1.022,.054)+b*a.verts[k]
+				a.normals[k]=b*a.normals[k]
+				if k>=rivet+14:a.colors[k]=COPPER.lerp(CREAM,.45)
+			a.bind_to(sk,"hips")
+			for i in range(first,a.verts.size()):
+				influence(a,i,sk.find_bone("spine"),smoothstep(1.024,1.175,a.verts[i].y))
 	if outfit in [0,3]:
 		# Stitch rear pockets onto the seat, continuing around each hip.
 		for side in [-1,1]:
 			var first:int=a.verts.size()
 			var faces:int=a.indices.size()
-			for j in 9:
-				var t:=j*.125
-				for i in 11:
-					var u:float=(i-5)*.2
+			var width:=5 if outfit==3 else 11
+			var rows:=4 if outfit==3 else 9
+			for j in rows:
+				var t:=float(j)/(rows-1)
+				for i in width:
+					var u:float=i*2./(width-1)-1.
 					var x:float=.085*side+u*(.049-.005*t)
 					var y:float=1.008+.112*t+.02*absf(u)*(1.-t)+side*.004*u
 					var z:float=-surface(YOKE,x,y)-.006-.010*(1.-t)
-					var edge:bool=i in [0,10] or j in [0,8]
+					var edge:bool=i in [0,width-1] or j in [0,rows-1]
 					var thread:=tone.lerp(STITCH,.59 if edge else .0)
 					var uv:=Vector2(1304.+23.*u*side,497.-t*48.-absf(u)*10.*(1.-t))
 					weave(a,Vector3(x,y,z),thread,uv,.78*coverage if outfit==0 else .0)
 					var last_i:int=a.verts.size()-1
-					if i and j:quad(a,last_i-12,last_i-11,last_i-1,last_i)
+					if i and j:quad(a,last_i-width-1,last_i-width,last_i-1,last_i)
 			tailor_normals(a,first,faces)
 			a.bind_to(sk,"hips")
 			for i in range(first,a.verts.size()):

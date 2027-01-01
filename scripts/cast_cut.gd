@@ -289,6 +289,10 @@ static func motion(a,sk:Skeleton3D,first:int,id:String,centre_count:=0)->void:
 		var back:=1.-smoothstep(-.217,-.082,p.z)
 		if id=="mill":back*=.13
 		var seam:=smoothstep(.497,.697,p.y) if coat else smoothstep(.643,.733,p.y)*back
+		if id=="jam":
+			# Tie the smock and its waistband to the same part of
+			# the chest as the shirt when the cook leans into a stride.
+			seam=maxf(seam,smoothstep(.57,.696,p.y)*front)
 		var k:=i*4
 		a.bone_ids[k+1]=left
 		a.bone_ids[k+2]=right

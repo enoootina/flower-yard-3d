@@ -84,6 +84,7 @@ static func record(view,dir:String)->bool:
 					push_error("Missing cast view "+path)
 					return false
 				await tree.process_frame
+			if not await turntable(view,dir+"turn/","%s-%02d"%[prefix,slot],points):return false
 			if not await inspect(view,dir+"details/","%s-%02d"%[prefix,slot],points):return false
 			print("Cast ",prefix," ",slot,"  ",GALLERY.item_name(sheet,slot))
 	return await strides(view,dir+"strides/")
@@ -205,6 +206,37 @@ static func inspect(view,folder:String,label:String,points:PackedVector3Array)->
 		var pic:Image=view.stage.get_texture().get_image()
 		if not pic or pic.get_size()!=DETAIL or pic.save_webp(folder+label+"-"+row[0]+".webp",true,.965)!=OK:
 			push_error("Missing detail "+label+" "+row[0])
+			return false
+		await view.get_tree().process_frame
+	return true
+
+# Inspect the actual posed meshes at a fixed focal length. Orbit the
+# camera about the body axis, preserving foreshortening and occlusion.
+const ORBIT_COUNT:=60
+static func turntable(view,folder:String,label:String,points:PackedVector3Array)->bool:
+	if DirAccess.make_dir_recursive_absolute(folder)!=OK:return false
+	var top:=-INF
+	var bottom:=INF
+	var reach:=.0
+	for p in points:
+		top=maxf(top,p.y)
+		bottom=minf(bottom,p.y)
+		reach=maxf(reach,Vector2(p.x,p.z).length())
+	view.stage.size=Vector2i(424,530)
+	view.pitch=deg_to_rad(5.5)
+	view.zoom=1.
+	view.centre_y=.0
+	view.frame_model()
+	var cam:Camera3D=view.camera
+	view.centre_y=(top+bottom)*.5-(.895 if view.sheet==2 else .902)
+	view.zoom=cam.size/maxf((top-bottom)/.873,reach*2.72)
+	for i in ORBIT_COUNT:
+		view.yaw=TAU*i/ORBIT_COUNT
+		view.frame_model()
+		await RenderingServer.frame_post_draw
+		var pic:Image=view.stage.get_texture().get_image()
+		if not pic or pic.get_size()!=view.stage.size or pic.save_webp(folder+label+"-%02d.webp"%i,true,.935)!=OK:
+			push_error("Missing orbit "+label)
 			return false
 		await view.get_tree().process_frame
 	return true

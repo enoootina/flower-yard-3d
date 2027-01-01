@@ -588,7 +588,7 @@ func hands()->void:
 			grip(-1,item*Vector3(-.191,-.012,.050),Vector3(-1.19,-1.23,-.45),Vector3(.9,.2,.4),-.81)
 			grip(1,item*Vector3(.191,.01,.052),Vector3(1.19,-1.23,-.45),Vector3(-.9,.2,.4),.91)
 		22:
-			grip(-1,Vector3(-.108,.968,.083),Vector3(-1.19,-1.23,-.45),Vector3(.47,-.81,-.58),-.55)
+			grip(-1,Vector3(-.125,.999,.114),Vector3(-1.19,-1.23,-.45),Vector3(.47,-.81,-.58),-.55)
 			grip(1,head+direction*Vector3(.224,.209,.112),Vector3(1.,-.61,.18),Vector3(-.9,.33,-.43),-.95)
 
 func brim()->void:

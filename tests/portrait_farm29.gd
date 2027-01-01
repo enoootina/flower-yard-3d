@@ -37,15 +37,16 @@ func run()->void:
 		check(farmer.unload(0,spot+Vector3.FORWARD),"unload")
 		farmer._physics_process(.55)
 	check(farmer.bundles.is_empty(),"empty after sale")
-	# Twelve live MarketActors on the approach to the row of stalls.
+	# Twelve live MarketActors on the paved forecourt by the market gate.
 	# Hold one sample of each walk to compare both camera scales.
-	var centre:Vector3=m.stall(1)+Vector3(0,0,4.31)
+	var centre:Vector3=Vector3(-5.18,0,18.86)
 	var guests:=[]
 	for i in 12:
 		var visitor:=preload("res://scripts/market_actor.gd").new()
 		m.add_child(visitor)
 		guests.append(visitor)
-		var offset:=Vector3(((i%4)-1.5)*1.44,.0,(floori(i/4.)-1)*1.92)
+		var row:=floori(i/4.)
+		var offset:=Vector3(((i%4)-1.5)*1.46+.23*(1-row),.0,(row-1)*2.22+.104*sin(i*2.7))
 		var place:=centre+offset.rotated(Vector3.UP,.489)
 		visitor.setup("customer",place,[3,0,2,1,4,5,6,7,8,9,10,11][i])
 		visitor.rotation.y=.27+.12*(i%4)
@@ -55,9 +56,9 @@ func run()->void:
 		visitor.skin.animator.pause()
 		visitor.skin.distance_detail(true)
 		visitor.reset_physics_interpolation()
-	await shoot("visitors29",centre+Vector3(3.1,0,2.1),centre+Vector3.UP*.82,18.,61.,0.)
-	var near:Vector3=guests[5].position
-	await shoot("market29",centre+Vector3(3.1,0,2.1),near+Vector3.UP*.84,4.89,61.,0.,.148)
+	await shoot("visitors29",centre+Vector3(3.4,0,-1.7),centre+Vector3.UP*.82,14.7,61.,0.)
+	var near:Vector3=guests[9].position.lerp(guests[10].position,.50)
+	await shoot("market29",centre+Vector3(3.4,0,-1.7),near+Vector3.UP*.93,5.46,61.,0.,.148)
 	for person in guests:person.free()
 	await cleanup()
 	if bad==0:print("PASS: live farm and all 15 cut peonies")

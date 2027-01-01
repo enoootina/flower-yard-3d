@@ -115,6 +115,29 @@ class Workshop:
 			shape("petal",p+d*r*.56,Vector3(4.35/petals,1.,.34)*r,c,Vector3(.0,.0,-t))
 		ball(p+Vector3.BACK*.18*r,Vector3(.68,.66,.42)*r,Color("#eda42a"))
 
+	# Petals grow from the calyx, broaden and then curl toward the light.
+	# Each ring has a lighter lip and a darker vein at the base.
+	func blossom(r:float,c:Color,count:int,angle:float)->void:
+		for i in count:
+			var t:=TAU*i/count+angle
+			var start:=verts.size()
+			var w:=2.46/count
+			var vein:=c.lerp(Color("#dd4969" if count==5 else "#e2b675"),.66)
+			var lip:=c.lerp(Color("#fff6e9"),.43)
+			turn(Vector3.ZERO,[[.045,.055,.05,vein],[.27,w*.58,.114,vein.lerp(c,.47)],
+				[.56,w*.92,.137,c],[.77,w*.95,.119,c.lerp(lip,.58)],[.957,w*.61,.091,lip],[1.028,.036,.027,lip]],c,8)
+			var curl:=.199+.07*cos(3.*t+.9)
+			for k in range(start,verts.size()):
+				var v:=verts[k]
+				verts[k].z+=curl*v.y*v.y+.38*v.x*v.x
+				normals[k].y-=normals[k].z*curl*2.*v.y
+				normals[k].x-=normals[k].z*.76*v.x
+			sweep(start,Basis(Vector3.BACK,-t).scaled(Vector3.ONE*r))
+		ball(Vector3.BACK*.151*r,Vector3(.58,.58,.41)*r,Color("#e59128"))
+		for i in 6:
+			var t:=TAU*i/6+angle
+			bead(Vector3(.173*cos(t),.173*sin(t),.308)*r,.143*r,Color("#ffdd6d"))
+
 	func bow(p:Vector3,c:Color,size:float)->void:
 		var start:=verts.size()
 		for s in [-1,1]:
@@ -1021,6 +1044,6 @@ static func stems(a:Workshop,sakura:bool)->void:
 				if j==2:
 					a.ball(Vector3.ZERO,Vector3(.029,.04,.031),Color("#ff8faa"))
 				else:
-					a.daisy(Vector3.ZERO,.055-.008*j,Color("#ff92af").lerp(Color("#ffe0d9"),.23*(i%3)),5,azimuth)
-			else:a.daisy(Vector3.ZERO,.054-.007*j,CREAM,7,azimuth)
+					a.blossom(.056-.009*j,Color("#fd779f").lerp(Color("#ffc0c5"),.31*(i%3)),5,azimuth)
+			else:a.blossom(.054-.007*j,CREAM,7,azimuth)
 			a.sweep(start,Basis(Quaternion(Vector3.BACK,v.normalized())),center)
