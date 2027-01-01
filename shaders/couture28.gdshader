@@ -64,7 +64,7 @@ void fragment() {
 	float brassy = smoothstep(.60,.82,paint.r-paint.b)*smoothstep(.42,.78,paint.g);
 	float lift = OUTPUT_IS_SRGB ? .79 : 1.;
 	float fill = .112+.212*coverage+.229*face;
-	float rough = .81-.17*brassy;
+	float rough = .78-.27*brassy;
 	float spec = .118+.138*brassy;
 	vec3 rim = vec3(.128,.078,.042)*(.41+dusk);
 	if (UV2.y < -4.85) {
@@ -178,7 +178,10 @@ void fragment() {
 			float cloth_noise=.032*sin(6.283*thread.x)+.022*cos(6.283*thread.y);
 			cloth_noise+=.015*sin(3.14*thread.x+9.42*thread.y);
 			float band=sin(dot(uv,vec2(87.,-233.))+.67*sin(uv.y*72.));
-			dyed*=1.+grain*cloth_noise+.011*band;
+			float thread_light=1.-smoothstep(.18,1.,length(fwidth(thread*.40)));
+			float yarn=sin(dot(thread,vec2(2.6,.69))+.71*sin(thread.y*1.9))*.031;
+			yarn+=.018*cos(dot(thread,vec2(.31,2.1)));
+			dyed*=1.+grain*cloth_noise+.014*band+thread_light*yarn;
 			dyed*=1.014-.185*side;
 			dyed+=.039*pow(edge,1.67)*(.53+.47*n.y);
 			float accent=smoothstep(.03,.17,max(dyed.r,dyed.b)-dyed.g);
@@ -219,15 +222,60 @@ void fragment() {
 	// Creases are measured on the bind mesh. A short warm bounce
 	// preserves the colour of the cloth in the darkest folds.
 	float seam = clamp(1.-COLOR.a,0.,1.);
-	float shade = seam*(OUTPUT_IS_SRGB?.48:.76);
-	dyed *= vec3(1.)-vec3(.88,.97,1.)*shade;
+	// The portrait bake also includes hair, cast shadows under hats and
+	// contact between the hands and the cut flowers. Diffuse skin wraps
+	// around the cheek bone. Gold and silk keep a smaller, harder glint.
+	vec3 N=normalize(NORMAL);
+	float incidence=clamp(dot(N,normalize(vec3(.47,.67,.705))),0.,1.);
+	float grazing=max(.0,dot(N,normalize(vec3(-.84,.49,-.215))));
+	float reverse=max(.0,dot(N,normalize(vec3(.89,.30,-.24))));
+	float cloth_mask=1.-smoothstep(.0,.32,face);
+	float skin_mask=smoothstep(.055,.269,dyed.r-dyed.b)*smoothstep(.12,.67,face);
+	float hair_mask=UV2.y<-.50 && UV2.y>-1.9?1.:0.;
+	float crease=seam*(portrait_studio?1.06:.92);
+	float shade = crease*(OUTPUT_IS_SRGB?.659:.901)*(1.-.32*face);
+	dyed *= vec3(1.)-vec3(.869,.974,1.)*shade;
 	spec *= 1.-.78*seam;
 	softbox *= 1.-.83*seam;
 	rim *= 1.-.85*seam;
+	// Amber light from the basket and neck illuminates shadowed skin.
+	// Keep the pores and blush in head space as the camera moves.
+	float under=clamp(.53-.55*N.y+.18*N.x,0.,1.);
+	float lit=smoothstep(.08,.955,incidence);
+	vec3 rose=vec3(.061,-.026,-.032);
+	float warm=skin_mask*(1.-seam*.77);
+	float cheek_light=exp(-dot((vec2(abs(local_point.x),local_point.y)-vec2(.073,.113))/vec2(.043,.027),
+	                     (vec2(abs(local_point.x),local_point.y)-vec2(.073,.113))/vec2(.043,.027)));
+	dyed+=rose*warm*cheek_light;
+	dyed*=mix(vec3(1.),vec3(1.026,.965,.927),under*warm);
+	dyed+=vec3(.031,.018,.009)*lit*warm;
+	spec*=1.-.56*skin_mask;
+	if (portrait_studio) {
+		// Fabric fibres soften the transition from key light to penumbra.
+		// The two broad sources preserve value in the face and the dark folds.
+		float sheen=pow(max(.0,edge),2.68);
+		float edge_hot=smoothstep(.028,.82,edge)*grazing;
+		float velvet=(.052+.12*brassy)*sheen*max(.0,.45+.6*N.y);
+		dyed*=mix(.91,1.085,lit)+.041*sheen;
+		dyed*=1.-.051*under*cloth_mask;
+		float luminous=clamp(.73+.39*face+.22*hair_mask,.0,1.12)*(1.-seam*.90);
+		softbox=softbox*1.03+vec3(1.,.63,.285)*luminous*(.465*edge_hot+.051*grazing);
+		softbox+=luminous*(vec3(.283,.291,.453)*reverse*sheen+vec3(.90,.73,.60)*velvet);
+		softbox+=warm*vec3(.041,.032,.026)*pow(incidence,4.);
+		fill*=mix(.97,.79,under)*(1.-.21*seam);
+		if(hair_mask>.5) {
+			float roll=dot(N,normalize(vec3(.12,.75,.70)));
+			float sweep=.5+.5*cos((local_point.y+.28*local_point.x-.24*local_point.z)*68.+1.8*UV2.y);
+			softbox+=vec3(.16,.097,.067)*smoothstep(.42,.93,roll)*sweep*sweep*(1.-seam);
+			dyed*=.98+.11*lit;
+			spec=.264;
+			rough=.53;
+		}
+	}
 	// Separate the upper silhouette in play as well as in the gallery.
 	if (!portrait_studio) {
 		float gold = smoothstep(.31,.9,edge)*max(0.,-.91*NORMAL.x+.39*NORMAL.y);
-		softbox += vec3(.16,.102,.049)*gold*(1.-seam)*(1.-.69*face);
+		softbox += vec3(.231,.157,.075)*gold*(1.-seam)*(1.-.69*face);
 	}
 	float mouth = (gardener || cast_face) ? clamp(UV2.y-1.,0.,1.) : 0.;
 	rim *= 1.-mouth;
@@ -239,4 +287,36 @@ void fragment() {
 			+rim*edge*edge*light*lift+softbox;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
+	// Cornea marker. UV follows the iris, the second UV records normalized
+	// distance to the eyelid. A blink removes this dome with its lashes.
+	if (UV2.y>2.85 && (gardener || cast_face)) {
+		vec2 q=(UV-vec2(.5))*4.;
+		float aperture=UV2.y-3.;
+		float r=length(q);
+		float aa=clamp(.47*fwidth(r),.014,.29);
+		float top=smoothstep(-.18,.66,q.y);
+		float ring=1.-smoothstep(.97-aa,1.+aa,r);
+		float pupil=1.-smoothstep(.52-aa,.58+aa,r);
+		float edge_lash=smoothstep(.934-.096*top-aa*.31,.995-.079*top+aa*.37,aperture);
+		float spec_pin=1.-smoothstep(.123-aa*.38,.156+aa*.62,length(q-vec2(-.325,.374)));
+		float lower_pin=1.-smoothstep(.032-aa*.34,.066+aa*.58,length(q-vec2(.379,-.426)));
+		float gleam=.23*exp(-dot(q-vec2(.05,.46),q-vec2(.05,.46))*8.6);
+		float radians_fibre=atan(q.y,q.x+.0001);
+		float fibres=.07*sin(31.*radians_fibre+.64*sin(53.*radians_fibre)+4.2*r)*(1.-smoothstep(.016,.099,aa));
+		vec3 hue=cast_face?(OUTPUT_IS_SRGB?eye_tone:pow(max(vec3(.001),eye_tone),vec3(.4545))):vec3(.45,.218,.088);
+		vec3 walnut=hue*(.83-.44*q.y+fibres)+vec3(.206,.109,.032)*smoothstep(.01,.8,-q.y);
+		walnut=mix(walnut,vec3(.123,.044,.029),smoothstep(.77,1.04,r));
+		walnut=mix(walnut,vec3(.074,.029,.046),pupil);
+		vec3 enamel=vec3(1.,.959,.887)-vec3(.083,.127,.133)*smoothstep(.66,1.,aperture);
+		vec3 glass=mix(enamel,walnut,ring);
+		glass*=1.-.34*top*smoothstep(.40,.98,aperture);
+		glass+=vec3(.77,.78,.85)*gleam;
+		glass=mix(glass,vec3(1.,1.,.978),max(spec_pin,.88*lower_pin));
+		glass=mix(glass,mix(vec3(.321,.107,.079),vec3(.107,.036,.041),top),edge_lash);
+		vec3 finish_eye=OUTPUT_IS_SRGB?glass:pow(glass,vec3(2.2));
+		ALBEDO=.14*finish_eye;
+		EMISSION=.87*finish_eye;
+		ROUGHNESS=.35;
+		SPECULAR=.034;
+	}
 }

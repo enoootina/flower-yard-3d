@@ -91,7 +91,7 @@ static func lock(a,hair:Color,controls:Array,steps:int,depth:=.82,n:=7,axis:=Vec
 	var silver:=smoothstep(.38,.72,hair.g)
 	var amber:=Color("#e99551").lerp(Color("#fff2db"),silver)
 	var glint:=hair.lerp(amber,.69)
-	var root:=hair.darkened(.22-.098*silver)
+	var root:=hair.darkened(.29-.123*silver)
 	var phase:=path[0].x*.016+path[0].z*.034+path[0].y*.017
 	for j in steps:
 		var t:=float(j)/(steps-1)
@@ -108,6 +108,8 @@ static func lock(a,hair:Color,controls:Array,steps:int,depth:=.82,n:=7,axis:=Vec
 		var end:=smoothstep(.72,1.,t)
 		var slope:=(widths[maxi(j-1,0)]-widths[mini(j+1,steps-1)])/maxf(.1,path[mini(j+1,steps-1)].distance_to(path[maxi(j-1,0)]))
 		var roll:=.19*sin(t*4.3+phase)
+		var lift:=.5+.5*cos(t*7.9+phase)
+		var roll_axis:=.12*sin(phase+t*5.2)
 		for k in n:
 			var phi:=TAU*k/n
 			var x:=cos(phi)
@@ -118,17 +120,28 @@ static func lock(a,hair:Color,controls:Array,steps:int,depth:=.82,n:=7,axis:=Vec
 				var light:=.09+.13*x+.16*normal.y
 				add(a,point,normal,hair.lerp(glint,clampf(light,.0,.41)).darkened(.12*(1.-z)),.17)
 				continue
+			# Flatten the inner edge of the lock and curl the lit edge
+			# outward. A second, narrower ridge follows the main roll.
+			var ridge:=sin(2.*phi+roll_axis*4.1)
+			var weight:=smoothstep(.0,.21,t)*(1.-.56*end)
+			point+=across*widths[j]*(.106*z*lift+.043*ridge)*weight
+			point+=front*widths[j]*(.068*x*lift+.078*z*ridge)*weight
 			var flow:=Vector3(point.x,(point.y-175.)*.78,point.z).normalized()
-			normal=normal.normalized().lerp(flow,.23)
+			normal=normal.normalized().lerp(flow,.32 if n<7 else .238)
+			normal-=across*(.11*z+.036)*ridge*weight
 			# Vary the width of the ridge across the bend. Taper both
 			# ends into the adjacent wave instead of leaving a cut tube.
 			var edge:=smoothstep(-.89,.75,z+.34*x)
 			var falloff:=smoothstep(.0,.19,t)*(1.-.72*end)
-			var shine:=pow(absf(sin(t*6.86+phase+.62*x+roll)),4.)
+			var shine:=pow(absf(sin(t*6.58+phase+.36*x+roll)),5.3)
 			var fold:=.5+.5*sin(phi*2.+roll*4.1)
-			var light:=(.045+.117*fold+.486*shine+.092*normal.y)*falloff*edge
+			var streak:=pow(maxf(.0,cos(phi+.72+roll*2.7)),6.)
+			var light:=(.051+.143*fold+.50*shine+.14*streak+.09*normal.y)*falloff*edge
 			var col:=root.lerp(hair,edge*.76+falloff*.24).lerp(glint,clampf(light,.0,.59))
-			var ink:=-1.2-.48*cos(phi+roll)-.060*sin(t*4.9)
+			var ink:=-1.2-.51*cos(phi+roll)-.047*sin(t*5.35)
+			# Deepen creases without losing the silver in the shaded curls.
+			var under:=1.-smoothstep(-.55,.62,flow.dot(normal))
+			col=col.darkened((.12-.073*silver)*under)
 			add(a,point,normal,col,ink)
 		if j:connect_rows(a,first+(j-1)*n,n)
 	# Seal the roots and tips. An open cut is visible at a grazing angle
@@ -231,11 +244,11 @@ static func curls(a,h:Color,loose:bool)->void:
 		var path:=[]
 		for j in 9:
 			var t:=j*.125
-			var phi:=t*7.26+.73
+			var phi:=t*7.26+.73+.43*sin(theta*5.)
 			var v:=forward*(radius+27.*sin(PI*t))+tangent*size*34.*cos(phi)
-			var radius_scale:=smoothstep(-.01,.22,t)*(1.-smoothstep(.76,1.,t))
+			var radius_scale:=smoothstep(-.038,.22,t)*(1.-.961*smoothstep(.76,1.,t))
 			path.append(Vector4(v.x,mid+(36.*sin(phi)+18.*sin(2.4*i))*size,v.z,
-				size*(39.-t*18.)*radius_scale))
+				size*(41.-t*17.)*radius_scale))
 		lock(a,h.lightened(.053*(.5+.5*cos(3.2*i))),path,10,.99,6,forward)
 	if loose:
 		for side in [-1,1]:
@@ -343,7 +356,7 @@ static func coil(a,h:Color,at:Vector3,s:float,r:float,w:float,phase:float,turn:=
 		var phi:=phase+t*turn*7.37
 		var rr:=r*(1.-.83*pow(t,1.38))
 		var roll:=.078*sin(phase*4.+at.z*.071)
-		var p:=at+Vector3(s*rr*cos(phi)*(1.+roll),rr*sin(phi)*(1.-roll),.33*r*sin(PI*t)+t*r*1.12)
+		var p:=at+Vector3(s*rr*cos(phi)*(1.+roll),rr*sin(phi)*(1.-roll),.40*r*sin(PI*t)+t*r*1.03)
 		var width:=w*clampf(1.025*(1.-pow(t,2.6)),.076,1.)
 		path.append(Vector4(p.x,p.y,p.z,width))
 	var first:int=a.verts.size()

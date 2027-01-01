@@ -256,20 +256,20 @@ static func trousers(a,sk:Skeleton3D,outfit:int,tone:Color,coverage:float)->void
 			for j in 9:
 				var t:=j/8.
 				var cx:=.081+.092*t
-				var cy:=1.154-.134*(1.-pow(1.-t,1.82))
+				var cy:=1.154-.134*(1.-pow(1.-t,1.49))
 				for i in 5:
-					var d:=.005*(i-2)
+					var d:=.006*(i-2)
 					var x:float=side*(cx+d*(1.-t))
 					var y:=cy+d*t
 					var z:=surface(YOKE,x/(1.-.048*(1.-smoothstep(1.007,1.15,y))),y)
-					z+=[.003,.007,.012,.011,.002][i]
+					z+=[.004,.012,.016,.013,.003][i]
 					var ink:=tone.darkened(.48 if i<2 else .0)
-					if i in [2,3]:ink=ink.lerp(STITCH,.77 if j%2==0 else .44)
+					if i==3:ink=ink.lerp(STITCH,.82 if j%2==0 else .48)
 					a.verts.append(Vector3(x,y,z))
 					a.normals.append(Vector3(side*cx*3.,.21,1.).normalized())
 					a.colors.append(ink)
 					var k:int=a.verts.size()-1
-					if i and j:quad(a,k-6,k-5,k-1,k,side>0)
+					if i and j:quad(a,k-6,k-5,k-1,k,side<0)
 			var rivet:int=a.verts.size()
 			a.form(Vector3.ZERO,[[-.005,.011,.011],[.002,.012,.012],[.006,.009,.009],[.006,.0001,.0001]],COPPER,7)
 			var b:=Basis(Vector3.UP,side*.73)*Basis(Vector3.RIGHT,PI*.5)
@@ -605,7 +605,7 @@ static func neckwear(a,sk:Skeleton3D,red:Color,outfit:int)->void:
 	# Warm reflected colour from the scarf, falling off under the jaw.
 	for i in range(start,a.verts.size()):
 		var h:float=a.verts[i].y
-		var shade:=smoothstep(1.506,1.588,h)
+		var shade:=smoothstep(1.496,1.608,h)
 		a.colors[i]=Color("#f8a77c").lerp(Color("#9a4733"),.67*shade)
 		a.paint(i,Vector2.ZERO,0.,.39)
 		influence(a,i,sk.find_bone("head"),smoothstep(1.55,1.638,h))
@@ -689,18 +689,18 @@ static func build(a,sk:Skeleton3D,denim:Color,linen:Color,shoe:Color,red:Color,o
 # by anatomical position, with the waist following the spine.
 static func kimono(a,sk:Skeleton3D,linen:Color)->void:
 	var start:int=a.verts.size()
-	var shape:=[[.904,.219,.149],[.912,.218,.149],[.94,.213,.146],[1.016,.199,.135],[1.084,.176,.124],[1.147,.146,.11],[1.205,.127,.097]]
+	var shape:=[[.899,.23,.153],[.907,.228,.151],[.94,.217,.146],[1.016,.192,.135],[1.084,.165,.124],[1.147,.146,.11],[1.205,.127,.097]]
 	for j in shape.size():
 		var row:Array=shape[j]
 		for k in 37:
 			var u:=k/36.
-			var slit:=.017*(1.-smoothstep(.92,1.097,row[0]))
-			var t:=lerpf(slit,TAU-slit,u)-.361
+			var slit:=.105*(1.-smoothstep(.92,1.097,row[0]))
+			var t:=lerpf(slit,TAU-slit,u)-.326
 			var x:float=sin(t)*row[1]
-			var y:float=row[0]+.114*x+.014
+			var y:float=row[0]+.196*x+.014
 			var sweep:=1.-smoothstep(.947,1.173,y)
 			var z:float=cos(t)*row[2]*(1.+.117*sweep)
-			z+=.009*sweep*exp(-k*k*.44)
+			z+=.004*sweep*sin(7.*t+.92)+.009*sweep*exp(-k*k*.44)
 			z-=.005*sweep*exp(-.30*(k-36.)*(k-36.))
 			var colour:=linen.darkened(.05+.18*(.5+.5*sin(t*4.1+2.*y)))
 			if j==0 or k==0 or k==36:colour=Color("#b14652")

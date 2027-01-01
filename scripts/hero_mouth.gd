@@ -42,10 +42,10 @@ static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Calla
 	var joy:=mood=="joy"
 	var resting:=not sad and not joy
 	var folds:=REST if resting else FOLDS
-	var half:=.031 if sad else (.041 if joy else .0315)
+	var half:=.031 if sad else (.0405 if joy else .0315)
 	var corner:=.053 if sad else (.077 if joy else .072)
 	var high:=.062 if sad else (.069 if joy else .0634)
-	var low:=.061 if sad else (.046 if joy else .0623)
+	var low:=.061 if sad else (.0448 if joy else .0623)
 	var n:=rim.size()
 	var base:int=a.verts.size()
 	var last:=rim
@@ -70,9 +70,13 @@ static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Calla
 				line+=.0008*u*edge-.00075*exp(-pow(u/.20,2.))+.00016*bow
 				var gap:=.5*(high-low)*pow(mid,1.3)
 				y=line+(gap if upper else -gap)
-			var thickness:=pow(mid,.68 if resting else .56)
+			if joy and not upper:
+				# Drop the lower arch gently at the centre, rounding the
+				# opening rather than tracing a second sharp point.
+				y-=.0028*mid*edge
+			var thickness:=pow(mid,.68 if resting else .65)
 			if upper:
-				var peak:=.00125 if resting else .0015
+				var peak:=.00125 if resting else .00142
 				if layer>=4:peak*=.0 if resting else .35
 				y+=(f[1]+peak*bow)*thickness
 			else:
@@ -83,6 +87,11 @@ static func sculpt(a,rim:PackedInt32Array,upper_steps:int,mood:String,skin:Calla
 			z+=relief*(.15+.85*thickness if relief>0. else 1.)
 			z-=crease*(.0015 if layer==0 else .0026)*(.60 if resting else 1.)
 			var tint:=outer if upper else lower
+			if joy:
+				# A lip sheen on the upper turn of the lower roll.
+				if layer in [2,3]:
+					tint=tint.lerp(Color("#c9433d" if upper else "#ee6559"),.44*mid)
+				if layer==1 and not upper:tint=tint.lerp(Color("#cf6552"),.30*mid)
 			# Carry the crease into the cheek instead of ending the
 			# colour of the lip with an outline.
 			if resting:
@@ -144,6 +153,10 @@ static func arch(a,half:float,level:float,tongue:bool)->void:
 			if not tongue and j<=2:y+=.00019*cos(TAU*x/.014)
 			var z:float=(.115 if tongue else .125)+row[0]-(.005 if tongue else .013)*u*u
 			var col:=Color(row[2]).darkened(.54*pow(absf(u),2.6))
+			if tongue:
+				col=col.lerp(Color("#fe7566"),.37*exp(-pow((u+.13)/.69,2.)))
+			elif j==2:
+				col=col.lerp(Color("#fffcf0"),.41*(1.-u*u))
 			point(a,Vector3(x,y,z),col,Vector3(.66*u,row[3],1.),.92 if tongue else .72)
 			if i and j:
 				var k:=base+j*n+i

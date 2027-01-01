@@ -40,14 +40,19 @@ static func polish(a,base:int,rows:int,n:int)->void:
 
 static func feature(x:float,y:float)->float:
 	var bridge:=Vector2(x/.019,(y-.124)/.033)
-	var nose:=Vector2(x/.021,(y-.103)/.020)
+	var nose:=Vector2(x/.0215,(y-.103)/.0215)
 	var orbit:=Vector2((absf(x)-.057)/.039,(y-.153)/.032)
 	var iris:=Vector2((absf(x)-.057)/.024,(y-.149)/.021)
 	var muzzle:=Vector2(x/.042,(y-.054)/.027)
 	var cheek:=Vector2((absf(x)-.070)/.044,(y-.102)/.034)
-	return (.011*exp(-bridge.length_squared())+.018*exp(-nose.length_squared())
+	var wing:=Vector2((absf(x)-.014)/.009,(y-.096)/.007)
+	var furrow:=Vector2((absf(x)-.012)/.007,(y-.093)/.004)
+	var dimple:=Vector2((absf(x)-.045)/.011,(y-.077)/.012)
+	return (.011*exp(-bridge.length_squared())+.0168*exp(-nose.length_squared())
 			-.011*exp(-orbit.length_squared())+.008*exp(-iris.length_squared())
-			+.004*exp(-muzzle.length_squared())+.014*exp(-cheek.length_squared()))
+			+.0035*exp(-muzzle.length_squared())+.0152*exp(-cheek.length_squared())
+			+.0028*exp(-wing.length_squared())-.0024*exp(-furrow.length_squared())
+			-.0022*exp(-dimple.length_squared()))
 
 static func surface(x:float,y:float)->float:
 	for i in range(1,PROFILE.size()):
@@ -77,10 +82,60 @@ static func expression_line(a,at:Vector2,half:float,bend:float,r:float,hue:Color
 			a.paint(a.verts.size()-1,Vector2.ZERO,0.,.61)
 		if i:join(a,first+(i-1)*6,6)
 
+# Surface of the globe between the inner and outer canthus. The eye
+# follows the cheek and the eyelid. Only the iris shifts with the gaze.
+# The polar rings form a smooth lens with a rolled upper lid and a fine
+# lower waterline. The dome disappears completely beneath a closed lid.
+static func cornea(a,eyes:Vector4,gaze:Vector2,male:bool)->void:
+	const N:=20
+	const RADII:=[.34,.66,.9,1.,1.014]
+	var w:=.0318*eyes.x
+	var height:=.0269*eyes.y
+	var iris:=minf(.0245*eyes.y,.0236*eyes.x)
+	for side in [-1.,1.]:
+		var start:int=a.verts.size()
+		var look:=Vector2(gaze.x*.00081-.00215*side,.00082*gaze.y+.0031*eyes.y)
+		for j in 1+RADII.size():
+			var r:float=.0 if j==0 else RADII[j-1]
+			var count:=1 if j==0 else N
+			for i in count:
+				var t:=TAU*i/N
+				var u:=r*cos(t)
+				var v:=r*sin(t)
+				var dx:=u*w
+				var rise:float=eyes.z*.001*u*side
+				# The lower lid is lifted by the cheek, with a shallower
+				# contour near the inner corner and a longer outer tail.
+				var dy:=v*height*(1.08 if v>.0 else (.68 if male else .80))
+				dy*=1.-.106*u*u
+				dy+=rise+.0018*u*u
+				var x:float=.056*side+dx
+				var y:=.148+dy
+				var z:=surface(x,y)+.0037+(.006+.0025*eyes.y)*(1.-r*r)
+				z+=.00095*v*smoothstep(.71,.96,r)
+				if r>1.:
+					# Close the edge into the socket. In profile the lip of
+					# the lid meets the cheek instead of ending in midair.
+					y+=.00135*maxf(.0,v)
+					z-=.0058
+				var normal:=Vector3(.32*side+.69*u,.66*v,.98).normalized()
+				var coord:=(Vector2(dx,dy)-look)/iris
+				coord.y*=.956
+				a.verts.append(Vector3(x,y,z))
+				a.colors.append(Color("#3a1c17") if coord.length()<1. or r>.97 else Color("#ffefd9"))
+				a.normals.append(normal)
+				var pixel:=(Vector2(.5,.5)+coord*.25)*Vector2(1536.,1024.)
+				a.paint(a.verts.size()-1,pixel,0.,3.+r)
+				if j==1:
+					var v0:=start+1+i
+					var v1:=start+1+(i+1)%N
+					a.indices.append_array(PackedInt32Array([start,v1,v0]))
+			if j>=2:join(a,start+1+(j-2)*N,N)
+
 static func face(a,mood:String,blink:bool,with_bob:=true,open_eyes:=false)->void:
 	# Keep all 28 front segments around the eyes. Fewer samples on the
 	# hidden back of the skull leave room for the mouth in one draw.
-	const N:=40
+	const N:=37
 	const FRONT:=28
 	const LO:=3
 	const HI:=8
@@ -124,19 +179,28 @@ static func face(a,mood:String,blink:bool,with_bob:=true,open_eyes:=false)->void
 			coverage*=1.-smoothstep(.222,.259,y)
 			if x>0.:coverage*=1.-smoothstep(.073,.092,x)*smoothstep(.17,.198,y)
 			if x>0.:coverage*=1.-smoothstep(.077,.095,x)*(1.-smoothstep(.138,.166,y))
-			if closed:
-				var lid:=Vector2((ax-.057)/.046,(y-.154)/.036)
-				coverage*=smoothstep(.97,1.24,lid.length())
+			# The underlying complexion stays intact when the eye closes.
+			var lid:=Vector2((ax-.056)/.047,(y-.151)/.033)
+			coverage*=smoothstep(.94,1.24,lid.length())
 			# Discard every atlas sample of the original painted mouth.
 			# Keep the nose and cheek colour outside the lip contour.
 			if y<=.084:coverage*=smoothstep(.050,.069,ax)
 			var flush:=Vector2((ax-.087)/.046,(y-.103)/.034)
-			var col:=SKIN.lerp(Color("#ed6552"),.70*front*exp(-flush.length_squared()))
+			var col:=SKIN.lerp(Color("#f06958"),.61*front*exp(-flush.length_squared()))
 			# Grazing views reveal the round cheek under the temple.
 			# Keep the atlas away from the back corner of the eye.
 			coverage*=1.-.30*front*exp(-flush.length_squared())
 			var lower:=1.-smoothstep(.008,.075,y)
 			col=col.lerp(Color("#ff9d80"),lower*.44)
+			col=col.lerp(Color("#c75541"),front*.22*exp(-Vector2((ax-.048)/.009,(y-.076)/.012).length_squared()))
+			# Rose-brown crease above the lid, plus a tint where the wing
+			# of the nose meets the cheek and a small lifted bridge glint.
+			var orbit:=Vector2((ax-.057)/.034,(y-.149)/.034)
+			var shadow:=exp(-pow((orbit.length()-.932)/.33,2.))*smoothstep(-.18,.59,orbit.y)
+			col=col.lerp(Color("#963d2a"),front*.51*shadow)
+			var dimple:=exp(-Vector2((ax-.015)/.0064,(y-.094)/.0048).length_squared())
+			var tip:=exp(-Vector2((x+.005)/.012,(y-.111)/.009).length_squared())
+			col=col.lerp(Color("#84261f"),front*.48*dimple).lerp(Color("#ffe7c0"),.4*front*tip)
 			# Match the warm half-tone of the surrounding cheek where
 			# the cheek paint fades out above the chin.
 			var chin:=front*(1.-smoothstep(.046,.077,ax))*smoothstep(.009,.027,y)*(1.-smoothstep(.062,.102,y))
@@ -185,13 +249,16 @@ static func face(a,mood:String,blink:bool,with_bob:=true,open_eyes:=false)->void
 		var s:float=sign_side
 		ear(a,s)
 		if closed:expression_line(a,Vector2(.057*s,.144),.031,.011 if mood=="joy" else -.006,.0044,LASH,.002*s)
-	if with_bob:curls(a)
+	if with_bob:
+		if not closed:
+			cornea(a,Vector4(1.,1.,2.,.0),Vector2(.9,-.47) if open_eyes else Vector2(.0,1.95),false)
+		curls(a)
 
 static func ear(a,s:float)->void:
 	# A broad lower lobe flows into the cheek. The folded inner ridge
 	# sits high in the shallow bowl, directly beneath the temple locks.
 	const ROWS:=[[-.016,.002],[-.008,.80],[.002,1.],[.011,.98],[.016,.76],[.011,.55],[.014,.31],[.010,.001]]
-	const N:=16
+	const N:=13
 	var base:int=a.verts.size()
 	var basis:=Basis(Vector3.UP,s*.88)
 	for i in ROWS.size():
@@ -261,13 +328,16 @@ static func wave(a,path:Array,outward:Vector3,thickness:float,shade:float,steps:
 			var bend:=maxf(.0,forward.y*.44+tangent.x*.33)
 			var n:=across*x+forward*z/thickness
 			var ridge:=cos(3.*theta+1.15*sin(PI*t))
-			var p:=curve[i]+(across*x+forward*z*thickness)*widths[i]*(1.+.046*ridge)
+			var curl:=smoothstep(.02,.23,t)*(1.-.53*end)
+			var loft:=curl*(.062*z+.049*sin(6.6*t+.5*x))
+			var p:=curve[i]+(across*(x+loft)+forward*z*thickness)*widths[i]*(1.+.056*ridge)
 			# Taper the roots into the hairline, including in the low side views.
 			if i==0:p=curve[i].lerp(p,.39)
 			var edge:=.50+.41*z+.09*x
-			var body:=HAIR.lerp(Color("#793e27"),clampf(.14+shade+.32*x+.14*sin(7.*t)+.14*ridge,0.,1.))
-			var gloss:=(.37+.20*bend)*pow(absf(sin(6.2*t+.7+x*.72)),5.)*edge
-			var col:=body.lerp(Color("#faa867"),gloss).darkened(.036+.30*(1.-edge)+.09*end)
+			var body:=HAIR.lerp(Color("#83442b"),clampf(.18+shade+.29*x+.16*sin(7.*t)+.11*ridge,0.,1.))
+			var gloss:=(.42+.18*bend)*pow(absf(sin(6.2*t+.7+x*.55)),4.)*edge
+			gloss+=.07*curl*pow(maxf(.0,sin(theta+.23)),4.)
+			var col:=body.lerp(Color("#f4ac73"),gloss).darkened(.044+.29*(1.-edge)+.08*end)
 			a.verts.append(p)
 			var shell:=Vector3(p.x,p.y-.15,p.z+.015).normalized()
 			a.normals.append((n+tangent*(end-.13)+.48*shell).normalized())

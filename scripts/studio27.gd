@@ -43,7 +43,7 @@ func _ready()->void:
 	stage.name="ModelView"
 	stage.own_world_3d=true
 	stage.transparent_bg=true
-	stage.msaa_3d=Viewport.MSAA_2X
+	stage.msaa_3d=Viewport.MSAA_4X
 	stage.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(stage)
 	stage.add_child(rig)
@@ -162,14 +162,14 @@ func light_model()->void:
 		rim_light.light_energy=1.24 if linear else .942
 		if sheet>=2:
 			# A grazing bounce lifts dark hair and models the folds of pale linen.
-			camera.environment.ambient_light_energy=.325 if linear else .261
-			key_light.rotation_degrees=Vector3(-32,21,0)
-			key_light.shadow_opacity=.49
+			camera.environment.ambient_light_energy=.389 if linear else .316
+			key_light.rotation_degrees=Vector3(-27,26,0)
+			key_light.shadow_opacity=.276
 			key_light.shadow_bias=.027
 			key_light.shadow_normal_bias=.78
-			key_light.light_energy=.914 if linear else .564
-			fill_light.light_energy=.207 if linear else .112
-			rim_light.light_energy=1.16 if linear else .828
+			key_light.light_energy=.977 if linear else .574
+			fill_light.light_energy=.22 if linear else .13
+			rim_light.light_energy=1.25 if linear else .872
 		else:
 			key_light.shadow_bias=.046
 			key_light.shadow_normal_bias=.93
@@ -278,6 +278,7 @@ func show_item()->void:
 	if model:model.free()
 	model=Collection.build(rig,sheet,slot)
 	if sheet in [2,3,4]:preload("res://scripts/cast_pose.gd").stage(model,sheet,slot)
+	if sheet in [2,3,4]:preload("res://scripts/portrait_surface.gd").light_wrap(model,sheet,slot)
 	if sheet<=4:
 		# The gallery has its own lens and rim. Do not tint the cached
 		# material used by the live player or by the title preview.

@@ -41,6 +41,9 @@ func mouth_gap(mesh:Mesh,resting:=false)->float:
 	for i in points.size():
 		var p:=points[i]
 		var shadow:=ink[i].y-1.
+		if ink[i].y>2.85:
+			check(normals[i].is_finite() and ink[i].x<.001 and ink[i].y<=4.05,"dedicated iris surface")
+			continue
 		if shadow<.05:continue
 		check(normals[i].is_finite() and ink[i].x<.001,"mouth uses its own shading without the painted smile")
 		if shadow>.98:back=minf(back,p.z)

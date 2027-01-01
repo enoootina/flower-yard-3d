@@ -419,7 +419,7 @@ static func shoe(a,x:float,side:int,leather:Color,id:String)->int:
 	var rain:=id=="rain"
 	var formal:=id in ["queen","grandma","mill","summer","perfume","seller","jam"]
 	var pump:=id in ["summer","mill","queen"]
-	var tall:=id in ["gatherer","driver","rain","kettle","botanist","girl","mill","gardener"]
+	var tall:=id in ["gatherer","driver","rain","kettle","botanist","girl","mill","gardener","porter","chef"]
 	var toe:=Vector3(x,.0,.055)
 	var welt:=APRON if trainer or rain else leather.lerp(Color("#de9353"),.46)
 	var sole:=leather.darkened(.61)
@@ -502,14 +502,20 @@ static func shoe(a,x:float,side:int,leather:Color,id:String)->int:
 	var toe_out:=Basis(Vector3.UP,side*(.157 if formal else .184))
 	for i in range(first,a.verts.size()):
 		var p:Vector3=a.verts[i]-pivot
-		if formal:p.x*=.918
+		if formal:p.x*=.899
+		var waist:=smoothstep(-.101,.039,p.z)*(1.-smoothstep(.049,.202,p.z))
+		var point:=smoothstep(.171,.28,p.z)
+		p.x*=1.-.103*waist-.118*point
+		p.y+=.012*waist*(1.-smoothstep(.033,.102,p.y))
+		p.y+=.011*smoothstep(.034,.091,p.y)*(1.-smoothstep(.117,.163,p.y))*point
+		if id in ["porter","chef","sailor","driver","collector","kettle","biker","botanist"]:p.x*=.94
 		if (pump or rain) and p.y>.09 and p.z<.113:p.z+=.014*smoothstep(.09,.124,p.y)
-		if id in ["driver","kettle","botanist","gatherer","gardener"]:
+		if id in ["driver","kettle","botanist","gatherer","gardener","porter","chef"]:
 			# Narrow only the part of the boot under the trouser cuff.
 			var tuck:=smoothstep(.143,.214,p.y)
 			p.z*=1.-.196*tuck
 			p.x*=1.-.135*tuck
-			if id=="driver":p.y-=.03*tuck
+			if id in ["driver","porter","chef"]:p.y-=.03*tuck
 		if id in ["summer","perfume","mill","queen"]:
 			# Cut an arch between the fore sole and the stacked heel.
 			var arch:=smoothstep(-.108,.008,p.z)*(1.-smoothstep(.013,.157,p.z))
@@ -517,7 +523,7 @@ static func shoe(a,x:float,side:int,leather:Color,id:String)->int:
 			p.x*=1.-arch*.077
 		# Non-boot trousers and the stockings cover the ankle. Tuck
 		# the top of the leather tongue into the cuff in those cases.
-		if id in ["post","collector","sailor","chef","biker","porter"]:
+		if id in ["post","collector","sailor","biker"]:
 			p.y-=.031*smoothstep(.096,.183,p.y)
 		p.y+=.018*smoothstep(.159,.272,p.z)
 		# Compensate for the two tilted ankle rests without raising
@@ -544,10 +550,10 @@ static func shoe(a,x:float,side:int,leather:Color,id:String)->int:
 static func short_sleeve(a,side:int,id:String,shirt:Color)->void:
 	var gathered:=id in ["jam","queen","summer","seller","gatherer","mill"]
 	var workman:=id in ["porter","chef"]
-	var crease:=shirt.darkened(.078)
+	var crease:=shirt.darkened(.205)
 	var edge:=Color("#eac89e") if id=="driver" else shirt.lightened(.228)
 	if id=="chef":edge=Color("#ffefd1")
-	if id=="porter":edge=Color("#6b7794")
+	if id=="porter":edge=Color("#8290ac")
 	if id=="gardener":edge=Color("#efb158")
 	if gathered:
 		Atelier.sleeve(a,side,[[.106,.037,.038],[.146,.092,.092],[.185,.126,.127],[.245,.143,.151],[.293,.149,.158],[.343,.149,.163],[.38,.142,.156],[.416,.119,.128],[.426,.079,.086]],shirt)
@@ -696,7 +702,7 @@ static func neckline(a,id:String,shirt:Color)->void:
 		stud(a,on_cloth(top,.0,1.112,.011),HONEY,.029)
 	elif porter:
 		# Ribbing bends back to meet the neck above the undershirt.
-		a.form(Vector3.ZERO,[[1.191,.125,.133],[1.211,.136,.157],[1.22,.136,.156],[1.23,.114,.117],[1.232,.101,.101]],Color("#edc197"),24)
+		a.form(Vector3.ZERO,[[1.191,.125,.133],[1.211,.136,.157],[1.22,.136,.156],[1.23,.114,.117],[1.232,.101,.101]],Color("#fae2c6"),24)
 	else:
 		a.form(Vector3.ZERO,[[1.18,.19,.166],[1.192,.191,.162],[1.206,.155,.152],[1.217,.119,.122]],main.darkened(.077),18)
 
@@ -916,6 +922,8 @@ static func finish_guest(a,id:String,shade:Color)->void:
 		"biker":
 			# The pulled-up zipper leaves just the triangle of white tee.
 			for s in [-1,1]:
+				side_band(a,shade.lightened(.192),[[1.037,.076,.122],[1.083,.113,.342],[1.141,.267,.623],[1.178,.424,.804],[1.202,.639,.926]],s,.046,5,true)
+				side_band(a,shade.darkened(.249),[[1.063,.073,.102],[1.134,.233,.296],[1.179,.403,.498],[1.209,.665,.716]],s,.051,2)
 				side_band(a,shade,[[.744,.0,.389],[.882,.0,.387],[.976,.0,.397],[1.053,.085,.412],[1.129,.259,.466],[1.169,.445,.501]],s,.027,6)
 				side_band(a,Color("#e8e4c5"),[[.746,.0,.025],[.882,.0,.024],[.976,.0,.025],[1.053,.081,.116],[1.129,.258,.302],[1.169,.444,.48]],s,.033,2)
 			a.shape("box",on_cloth(JACKET,0.,.974,.044),Vector3(.028,.053,.019),GOLD)
@@ -943,16 +951,17 @@ static func suit_trim(a,id:String,shade:Color)->void:
 			for s in [-1,1]:braces(a,id,s,shade)
 			if id=="sailor":sweater(a,shade)
 			elif id=="porter":
-				band(a,JACKET,Color("#f1c99b"),[[1.024,-.016,.016],[1.066,-.114,.114],[1.122,-.259,.259],[1.177,-.371,.371],[1.198,-.426,.426],[1.218,-.491,.491]],.041,7)
+				band(a,JACKET,Color("#f4d8b8"),[[1.026,-.036,.036],[1.067,-.143,.143],[1.122,-.297,.297],[1.178,-.424,.424],[1.198,-.527,.527],[1.218,-.62,.62]],.033,9)
 				for s in [-1,1]:
-					side_band(a,shade.darkened(.276),[[1.023,.024,.054],[1.081,.132,.343],[1.115,.187,.409],[1.163,.298,.469],[1.19,.338,.557]],s,.034,5)
-					side_band(a,shade.lightened(.193),[[1.067,.342,.368],[1.104,.263,.401],[1.136,.235,.429],[1.168,.288,.469],[1.192,.353,.553],[1.211,.401,.552]],s,.044,5,true)
+					side_band(a,shade.darkened(.24),[[1.012,.003,.055],[1.071,.127,.319],[1.114,.207,.409],[1.17,.348,.587],[1.207,.428,.691]],s,.039,6)
+					side_band(a,shade.lightened(.154),[[1.067,.464,.49],[1.092,.296,.507],[1.125,.24,.538],[1.17,.352,.625],[1.198,.448,.718],[1.221,.504,.73]],s,.053,6,true)
+					side_band(a,shade.lightened(.384),[[1.068,.469,.487],[1.092,.288,.308],[1.125,.235,.256],[1.17,.33,.365],[1.198,.42,.465],[1.22,.47,.525]],s,.057,2)
 				buttons(a,.0,Color("#d0b386"),3,.084,.962)
 			elif id=="seller":
-				band(a,JACKET,shade.lightened(.18),[[1.038,-.625,.625],[1.055,-.634,.634]],.019,12)
+				band(a,JACKET,shade.lightened(.18),[[1.035,-.625,.625],[1.05,-.65,.65],[1.062,-.634,.634]],.021,12,true)
 				for i in range(-2,3):
 					var u:=.27*i
-					band(a,JACKET,APRON,[[.748,u-.034,u+.034],[.878,u-.034,u+.034],[.974,u-.034,u+.034],[1.052,u-.034,u+.034]],.013,2)
+					band(a,JACKET,APRON,[[.748,u-.042,u+.042],[.81,u-.043,u+.043],[.878,u-.042,u+.042],[.974,u-.044,u+.044],[1.052,u-.044,u+.044]],.015,2)
 			else:
 				band(a,JACKET,shade.lightened(.15),[[1.02,-.712,.712],[1.045,-.728,.728]],.013,8)
 		"driver","post":
@@ -973,13 +982,16 @@ static func suit_trim(a,id:String,shade:Color)->void:
 				fold(a,[[1.106,-.062,.062,.0],[1.118,-.077,.077,.003],[1.154,-.119,.119,.01],[1.163,-.088,.088,.007],[1.166,-.066,.066,.0]],Color("#e1493c"),.034)
 			else:
 				satchel(a,id)
-				a.form(Vector3.ZERO,[[1.133,.176,.152],[1.171,.214,.185],[1.213,.146,.138]],TOMATO,18)
+				a.form(Vector3.ZERO,[[1.127,.18,.159],[1.153,.233,.206],[1.173,.232,.207],[1.196,.212,.183],[1.209,.181,.159],[1.223,.153,.143],[1.229,.112,.105]],TOMATO,22)
 				fold(a,[[1.098,-.084,.111,.008],[1.128,-.312,.403,.023],[1.167,-.817,.825,.02],[1.194,-.908,.916,.008]],Color("#b9322d"),.032)
 				fold(a,[[.955,.156,.174,.0],[.995,.058,.208,.0],[1.064,.026,.162,.014],[1.142,-.006,.095,.044]],TOMATO,.043)
 				fold(a,[[.984,-.278,-.258,.0],[1.017,-.25,-.138,.0],[1.082,-.201,.008,.015],[1.137,-.047,.031,.042]],Color("#c62722"),.044)
 				a.puff(Vector3(.012,1.131,.264),Vector3(.087,.072,.077),TOMATO,.371)
 		"kettle","perfume","chef":
-			a.form(Vector3.ZERO,[[1.145,.162,.141],[1.169,.213,.184],[1.216,.164,.149]],TOMATO if id=="chef" else IVORY,18)
+			if id=="chef":
+				a.form(Vector3.ZERO,[[1.142,.177,.153],[1.161,.238,.21],[1.18,.225,.205],[1.189,.216,.186],[1.207,.193,.173],[1.224,.156,.141],[1.227,.113,.11]],TOMATO,19)
+			else:
+				a.form(Vector3.ZERO,[[1.145,.162,.141],[1.169,.213,.184],[1.216,.164,.149]],IVORY,18)
 			if id=="chef":
 				for s in [-1,1]:
 					buttons(a,.313*s,Color("#ab5d28"),4,.087)
@@ -1035,7 +1047,7 @@ static func trouser(a,sk:Skeleton3D,suffix:String,side:int,id:String,pants:Color
 	var leg:int=a.verts.size()
 	var x:float=.161*side
 	var cuffed:=id not in ["girl","chef","sailor","post","collector"]
-	var boot:=id in ["gatherer","driver","rain","kettle","botanist","girl","mill","gardener"]
+	var boot:=id in ["gatherer","driver","rain","kettle","botanist","girl","mill","gardener","porter","chef"]
 	var rows:=[[.102,.089,.092],[.133,.128,.145],[.148,.137,.154],[.167,.143,.156],[.182,.135,.143],[.194,.126,.138],[.218,.133,.141],[.228,.134,.15],[.248,.142,.154],[.264,.138,.144],[.281,.134,.141],[.298,.143,.154],[.315,.138,.143],[.354,.141,.151],[.389,.149,.158],[.454,.157,.171],[.537,.162,.179],[.638,.143,.141]]
 	if id=="girl" or boot:rows=rows.slice(2)
 	if id in ["mill","gatherer"]:rows.resize(rows.size()-1)
@@ -1100,6 +1112,10 @@ static func trouser(a,sk:Skeleton3D,suffix:String,side:int,id:String,pants:Color
 			p.y+=.011*sin(2.1*atan2(p.x-x,p.z)+.195*side)
 			a.verts[j]=p
 			var roll:=floori((j-begin)/12.)
+			var u:=atan2(p.x-x,p.z)
+			p.y-=.006*sin(2.1*u+.195*side)
+			p.y+=.006*sin(u-.28*side)
+			a.verts[j]=p
 			if roll<=1:a.colors[j]=cuff.darkened(.29)
 			elif roll==2:a.colors[j]=cuff.darkened(.058)
 			elif roll==4:a.colors[j]=cuff.lightened(.17)
@@ -1139,7 +1155,7 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 	var sitter:="driver" if role=="porter" and supervisor else role
 	var id:String=GUEST_IDS[variant] if role=="customer" else sitter
 	var boot:=BOOTS
-	shade=Color({"gatherer":"#76802d","mill":"#566320","seller":"#a53648","jam":"#9d2a4d","driver":"#34405a","porter":"#425474","perfume":"#976196","kettle":"#d88b22","post":"#354b77","biker":"#57846b","gardener":"#dc8e31","queen":"#204535","girl":"#bf3836","summer":"#536d9d","sailor":"#304069","collector":"#845037"}.get(id,shade))
+	shade=Color({"gatherer":"#76802d","mill":"#566320","seller":"#a53648","jam":"#9d2a4d","driver":"#34405a","porter":"#425474","perfume":"#976196","kettle":"#d88b22","post":"#354b77","biker":"#639a80","gardener":"#dc8e31","queen":"#204535","girl":"#bf3836","summer":"#536d9d","sailor":"#304069","collector":"#845037"}.get(id,shade))
 	var tone:=Couture.skin_color(sitter,variant)
 	var skirt:=role in ["seller","gatherer","jam","perfume","mill"] or role=="customer" and variant in [2,3,7,8]
 	var shirt:=shade if role=="customer" or role in ["porter","driver","kettle","perfume"] else Color("#ffdfb6")
@@ -1251,21 +1267,29 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		Atelier.joint(a,sk,sleeve_start,"chest",.123,.299)
 		var forearm:int=a.verts.size()
 		# Keep the edge for the continuous wrist below the cuff.
-		var arm_rows:=[[.349,.052,.059],[.403,.077,.081],[.461,.089,.087],[.533,.096,.097],[.596,.084,.089],[.67,.07,.07],[.708,.059,.062]]
+		var arm_rows:=[[.323,.049,.054],[.361,.068,.071],[.402,.08,.08],[.433,.087,.089],[.451,.089,.088],[.473,.094,.093],[.499,.095,.093],[.542,.093,.091],[.601,.081,.084],[.66,.067,.071],[.708,.055,.059]]
+		if long_sleeve and id!="sailor":
+			arm_rows=arm_rows.slice(4)
 		# These elbow rings are buried under a thick closed sleeve.
 		if id in ["perfume","botanist","grandma"]:
-			arm_rows=arm_rows.slice(2)
+			arm_rows=arm_rows.slice(1 if id=="botanist" else 2)
 		Atelier.sleeve(a,side,arm_rows,tone)
 		var rim:int=a.verts.size()-14
 		if id in ["queen","kettle","biker"]:
 			for j in range(forearm+14*(5 if id=="queen" else 6),a.verts.size()):
 				a.colors[j]=APRON if id!="biker" else Color("#4c362c")
-		var elbow_start:int=a.verts.size()
-		if not long_sleeve or id=="sailor":
-			a.puff(Vector3(side*.4535,1.107,-.013),Vector3(.175,.173,.176),tone.darkened(.054))
-		var elbow_end:int=a.verts.size()
+		if long_sleeve and id!="sailor":
+			# Keep the wrist seam for the hand. The inner elbow follows
+			# the lining under the jacket, even with a fully bent arm.
+			for j in range(forearm,rim):
+				var p:Vector3=a.verts[j]
+				var tuck:=.58+.42*smoothstep(.57,.696,absf(p.x))
+				p.y=1.107+(p.y-1.107)*tuck
+				p.z=-.004+(p.z+.004)*tuck
+				a.verts[j]=p
+				a.colors[j]=shirt.darkened(.13)
 		if id!="queen":
-			for j in range(forearm,elbow_end):
+			for j in range(rim if long_sleeve and id!="sailor" else forearm,rim+14):
 				if id in ["kettle","biker"] and j>=forearm+14*6:continue
 				a.paint(j,Vector2.ZERO,0.,.61)
 		if id=="queen":
@@ -1279,10 +1303,13 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		a.bind_to(sk,"lowerarm"+suffix)
 		Atelier.joint(a,sk,forearm,"upperarm"+suffix,.42,.522)
 		if not long_sleeve or id=="sailor":
-			# Preserve the volume at the point of the elbow through flexion.
-			for j in range(elbow_start,elbow_end):
-				a.weights[4*j]=.28
-				a.weights[4*j+1]=.72
+			# The inner surface rolls into a soft crease. The outer
+			# elbow keeps its rounded volume beneath the rolled sleeve.
+			for j in range(forearm,rim):
+				var p:Vector3=a.verts[j]
+				var t:=smoothstep(.414,.503,absf(p.x))
+				a.weights[4*j]=t
+				a.weights[4*j+1]=1.-t
 		var palm:int=a.verts.size()
 		Cut.shape_arm(a,id,sleeve_start,forearm,palm)
 		preload("res://scripts/cast_grip.gd").hand(a,sk,side,APRON if id in ["queen","kettle"] else tone,id,rim)
@@ -1515,6 +1542,15 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 		for i in range(bodice,a.verts.size()):
 			var p:Vector3=a.verts[i]
 			p.y+=.074*(1.-smoothstep(.687,.980,p.y))
+			a.verts[i]=p
+	if id=="biker":
+		# Ease the short sweatshirt over a fitted ribbed waistband.
+		for i in range(bodice,a.verts.size()):
+			var p:Vector3=a.verts[i]
+			var edge:=1.-smoothstep(.599,.716,p.y)
+			p.x*=1.-edge*.112
+			p.z*=1.-edge*.085
+			p.y+=.061*edge
 			a.verts[i]=p
 	Cut.shape_torso(a,id,torso_start)
 	a.bind_to(sk,"chest")

@@ -4,16 +4,16 @@ extends RefCounted
 # From left to right: seat, waist, stomach, ribs, chest, shoulder,
 # sleeve head, forearm, thigh, shin, skirt sweep, collar, forward ease.
 const CUT:={
-	"gatherer":[1.04,.80,.85,.96,1.04,.96,.93,.91,1.03,.96,1.08,.90,.026],
-	"porter":  [1.01,1.01,1.14,1.27,1.37,1.34,1.308,1.394,1.08,.96,1.,1.24,.043],
-	"seller":  [1.11,.76,.83,.97,1.05,1.,1.04,.93,.89,.86,1.18,.96,.034],
+	"gatherer":[1.09,.82,.862,.956,.993,.94,.98,.868,1.012,.92,1.13,.888,.034],
+	"porter":  [1.02,1.035,1.117,1.177,1.215,1.18,1.134,1.086,1.025,.98,1.,1.18,.043],
+	"seller":  [1.08,.808,.844,.972,1.045,.966,1.016,.86,.89,.86,1.23,.89,.037],
 	"driver":  [.99,.92,.99,1.10,1.17,1.15,1.039,1.036,.93,.91,1.,.96,.008],
-	"mill":    [1.06,.77,.84,.99,1.07,.94,.96,.87,.96,.92,1.18,.88,.031],
-	"jam":     [1.26,1.09,1.28,1.33,1.27,1.15,1.19,1.29,.98,.90,1.16,1.20,.083],
+	"mill":    [1.06,.78,.85,.974,1.018,.923,.99,.837,.948,.884,1.175,.912,.029],
+	"jam":     [1.23,1.135,1.218,1.226,1.187,1.106,1.117,1.137,.98,.90,1.22,1.113,.072],
 	"kettle":  [1.11,1.05,1.18,1.22,1.23,1.27,1.24,1.12,1.03,.96,1.22,1.19,.055],
 	"perfume": [1.03,.72,.81,.94,1.03,.91,1.15,.85,.83,.83,1.31,.86,.021],
 	"post":    [.97,.89,.97,1.02,1.11,1.09,.94,.98,.94,.93,1.,.93,.009],
-	"chef":    [1.26,1.27,1.45,1.43,1.28,1.23,1.26,1.39,1.03,.92,1.22,1.32,.128],
+	"chef":    [1.19,1.19,1.36,1.337,1.233,1.18,1.111,1.20,1.00,.955,1.17,1.17,.109],
 	"queen":   [1.11,.71,.83,1.02,1.11,.96,1.085,.85,.83,.75,1.31,.89,.045],
 	"grandma": [1.22,1.11,1.23,1.26,1.18,1.09,1.18,1.23,.87,.86,1.15,1.15,.067],
 	"gardener":[.93,.86,.95,1.04,1.14,1.14,1.,1.13,.91,.85,1.,.95,.002],
@@ -21,8 +21,8 @@ const CUT:={
 	"botanist":[1.04,.98,1.06,1.12,1.13,1.08,1.03,1.01,1.05,1.01,1.,.96,.039],
 	"girl":    [1.02,.92,.98,.97,.92,.96,1.02,.95,.82,.75,1.09,.88,.021],
 	"summer":  [1.09,.73,.83,.95,1.01,.92,.968,.86,.77,.78,1.19,.84,.033],
-	"sailor":  [1.10,1.18,1.37,1.46,1.43,1.37,1.49,1.30,1.02,.91,1.,1.34,.086],
-	"biker":   [1.07,.85,.96,1.02,1.06,1.02,1.10,.99,1.07,.91,1.,.89,.025],
+	"sailor":  [1.14,1.20,1.345,1.32,1.261,1.23,1.28,1.204,1.035,.951,1.,1.215,.096],
+	"biker":   [1.013,.88,.963,1.012,1.03,.984,.976,.941,1.097,.961,1.,.913,.033],
 	"collector":[1.05,1.05,1.15,1.15,1.11,1.08,1.06,.94,1.,.91,1.,1.01,.065]
 }
 
@@ -45,6 +45,7 @@ static func section(c:Array,y:float)->Vector3:
 
 static func shape_torso(a,id:String,first:int)->void:
 	var c:Array=CUT[id]
+	var neck_drop:float={"porter":.049,"seller":.036,"jam":.028,"summer":.038,"queen":.043,"gatherer":.021,"mill":.020,"kettle":.021,"sailor":.017,"biker":.016}.get(id,.008)
 	for i in range(first,a.verts.size()):
 		var p:Vector3=a.verts[i]
 		var n:Vector3=a.normals[i]
@@ -53,18 +54,27 @@ static func shape_torso(a,id:String,first:int)->void:
 		var forward:=smoothstep(-.089,.168,p.z)
 		if id in ["porter","chef","sailor","jam","grandma"] and p.y>1.08:
 			var fullness:=smoothstep(1.09,1.166,p.y)*(1.-smoothstep(1.19,1.34,p.y))
-			s.x+=.165*fullness
-			s.y+=.121*fullness
+			s.x+=.086*fullness
+			s.y+=.076*fullness
+		# Shape the neck opening through every layer. Leave the throat
+		# at its own height while the front edge and ribbing sit lower.
+		if p.y>1.004 and not (i<a.dye.size() and a.dye[i].y>.59):
+			var radius:=1.-smoothstep(.049,.244,absf(p.x))
+			var dip:=neck_drop*radius*smoothstep(-.037,.105,p.z)*smoothstep(1.006,1.195,p.y)
+			p.y-=dip
+			n.x-=signf(p.x)*dip*3.1
 		var body:=p.y>.536 and p.y<1.185
 		if body:
 			var u:=atan2(p.x,p.z)
 			var pull:=smoothstep(.648,.744,p.y)*(1.-smoothstep(.806,1.078,p.y))
 			var fold:=sin(u*8.0+.9*sin(u*3.)+p.y*9.5)
-			var tuck:=.014*fold*pull
+			var tuck:=.023*fold*pull
 			p.x*=1.+tuck
 			p.z*=1.+tuck
 			p.y+=.008*sin(3.*u-.65)*pull
-			a.colors[i]=a.colors[i].darkened(.069*pull*(1.-fold))
+			a.colors[i]=a.colors[i].darkened(.103*pull*(1.-fold))
+			n.x-=.148*cos(u*8.0+.9*sin(u*3.)+p.y*9.5)*pull*cos(u)
+			n.z+=.148*cos(u*8.0+.9*sin(u*3.)+p.y*9.5)*pull*sin(u)
 		# Broad contact shadows on the fabric beneath the belt,
 		# under the arms, at the collar and below a hanging overskirt.
 		# Apply before animation so the shadows follow the clothing.
@@ -107,29 +117,32 @@ static func shape_arm(a,id:String,first:int,elbow:int,hand:int)->void:
 			elif id in ["queen","summer","perfume"]:
 				size*=1.+.035*(1.-smoothstep(.021,.116,absf(x-.292)))-.24*smoothstep(.376,.462,x)
 			elif id in ["driver","gardener","botanist","chef"]:
-				size*=1.128-.137*smoothstep(.231,.397,x)
+				size*=1.045-.175*smoothstep(.239,.423,x)
 			elif id in ["seller","gatherer","mill","jam"]:
-				size*=1.062-.19*smoothstep(.24,.422,x)
+				size*=1.032-.164*smoothstep(.24,.42,x)
 		elif not fabric:
-			size*=1.-.13*smoothstep(.56,.717,x)+.09*(1.-smoothstep(.0,.074,absf(x-.538)))
+			size*=1.-.067*smoothstep(.558,.69,x)+.041*(1.-smoothstep(.017,.089,absf(x-.538)))
 		if fabric and i<elbow:
 			# Round the sleeve head over the shoulder, then gather
 			# it gently above the cuff. The arm sockets stay fixed.
 			var ridge:=1.-smoothstep(.008,.113,absf(x-.29))
-			var puff:=.093 if id in ["summer","perfume","seller","jam","queen"] else .038
+			var puff:=.126 if id in ["summer","perfume","seller","jam","queen","gatherer","mill"] else .036
 			size*=1.+puff*ridge
 		if id=="sailor":
 			size*=1.-.119*smoothstep(.22,.348,x)*(1.-smoothstep(.495,.63,x))
 		if fabric:
-			var pleat:=sin(t*5.0+sin(x*42.+t))*.51+sin(62.*x+sin(t+.13)*1.8)*.49
+			var gather:=1.-smoothstep(.0,.129,absf(x-.361))
+			var pleat:=sin(t*5.0+sin(x*18.+t))*.59+sin(57.*x+sin(t+.13)*1.8)*.41
 			var edge:=smoothstep(.197,.34,x)*(1.-smoothstep(.679,.717,x))
-			size*=1.+edge*.082*pleat
-			n.x+=signf(p.x)*.181*cos(62.*x+sin(t+.13)*1.8)*edge
+			size*=1.+edge*(.046+.041*gather)*pleat
+			n.x-=signf(p.x)*.138*cos(57.*x+sin(t+.13)*1.8)*edge
+			n.y-=.162*edge*cos(5.*t+sin(18.*x+t))*cos(t)
+			n.z+=.162*edge*cos(5.*t+sin(18.*x+t))*sin(t)
 			a.colors[i]=a.colors[i].darkened(.145*edge*(1.-pleat))
 		var under_arm:=(1.-smoothstep(.064,.217,absf(x-.313)))*(1.-smoothstep(.968,1.118,p.y))
 		var sleeve_shadow:=.0 if fabric else 1.-smoothstep(.396,.56,x)
 		a.colors[i]=a.colors[i].darkened(.174*under_arm+.176*sleeve_shadow)
-		size=lerpf(size,hand_scale(id),smoothstep(.62,.752,x))
+		size=lerpf(size,hand_scale(id),smoothstep(.64,.752,x))
 		p.y=(p.y-1.107)*size+1.107
 		p.z=(p.z+.004)*size-.004
 		a.verts[i]=p
@@ -138,7 +151,7 @@ static func shape_arm(a,id:String,first:int,elbow:int,hand:int)->void:
 static func shape_leg(a,id:String,first:int,last:int,side:int)->void:
 	var c:Array=CUT[id]
 	var wide:=id in ["porter","kettle","gardener","botanist","biker","sailor"]
-	var boot:=id in ["gatherer","driver","rain","kettle","botanist","girl","mill","gardener"]
+	var boot:=id in ["gatherer","driver","rain","kettle","botanist","girl","mill","gardener","porter","chef"]
 	for i in range(first,last):
 		var p:Vector3=a.verts[i]
 		var n:Vector3=a.normals[i]
@@ -154,7 +167,7 @@ static func shape_leg(a,id:String,first:int,last:int,side:int)->void:
 		else:scale*=1.+.055*pinch*ridge
 		n.y+=.385*pinch*cos(wave)
 		if id=="girl":scale*=.87
-		if id in ["post","collector","chef","sailor","gardener","biker","porter"]:
+		if id in ["post","collector","sailor","gardener","biker"]:
 			p.y+=.013*(1.-smoothstep(.136,.218,h))
 		if id=="mill":scale*=.967
 		if id in ["rain","kettle","chef","mill"]:
@@ -185,28 +198,37 @@ static func shape_hand(a,id:String,first:int,side:int)->void:
 
 static func hand_scale(id:String)->float:
 	match id:
-		"porter","chef","sailor":return 1.34
-		"driver","jam","kettle","grandma":return 1.20
-		"gardener","botanist","post","collector":return 1.11
-		_:return 1.04
+		"porter","chef","sailor":return 1.22
+		"driver","jam","kettle","grandma":return 1.137
+		"gardener","botanist","post","collector":return 1.076
+		_:return .995
 
 # Pleat the lace, embroidered hems and cloth together. The fabric holds
 # more of its shape near a pocket than at the edge of a walking skirt.
 static func pleat(a,first:int,last:int,id:String,hem:float)->void:
 	var sweep:=.112 if id in ["queen","summer"] else .0
-	var depth:=.081 if id in ["queen","summer","perfume","seller","jam"] else .036
+	var depth:=.063 if id in ["queen","summer","perfume","seller","jam"] else .039
 	for i in range(first,a.verts.size()):
 		var p:Vector3=a.verts[i]
 		var angle:=atan2(p.x,p.z)
 		var u:=angle*8.+p.y*2.+.27*sin(angle*3.)
 		var crease:=sin(u)
+		if id in ["seller","jam","summer","queen","perfume","mill","gatherer"]:
+			# Direct longer folds downward from the waist darts.
+			var line:=angle*10.+.62*sin(angle*3.)+.9*(p.y-hem)
+			var top:=smoothstep(hem,.532,p.y)*(1.-smoothstep(.583,.73,p.y))
+			p.x*=1.+.037*top*sin(line)
+			p.z*=1.+.037*top*sin(line)
+			var roll:=.34*top*cos(line)
+			a.normals[i]=(a.normals[i]+Vector3(-roll*cos(angle),.018*roll,roll*sin(angle))).normalized()
+			a.colors[i]=a.colors[i].darkened(.114*top*(1.-sin(line)))
 		var flare:=1.-smoothstep(hem,.674,p.y)
 		var stride:float=(sweep+depth*crease)*flare
 		p.x*=1.+stride
 		p.z*=1.+stride
 		p.y+=.007*flare*cos(5.*angle+.7)
 		if id=="gatherer":
-			p.z+=.08*smoothstep(.04,.31,p.z)*flare
+			p.z+=.092*smoothstep(.04,.31,p.z)*flare
 		a.verts[i]=p
 		var d:=.388*flare*cos(u)
 		a.normals[i]=(a.normals[i]+Vector3(-d*cos(angle),0.,d*sin(angle))).normalized()
@@ -217,7 +239,7 @@ static func pleat(a,first:int,last:int,id:String,hem:float)->void:
 # Adjust the finished hem, including lace, pockets, piping and embroidery,
 # after the shared foot weights have lifted the fabric for walking.
 static func drape(a,first:int,id:String)->void:
-	var lift:float={"girl":.151,"mill":.028,"jam":.018,"perfume":.04,"grandma":.037,"queen":-.037,"gatherer":.023}.get(id,.0)
+	var lift:float={"girl":.151,"mill":.028,"jam":.018,"perfume":.04,"grandma":.037,"queen":-.037,"gatherer":.015}.get(id,.0)
 	var short_skirt:=id in ["girl","mill","gatherer"]
 	var base:=.35 if short_skirt else .218
 	for i in range(first,a.verts.size()):
@@ -229,8 +251,8 @@ static func drape(a,first:int,id:String)->void:
 			p.x*=1.+.022*free
 			p.x+=.019*free
 		elif id=="gatherer":
-			p.x*=1.-(.037+.176*right)*free
-			p.z*=1.-.053*free
+			p.x*=1.-(.018+.123*right)*free
+			p.z*=1.-.037*free
 		elif id=="mill":
 			p.x*=1.-.041*free
 			p.x+=.019*free
@@ -240,6 +262,8 @@ static func drape(a,first:int,id:String)->void:
 			p.x*=1.+.106*smoothstep(.292,.554,p.y)*(1.-smoothstep(.567,.707,p.y))
 		elif id=="queen":
 			p.x*=1.-.056*smoothstep(.103,.264,p.y)*(1.-smoothstep(.274,.402,p.y))
+		if id in ["gatherer","mill"]:
+			p.z+=.049*free*smoothstep(.006,.33,p.z)
 		p.y+=lift*free
 		a.verts[i]=p
 
@@ -260,6 +284,8 @@ static func motion(a,sk:Skeleton3D,first:int,id:String,centre_count:=0)->void:
 		var lower:=1.-smoothstep(.41,.686,p.y)
 		var front:=smoothstep(-.12,.286,p.z)
 		var amount:=lower*lerpf(.15 if short else .121,.518 if short else .29,front)
+		if id in ["gatherer","mill"]:
+			amount=lower*lerpf(.103,.251,front)
 		if coat:
 			front=smoothstep(-.112,.205,p.z)
 			side=smoothstep(-.167,.167,p.x)

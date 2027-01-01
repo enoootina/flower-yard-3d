@@ -39,7 +39,7 @@ static func hand(a,sk:Skeleton3D,side:int,skin:Color,id:String,rim:int)->void:
 		var root:int=a.verts.size()
 		var thumb:=j==4
 		var length:float=[.097,.105,.099,.085,.081][j]
-		var width:float=[.0206,.021,.0201,.0177,.0242][j]
+		var width:float=[.0196,.0202,.0193,.0168,.0233][j]
 		var rows:=[]
 		for sample in [[0.,1.11],[.182,1.07],[.385,.979],[.502,1.01],[.681,.922],[.789,.939],[.893,.809],[.97,.45],[1.,.04]]:
 			rows.append([sample[0]*length,width*sample[1],width*sample[1]*.964])
@@ -48,17 +48,23 @@ static func hand(a,sk:Skeleton3D,side:int,skin:Color,id:String,rim:int)->void:
 			var p:Vector3=a.verts[i]
 			var t:=p.y/length
 			var offset:=Vector3(.831*side,1.097-.0011*j,.055-j*.0364)
-			offset.y-=(.013+.003*j)*t*t
-			offset.z+=.0031*(1.5-j)*t
+			# Separate the knuckles in a gentle arc. Keep their contours
+			# readable when the palm curls around a thin basket handle.
+			offset.y-=(.012+.004*j)*t*t
+			offset.y+=.003*cos((j-1.)*1.14)*sin(t*PI)
+			offset.x-=side*.0025*absf(j-1.)*smoothstep(.15,.83,t)
+			offset.z+=.0038*(1.5-j)*t
 			var bend:=Basis(Vector3.BACK,-side*(.04+(.23+.065*j)*t))
 			if thumb:
 				offset=Vector3(.777*side,1.096-.057*t,.037+.046*sin(t*PI*.684))
 				bend=Basis(Vector3.UP,side*(t-.758))*Basis(Vector3.BACK,-side*(.49+.16*t))
 			a.verts[i]=offset+rotation*Vector3(0,p.y,0)+bend*rotation*Vector3(p.x,0,p.z)
 			a.normals[i]=bend*rotation*a.normals[i]
-			var tint:=.055+.132*(1.-smoothstep(.0,.32,t))+.095*smoothstep(.72,.96,t)
+			var tint:=.051+.16*(1.-smoothstep(.0,.32,t))+.089*smoothstep(.72,.96,t)
+			var crease:=.058*(1.-smoothstep(.016,.099,absf(t-.49)))
+			var web:=.085*absf(a.normals[i].z)*(1.-smoothstep(.52,.92,t))
 			var nail:=smoothstep(.61,.78,t)*(1.-smoothstep(.92,.99,t))*smoothstep(.41,.96,a.normals[i].y)
-			a.colors[i]=skin.lerp(base,tint).lightened(nail*(.047 if glove else .18))
+			a.colors[i]=skin.lerp(base,tint).darkened(web+crease).lightened(nail*(.047 if glove else .21))
 	if not glove:
 		# Use the same soft skin response as the forearm. The leather
 		# of the fingerless cycling glove keeps its own woven finish.

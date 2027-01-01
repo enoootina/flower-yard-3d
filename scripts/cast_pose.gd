@@ -7,28 +7,28 @@ const Figure=preload("res://scripts/cast_rig.gd")
 # Head yaw, pitch, roll, hip turn, spine lean (degrees).
 const LOOK:=[
 	[27.329,7.596,-17.92,19.18,-2.136], # Orchard
-	[19.9,-13.14,12.744,13.65,3.71], # Porter
-	[13.411,-1.5,19.68,30.6,2.02], # Seller
-	[33.165,-13.8,12.68,33.35,3.23], # Driver
-	[20.715,12.35,-4.32,17.88,-8.87], # Florist
-	[29.46,-5.78,14.68,32.4,2.72], # Preserves
-	[13.559,-13.564,16.68,21.08,-1.49], # Mead
-	[38.315,-7.37,14.68,28.155,-4.03], # Perfume
-	[27.055,1.28,18.392,13.395,2.2], # Regular
-	[16.925,-7.19,13.68,13.365,-9.58], # Post
-	[27.275,-3.17,14.68,30.885,-11.86], # Noble
-	[33.46,-15.28,18.68,23.92,7.13], # Chef
-	[19.705,-8.26,15.48,26.35,0.72], # Gardener
+	[19.9,-9.14,8.744,13.65,3.71], # Porter
+	[17.411,-2.5,12.68,30.6,2.02], # Seller
+	[31.165,-11.4,8.68,32.35,2.23], # Driver
+	[25.715,8.85,-3.32,17.88,-5.87], # Florist
+	[28.46,-6.78,10.68,32.4,2.72], # Preserves
+	[16.559,-11.564,10.68,22.08,-1.49], # Mead
+	[38.315,-7.37,10.68,26.155,-4.03], # Perfume
+	[27.055,-1.28,12.392,13.395,2.2], # Regular
+	[19.825,-6.19,10.68,15.365,-5.58], # Post
+	[30.075,-4.17,9.68,31.885,-4.86], # Noble
+	[30.46,-13.28,14.18,24.92,5.13], # Chef
+	[18.705,-6.26,10.48,26.35,1.72], # Gardener
 	[28.225,-9.28,16.68,16.96,-1.28], # Rain
-	[17.345,-1.07,-1.32,24.055,6.94], # Botanist
+	[22.345,-2.07,5.32,24.055,4.94], # Botanist
 	[13.99,-16.28,7.16,36.35,-10.93], # Daisies
-	[18.355,-7.28,15.68,17.365,-9.72], # Shopper
-	[33.29,-12.086,14.648,37.485,-1.72], # Sailor
-	[13.244,-11.42,13.68,28.35,-4.66], # Cyclist
-	[20,-15.28,17.68,16.695,9.72], # Collector
-	[27.935,6.11,-17.72,-15.42,-5.39], # Sakura
-	[13.689,-2.98,-5.12,12.83,0.16], # Honey
-	[25.109,-3.32,12.68,22.235,1.72], # Marine
+	[21.355,-6.28,11.68,17.365,-5.72], # Shopper
+	[27.29,-10.086,10.648,33.485,-1.72], # Sailor
+	[17.244,-9.42,9.68,26.35,-4.66], # Cyclist
+	[20,-12.18,13.68,16.695,6.72], # Collector
+	[31.5,10.15,-15.35,-21.5,-6.9], # Sakura
+	[16.189,-3.38,-4.12,26.83,-2.86], # Honey
+	[31.109,-4.32,11.38,29.235,3.72], # Marine
 ]
 # Body width and depth, hip drop, spine x/y and total height.
 const FRAME:=[
@@ -52,16 +52,16 @@ const FRAME:=[
 	[1.0457,1.0174,-0.0181,0,0,1], # Sailor
 	[1.032,1.0122,-0.0595,0.0147,-0.0336,1], # Cyclist
 	[1.1554,1.0592,-0.0217,0.0088,-0.0179,1], # Collector
-	[1.0971,1.037,-0.0525,0.0062,-0.0363,1], # Sakura
-	[1.1207,1.046,-0.0447,0,-0.0235,1], # Honey
-	[1.1113,1.0424,-0.0295,-0.0246,-0.0259,1], # Marine
+	[1.064,1.017,-0.0295,0.0062,-0.0163,1], # Sakura
+	[1.185,1.043,-0.0327,0,-0.0135,1], # Honey
+	[1.069,1.0324,-0.0325,-0.0156,-0.0099,1], # Marine
 ]
 # Head offset x/y, scale, width and depth.
 const PROFILE:=[
 	[-0.0261,-0.0144,1.0897,1.0626,1.0318], # Orchard
-	[0.0355,0,1.0364,0.9366,0.9678], # Porter
+	[0.0205,0,1.0364,0.9366,0.9678], # Porter
 	[-0.0261,-0.0144,1.0774,1.0683,1.0347], # Seller
-	[0.0066,0.0133,1.0611,0.9875,0.9936], # Driver
+	[0.0066,0.0013,1.0611,0.9875,0.9936], # Driver
 	[-0.0261,-0.0083,1.0445,1.0772,1.0392], # Florist
 	[-0.0219,-0.0083,0.9714,1.0229,1.0116], # Preserves
 	[-0.0231,-0.0142,0.949,1,1], # Mead
@@ -78,9 +78,9 @@ const PROFILE:=[
 	[0.003,-0.0112,0.9226,1.0604,1.0307], # Sailor
 	[-0.0355,-0.0142,1.0439,1.0579,1.0294], # Cyclist
 	[-0.0191,-0.0151,0.9226,1.0491,1.025], # Collector
-	[-0.0261,-0.0125,1.0124,1.0798,1.0406], # Sakura
-	[-0.0261,-0.0144,1.0341,1,1], # Honey
-	[0.0145,-0.0142,0.9626,1.0814,1.0414], # Marine
+	[-0.0071,0.023,1.006,1.042,1.02], # Sakura
+	[-0.0061,0.0144,1.0441,1.02,1.02], # Honey
+	[0.0185,0.0192,.9946,1.0374,1.0214], # Marine
 ]
 # Roll and pitch at the hatband (radians), brim width and depth.
 const HAT:=[
@@ -104,9 +104,9 @@ const HAT:=[
 	[0.1076,-0.0634,0.841,0.929], # Sailor
 	[0,0,1,1], # Cyclist
 	[0.0928,-0.1344,0.9145,0.9618], # Collector
-	[-.018,-.151,1.047,1.05], # Sakura
-	[-0.0527,-0.1132,0.958,0.9812], # Honey
-	[-0.0928,-0.1306,1.0308,1.0137], # Marine
+	[-.078,-.127,1.087,1.067], # Sakura
+	[-0.0037,-0.1582,1.085,1.0492], # Honey
+	[-0.0458,-0.1416,1.058,1.0217], # Marine
 ]
 # Left/right ankle x, depth, lift. Two toe angles (degrees), lifted foot pitch (radians).
 const STEP:=[
@@ -130,9 +130,9 @@ const STEP:=[
 	[-0.2088,0.091,0,0.1473,-0.1826,0,4.07,49.26,0], # Sailor
 	[-0.2554,0.089,0,0.0686,-0.1365,0,-2.34,36.65,0], # Cyclist
 	[-0.1778,0.1401,0,0.0518,-0.107,0,-9.8,43.6,0], # Collector
-	[-.18,.363,.026,.134,-.293,0,-21.,18.,-.53], # Sakura
-	[-0.1784,0.0848,0,0.1034,-0.0372,0,-1.2,24.65,0], # Honey
-	[-0.16,-0.2071,0.1036,0.0011,0.162,0,30.766,47.048,0.9518], # Marine
+	[-.163,.372,.042,.138,-.308,0,-23.,23.,-.585], # Sakura
+	[-0.1644,0.0848,0,0.1214,-0.0372,0,-2.2,22.65,0], # Honey
+	[-0.187,-0.2071,0.1036,0.0121,0.162,0,30.766,47.048,0.9518], # Marine
 ]
 # Paired knee directions (hero uses lateral distances), lateral knee offsets, shoe scales, knee lift.
 const STANCE:=[
@@ -156,7 +156,7 @@ const STANCE:=[
 	[0.252,-0.4275,0.028,-0.0246,1.0084,1.0571,0,0], # Sailor
 	[-0.072,-0.4838,0.0312,-0.0529,1.026,1.1714,0,0], # Cyclist
 	[0.2295,-0.0855,0.0599,-0.0353,1.0361,1.1277,0,0], # Collector
-	[-0.0471,0.0369,0,0,1.1569,1.0761,-0.0157,0.0473], # Sakura
+	[0.0111,-0.0199,0,0,1.1029,1.0761,-0.0157,0.0473], # Sakura
 	[-0.0137,0,0,0,1.0588,1,0.0029,-0.0456], # Honey
 	[0.0084,-0.0699,0,0,1.1277,1.0773,-0.0029,-0.0103], # Marine
 ]
@@ -164,55 +164,55 @@ const STANCE:=[
 # are driven by this same transform on two-handed objects.
 const PROPS:=[
 	[-0.319,1.2216,0.181,0,12,-1.295,1.1272,0.8611,1.0801,-0.2102], # Orchard
-	[0.168,0.8633,0.311,-3,23,-3.42,1.1451,1.0176,1.1366,-0.1154], # Porter
+	[0.112,0.84,0.298,-3,23,-3.42,1.1451,1.0176,1.1366,-0.1154], # Porter
 	[0.255,1.1142,0.205,1,23,-5.06,0.9698,1,1,0], # Seller
-	[0.481,1.2086,0.216,11,13,3.58,1.0769,0.9743,1.0093,0.1154], # Driver
+	[0.444,1.2086,0.201,11,19,3.58,1.0769,0.9743,1.0093,0.1154], # Driver
 	[0.3273,0.9698,0.243,-19,19,-4.79,1.2262,0.831,1.0257,0], # Florist
 	[0.1993,1.1764,0.308,-1,12,3.115,1.1983,1,1,-0.0012], # Preserves
 	[0.277,1.119,0.315,-6,21,19.41,1.2188,1.0426,1.093,-0.0122], # Mead
 	[0.2826,1.4567,0.211,5,10,11.35,1.0733,1,1,0], # Perfume
 	[-0.2511,1.0381,0.236,0,13,5.02,1.0634,1,1,0], # Regular
-	[0.1948,0.9622,0.211,-11,11,22.135,1.2382,1.0669,1.1916,0.1762], # Post
+	[0.1728,0.9872,0.234,-11,11,17.135,1.1682,1.0669,1.1916,0.1762], # Post
 	[0,0,0,0,0,0,1,1,1,0], # Noble
 	[0.4793,1.2657,0.155,-2,10,1.1,0.9682,0.8942,0.9206,-0.0061], # Chef
 	[-0.201,1.0223,0.362,1,10,6.125,1.0919,1,1,-0.0036], # Gardener
-	[-0.074,1.1423,0.174,9,2,2.45,1.0175,0.981,0.9485,-0.0462], # Rain
+	[-0.113,1.1423,0.174,9,2,2.45,1.0175,0.981,0.9485,-0.0462], # Rain
 	[0.205,1.1052,0.234,-7,-19,-4.11,1.1082,0.9508,0.9521,0], # Botanist
-	[0.1384,1.0164,0.211,-1,12,2.94,1.1483,1.1176,1.0694,-0.2065], # Daisies
-	[0.2139,0.8723,0.281,0,21,-4.71,0.9954,0.9721,0.8942,0], # Shopper
+	[0.1384,0.9704,0.233,-1,12,2.94,1.1483,1.1176,1.0694,-0.2065], # Daisies
+	[0.2319,0.8543,0.275,0,21,-4.71,0.9954,0.9721,0.8942,0], # Shopper
 	[-0.3303,0.778,0.244,0,24,-1.21,0.8691,0.9596,1.0343,-0.1008], # Sailor
 	[0.2085,0.8741,0.257,2,10,-7.47,0.8934,1,1,-0.0049], # Cyclist
 	[-0.144,0.838,0.183,0,0,0,1,1,1,0], # Collector
 	[0,0,0,0,0,0,1,1,1,0], # Sakura
-	[0.164,1.182,0.262,-6,26,6.07,0.9649,0.9838,0.9335,0], # Honey
+	[0.16,1.13,0.239,-4,23,3.99,0.9729,0.9838,0.9395,0], # Honey
 	[0,0,0,0,0,0,1,1,1,0], # Marine
 ]
 # Paired elbow landmarks. Depth carries the forearm toward the lens
 # even when the wrist and elbow align in the drawing.
 const ELBOW:=[
 	[-0.3654,1.064,0.086,0.2214,0.972,0.041], # Orchard
-	[-0.3607,0.9537,0.164,0.2811,0.9968,0.033], # Porter
-	[-0.1597,0.9655,0.22,0.2152,0.8977,0.044], # Seller
+	[-0.3607,0.9537,0.164,0.3141,0.9878,0.061], # Porter
+	[-0.1597,0.9655,0.22,0.2342,0.9347,0.075], # Seller
 	[-0.383,1.0108,0.024,0.352,0.9425,0.028], # Driver
 	[-0.1006,0.9755,0.179,0.1943,0.8387,0.062], # Florist
 	[-0.1575,0.9095,0.242,0.2542,1.0143,0.079], # Preserves
-	[-0.3202,0.928,0.167,0.3677,0.9118,0.032], # Mead
+	[-0.3202,0.928,0.167,0.3277,0.9358,0.072], # Mead
 	[-0.1834,0.9982,0.133,0.36,1.11,0.102], # Perfume
 	[-0.235,0.9045,0.1,0.2886,1.0255,0.029], # Regular
-	[-0.2541,0.935,0.141,0.3459,1.3485,0.115], # Post
+	[-0.2541,0.935,0.141,0.4129,1.3575,0.082], # Post
 	[-0.1976,1.07,0.141,0.2836,1.0442,0.04], # Noble
-	[-0.3048,1.031,0.137,0.3771,0.9998,0.051], # Chef
+	[-0.4188,1.091,0.098,0.3771,0.9998,0.051], # Chef
 	[-0.2261,1.04,0.072,0.2598,0.9813,-0.039], # Gardener
-	[-0.2157,0.8952,0.1,0.2244,1.08,-0.033], # Rain
+	[-0.2157,0.8952,0.1,0.2644,1.025,-0.02], # Rain
 	[-0.1445,0.9942,0.123,0.2065,0.9495,0.058], # Botanist
 	[-0.1259,0.892,0.131,0.1849,0.8903,0.054], # Daisies
 	[-0.1266,0.9785,0.032,0.1904,0.9705,0.126], # Shopper
 	[-0.32,1.0675,0.067,0.389,0.932,0.103], # Sailor
 	[-0.3018,1.0525,0.04,0.3445,1.034,0.025], # Cyclist
-	[-0.2904,1.0135,0.136,0.2838,1.328,0.083], # Collector
-	[-0.3056,1.1322,0.067,0.2274,1.057,0.128], # Sakura
-	[-0.1977,1.083,0.11,0.1809,1.04,0.05], # Honey
-	[-0.2498,1.1185,0.021,0.3161,1.3745,-0.029], # Marine
+	[-0.2904,1.0135,0.136,0.3308,1.304,0.087], # Collector
+	[-0.2696,1.1442,0.044,0.2364,1.067,0.137], # Sakura
+	[-0.2087,1.031,0.171,0.2069,1.021,0.052], # Honey
+	[-0.2938,1.1225,0.046,0.3651,1.364,0.004], # Marine
 ]
 # Paired upper leg, calf, upper sleeve and lower sleeve cross-sections.
 const VOLUME:=[
@@ -236,9 +236,9 @@ const VOLUME:=[
 	[1.1414,1.1414,1.0421,1.0546,1.0648,0.9122,0.9517,0.9902], # Sailor
 	[1.0236,1.0155,0.9665,1.0047,1.1102,0.8985,0.8845,1.0921], # Cyclist
 	[0.9107,1.0322,1.0655,1.0632,1.0288,0.8848,0.9774,0.8777], # Collector
-	[1.1091,0.889,1.0374,1,1.0878,1,1.1148,1], # Sakura
+	[1.0961,.978,1.0374,1,1.0748,1,1.,1], # Sakura
 	[1.0756,1.0756,1.0078,0.9516,1,0.9892,1.0377,1], # Honey
-	[1.0062,1.1414,1.1685,1.0866,1,1.1152,1,1.0778], # Marine
+	[1.0872,1.0794,1.1685,1.0866,1.06,1.0652,1,.9958], # Marine
 ]
 
 var sk:Skeleton3D
@@ -329,7 +329,7 @@ func objects()->void:
 		petal.shape("round",Vector3(-.36,1.527,.147),Vector3(.105,.035,.053),Color("#ffb0bc"),Vector3(.71,.12,.438))
 		petal.shape("round",Vector3(-.364,1.521,.153),Vector3(.091,.018,.036),Color("#f68c9d"),Vector3(.39,.17,.48))
 		var fall:=MeshInstance3D.new()
-		fall.position=Vector3(.014,-.028,0.)
+		fall.position=Vector3(-.031,.022,0.)
 		fall.mesh=petal.finish()
 		base.add_child(fall)
 	if id==21:
@@ -395,8 +395,8 @@ func leg(side:int)->void:
 		var knee:=Vector3(.098*side,.49,.033)
 		match id:
 			20:knee=Vector3(-.018,.541,.249) if side==-1 else Vector3(-.01,.44,-.056)
-			21:knee=Vector3(.104*side,.508,.038)
-			22:knee=Vector3(-.081,.455,.196) if side==-1 else Vector3(.178,.564,-.035)
+			21:knee=Vector3(.142*side,.508,.038)
+			22:knee=Vector3(-.089,.455,.196) if side==-1 else Vector3(.204,.558,-.018)
 		var upper:="upperleg"+f
 		var shin:="lowerleg"+f
 		knee.x+=stance[0 if side==-1 else 1]
@@ -447,8 +447,10 @@ func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0,dorsal:=Ve
 	var delta:=hinge-mid
 	if delta.length_squared()<.003:hinge+=pole*.04
 	if not hero:
-		var shoulder:=Vector3(.042 if id in [1,5,6,11,17] else .011,0.,0.)
-		start+=shoulder*side
+		# Allow the shoulder on the unloaded side to settle below the collar.
+		var broad:=id in [1,5,6,11,17]
+		start.x+=side*(.033 if broad else .009)
+		start.y-=(.024 if broad else .014)*(1.-smoothstep(-.105,.075,hinge.y-start.y))
 	var rot:=segment(arm,lower,start,hinge)
 	rot=segment(lower,tip,hinge,end)
 	if not hero:bone("wrist"+f,hinge.lerp(end,.779),rot)
@@ -462,7 +464,32 @@ func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0,dorsal:=Ve
 		if forward.length_squared()>.01:
 			var twist:=knuckle.slide(toward).normalized().signed_angle_to(forward,toward)
 			wrist=Basis(toward,twist*(.38 if id==20 and side==-1 else .81))*wrist
-	bone(tip,pos(tip),wrist)
+	if hero:
+		# Orient the back of a hand by the object touching its palm.
+		# Keep the normal orthogonal to the line of the long finger.
+		var back:=Vector3.ZERO
+		if id==20 and side==1:back=Vector3(.41,.1,1.)
+		elif id==22 and side==1:back=Vector3(.16,.29,.88)
+		elif id==22 and side==-1:back=Vector3(-.65,.132,1.)
+		elif id==21:back=Vector3(.62*side,.23,1.)
+		if not back.is_zero_approx():
+			var posed:=(rig.basis.inverse()*back).slide(toward).normalized()
+			var presented:=(wrist*Vector3(.947*side,.32,0.)).slide(toward).normalized()
+			var roll:=presented.signed_angle_to(posed,toward)
+			wrist=Basis(toward,roll)*wrist
+	if hero:
+		# The forearm turns with the hand. Carry axial rotation down to
+		# the elbow so the skin does not collapse across the wrist seam.
+		var forearm:=(end-hinge).normalized()
+		var base_axis:=(rest(tip)-rest(lower)).normalized()
+		var knuckle_back:=Vector3(.947*side,.32,0.)
+		var current:=(rot*knuckle_back).slide(forearm).normalized()
+		var local_arm:=(wrist*base_axis).normalized()
+		var next:=Basis(Quaternion(local_arm,forearm))*wrist
+		var preferred:=(next*knuckle_back).slide(forearm).normalized()
+		var roll:=current.signed_angle_to(preferred,forearm)
+		bone(lower,hinge,Basis(forearm,roll*.66)*rot)
+	bone(tip,end,wrist)
 	if not hero:
 		preload("res://scripts/cast_grip.gd").pose(sk,actor.suit.skin,side,rig,wrist,finger,dorsal,span,fold,thumb)
 
@@ -536,7 +563,7 @@ func hands()->void:
 			hold(-1,Vector3(-.105,-.053,.074),Vector3(.68,.35,.72),Vector3(-.4,.0,.9),.77,.82,item)
 			hold(1,Vector3(.122,-.04,.039),Vector3(-.39,.67,.85),Vector3(.94,.21,.53),.97,.78,item)
 		3:
-			hold(-1,Vector3(-.167,.868,.172)*height,Vector3(.94,.22,.52),front,1.89,.81)
+			hold(-1,Vector3(-.146,.885,.177)*height,Vector3(.94,.12,.43),front,1.53,.81)
 			hold(1,Vector3(.018,.007,.029),Vector3(-.78,.71,.13),front,.66,.57,item)
 		4:
 			hold(-1,Vector3(-.13,.052,.109),Vector3(.68,.57,.53),Vector3(-.54,.0,.89),.69,.39,item)
@@ -557,14 +584,14 @@ func hands()->void:
 			hold(-1,Vector3(.101,.899,.24)*height,Vector3(.71,-.68,.22),front,.52,.21)
 			hold(1,Vector3(.063,.862,.347)*height,Vector3(-.57,-.81,.13),front,.38,.28)
 		11:
-			hold(-1,Vector3(-.216,.949,.285)*height,Vector3(.98,-.21,.23),Vector3(-.48,.21,.94),1.51,.49)
+			hold(-1,Vector3(-.224,.962,.299)*height,Vector3(.91,.03,.35),Vector3(-.31,.27,.87),1.31,.49)
 			hold(1,Vector3(-.055,-.023,.011),Vector3(.66,.09,.75),down,.11,.02,item)
 		12:
 			hold(-1,Vector3(.015,.002,.006),Vector3(.65,.21,.83),Vector3(-.51,.0,.94),.87,.69,item)
 			hold(1,Vector3(.225,.828,.104)*height,Vector3(-.21,-.97,-.15),Vector3(.63,.08,.91),.49,.38)
 		13:
 			hold(-1,Vector3(.0,.004,.038),Vector3(.97,.24,.28),front,1.9,.98,item)
-			hold(1,Vector3(.405,1.334,.148)*height,Vector3(.93,.34,.23),Vector3(.28,-.85,.21),.34,.12)
+			hold(1,Vector3(.44,1.303,.165)*height,Vector3(.91,.30,.21),Vector3(.34,-.88,.5),.34,.12)
 		14:
 			for side in [-1,1]:
 				hold(side,Vector3(.18*side,-.035,.033),Vector3(-.79*side,.36,.56),Vector3(.52*side,.08,1.),.71,.64,item)
@@ -575,8 +602,8 @@ func hands()->void:
 			hold(-1,Vector3(-.126,.91,.192)*height,Vector3(.94,.0,.37),front,.81,.41)
 			hold(1,Vector3(.085,.042,.129),Vector3(-.15,-.92,.28),front,1.41,.83,item)
 		20:
-			grip(-1,Vector3(-.409,1.388,.178),Vector3(-.8,-1.,-.18),Vector3(-.93,.415,.08),-2.46)
-			grip(1,Vector3(.116,1.225,.17),Vector3(1.19,-1.23,-.45),Vector3(-.46,.92,-.38),.51)
+			grip(-1,Vector3(-.429,1.39,.164),Vector3(-.8,-1.,-.18),Vector3(-.97,.255,.16),-2.46)
+			grip(1,Vector3(.114,1.249,.168),Vector3(1.19,-1.23,-.45),Vector3(-.71,.56,-.39),.51)
 			var skin:Skin=actor.suit.skin
 			var pivot:=Vector3(.194,1.203,-.014)
 			var roll:=Basis(Quaternion(Vector3.DOWN,Vector3(-.61,-.33,.84).normalized()))
@@ -585,16 +612,16 @@ func hands()->void:
 			var sleeve:=Transform3D(roll,pivot-roll*pivot+Vector3(.01,.006,.009))
 			skin.set_bind_pose(sk.get_bone_count(),skin.get_bind_pose(sk.find_bone("upperarm.l"))*sleeve)
 		21:
-			grip(-1,item*Vector3(-.191,-.012,.050),Vector3(-1.19,-1.23,-.45),Vector3(.9,.2,.4),-.81)
-			grip(1,item*Vector3(.191,.01,.052),Vector3(1.19,-1.23,-.45),Vector3(-.9,.2,.4),.91)
+			grip(-1,item*Vector3(-.172,-.022,.049),Vector3(-1.19,-1.23,-.45),Vector3(.87,.22,.18),-.81)
+			grip(1,item*Vector3(.212,-.002,.063),Vector3(1.19,-1.23,-.45),Vector3(-.9,.16,.29),.91)
 		22:
-			grip(-1,Vector3(-.125,.999,.114),Vector3(-1.19,-1.23,-.45),Vector3(.47,-.81,-.58),-.55)
-			grip(1,head+direction*Vector3(.224,.209,.112),Vector3(1.,-.61,.18),Vector3(-.9,.33,-.43),-.95)
+			grip(-1,Vector3(-.081,.943,.088),Vector3(-1.19,-1.23,-.45),Vector3(.54,-.74,-.54),-.55)
+			grip(1,head+direction*Vector3(.277,.255,.128),Vector3(1.,-.61,.18),Vector3(-.84,.36,-.43),-.95)
 
 func brim()->void:
 	if id==9:
-		var visor:=head+direction*Vector3(.083,.288,.228)
+		var visor:=head+direction*Vector3(.121,.282,.213)
 		hold(1,visor,Vector3(-.88,.74,.1),Vector3(.27,.33,.89),1.12,.32)
 	else:
-		var edge:=head+direction*Vector3(.102,.272,.199)
+		var edge:=head+direction*Vector3(.134,.269,.183)
 		hold(1,edge,Vector3(-.98,.54,.18),Vector3(.33,.31,.89),1.08,.24)

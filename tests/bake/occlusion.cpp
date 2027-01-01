@@ -73,7 +73,7 @@ int main(int argc,char**argv){
     }
     build(0,fs.size());
     const float radius=clamp((boxes[0].hi-boxes[0].lo).y*.086f,.052f,.14f);
-    const int rays=96;
+    const int rays=name.find("casts")!=string::npos?128:96;
     vector<float> field(nv),total(nv),weight(nv);
     for(int i=0;i<nv;++i){
         Vec normal=n[i].unit(),u=normal.cross(fabsf(normal.y)<.8?Vec{0,1,0}:Vec{1,0,0}).unit(),v=normal.cross(u);

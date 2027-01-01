@@ -86,7 +86,7 @@ static func blouse(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,stock:bool,
 				var z:=sin(phase)
 				var pleat:=sin(phase*6.+1.8*t)+.46*cos(phase*4.-3.*t)
 				var fold:=.008*pleat if hem else (.019+.054*lower)*pleat
-				var flare:=1.+(lower*.94+.22 if outfit==1 else (.34 if outfit==2 else .08 if outfit==3 else .0))
+				var flare:=1.+(lower*.94+.22 if outfit==1 else (.42 if outfit==2 else .13 if outfit==3 else .0))
 				var rx:float=row[3]*x*(1.+fold)*flare
 				var rz:float=row[4]*z*(1.+fold)*flare
 				var p:=Vector3((row[1]+rx)*side,y+rx*.31*lower,row[2]+rz)
@@ -169,9 +169,13 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 			var phi:=TAU*i/14.
 			var x:=cos(phi)*side
 			var z:=sin(phi)
-			var r:=1.116 if glove else 1.
-			if outfit>0:r*=1.+.147*smoothstep(.911,1.04,y)
+			var r:=1.235 if glove else 1.
+			if outfit>0:
+				r*=1.+.095*smoothstep(.932,1.04,y)
+				# Keep the point of the elbow round at a sharp bend.
+				if not glove:r*=1.+.19*exp(-pow((y-1.189)*30.,2.))
 			if glove:
+				r+=.18*exp(-pow((y-.954)*27.,2.))
 				r+=.48*smoothstep(.999,1.051,y)
 				r+=.13*exp(-pow((y-1.072)*44.,2.))
 			var knuckle:float=palm*(1.-smoothstep(.88,.921,y))
@@ -204,7 +208,7 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 	var wrist:=sk.find_bone("hand"+suffix)
 	for k in range(start,a.verts.size()):
 		var y:float=a.verts[k].y
-		if y>1.12:blend(a,k,upper,smoothstep(1.134,1.244,y))
+		if y>1.12:blend(a,k,upper,smoothstep(1.155,1.247,y))
 		else:blend(a,k,wrist,1.-smoothstep(.928,1.009,y))
 	for n in DIGITS.size():
 		var digit:Array=DIGITS[n]
@@ -212,14 +216,21 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 		var base:int=a.verts.size()
 		for j in 9:
 			var t:float=[1.,.968,.887,.72,.54,.39,.22,.11,.0][j]
-			var radius:float=digit[4]*[.18,.74,.97,.94,.98,1.03,1.04,1.,.72][j]*(1.26 if glove else 1.106)
+			var radius:float=digit[4]*[.18,.74,.97,.94,.98,1.03,1.04,1.,.72][j]*(1.23 if glove else 1.115)
 			var axis:float=digit[0]+.007*sin(PI*t*.89)-digit[3]*smoothstep(.43,1.16,t)
 			var depth:float=digit[1]+(.004-.002*n)*t
 			if thumb:
 				axis=digit[0]-.006*sin(PI*t)-.005*t
 				depth+=.021*t
 			elif glove:
-				axis-=.012*smoothstep(.35,1.,t)
+				axis-=.016*smoothstep(.35,1.,t)
+			elif outfit in [1,3] and side==1:
+				# Wrap the fingers around a shoulder strap or the straw brim.
+				var grip:=smoothstep(.19,.89,t)
+				axis-=(.014+.003*n)*grip
+			elif outfit==1 and side==-1:
+				depth+=(.014-.008*n)*smoothstep(.17,.95,t)
+				axis-=(.005+.002*n)*smoothstep(.32,.95,t)
 			for i in 7:
 				var phi:=TAU*i/7.
 				var x:=cos(phi)*side
@@ -227,11 +238,22 @@ static func arm(a,sk:Skeleton3D,side:int,suffix:String,outfit:int,shirt:Color)->
 				var y:float=(.937 if thumb else .902)-digit[2]*t
 				# Lean the tip section into its curl rather than tapering flat.
 				var tilt:float=.40*smoothstep(.39,.8,t) if not thumb else -.03
+				if outfit in [1,3] and side==1 and not thumb:
+					y+=.015*smoothstep(.45,1.,t)
+					tilt+=.52*smoothstep(.16,.84,t)
+				# The little finger and ring finger close sooner on padded gloves.
+				if glove and not thumb:
+					y+=(.009+.002*n)*smoothstep(.41,1.,t)
+					y+=.003*n
+					# Separate padded fingertips and bend them over the comb.
+					tilt+=.16*smoothstep(.34,.81,t)
 				var p:=Vector3(side*(axis+radius*x),y-radius*x*tilt,depth+radius*z)
 				a.verts.append(p)
 				var tint:=skin.lerp(Color("#e97f59"),.26*t+.12 if not glove else .15)
 				if thumb and z>.60 and j in [2,3] and not glove:tint=Color("#ffb490")
 				# Soft occlusion at the webbing and between adjacent digits.
+				if not glove and x>.44 and j in [2,3]:
+					tint=skin.lerp(Color("#ffd2be"),.48)
 				var shade:=.095*maxf(.0,-x)+.024*(1.-t)
 				if not glove:
 					shade+=.012+.036*float(n%2)

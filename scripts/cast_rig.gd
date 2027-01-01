@@ -142,12 +142,12 @@ static func neck(a,id:String,skin:Color)->void:
 	var broad:=id in ["porter","chef","sailor","jam","grandma","kettle"]
 	var jaw:=.087 if broad else .094
 	const N:=14
-	a.form(Vector3.ZERO,[[1.136,.129,.125],[1.212,.115,.118],[1.272,jaw,.095],[1.326,jaw*1.04,.10],[1.38,.074,.081]],skin,N)
+	a.form(Vector3.ZERO,[[1.063,.139,.128],[1.154,.127,.121],[1.214,.104,.108],[1.27,jaw,.094],[1.326,jaw*1.04,.10],[1.402,.074,.081]],skin,N)
 	for i in range(start,a.verts.size()):
 		var p:Vector3=a.verts[i]
 		var shadow:=smoothstep(1.206,1.336,p.y)
 		var front:=smoothstep(-.046,.075,p.z)
-		var warmth:=.09+.13*shadow+.042*front*shadow
+		var warmth:=.06+.21*shadow+.042*front*shadow+.25*(1.-smoothstep(1.117,1.207,p.y))
 		a.colors[i]=skin.lerp(Color("#702e29"),warmth)
 		a.paint(i,Vector2.ZERO,0.,.61)
 		p.z-=.006*shadow
@@ -158,8 +158,8 @@ static func neck(a,id:String,skin:Color)->void:
 
 static func neckline(role:String,v:int)->float:
 	if role=="customer":
-		return [-.003,-.029,-.006,-.022,-.005,-.003,-.003,-.001,-.002,-.032,-.004,-.02][v]
-	return [-.006,-.024,-.015,-.004,-.006,-.022,-.022,-.01][maxi(0,ROLES.find(role))]
+		return [.008,-.012,.006,-.012,.006,.003,.008,.003,.006,-.009,.005,-.007][v]
+	return [.009,.001,.001,-.004,.008,-.007,-.004,.004][maxi(0,ROLES.find(role))]
 
 static func mount(node:Node3D,role:String,variant:int,hat:bool,angle:float)->void:
 	var size:=build(role,variant)
