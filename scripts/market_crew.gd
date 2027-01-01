@@ -56,7 +56,7 @@ func rotate_skill(w)->void:
 	market.save_game()
 
 func walk_rate(w)->float:
-	return 2.2*float(w.get_meta("team_rate",1.))*(1.+.045*w.get_meta("grade",0)+(.05 if w.get_meta("personality",0)==3 and w.get_meta("grade",0)>0 else 0.))*(1.+.15*market.stride)*(1.5 if market.campaign.exhibition(2) else 1.)*(1.15 if w.get_meta("skill",0)==0 else 1.)
+	return w.staff_speed()*float(w.get_meta("team_rate",1.))*(1.+.045*w.get_meta("grade",0)+(.05 if w.get_meta("personality",0)==3 and w.get_meta("grade",0)>0 else 0.))*(1.+.15*market.stride)*(1.5 if market.campaign.exhibition(2) else 1.)*(1.15 if w.get_meta("skill",0)==0 else 1.)
 func delay(w,seconds:float)->float:
 	return seconds/(float(w.get_meta("team_rate",1.)) if w else 1.)*(1.-.065*w.get_meta("grade",0) if w else 1.)*(.75 if w and w.get_meta("skill",0)==1 else 1.)
 

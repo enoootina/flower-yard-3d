@@ -979,6 +979,7 @@ func client_spawn(at_opening:=false)->bool:
 			palette.erase(nearby[i].outfit)
 	var regular:=rare<0 and ((pick==1 and chosen.x==1 and campaign.day<95 and not daylife.regulars.has("post")) or (pick==4 and chosen.x==4 and campaign.evening() and not daylife.regulars.has("cook")))
 	c.setup("customer",door,(0 if pick==1 else 1) if regular else palette.pick_random())
+	c.rotation.y=PI
 	if pick>=0 and chosen.x==pick and not at_opening:c.set_meta("board_pause",.65)
 	if regular:
 		daylife.regulars["post" if pick==1 else "cook"]=true
@@ -1057,7 +1058,7 @@ func clients(dt:float)->void:
 				if c.purchased and c.exit_step==0:c.skin.rotation.x=lerpf(c.skin.rotation.x,0.,minf(1.,dt*5.))
 				c.cooldown-=dt
 				if c.purchased and c.exit_step==0 and c.cooldown<.45:c.rotation.y=lerp_angle(c.rotation.y,.55,1.-exp(-6.*dt))
-			elif c.walk(Roads.outgoing(pitch(k),c.exit_step,c.position),dt,2.8):
+			elif c.walk(Roads.outgoing(pitch(k),c.exit_step,c.position),dt,c.visitor_speed(2.8)):
 				if c.exit_step==0:queue.erase(c)
 				c.exit_step+=1
 				if c.exit_step==3 and viewing and not visitors.any(func(v):return v!=c and v.shop_id==k and v.exit_step==3 and v.cooldown>0.):
@@ -1080,8 +1081,7 @@ func clients(dt:float)->void:
 			continue
 		if c.entry_step<2:
 			var goal:=Vector3(Roads.entry(pitch(k)).x if c.entry_step==0 else slot.x,0,Roads.arrival(pitch(k)))
-			if c.walk(goal,dt,2.6):
-				c.position=goal
+			if c.walk(goal,dt,c.visitor_speed(2.6)):
 				c.entry_step+=1
 			continue
 		if index>0:
@@ -1095,9 +1095,8 @@ func clients(dt:float)->void:
 			c.rotation.y=lerp_angle(c.rotation.y,atan2(front.x,front.z),1.-exp(-5.*dt))
 			c.skin.locomotion(0.)
 			continue
-		var arrived:bool=c.walk(slot,dt,2.2)
+		var arrived:bool=c.walk(slot,dt,c.visitor_speed(2.2))
 		if arrived:
-			c.position=slot
 			c.skin.position.z=lerpf(c.skin.position.z,-.20 if campaign.weather=="Дождь" and index==0 else 0.,.12)
 			c.wait_in_line(index,dt)
 			if index==0:
@@ -1294,13 +1293,18 @@ func tick(dt:float)->void:
 	if dirty and save_clock>=10.:
 		save_game()
 		save_clock=0.
-func update_compass()->void:
-	var camera=game.camera
-	# Stop evaluating offscreen character skeletons. Navigation and trade keep running.
+func sync_visible_actors()->void:
+	# Evaluate visibility after positioning the camera, before animation
+	# playback. A rapid zoom can reveal a walker between compass ticks.
+	var cam:Camera3D=game.camera
 	for stream in [visitors,workers]:
 		for actor in stream:
-			var onscreen:bool=camera.is_position_in_frustum(actor.position+Vector3.UP)
-			actor.skin.animator.active=onscreen
+			var p:Vector3=actor.global_position
+			var visible_now:=cam.is_position_in_frustum(p+Vector3.UP) or cam.is_position_in_frustum(p) or cam.is_position_in_frustum(p+Vector3.UP*2.)
+			if actor.skin.animator.active!=visible_now:actor.skin.animator.active=visible_now
+
+func update_compass()->void:
+	var camera=game.camera
 	var rect:=get_viewport().get_visible_rect().size
 	var target= null
 	var closest:=INF
@@ -2220,13 +2224,16 @@ func festival_crowd()->void:
 		var place:=spot+Vector3(cos(angle),0,sin(angle))*2.2
 		guest.position=place+Vector3.BACK*(2.+i*.12)
 		guest.rotation.y=PI
-		guest.locomotion(.8)
+		var arrival:=1.3+i*.09
+		var departure:=1.4
+		var exit:=place+Vector3.BACK*3.
+		guest.locomotion(guest.position.distance_to(place)/(3.*arrival*guest.scale.z))
 		var t:=guest.create_tween()
-		t.tween_property(guest,"position",place,1.3+i*.09)
+		t.tween_property(guest,"position",place,arrival)
 		t.tween_callback(func():guest.locomotion(0.);guest.action(&"Cheer"))
 		t.tween_interval(3.)
-		t.tween_callback(func():guest.rotation.y=0.;guest.locomotion(.8))
-		t.tween_property(guest,"position",place+Vector3.BACK*3.,1.4)
+		t.tween_callback(func():guest.rotation.y=0.;guest.locomotion(place.distance_to(exit)/(3.*departure*guest.scale.z)))
+		t.tween_property(guest,"position",exit,departure)
 		t.tween_callback(guest.queue_free)
 
 

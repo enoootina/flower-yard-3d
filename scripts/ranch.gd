@@ -493,15 +493,17 @@ func animal(pet:Dictionary,calm:bool)->void:
 	pet.heart.position=Vector3(0,Art.NECK[k].y+1.065+.075*cos(phase*3.),0)
 	pet.heart.rotation.y=-subject.rotation.y+.495
 
-func serve(calm:bool)->void:
+func serve(calm:bool,dt:float)->void:
 	var rest:float=data.timers[KITCHEN]
 	var elapsed:float=DURATION[KITCHEN]-rest
 	var stage:=0 if rest<0. else 1 if elapsed<3. else 2 if elapsed<7. else 3
 	var move:=0. if calm or rest<=0. else sin(elapsed*PI*.571)
+	var before:Vector3=waiter.position
 	waiter.position=Vector3(-move*.354,.124,.758+absf(move)*.672)
 	waiter.rotation.y=-move*1.43
 	waiter.get_meta("tray").visible=stage==1 or stage==2
-	waiter.locomotion(.0 if rest<=0. or calm else absf(cos(elapsed*PI*.571)))
+	var distance:=before.distance_to(waiter.position) if last_service>=0 and rest>0. and not calm else .0
+	waiter.locomotion(distance/(3.*maxf(dt,.00001)*waiter.scale.z))
 	if stage==last_service:return
 	last_service=stage
 	for i in 2:
@@ -524,7 +526,7 @@ func tick(dt:float,p:Vector3)->void:
 		plot.label.visible=signs and (near==i or (near<0 and p.distance_squared_to(plot.at)<39.))
 		if not calm and plot.star.visible:plot.star.rotation.z=.72*t
 		if not calm and plot.has("work") and plot.work.visible:plot.work.rotation.z=t*1.15
-	if zone==2:serve(calm)
+	if zone==2:serve(calm,dt)
 	elif not calm:
 		for pet in pets:animal(pet,false)
 		for i in nursery.babies:nursery.walk(i,t,calm)

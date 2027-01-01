@@ -219,7 +219,6 @@ func construction(id:String,at:Vector3,target:Node3D=null)->void:
 		wheels.append(Art.instance(wagon,Art.new().part("wheel",0),Vector3(s*.409,.265,-.066)))
 	var driver:=crew_member(wagon,Vector3(0,0,1.314),"porter")
 	driver.rotation.y=PI
-	driver.locomotion(.72)
 	var boards:Array=[]
 	for i in 3:
 		boards.append(Art.instance(site,Art.new().part("load",0)))
@@ -295,16 +294,20 @@ func animate(job:Dictionary,dt:float)->void:
 	if is_instance_valid(job.target) and job.get("skin_target")!=job.target:job.target.scale.y=job.height*(.038+.962*rise)
 	job.frame.scale.y=maxf(.01,height)
 	job.frame.visible=height>.01
+	var driver=job.driver
+	var before:Vector3=driver.global_position
 	job.cart.position=Vector3(-1.32*span,0,.916*span+travel*1.35)
 	for w in job.wheels:w.rotation.x=travel*5.92
 	var fade:=clampf(1.-travel*travel*travel,.004,1.)
 	job.cart.scale=Vector3.ONE*fade
 	job.worker.scale=Vector3.ONE*(.79*fade)
+	# The driver rides the cart transform, including the scale-in at the
+	# edge of the scene. Ignore the first placement and the tiny silhouette.
+	var distance:=before.distance_to(driver.global_position) if dt>.00001 and fade>.1 else .0
+	driver.locomotion(distance/(3.*maxf(dt,.00001)*driver.global_basis.z.length()))
 	if t>=1.15 and t-dt<1.15:
-		job.driver.locomotion(0.)
 		job.driver.action(&"Interact")
 	if t>=3.21 and t-dt<3.21:
-		job.driver.locomotion(.6)
 		job.worker.action(&"Cheer")
 	for i in 3:
 		var begin:=1.05+i*.50

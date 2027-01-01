@@ -466,7 +466,9 @@ func make_showers()->void:
 func set_wide_view(wide:bool,instant:=false)->void:
 	overview=wide and market.campaign.sector>=3 and market.campaign.profile.overview
 	target_camera_size=NORMAL_CAMERA_SIZE/(.75 if wide else 1.)
-	if instant:camera.size=target_camera_size
+	if instant:
+		camera.size=target_camera_size
+		market.sync_visible_actors()
 
 var signs25=preload("res://scripts/signs25.gd").new()
 func _process(dt: float) -> void:
@@ -532,6 +534,7 @@ func _process(dt: float) -> void:
 	camera.size=lerpf(camera.size,target_camera_size,1.-exp(-10.*dt))
 	focus=focus.lerp(target_focus,1-exp(-5*dt))
 	position_camera()
+	market.sync_visible_actors()
 	market.fit_fixed_signs()
 	# Refresh the ticket before culling so a turn of the camera or a change
 	# of destination can bring a hidden label back on the very next frame.

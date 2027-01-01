@@ -103,6 +103,20 @@ func cast_pass(view:Studio,track:Track,job:String,outfit:int,speed:float)->void:
 		await expose(view.stage)
 	visitor.free()
 
+func sample_arms(p:Runner,arm_extrema:Array)->void:
+	var sk:Skeleton3D=p.pack_rig
+	check(not p.body.acting and p.body.animator.current_animation==&"Running_A" and p.steps.gesture<.001,"free arms during farm run "+str(frames))
+	for j in 2:
+		var side:String=[".l",".r"][j]
+		var shoulder:=sk.get_bone_global_pose(sk.find_bone("upperarm"+side)).origin
+		var elbow:=sk.get_bone_global_pose(sk.find_bone("lowerarm"+side)).origin
+		var wrist:=sk.get_bone_global_pose(sk.find_bone("hand"+side)).origin
+		var upper:=elbow-shoulder
+		var bend:=rad_to_deg(upper.angle_to(wrist-elbow))
+		var pitch:=rad_to_deg(atan2(upper.z,-upper.y))
+		var span:Vector4=arm_extrema[j]
+		arm_extrema[j]=Vector4(minf(span.x,bend),maxf(span.y,bend),minf(span.z,pitch),maxf(span.w,pitch))
+
 func garden_pass()->void:
 	var p:Runner=g.player
 	p.position=Vector3(-10.45,0.,18.05)
@@ -111,9 +125,11 @@ func garden_pass()->void:
 	p.body.animator.active=true
 	p.body.animator.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	p.body.animator.play(&"Idle")
+	var arm_extrema:=[Vector4(180.,0.,180.,-180.),Vector4(180.,0.,180.,-180.)]
 	var begin:=p.position
 	for i in 2*RATE:
 		advance_player(p,1.)
+		if i>=4:sample_arms(p,arm_extrema)
 		var target:=p.position+Vector3(.034,.952,.0)
 		var yaw:=lerpf(.22,.78,smoothstep(.0,47.,i))
 		var eye:=Vector3(0.,sin(.327),cos(.327)).rotated(Vector3.UP,yaw)
@@ -123,6 +139,9 @@ func garden_pass()->void:
 		g.camera.look_at_from_position(target+eye*5.,target)
 		g.camera.reset_physics_interpolation()
 		await expose(root)
+	for span:Vector4 in arm_extrema:
+		print("Farm elbow flexion and upper arm pitch (degrees) ",span)
+		check(span.x>40. and span.w-span.z>23.,"both arms bent and swinging")
 	print("Garden run ",p.position-begin)
 	check(p.position.x-begin.x>8.9,"clear route in the live garden")
 

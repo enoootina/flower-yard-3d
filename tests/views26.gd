@@ -28,6 +28,10 @@ func setup_view()->void:
 	for i in 4:g.player.collect(0,g.player.position+Vector3.UP)
 	for i in 25:
 		g.player._physics_process(1./30.)
+		# The fixture advances physics without rendering. Advance the
+		# interaction too, so animation_finished releases both arms.
+		g.player.body.animator.advance(1./30.)
+	check(not g.player.body.acting,"basket preload action ended")
 	g.player.body.animator.play("Idle")
 	g.player.body.animator.seek(.17,true)
 	g.player.body.animator.pause()

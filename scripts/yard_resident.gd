@@ -28,6 +28,7 @@ func _physics_process(dt: float) -> void:
 		pause=3.8 if role=="seller" else 2.4
 		stop=(stop+1)%route.size()
 		return
+	var previous:=position
 	position=position.move_toward(route[stop],dt*1.35)
 	rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),1-exp(-8*dt))
-	actor.locomotion(.65)
+	actor.locomotion(previous.distance_to(position)/(3.*maxf(dt,.00001)*actor.scale.z*scale.z))

@@ -172,12 +172,18 @@ func tick(dt:float,p:Vector3)->void:
 		if ch.pause>0 or ch.path.is_empty():
 			n.locomotion(0.)
 			continue
-		var step:Vector3=Vector3(ch.path[0].x,0,ch.path[0].y)-n.position
-		if step.length()<.10:ch.path.remove_at(0)
-		else:
-			n.position+=step.limit_length(dt*(1.46+.062*i))
+		# A path node within reach must not add an extra stride in place.
+		var step:=Vector3.ZERO
+		while not ch.path.is_empty():
+			step=Vector3(ch.path[0].x,0,ch.path[0].y)-n.position
+			if step.length()>=.10:break
+			ch.path.remove_at(0)
+			step=Vector3.ZERO
+		if not step.is_zero_approx():
+			step=step.limit_length(dt*(1.46+.062*i))
+			n.position+=step
 			n.rotation.y=lerp_angle(n.rotation.y,atan2(step.x,step.z),.22)
-			n.locomotion(.77)
+		n.locomotion(step.length()/(3.*maxf(dt,.00001)*n.scale.z))
 		if ch.path.is_empty():n.action(&"Interact")
 	for i in 4:
 		town.berries[i]=maxf(0.,town.berries[i]-dt)

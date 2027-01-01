@@ -574,20 +574,23 @@ func move_people(dt:float)->void:
 			if ch.has("child"):
 				ch.child.visible=near
 				ch.child.animator.active=near
+		var before:float=body.position.x
 		if ch.wait>0.:
 			ch.wait-=dt
-			continue
-		body.position.x+=ch.step*ch.speed*dt
-		if absf(body.position.x)>22.:
-			body.position.x=22.*signf(body.position.x)
-			ch.step=-ch.step
-			ch.wait=1.5
+		else:
+			body.position.x+=ch.step*ch.speed*dt
+			if absf(body.position.x)>22.:
+				body.position.x=22.*signf(body.position.x)
+				ch.step=-ch.step
+				ch.wait=1.5
 		body.rotation.y=lerp_angle(body.rotation.y,ch.step*PI*.5,minf(1.,dt*6.))
-		if near:body.locomotion(.65 if ch.wait<=0 else 0.)
+		# Both walkers cover the same distance. The smaller child takes more steps.
+		var pace:=absf(body.position.x-before)/(3.*maxf(dt,.00001))
+		if near:body.locomotion(pace/body.scale.z)
 		if ch.has("child"):
 			ch.child.position=body.position+Vector3(.38,0,.62)
 			ch.child.rotation.y=body.rotation.y
-			if near:ch.child.locomotion(.82 if ch.wait<=0 else 0.)
+			if near:ch.child.locomotion(pace/ch.child.scale.z)
 
 func move_features(dt:float)->void:
 	var calm:bool=g.market.campaign.profile.calm

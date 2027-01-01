@@ -7,6 +7,9 @@ const SAMPLES:=120
 var total:=.0
 var peak:=.0
 var contacts:=0
+var left_floor:=PackedFloat32Array()
+var max_gap:=.0
+var samples:=0
 
 func sample(actor:Visual,speed:float,side:String)->void:
 	var sk:Skeleton3D=actor.suit.get_parent()
@@ -37,6 +40,7 @@ func sample(actor:Visual,speed:float,side:String)->void:
 	var weight_shift:=.0
 	var forward:=.0
 	var backward:=.0
+	if side==".l":left_floor.resize(SAMPLES+1)
 	var min_y:=INF
 	for i in SAMPLES+1:
 		player.seek(anim.length*i/SAMPLES,true)
@@ -49,6 +53,13 @@ func sample(actor:Visual,speed:float,side:String)->void:
 			if h<y:
 				y=h
 				point=p
+		if side==".l":
+			left_floor[i]=y
+		else:
+			var gap:=minf(left_floor[i],y)
+			max_gap=maxf(max_gap,gap)
+			samples+=1
+			check(gap<.006,label+"both shoes off ground at "+str(i))
 		min_y=minf(min_y,y)
 		if y<.013 and last_y<.013:
 			slip+=absf((transform*v-prev*v).z+dz)
@@ -60,7 +71,7 @@ func sample(actor:Visual,speed:float,side:String)->void:
 		if i==SAMPLES/2:backward=sk.get_bone_global_pose(hand).origin.z
 		if i==SAMPLES/4:weight_shift=sk.get_bone_global_pose(sk.find_bone("hips")).origin.x
 		if i==3*SAMPLES/4:weight_shift-=sk.get_bone_global_pose(sk.find_bone("hips")).origin.x
-	check(count>SAMPLES*.15 and min_y>=-.0001,label+"ground contact")
+	check(count>=SAMPLES/2 and min_y>=-.0001,label+"ground contact")
 	check(slip<.015,label+"slip per cycle "+str(slip))
 	check(weight_shift>.03,label+"weight follows support foot")
 	if not actor.has_package or side==".l":
@@ -120,6 +131,7 @@ func run()->void:
 		for side in [".l",".r"]:sample(actor,speed*1.27,side)
 		action_step(actor,&"Cheer" if worker else &"Interact")
 		actor.free()
+	print("Support samples ",samples,", maximum gap ",max_gap)
 	print("NPC support slip over %d cycles, mean %.5f, max %.5f"%[contacts,total/contacts,peak])
 	if failures==0:print("PASS: %d checks, 12 guests and 8 workers"%checks)
 	quit(1 if failures>0 else 0)

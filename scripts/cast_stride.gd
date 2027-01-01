@@ -2,7 +2,7 @@ extends RefCounted
 ## Bake the feet in floor coordinates once per costume. The animation player
 ## advances by distance travelled, so the support shoe stays put at any speed.
 const Rig=preload("res://scripts/cast_rig.gd")
-const SAMPLES:=64
+const SAMPLES:=96
 const SIDES:=[".l",".r"]
 const PATH:="Rig/Skeleton3D:"
 
@@ -13,6 +13,9 @@ var stride:=.0
 var stance:=.0
 var compact:=false
 var worker:=false
+var lead:=0.
+var toe_angle:=.0
+var leg_depth:=1.
 
 func bake(sk:Skeleton3D,mesh:Mesh,role:String,variant:int,idle:Animation,parcel:bool)->Animation:
 	rig=sk
@@ -22,13 +25,17 @@ func bake(sk:Skeleton3D,mesh:Mesh,role:String,variant:int,idle:Animation,parcel:
 	var size:=Rig.build(role,variant)
 	var depth:=Rig.depth(size)
 	var leg_scale:=.912*size.x/depth
-	var travel:=(2.05 if worker else 1.84)*maxf(.95,size.x)
-	if compact:travel*=.91
-	stride=clampf(travel/depth,2.14,3.18)
-	var contact:=.822
-	if compact:contact=.618 if worker else .624
-	contact*=clampf(leg_scale/1.43,.968,1.009)
-	stance=contact/stride
+	# The second heel must land before the first toe lifts. Fit a stride
+	# to the costume rather than stretching the floating part of a step.
+	stance=.521
+	# Costumes use unequal depth and height scales. Work in a metric
+	# frame so a slim character need not take two steps for one of a
+	# broader visitor of the same height.
+	leg_depth=lerpf(1.,leg_scale,.83 if compact else .95)
+	var span:=(.680 if compact else .809)*leg_depth
+	stride=span/stance
+	lead=span*(.406 if compact else .391)
+	toe_angle=.436 if compact else .611
 	clip.length=1.
 	clip.set_meta(&"travel",stride*depth)
 	clip.loop_mode=Animation.LOOP_LINEAR
@@ -55,7 +62,7 @@ func bake(sk:Skeleton3D,mesh:Mesh,role:String,variant:int,idle:Animation,parcel:
 		var ankle:=rig.get_bone_global_rest(foot).origin
 		var knee:=rig.get_bone_global_rest(rig.get_bone_parent(foot)).origin
 		var thigh:=rig.get_bone_global_rest(rig.find_bone("upperleg"+SIDES[j])).origin
-		lengths.append(thigh.distance_to(knee)+knee.distance_to(ankle)-.004)
+		lengths.append(thigh.distance_to(knee)+knee.distance_to(ankle)-.00125)
 		var sole:=PackedVector3Array()
 		for i in points.size():
 			if points[i].y>.075:continue
@@ -64,7 +71,7 @@ func bake(sk:Skeleton3D,mesh:Mesh,role:String,variant:int,idle:Animation,parcel:
 		soles[j]=sole
 	# Fit one smooth, periodic pelvis curve under the reach limits of both
 	# feet. A local clamp at every frame would make the head bob abruptly.
-	var high:=.575
+	var high:=.589
 	var feet_at:Array[Array]=[]
 	for i in SAMPLES:
 		var t:=float(i)/SAMPLES
@@ -76,6 +83,7 @@ func bake(sk:Skeleton3D,mesh:Mesh,role:String,variant:int,idle:Animation,parcel:
 		for j in 2:
 			var joint:=pelvic*rig.get_bone_rest(rig.find_bone("upperleg"+SIDES[j])).origin
 			var d:Vector3=feet[j].origin-hips-joint
+			d.z/=leg_depth
 			var limit:float=feet[j].origin.y-joint.y+sqrt(maxf(.0,lengths[j]*lengths[j]-d.x*d.x-d.z*d.z))
 			high=minf(high,limit-hips.y)
 	for i in SAMPLES+1:
@@ -112,10 +120,10 @@ func bake(sk:Skeleton3D,mesh:Mesh,role:String,variant:int,idle:Animation,parcel:
 	return clip
 
 func pelvis(phase:float)->Basis:
-	return Basis(Vector3.UP,-.094*cos(phase))*Basis(Vector3.BACK,-.032*sin(phase))
+	return Basis(Vector3.UP,-.195*cos(phase-.08))*Basis(Vector3.BACK,-.031*sin(phase))
 
 func sway_point(phase:float)->Vector3:
-	return Vector3(.032*sin(phase+.36),-.014*cos(2.*phase-.56),.0)
+	return Vector3(.047*sin(phase+.047),-.013*cos(2.*phase-1.43),.0)
 
 func track(bone:String,kind:Animation.TrackType)->int:
 	var path:=NodePath(PATH+bone)
@@ -130,28 +138,27 @@ func rotate(bone:String,t:float,basis:Basis)->void:
 
 func target(p:float,j:int)->Transform3D:
 	var flight:=clampf((p-stance)/(1.-stance),.0,1.)
-	var pitch:=-.144*(1.-smoothstep(.0,.09,p)+smoothstep(.65,.97,flight))
-	pitch+=(.475 if compact else .615)*smoothstep(stance*.501,stance+.042,p)*(1.-smoothstep(.13,.62,flight))
+	# Heel, full sole, forefoot, toe. Keep the trailing shoe on the
+	# ground as the leading heel begins accepting weight.
+	var pitch:=-.068*(1.-smoothstep(.0,.112,p)+smoothstep(.58,.955,flight))
+	pitch+=toe_angle*smoothstep(stance*.52,stance+.021,p)*(1.-smoothstep(.09,.66,flight))
 	var roll:=Basis(Vector3.RIGHT,pitch)
 	var bottom:=INF
 	for v in soles[j]:bottom=minf(bottom,(roll*v).y)
-	# Roll from heel to toe without spinning the support point on the ground.
 	var pivot:=.244 if pitch>=.0 else -.097
-	# Integrate the trapezoidal speed of the returning foot. Its velocity
-	# relative to the world is zero both at lift-off and at heel contact.
-	# Keep the boot's world velocity at zero through the last toe and
-	# first heel samples, including the shortest visitor's lower sole.
-	var u:=clampf((flight-.010)/.980,.0,1.)
-	var ramp:=(.141 if compact else .199)/stride
-	var move:=(u-ramp*.5)/(1.-ramp)
-	if u<ramp:move=u*u/(2.*ramp*(1.-ramp))
-	if u>1.-ramp:move=1.-(1.-u)*(1.-u)/(2.*ramp*(1.-ramp))
-	var z:=stride*(.392*stance-p+move)+.1385*sin(pitch)+pivot*(1.-cos(pitch))
-	var airborne:=minf(p-stance,1.-p)
-	if p<stance*.5:airborne=maxf(airborne,-p)
-	var clearance:=.022*smoothstep(-.046,.048,airborne)
-	clearance+=(.085 if worker else .041)*smoothstep(.0,.30,flight)*(1.-smoothstep(.31,.77,flight))
-	return Transform3D(roll,Vector3(.135 if j==0 else -.135,.004-bottom+clearance,z))
+	# Return with zero ground-relative velocity at lift-off and landing.
+	var u:=clampf((flight-.016)/.968,.0,1.)
+	var ramp:=.074
+	var progress:=(u-ramp*.5)/(1.-ramp)
+	if u<ramp:progress=u*u/(2.*ramp*(1.-ramp))
+	if u>1.-ramp:progress=1.-(1.-u)*(1.-u)/(2.*ramp*(1.-ramp))
+	var z:=lead+stride*(progress-p)+.1385*sin(pitch)+pivot*(1.-cos(pitch))
+	var free:=minf(p-stance,1.-p)
+	if p<.2:free=maxf(free,-p)
+	var clearance:=.016*smoothstep(-.014,.009,free)
+	clearance+=(.031 if worker else .027)*smoothstep(.0,.22,flight)*(1.-smoothstep(.27,.58,flight))
+
+	return Transform3D(roll,Vector3(.135 if j==0 else -.135,.0028-bottom+clearance,z))
 
 func solve_leg(t:float,side:String,hips:Vector3,pelvic:Basis,goal:Transform3D)->void:
 	var thigh:=rig.find_bone("upperleg"+side)
@@ -160,14 +167,22 @@ func solve_leg(t:float,side:String,hips:Vector3,pelvic:Basis,goal:Transform3D)->
 	var c:=rig.get_bone_global_rest(rig.find_bone("foot"+side))
 	var start:=hips+pelvic*rig.get_bone_rest(thigh).origin
 	var end:=goal.origin
-	var axis:=(end-start).normalized()
-	var length:=start.distance_to(end)
+	var extent:=end-start
+	extent.z/=leg_depth
+	var axis:=extent.normalized()
+	var length:=extent.length()
 	var ab:=b.origin-a.origin
 	var bc:=c.origin-b.origin
 	var reach:=(ab.length_squared()+length*length-bc.length_squared())/(2.*length)
-	var knee:=start+axis*reach+Vector3.BACK.slide(axis).normalized()*sqrt(maxf(.0,ab.length_squared()-reach*reach))
+	var arc:=axis*reach+Vector3.BACK.slide(axis).normalized()*sqrt(maxf(.0,ab.length_squared()-reach*reach))
+	arc.z*=leg_depth
+	var knee:=start+arc
 	var upper:=Basis(Quaternion(ab.normalized(),(knee-start).normalized()))*a.basis
 	var lower:=Basis(Quaternion(bc.normalized(),(end-knee).normalized()))*b.basis
+	# Bring the knee and the ankle back to mesh coordinates. Preserve
+	# both limb lengths in the same space where the shoes touch ground.
+	clip.position_track_insert_key(track("lowerleg"+side,Animation.TYPE_POSITION_3D),t,upper.inverse()*(knee-start))
+	clip.position_track_insert_key(track("foot"+side,Animation.TYPE_POSITION_3D),t,lower.inverse()*(end-knee))
 	rotate("upperleg"+side,t,pelvic.inverse()*upper)
 	rotate("lowerleg"+side,t,upper.inverse()*lower)
 	rotate("foot"+side,t,lower.inverse()*goal.basis*c.basis)

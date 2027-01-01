@@ -78,6 +78,7 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 	if role=="customer":
 		outfit=saved_outfit if saved_outfit>=0 and saved_outfit<Visual.CUSTOMER_COLORS.size() else randi_range(0,Visual.CUSTOMER_COLORS.size()-1)
 	skin.dress(role,outfit)
+	setup_footing()
 	skin.greet()
 	if role=="customer":preload("res://scripts/cast_travel.gd").mount(skin,self)
 	add_child(nav)
@@ -199,8 +200,27 @@ func wait_in_line(index:int,dt:float)->void:
 	skin.rotation.z=lerpf(skin.rotation.z,peek+.016*sin(idle_time*1.6+outfit),1.-exp(-5.*dt))
 	if index==0 and beat<dt:skin.action(&"Interact")
 
+# Keep the brisk pace of the marketplace without forcing a short stride
+# into a sprint. Staff use their own work and upgrade rates.
+func staff_speed()->float:
+	var travel:=float(skin.animator.get_animation(&"Running_A").get_meta(&"travel"))
+	return minf(2.2,travel*1.63)
+
+func visitor_speed(requested:float)->float:
+	var travel:=float(skin.animator.get_animation(&"market/Walk").get_meta(&"travel"))
+	var rate:=1.52
+	if outfit in [3,11]:rate=1.38
+	elif outfit==7:rate=1.65
+	elif outfit==2:rate=1.44
+	return minf(requested,travel*rate*(requested/2.6))
+
 func walk(goal:Vector3,dt:float,speed:float) -> bool:
-	if position.distance_to(goal)<.23:
+	# Queue marks are exact. Cover the last few centimetres with a real
+	# step, including the final partial frame, before reporting arrival.
+	var queue_mark:=role=="customer" and not leaving
+	var remaining:=position.distance_to(goal)
+	var settle:=queue_mark and remaining<.235
+	if remaining<(.00001 if queue_mark else .23):
 		if role!="customer":position=get_parent().routes.separated_step(self,position,dt)
 		skin.locomotion(0)
 		return true
@@ -210,9 +230,9 @@ func walk(goal:Vector3,dt:float,speed:float) -> bool:
 		nav.target_position=goal
 	skin.rotation.x=lerpf(skin.rotation.x,.084 if cart else 0.,minf(1.,dt*7.))
 	skin.rotation.z=lerpf(skin.rotation.z,0.,minf(1.,dt*7.))
-	var next:=nav.get_next_path_position()
+	var next:=goal if settle else nav.get_next_path_position()
 	var step:=next-position
-	if step.length()>.012:
+	if settle or step.length()>.012:
 		var old:=position
 		var goal_yaw:=atan2(step.x,step.z)
 		if absf(angle_difference(rotation.y,goal_yaw))>.47:
@@ -228,12 +248,27 @@ func walk(goal:Vector3,dt:float,speed:float) -> bool:
 			position=get_parent().routes.separated_step(self,position.move_toward(next,dt*speed),dt)
 			cart_view.roll((position-old).dot(basis.z),turn_delta)
 		else:
-			position=get_parent().routes.separated_step(self,position.move_toward(next,dt*speed),dt)
-			rotation.y=lerp_angle(rotation.y,goal_yaw,1-exp(-11*dt))
+			var turn:=angle_difference(rotation.y,goal_yaw)
+			var budget:=dt*speed
+			# Face into the new aisle before pushing off. A reversal should
+			# not carry the actor backwards for the first half of a step.
+			if not settle:
+				budget*=1.-smoothstep(.31,1.18,absf(turn))
+			var proposed:=position.move_toward(next,budget)
+			if not settle and budget>.0:
+				proposed=get_parent().routes.separated_step(self,proposed,dt)
+				proposed=position+(proposed-position).limit_length(budget)
+			var delta:=proposed-position
+			if delta.length_squared()>.000001:
+				var avoid:=angle_difference(goal_yaw,atan2(delta.x,delta.z))
+				goal_yaw+=clampf(avoid,-.63,.63)
+			var change:=angle_difference(rotation.y,goal_yaw)
+			rotation.y+=clampf(change,-8.7*dt,8.7*dt)
+			position=proposed
 		var actual:=position-old
 		skin.locomotion(Vector2(actual.x,actual.z).length()/(maxf(.00001,dt)*3.))
 	else: skin.locomotion(0)
-	return position.distance_to(goal)<.23
+	return position==goal if queue_mark else position.distance_to(goal)<.23
 
 # The projected lane pitch is 1.015 world units at a 28 degree yaw.
 # Keep front cards below that width and second-row cards below the row pitch.
@@ -498,7 +533,70 @@ func watch_break(dt:float)->void:
 	if cycle<.94:
 		emote("talk",Vector3(.455 if my_turn else -.455,1.16 if coffee else 1.3,1.58),.71+.30*sin(cycle*PI))
 
+const Paths=preload("res://scripts/path_mason.gd")
+static var contact_plane:PlaneMesh
+var paving:MeshInstance3D
+var shadow:MeshInstance3D
+var contact:ShaderMaterial
+var left_foot:int
+var right_foot:int
+var last_floor_point:=Vector2.INF
+var last_mesh:=0
+var ground_height:=.0
+
+func setup_footing()->void:
+	# Only actors in the farm have a physical flagstone mesh. Portraits,
+	# standalone rigs and other stages keep their own floor and lighting.
+	paving=get_node_or_null("../../GardenFlagstones") as MeshInstance3D
+	if not paving:return
+	if not contact_plane:
+		contact_plane=PlaneMesh.new()
+		contact_plane.size=Vector2(1.09,1.66)
+	shadow=skin.get_node("ContactShadow")
+	shadow.mesh=contact_plane
+	contact=ShaderMaterial.new()
+	contact.shader=preload("res://shaders/market_contact.gdshader")
+	shadow.material_override=contact
+	var sk:Skeleton3D=skin.head_socket.get_parent()
+	left_foot=sk.find_bone("foot.l")
+	right_foot=sk.find_bone("foot.r")
+	sk.skeleton_updated.connect(shade_feet.bind(sk))
+	align_floor(1.)
+
+func align_floor(dt:float)->void:
+	var floor_mesh:=paving.mesh
+	if not floor_mesh or not floor_mesh.has_meta(&"walk_bounds"):return
+	var at:=Vector2(position.x,position.z)
+	if last_mesh!=floor_mesh.get_instance_id() or at!=last_floor_point:
+		last_mesh=floor_mesh.get_instance_id()
+		last_floor_point=at
+		ground_height=Paths.LEVEL if Paths.paved(floor_mesh,at) else -.026
+	# Ease the small step over the kerb without affecting navigation, cart
+	# steering, or the actor coordinates saved with the current transaction.
+	# A customer looking around the queue tilts toward the outside shoe.
+	var side_contact:=minf(.009,absf(skin.basis.x.y)*.11)
+	var next:=move_toward(skin.position.y,ground_height-.002+side_contact,.64*dt)
+	if skin.position.y!=next:skin.position.y=next
+	# Counter any lean around the feet while reaching or pushing a cart.
+	var level:=skin.basis.inverse()*Basis(Vector3.UP,skin.rotation.y)
+	var pose:=Transform3D(level,level.y*(ground_height+.004-next))
+	if shadow.transform!=pose:shadow.transform=pose
+
+func shade_feet(sk:Skeleton3D)->void:
+	if not skin.animator.active or not is_visible_in_tree():return
+	# Read the final pose after the walking and carrying modifiers. Both
+	# soles share the original one-quad shadow draw, including on mobile.
+	var local:=shadow.global_transform.affine_inverse()*sk.global_transform
+	var binds:=skin.suit.skin
+	var left:=local*sk.get_bone_global_pose(left_foot)*binds.get_bind_pose(left_foot)
+	var right:=local*sk.get_bone_global_pose(right_foot)*binds.get_bind_pose(right_foot)
+	contact.set_shader_parameter(&"left_heel",left*Vector3(.15,.004,-.077))
+	contact.set_shader_parameter(&"left_toe",left*Vector3(.193,.011,.197))
+	contact.set_shader_parameter(&"right_heel",right*Vector3(-.15,.004,-.077))
+	contact.set_shader_parameter(&"right_toe",right*Vector3(-.193,.011,.197))
+
 func _process(dt:float)->void:
+	if paving and skin.animator.active:align_floor(dt)
 	if emotion and emotion.visible:emotion.hide()
 	if role!="customer":
 		if role!="":watch_break(dt)

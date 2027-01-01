@@ -69,9 +69,9 @@ func patrons(dt:float,w,detail:int,wet:bool,calm:bool,watch:Vector3)->void:
 			b.animator.active=active
 		if not door.is_empty():door.guest_at_door=active and b.position.distance_to(door.base)<1.49
 		if not near:continue
+		var previous:Vector3=b.position
 		if ch.wait>0.:
 			ch.wait=maxf(0.,ch.wait-dt)
-			b.locomotion(0.)
 		else:
 			var dest:Vector3=ch.route[ch.target]
 			var delta:Vector3=dest-b.position
@@ -88,9 +88,11 @@ func patrons(dt:float,w,detail:int,wet:bool,calm:bool,watch:Vector3)->void:
 					if dest.distance_to(hero)<1.16 and d<1.17:
 						ch.wait=.68
 						ch.target=(ch.target+1)%ch.route.size()
-				b.rotation.y=lerp_angle(b.rotation.y,atan2(delta.x,delta.z),minf(1.,dt*6.))
+				var step:=next-previous
+				if step.length_squared()>.000001:
+					b.rotation.y=lerp_angle(b.rotation.y,atan2(step.x,step.z),minf(1.,dt*6.))
 				b.position=next
-				b.locomotion(.69)
+		b.locomotion(previous.distance_to(b.position)/(3.*maxf(dt,.00001)*b.scale.z))
 		if wet and active and detail>0:
 			if not shade:
 				shade=Parasols.new()

@@ -46,7 +46,6 @@ func join_party(actor,kind:int)->void:
 	# Leave the hand nearest a companion on the lead or stroller.
 	actor.skin.shopping_hand.bone_name="hand.r" if side>0. else "hand.l"
 	position=Vector3(side*.678,.039,.096)
-	previous=global_position
 	match category:
 		0:
 			child=Visual.new()
@@ -95,6 +94,7 @@ func join_party(actor,kind:int)->void:
 				wrist=customer.skin.socket(customer.skin.head_socket.get_parent(),"hand.l")
 			else:wrist=customer.skin.socket(customer.skin.head_socket.get_parent(),"hand.r")
 			hold_leash()
+	previous=global_position
 
 func _process(dt:float)->void:
 	if not is_instance_valid(customer):return
@@ -112,18 +112,21 @@ func _process(dt:float)->void:
 	if child:
 		if push.is_running() and not clasp.is_running():clasp.start()
 		elif not push.is_running() and clasp.is_running():clasp.stop()
-		child.animator.active=visible and running
+		# Reduced effects silence gestures, but a visible child must still walk.
+		child.animator.active=visible and customer.skin.animator.active
 		if child.distant!=customer.skin.distant:child.distance_detail(customer.skin.distant)
-	if not visible:return
-	var d:=minf(.17,global_position.distance_to(previous))
+	var d:=global_position.distance_to(previous)
 	previous=global_position
+	if not visible:return
+	if child and child.animator.active:
+		child.locomotion(d/(maxf(.0001,dt)*3.*child.global_basis.z.length()) if customer.skin.moving else 0.)
 	if not running:
 		if pet and customer.skin.animator.active:hold_leash()
 		return
+	d=minf(.17,d)
 	pose_time+=dt
 	step_phase+=d*13.
 	if child:
-		child.locomotion(d/(maxf(.0001,dt)*3.*.566) if customer.skin.moving else 0.)
 		child.rotation.y=.27*sin(pose_time*2.7) if customer.skin.moving else -.58*side+.16*cos(pose_time*2.3)
 		child.rotation.x=-.025-.029*cos(pose_time*2.4)
 		if customer.purchased and not child.has_meta("happy"):

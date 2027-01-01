@@ -165,9 +165,10 @@ func family_arrives()->void:
 		var end:=person.position
 		person.position.z+=1.3
 		person.rotation.y=PI
-		person.locomotion(.65)
+		var duration:=1.1
+		person.locomotion(person.position.distance_to(end)/(3.*duration*person.scale.z))
 		var t:=person.create_tween()
-		t.tween_property(person,"position",end,1.1)
+		t.tween_property(person,"position",end,duration)
 		t.tween_callback(func():person.locomotion(0.))
 	var label:Label3D=market.sign_at(FAMILY_AT+Vector3.UP*2.35,"",.0046)
 	label.reparent(family_view,true)

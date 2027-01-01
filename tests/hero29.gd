@@ -168,15 +168,18 @@ func inspect()->void:
 				check(g.is_finite() and absf(g.basis.determinant()-1.)<.003,"rigid bone in "+String(key))
 	holder.free()
 
-func knee_swing(anim:Animation)->float:
+func knee_swing(anim:Animation,sk:Skeleton3D)->float:
+	# Rotation in an unscaled mesh overstates the swing of a slim leg.
+	# Compare the actual thigh directions in the scaled costume.
+	var axis:=sk.get_bone_rest(sk.find_bone("lowerleg.l")).origin
 	var path:=NodePath("Rig/Skeleton3D:upperleg.l")
 	var tr:=anim.find_track(path,Animation.TYPE_ROTATION_3D)
 	if tr<0:return .0
 	var peak:=.0
 	for k in 16:
 		var t:=anim.length*k/16.
-		var a:=anim.rotation_track_interpolate(tr,t)
-		var b:=anim.rotation_track_interpolate(tr,fmod(t+anim.length*.5,anim.length))
+		var a:=sk.global_basis*(anim.rotation_track_interpolate(tr,t)*axis)
+		var b:=sk.global_basis*(anim.rotation_track_interpolate(tr,fmod(t+anim.length*.5,anim.length))*axis)
 		peak=maxf(peak,a.angle_to(b))
 	return peak
 
@@ -192,9 +195,9 @@ func inspect_cast()->void:
 			var actor=model.get_child(0)
 			var name:=Gallery.item_name(page,slot)
 			var clip:=&"market/Walk" if page==4 else &"Running_A"
-			gait[Vector2i(page,slot)]=knee_swing(actor.animator.get_animation(clip))
+			gait[Vector2i(page,slot)]=knee_swing(actor.animator.get_animation(clip),actor.head_socket.get_parent())
 			if page==4:
-				var carry:=knee_swing(actor.animator.get_animation(&"market/Carry"))
+				var carry:=knee_swing(actor.animator.get_animation(&"market/Carry"),actor.head_socket.get_parent())
 				check(is_equal_approx(carry,gait[Vector2i(page,slot)]),name+" steady legs with parcel")
 			var head:Mesh=actor.face.mesh
 			var outfit:Mesh=actor.suit.mesh

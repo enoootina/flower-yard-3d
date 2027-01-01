@@ -9,6 +9,7 @@ var car:Node3D
 var porter:Node3D
 var boxes:=[]
 var reaching:=false
+var previous_elapsed:=.0
 
 func build(index:int)->void:
 	name="DeliveryTruck%d"%(index+1)
@@ -89,9 +90,14 @@ func animate_truck(game,t:Dictionary,from:int,to:int,elapsed:float)->void:
 		porter.show()
 		porter.animator.active=true
 		var step:=smoothstep(.72,1.,arm)
+		var before:=porter.position.z
 		porter.position=Vector3(side*1.447,0,lerpf(1.52,-.411,step))
-		porter.rotation.y=lerp_angle(PI,PI if fraction<.5 else 0.,step)
-		porter.locomotion(.78 if step>0. else 0.)
+		porter.rotation.y=PI if fraction<.5 else 0.
+		# Measure in the truck's local frame, so its map scale cancels.
+		var dt:=elapsed-previous_elapsed
+		var distance:=absf(porter.position.z-before) if reaching and dt>.00001 else 0.
+		porter.locomotion(distance/(3.*maxf(dt,.00001)*porter.scale.z))
+		previous_elapsed=elapsed
 		if not reaching:
 			porter.handoff()
 			reaching=true

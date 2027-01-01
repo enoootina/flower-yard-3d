@@ -179,4 +179,14 @@ func build(region:int)->ArrayMesh:
 		loops.append(loop)
 		kerbstones(loop)
 	pave(loops)
-	return finish()
+	var surface:=finish()
+	# Reuse the rounded paving contours, including the grass islands. A new
+	# mesh carries its own contours whenever a gate or queue lane is opened.
+	surface.set_meta(&"walk_bounds",loops)
+	return surface
+
+static func paved(mesh:Mesh,at:Vector2)->bool:
+	var inside:=false
+	for boundary:PackedVector2Array in mesh.get_meta(&"walk_bounds"):
+		if Geometry2D.is_point_in_polygon(at,boundary):inside=not inside
+	return inside
