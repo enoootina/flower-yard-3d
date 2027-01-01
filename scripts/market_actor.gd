@@ -129,7 +129,7 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 	elif role=="porter":
 		pack.position=Vector3(0,.632,.484)
 		tray=Visual.Models.instance(skin,Visual.basket_model(true),pack.position)
-		tray.scale=Vector3(.83,.82,.83)
+		tray.scale=Vector3(.61,.82,.78)
 		pack.scale=tray.scale
 		var bones:Skeleton3D=skin.head_socket.get_parent()
 		for s in [-1,1]:
@@ -181,6 +181,7 @@ func fit_cart()->void:
 	cart_view.build(true)
 	cart_view.position=Vector3.BACK*Cart.OFFSET
 	pack.reparent(cart_view,false)
+	pack.scale=Vector3(.83,.82,.83)
 	pack.show()
 	pack.position=Vector3(0,.485,0)
 	# Reuse the two box-carrying solvers, docking each wrist to its handle.

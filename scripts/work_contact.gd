@@ -140,8 +140,8 @@ func _process_modification()->void:
 		# over the rim (y = .5125). Clear the higher rear corner posts.
 		var frame:Transform3D=actor.global_transform.affine_inverse()*carrier.tray.global_transform
 		for side in [-1,1]:
-			var contact:=frame*Vector3(.553*side,.49,-.086)
-			var elbow:=frame*Vector3(.565*side,.808,-.487)
+			var contact:=frame*Vector3(.558*side,.496,-.038)
+			var elbow:=frame*Vector3(.713*side,.602,-.538)
 			var fingers:=frame.basis*Vector3(-.2*side,-.13,1.)
 			hold(side,contact,fingers,frame.basis*Vector3(side,.15,.0),-.4,-.17,elbow)
 
@@ -160,6 +160,7 @@ func hold(side:int,contact:Vector3,fingers:Vector3,back:Vector3,curl:float,thumb
 	var n:=back.slide(f).normalized()
 	var goal:=contact+width*(n*.020-f*.058)
 	var origin:=pose.rig*pose.pos(upper)
+	if elbow_target.is_finite():origin+=Vector3(.026*side,-.017,.003)
 	var reach:=goal-origin
 	var size:=.213 if pose.id in [0,2,4,7] else .245
 	# Solve the hinge in world proportions. The rigs have different X/Y/Z
