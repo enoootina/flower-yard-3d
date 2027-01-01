@@ -211,7 +211,7 @@ const ELBOW:=[
 	[-0.3018,1.0525,0.04,0.3445,1.034,0.025], # Cyclist
 	[-0.2904,1.0135,0.136,0.3308,1.304,0.087], # Collector
 	[-0.2696,1.1442,0.044,0.2364,1.067,0.137], # Sakura
-	[-0.2087,1.031,0.171,0.2069,1.021,0.052], # Honey
+	[-0.2087,1.031,0.171,0.398,1.082,-0.101], # Honey
 	[-0.2938,1.1225,0.046,0.3651,1.364,0.004], # Marine
 ]
 # Paired upper leg, calf, upper sleeve and lower sleeve cross-sections.
@@ -468,10 +468,10 @@ func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0,dorsal:=Ve
 		# Orient the back of a hand by the object touching its palm.
 		# Keep the normal orthogonal to the line of the long finger.
 		var back:=Vector3.ZERO
-		if id==20 and side==1:back=Vector3(.41,.1,1.)
-		elif id==22 and side==1:back=Vector3(.16,.29,.88)
+		if id==20 and side==1:back=Vector3(.10,.09,1.)
+		elif id==22 and side==1:back=Vector3(.03,.13,.98)
 		elif id==22 and side==-1:back=Vector3(-.65,.132,1.)
-		elif id==21:back=Vector3(.62*side,.23,1.)
+		elif id==21:back=item.basis*Vector3(.448*side,.03,.91)
 		if not back.is_zero_approx():
 			var posed:=(rig.basis.inverse()*back).slide(toward).normalized()
 			var presented:=(wrist*Vector3(.947*side,.32,0.)).slide(toward).normalized()
@@ -533,6 +533,31 @@ func hold(side:int,contact:Vector3,fingers:Vector3,back:Vector3,curl:float,thumb
 	var wrist:=centre-direction_world*.058*width
 	grip(side,wrist,Vector3(side,-1.,0.),direction_world,.0,back_world,width,curl,thumb)
 
+# Apply the same handle contact in the portrait and in motion. The
+# opposite arm still swings with the walking clip on the market path.
+func carry_handle(side:int)->void:
+	# Fingers cross the crown of the handle before curving underneath.
+	var ridge:Vector3
+	match id:
+		0:ridge=Vector3(.001,.023,.012)
+		8:ridge=Vector3(0,.034,.025)
+		16:ridge=Vector3(0,.018,.032)
+		17:ridge=Vector3(0,.031,.049)
+		19:ridge=Vector3(-.007,.035,.038)
+	var pitch:=.57 if id==17 else .46
+	if id==0:
+		# Carry the handle on the curled fingers, wrist behind its crown.
+		hold(side,ridge,Vector3(.17,.22,1.),Vector3(.13,1.,-.21),1.65,.43,item)
+	else:
+		# The tote rides higher than the other handles. Its owner's
+		# forearm rises, so send the fingers over the handle first.
+		var sweep:=-.08*side
+		if id==8:
+			pitch=-.11
+			sweep=-.11
+		elif id==19:sweep=.27
+		hold(side,ridge,Vector3(sweep,-pitch,1.),Vector3(0,1.,pitch),2.33 if id==8 else 1.97,.83 if id==19 else .28,item)
+
 func hands()->void:
 	var down:=Vector3.DOWN
 	var front:=Vector3.BACK
@@ -540,70 +565,66 @@ func hands()->void:
 	match id:
 		0,8,16,17,19:
 			var side:=1 if id==16 else -1
-			# Fingers cross the crown of the handle before curving underneath.
-			var ridge:Vector3
+			carry_handle(side)
 			match id:
-				0:ridge=Vector3(0,.006,.029)
-				8:ridge=Vector3(0,.023,.032)
-				16:ridge=Vector3(0,.018,.032)
-				17:ridge=Vector3(0,.031,.049)
-				19:ridge=Vector3(-.007,.032,.036)
-			var pitch:=.57 if id in [8,17] else .46
-			hold(side,ridge,Vector3(-.08*side,-pitch,1.),Vector3(0,1.,pitch),1.97,.83 if id==19 else .28,item)
-			match id:
-				0:hold(1,Vector3(.357,1.181,.281)*height,Vector3(-.94,.31,.16),front,1.67,1.04)
-				8:hold(1,Vector3(.153,1.125,.244)*height,Vector3(-.39,.91,.08),front,1.04,.63)
-				16:hold(-1,Vector3(-.272,.763,.106)*height,Vector3(-.55,-.89,.022),Vector3(-.79,.11,.71),.35,.15)
-				17:hold(1,Vector3(.258,.803,.401)*height,Vector3(-.49,-.96,.17),Vector3(.22,.0,.98),.47,.38)
+				0:hold(1,Vector3(.358,1.16,.295)*height,Vector3(-.43,.57,.79),Vector3(.84,.01,.46),1.59,.46)
+				8:hold(1,Vector3(.187,1.204,.244)*height,Vector3(-.63,.69,.32),Vector3(.11,.08,1.),.86,.42)
+				16:hold(-1,Vector3(-.251,.751,.12)*height,Vector3(-.37,-.95,.19),Vector3(-.89,.11,.58),.45,.21)
+				17:hold(1,Vector3(.249,.797,.289)*height,Vector3(-.49,-.82,.313),Vector3(.46,.0,.97),.99,.43)
 				19:brim()
 		1:
-			for side in [-1,1]:
-				hold(side,Vector3(.328*side,-.054,.176),Vector3(-.23*side,.06,1.),Vector3(side,0,.23),1.45,.68,item)
+			# Cup the lower corners while the wrists follow the forearms.
+			hold(-1,Vector3(-.319,-.096,.169),Vector3(.41,-.27,.77),Vector3(-.81,-.27,.34),1.14,.42,item)
+			hold(1,Vector3(.319,-.095,.161),Vector3(-.23,-.32,.94),Vector3(.91,-.21,.16),1.37,.56,item)
 		2:
-			hold(-1,Vector3(-.105,-.053,.074),Vector3(.68,.35,.72),Vector3(-.4,.0,.9),.77,.82,item)
-			hold(1,Vector3(.122,-.04,.039),Vector3(-.39,.67,.85),Vector3(.94,.21,.53),.97,.78,item)
+			hold(-1,Vector3(-.066,-.086,.081),Vector3(.91,.18,.43),Vector3(-.27,-.52,.83),.61,.02,item)
+			hold(1,Vector3(.126,-.063,.044),Vector3(-.18,.58,.84),Vector3(.88,-.25,.27),.97,.16,item)
 		3:
-			hold(-1,Vector3(-.146,.885,.177)*height,Vector3(.94,.12,.43),front,1.53,.81)
-			hold(1,Vector3(.018,.007,.029),Vector3(-.78,.71,.13),front,.66,.57,item)
+			hold(-1,Vector3(-.166,.89,.169)*height,Vector3(.85,-.13,.37),Vector3(-.48,.04,.89),1.67,.82)
+			hold(1,Vector3(.026,.01,.035),Vector3(-.48,.84,.21),Vector3(.38,.07,.87),.69,.11,item)
 		4:
-			hold(-1,Vector3(-.13,.052,.109),Vector3(.68,.57,.53),Vector3(-.54,.0,.89),.69,.39,item)
-			hold(1,Vector3(.022,-.107,.018),Vector3(-.57,.20,.89),Vector3(.93,.05,.47),1.68,.88,item)
+			hold(-1,Vector3(-.159,.148,.096),Vector3(.73,.59,.56),Vector3(-.65,.21,.73),.83,.06,item)
+			hold(1,Vector3(.034,-.14,.033),Vector3(-.28,-.04,.96),Vector3(.97,.03,.37),1.64,.52,item)
 		5:
-			for side in [-1,1]:
-				hold(side,Vector3(.103*side,-.032,.092),Vector3(-.58*side,.23,.8),Vector3(side,.01,.77),.74,.38,item)
+			# One hand under the jar, one steadying the far side.
+			hold(-1,Vector3(-.07,-.105,.108),Vector3(.83,.07,.52),Vector3(-.55,-.59,.78),.56,.127,item)
+			hold(1,Vector3(.125,-.034,.093),Vector3(-.39,.28,.85),Vector3(.78,.02,.56),.88,.12,item)
 		6:
-			for side in [-1,1]:
-				hold(side,Vector3(.197*side,.013*side,.051),Vector3(-.72*side,.11,.67),Vector3(.65*side,.0,.7),.97,.79,item)
+			# Brace the lower rail with one glove, the opposite stile with the other.
+			hold(-1,Vector3(-.151,-.11,.047),Vector3(.9,-.27,.13),Vector3(-.1,-.06,.92),.43,.04,item)
+			hold(1,Vector3(.215,.063,.033),Vector3(-.32,.42,.90),Vector3(.87,.03,.38),1.32,.41,item)
 		7:
-			hold(-1,Vector3(.125,1.083,.221)*height,Vector3(.49,.85,.08),front,.73,.47)
-			hold(1,Vector3(.047,.013,.043),Vector3(.63,.91,.26),Vector3(.63,-.52,.83),1.11,.43,item)
+			hold(-1,Vector3(.111,1.18,.289)*height,Vector3(.70,.72,.01),front,.95,.31)
+			hold(1,Vector3(.063,.007,.033),Vector3(.49,.89,.32),Vector3(.88,-.52,.29),1.12,.33,item)
 		9:
-			hold(-1,Vector3(.012,.008,.033),Vector3(.95,.11,.15),front,.48,.54,item)
+			hold(-1,Vector3(.003,.012,.024),Vector3(.96,-.16,.33),front,.32,.49,item)
 			brim()
 		10:
 			hold(-1,Vector3(.101,.899,.24)*height,Vector3(.71,-.68,.22),front,.52,.21)
-			hold(1,Vector3(.063,.862,.347)*height,Vector3(-.57,-.81,.13),front,.38,.28)
+			hold(1,Vector3(.093,.865,.279)*height,Vector3(-.55,-.77,.35),front,.46,.39)
 		11:
-			hold(-1,Vector3(-.224,.962,.299)*height,Vector3(.91,.03,.35),Vector3(-.31,.27,.87),1.31,.49)
+			hold(-1,Vector3(-.242,.926,.252)*height,Vector3(.81,-.43,.34),Vector3(-.44,.14,.93),1.53,.81)
 			hold(1,Vector3(-.055,-.023,.011),Vector3(.66,.09,.75),down,.11,.02,item)
 		12:
 			hold(-1,Vector3(.015,.002,.006),Vector3(.65,.21,.83),Vector3(-.51,.0,.94),.87,.69,item)
-			hold(1,Vector3(.225,.828,.104)*height,Vector3(-.21,-.97,-.15),Vector3(.63,.08,.91),.49,.38)
+			hold(1,Vector3(.192,.79,.119)*height,Vector3(-.37,-.91,.24),Vector3(.39,.05,.93),.89,.48)
 		13:
-			hold(-1,Vector3(.0,.004,.038),Vector3(.97,.24,.28),front,1.9,.98,item)
-			hold(1,Vector3(.44,1.303,.165)*height,Vector3(.91,.30,.21),Vector3(.34,-.88,.5),.34,.12)
+			hold(-1,Vector3(-.014,.005,.047),Vector3(.73,.632,.351),Vector3(-.37,-.3,.97),1.96,.79,item)
+			hold(1,Vector3(.428,1.3,.194)*height,Vector3(.89,.37,.295),Vector3(.24,-.93,-.33),.14,.11)
 		14:
-			for side in [-1,1]:
-				hold(side,Vector3(.18*side,-.035,.033),Vector3(-.79*side,.36,.56),Vector3(.52*side,.08,1.),.71,.64,item)
+			# The far edge of the open book turns away from the torso.
+			hold(-1,Vector3(-.17,-.007,.029),Vector3(.79,.36,.56),Vector3(-.52,.08,1.),.68,.64,item)
+			hold(1,Vector3(.18,-.045,.009),Vector3(.19,.25,.96),Vector3(.96,.04,.57),1.49,.62,item)
 		15:
-			for side in [-1,1]:
-				hold(side,Vector3(.048*side,-.015,.034),Vector3(-.86*side,.0,.67),Vector3(.68*side,.0,.89),1.26,.74,item)
+			# Stagger the palms above and below the same narrow bunch.
+			hold(-1,Vector3(-.032,.007,.035),Vector3(.93,.21,.5),Vector3(-.49,.01,.9),1.07,.59,item)
+			hold(1,Vector3(.03,-.05,.023),Vector3(-.42,.09,.91),Vector3(.87,.07,.45),1.55,.65,item)
 		18:
-			hold(-1,Vector3(-.126,.91,.192)*height,Vector3(.94,.0,.37),front,.81,.41)
-			hold(1,Vector3(.085,.042,.129),Vector3(-.15,-.92,.28),front,1.41,.83,item)
+			hold(-1,Vector3(-.12,.903,.153)*height,Vector3(.83,-.31,.45),front,.69,.39)
+			hold(1,Vector3(.082,.045,.14),Vector3(-.19,-.74,.61),front,1.6,.68,item)
 		20:
-			grip(-1,Vector3(-.429,1.39,.164),Vector3(-.8,-1.,-.18),Vector3(-.97,.255,.16),-2.46)
-			grip(1,Vector3(.114,1.249,.168),Vector3(1.19,-1.23,-.45),Vector3(-.71,.56,-.39),.51)
+			grip(-1,Vector3(-.44,1.392,.177),Vector3(-.8,-1.,-.18),Vector3(-.97,.316,.145),-2.46)
+			grip(1,Vector3(.090,1.243,.167),Vector3(1.19,-1.23,-.45),Vector3(-.96,.21,-.19),.51)
 			var skin:Skin=actor.suit.skin
 			var pivot:=Vector3(.194,1.203,-.014)
 			var roll:=Basis(Quaternion(Vector3.DOWN,Vector3(-.61,-.33,.84).normalized()))
@@ -612,16 +633,16 @@ func hands()->void:
 			var sleeve:=Transform3D(roll,pivot-roll*pivot+Vector3(.01,.006,.009))
 			skin.set_bind_pose(sk.get_bone_count(),skin.get_bind_pose(sk.find_bone("upperarm.l"))*sleeve)
 		21:
-			grip(-1,item*Vector3(-.172,-.022,.049),Vector3(-1.19,-1.23,-.45),Vector3(.87,.22,.18),-.81)
-			grip(1,item*Vector3(.212,-.002,.063),Vector3(1.19,-1.23,-.45),Vector3(-.9,.16,.29),.91)
+			grip(-1,item*Vector3(-.212,-.035,.030),Vector3(-1.19,-1.23,-.45),item.basis*Vector3(.89,-.12,.46),-.81)
+			grip(1,item*Vector3(.213,-.005,.027),Vector3(1.19,-1.23,-.45),item.basis*Vector3(-.89,.079,.46),.91)
 		22:
-			grip(-1,Vector3(-.081,.943,.088),Vector3(-1.19,-1.23,-.45),Vector3(.54,-.74,-.54),-.55)
-			grip(1,head+direction*Vector3(.277,.255,.128),Vector3(1.,-.61,.18),Vector3(-.84,.36,-.43),-.95)
+			grip(-1,Vector3(-.080,.938,.076),Vector3(-1.19,-1.23,-.45),Vector3(.53,-.665,-.614),-.55)
+			grip(1,head+direction*Vector3(.209,.259,.194),Vector3(1.,-.61,.18),Vector3(-.823,.6,-.08),-.95)
 
 func brim()->void:
 	if id==9:
-		var visor:=head+direction*Vector3(.121,.282,.213)
-		hold(1,visor,Vector3(-.88,.74,.1),Vector3(.27,.33,.89),1.12,.32)
+		var visor:=head+direction*Vector3(.133,.282,.213)
+		hold(1,visor,Vector3(-.76,.81,.07),Vector3(.07,.035,.94),1.42,.51)
 	else:
-		var edge:=head+direction*Vector3(.134,.269,.183)
-		hold(1,edge,Vector3(-.98,.54,.18),Vector3(.33,.31,.89),1.08,.24)
+		var edge:=head+direction*Vector3(.15,.275,.185)
+		hold(1,edge,Vector3(-.771,.77,.081),Vector3(.082,.012,.94),1.43,.45)

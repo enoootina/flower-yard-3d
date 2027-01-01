@@ -6,7 +6,7 @@ const Cut=preload("res://scripts/cast_cut.gd")
 const Finger=preload("res://scripts/finery26.gd")
 const BASE:=.787007
 const FOLD:=.845
-const MID:=.896
+const MID:=.887
 
 static func bindings(sk:Skeleton3D)->Skin:
 	var skin:=sk.create_skin_from_rest_transforms()
@@ -18,53 +18,160 @@ static func bindings(sk:Skeleton3D)->Skin:
 static func first(sk:Skeleton3D,side:int)->int:
 	return sk.get_bone_count()+(0 if side==-1 else 3)
 
+# The five rays have separate starting positions, tip lengths, fans and flexion.
+# Coordinates advance along the forearm, then towards the back of the hand
+# and the index-finger edge. Mirror only after constructing the local frame.
+const T:=[0.,.179,.341,.503,.625,.775,.881,.957,1.]
+const PROFILE:=[1.025,1.069,.99,1.01,.881,.896,.825,.586,.058]
+const SEGMENTS:=8
+const RAY:=72
+
+static func centreline(j:int,t:float)->Vector3:
+	if j==4:
+		# A broad thenar pad starts in the palm. The tip turns back towards
+		# the forefinger, leaving the V between the two digits open.
+		return Vector3(.792+.069*t,-.023-.029*t-.005*sin(PI*t),.047+.024*sin(1.98*t)+.002*t)
+	var start:float=[.847,.851,.848,.841][j]
+	var length:float=[.095,.103,.094,.076][j]
+	var spread:float=[.005,.001,-.002,-.008][j]
+	var flex:float=[.014,.020,.027,.033][j]
+	var h:float=[-.009,-.007,-.009,-.014][j]
+	var drop:=flex*(.19*t+.48*smoothstep(.285,1.16,t)+.45*smoothstep(.65,1.17,t))
+	return Vector3(start+length*t-flex*.26*t*t,h-drop,.0468-.0312*j+spread*t)
+
+static func digit(a,side:int,skin:Color,glove:bool,j:int)->void:
+	var first_vertex:int=a.verts.size()
+	var thumb:=j==4
+	var width:float=[.0156,.0161,.0152,.0134,.0197][j]
+	var root:=Vector3(0,1.107,-.004)
+	var nail_color:=skin.lerp(Color("#ffd8c0"),.4)
+	var tip_color:=skin.lerp(Color("#d74d43"),.137)
+	var padding:=1.066 if glove else 1.
+	var centers:=PackedVector3Array()
+	var rows:=[]
+	for r in T.size():
+		var p:=centreline(j,T[r])
+		centers.append(p)
+		rows.append([p.x,1.,1.])
+	a.form(Vector3.ZERO,rows,skin,SEGMENTS)
+	for r in T.size():
+		var t:float=T[r]
+		var tangent:=(centers[mini(r+1,T.size()-1)]-centers[maxi(0,r-1)]).normalized()
+		var up:=Vector3.UP.slide(tangent).normalized()
+		if thumb:up=up.rotated(tangent,.942)
+		var out:=tangent.cross(up)
+		var radius:float=width*PROFILE[r]*padding
+		if thumb:radius*=1.+.25*(1.-smoothstep(.0,.56,t))
+		elif r==0:radius=.01494
+		for ring in SEGMENTS:
+			var i:=first_vertex+r*SEGMENTS+ring
+			var h:float=-side*a.verts[i].x
+			var z:float=a.verts[i].z
+			var top:=h>.0
+			var height:=h*radius*(.875 if top else 1.01)
+			var p:=centers[r]+up*height+out*radius*z
+			p.x*=side
+			a.verts[i]=p+root
+			var shade:=.036+.113*(1.-smoothstep(.05,.4,t))+.053*absf(z)
+			if not top and r in [3,5]:shade+=.065
+			var dye:=skin if glove else skin.lerp(tip_color,smoothstep(.45,.95,t))
+			if not glove and r in [5,6,7]:
+				var nail:=smoothstep(.32,.92,h)*(.56 if r==7 else .84)
+				dye=dye.lerp(nail_color,nail)
+			a.colors[i]=dye.darkened(shade)
+	# The opposite end is joined directly to the palm.
+	var last:int=first_vertex+RAY-SEGMENTS
+	for k in range(1,SEGMENTS-1):
+		a.indices.append_array(PackedInt32Array([last,last+k,last+k+1]))
+
+# Stitch the back and palm to each finger, then close the three
+# interdigital webs. The profile flows all the way to the fingertips.
+static func metacarpals(a,last:int,base:int)->void:
+	var ring:=PackedInt32Array([base+2])
+	for j in 4:
+		for col in [3,4,5]:ring.append(base+j*RAY+col)
+	ring.append(base+3*RAY+6)
+	for j in [3,2,1,0]:
+		for col in [7,0,1]:ring.append(base+j*RAY+col)
+	# Both sections have a different number of samples. Advance through
+	# the 14 wrist vertices in the same winding as the 26 knuckle vertices.
+	for k in ring.size():
+		var lhs:=3+floori((.5+14.*k/ring.size()))
+		var rhs:=3+floori((.5+14.*(k+1)/ring.size()))
+		var p:=last+lhs%14
+		var q:=last+rhs%14
+		var u:=ring[k]
+		var v:=ring[(k+1)%ring.size()]
+		if p!=q:a.indices.append_array(PackedInt32Array([p,q,u]))
+		a.indices.append_array(PackedInt32Array([q,v,u]))
+	for j in 3:
+		var b:=base+j*RAY
+		var c:=b+RAY
+		a.indices.append_array(PackedInt32Array([b+5,c+3,b+6,b+6,c+3,c+2,b+6,c+2,b+7,b+7,c+2,c+1]))
+
+# Replace a patch of the palm with the root of the thumb. Align the
+# elliptical opening to the thumb in either hand before bridging it.
+static func thenar(a,start:int,digit_base:int,side:int)->void:
+	var slot:=0 if side==1 else 4
+	var edge:=start+3*14+slot
+	var cycle:=PackedInt32Array([0,1,2,3,17,16,15,14])
+	var best:=INF
+	var seam:=0
+	for k in 8:
+		var d:=.0
+		for j in 8:d+=a.verts[edge+cycle[j]].distance_squared_to(a.verts[digit_base+(k+j)%8])
+		if d<best:
+			best=d
+			seam=k
+	for j in 8:
+		var x:=edge+cycle[j]
+		var y:=edge+cycle[(j+1)%8]
+		var p:=digit_base+(seam+j)%8
+		var q:=digit_base+(seam+j+1)%8
+		a.verts[p]=a.verts[p].lerp(a.verts[x].lerp(a.verts[p+8],.54),.65)
+		a.indices.append_array(PackedInt32Array([x,y,p,y,q,p]))
+
+# Smooth the connected loops directly from the final shaped surface.
+static func finish_hand(a,start:int,end:int,first_index:int)->void:
+	var sums:=PackedVector3Array()
+	sums.resize(end-start)
+	for k in range(first_index,a.indices.size(),3):
+		var x:int=a.indices[k]
+		var y:int=a.indices[k+1]
+		var z:int=a.indices[k+2]
+		var n:Vector3=(a.verts[z]-a.verts[x]).cross(a.verts[y]-a.verts[x]).normalized()
+		sums[x-start]+=n
+		sums[y-start]+=n
+		sums[z-start]+=n
+	for i in sums.size():
+		if sums[i].length_squared()>.001:a.normals[start+i]=sums[i].normalized()
+
 static func hand(a,sk:Skeleton3D,side:int,skin:Color,id:String,rim:int)->void:
 	var glove:=id in ["kettle","queen"]
 	var suffix:=".r" if side<0 else ".l"
 	var start:int=a.verts.size()
-	# Share the last ring of the forearm. The cuff is a separate layer,
-	# so it can fold back without cutting off the hand.
-	Finger.sleeve(a,side,[[.728,.055,.057],[.749,.053,.054],[.768,.052,.054],[.783,.051,.058],[.804,.047,.067],[.824,.044,.076],[.844,.038,.074],[.857,.022,.063],[.867,.001,.003]],skin)
+	# Narrow the wrist, flatten the metacarpals and draw the webbing
+	# back on the side of the shorter ring and little fingers.
+	var first_index:int=a.indices.size()
+	Finger.sleeve(a,side,[[.723,.052,.055],[.741,.047,.051],[.758,.042,.049],[.773,.037,.051],[.806,.033,.059],[.825,.027,.063]],skin)
+	var opening:=first_index+6*(3*14+(0 if side==1 else 4))
+	a.indices=a.indices.slice(0,opening)+a.indices.slice(opening+18)
 	for i in range(start,a.verts.size()):
 		var p:Vector3=a.verts[i]
-		var q:=smoothstep(.774,.865,absf(p.x))
-		p.y-=.01*q
-		p.z+=.004*smoothstep(.767,.821,absf(p.x))
+		var x:=absf(p.x)
+		var q:=smoothstep(.759,.842,x)
+		var z:=(p.z+.004)/.064
+		var tendons:=cos((p.z+.004)*201.385)
+		p.y-=q*(.006+.008*z*z+.0015*tendons)
+		if p.y<1.10:p.y-=.005*smoothstep(.0,.81,z)*q
+		p.x-=side*q*(.008*z*z-.003*z)
 		a.verts[i]=p
-		a.colors[i]=skin.darkened(.038+.068*q-.047*a.normals[i].y)
+		a.colors[i]=skin.darkened(.026+.038*q-.024*a.normals[i].y)
 	var digits:int=a.verts.size()
-	var base:=Color("#ce4c42") if not glove else skin.darkened(.21)
-	var rotation:=Basis(Vector3.BACK,-side*PI*.5)
-	for j in 5:
-		var root:int=a.verts.size()
-		var thumb:=j==4
-		var length:float=[.097,.105,.099,.085,.081][j]
-		var width:float=[.0196,.0202,.0193,.0168,.0233][j]
-		var rows:=[]
-		for sample in [[0.,1.11],[.182,1.07],[.385,.979],[.502,1.01],[.681,.922],[.789,.939],[.893,.809],[.97,.45],[1.,.04]]:
-			rows.append([sample[0]*length,width*sample[1],width*sample[1]*.964])
-		a.form(Vector3.ZERO,rows,skin,8)
-		for i in range(root,a.verts.size()):
-			var p:Vector3=a.verts[i]
-			var t:=p.y/length
-			var offset:=Vector3(.831*side,1.097-.0011*j,.055-j*.0364)
-			# Separate the knuckles in a gentle arc. Keep their contours
-			# readable when the palm curls around a thin basket handle.
-			offset.y-=(.012+.004*j)*t*t
-			offset.y+=.003*cos((j-1.)*1.14)*sin(t*PI)
-			offset.x-=side*.0025*absf(j-1.)*smoothstep(.15,.83,t)
-			offset.z+=.0038*(1.5-j)*t
-			var bend:=Basis(Vector3.BACK,-side*(.04+(.23+.065*j)*t))
-			if thumb:
-				offset=Vector3(.777*side,1.096-.057*t,.037+.046*sin(t*PI*.684))
-				bend=Basis(Vector3.UP,side*(t-.758))*Basis(Vector3.BACK,-side*(.49+.16*t))
-			a.verts[i]=offset+rotation*Vector3(0,p.y,0)+bend*rotation*Vector3(p.x,0,p.z)
-			a.normals[i]=bend*rotation*a.normals[i]
-			var tint:=.051+.16*(1.-smoothstep(.0,.32,t))+.089*smoothstep(.72,.96,t)
-			var crease:=.058*(1.-smoothstep(.016,.099,absf(t-.49)))
-			var web:=.085*absf(a.normals[i].z)*(1.-smoothstep(.52,.92,t))
-			var nail:=smoothstep(.61,.78,t)*(1.-smoothstep(.92,.99,t))*smoothstep(.41,.96,a.normals[i].y)
-			a.colors[i]=skin.lerp(base,tint).darkened(web+crease).lightened(nail*(.047 if glove else .21))
+	for j in 5:digit(a,side,skin,glove,j)
+	metacarpals(a,digits-14,digits)
+	thenar(a,start,digits+4*RAY,side)
+	finish_hand(a,start,a.verts.size(),first_index)
 	if not glove:
 		# Use the same soft skin response as the forearm. The leather
 		# of the fingerless cycling glove keeps its own woven finish.
@@ -86,30 +193,33 @@ static func hand(a,sk:Skeleton3D,side:int,skin:Color,id:String,rim:int)->void:
 	for i in range(start,digits):
 		var x:=absf(a.verts[i].x)
 		var k:=i*4
-		var t:=smoothstep(.707,.769,x) if x<=.769 else smoothstep(.769,.815,x)
-		a.bone_ids[k]=forearm if x<=.769 else wrist
-		a.bone_ids[k+1]=wrist if x<=.769 else palm
+		var t:=smoothstep(.703,.758,x) if x<=.758 else smoothstep(.758,.808,x)
+		a.bone_ids[k]=forearm if x<=.758 else wrist
+		a.bone_ids[k+1]=wrist if x<=.758 else palm
 		a.weights[k]=1.-t
 		a.weights[k+1]=t
 	var controls:=first(sk,side)
-	# Blend across each hinge instead of pinching an entire finger onto
-	# a single hinge. The thumb opposes the other four digits.
-	for i in range(digits,digits+360):
-		var k:=4*i
-		var j:=int((i-digits)/72)
-		var x:=absf(a.verts[i].x)
-		var next:=controls
-		var w:=smoothstep(.834,.866,x)
-		if j==4:
-			next+=2
-			w=smoothstep(.777,.812,x)
-		elif x>.878:
-			a.bone_ids[k]=controls
-			next+=1
-			w=smoothstep(.88,.916,x)
-		a.bone_ids[k+1]=next
-		a.weights[k]=1.-w
-		a.weights[k+1]=w
+	# Each knuckle has its own transition band. Shorter fingers close
+	# a little earlier on the handle while the index can still point.
+	for j in 5:
+		for r in T.size():
+			var t:float=T[r]
+			var hinge:=controls
+			var previous:=palm
+			var w:=smoothstep(.0,.246,t+.009*j)
+			if j==4:
+				hinge=controls+2
+				w=smoothstep(.068,.499,t)
+			elif t>.343:
+				previous=controls
+				hinge+=1
+				w=smoothstep(.262,.587,t+.017*j)
+			for k in SEGMENTS:
+				var pos:=(digits+j*RAY+r*SEGMENTS+k)*4
+				a.bone_ids[pos]=previous
+				a.bone_ids[pos+1]=hinge
+				a.weights[pos]=1.-w
+				a.weights[pos+1]=w
 
 static func at(p:Vector3,r:Basis)->Transform3D:
 	return Transform3D(r,p-r*p)
@@ -134,13 +244,13 @@ static func pose(sk:Skeleton3D,skin:Skin,side:int,rig:Transform3D,hand_basis:Bas
 	var a:=lower.basis.get_rotation_quaternion()
 	var b:=palm.basis.get_rotation_quaternion()
 	var size:=lower.basis.get_scale().lerp(palm.basis.get_scale(),.5)
-	var roll:=Basis(a.slerp(b,.5))*Basis.from_scale(size*Vector3(1.,1.055,1.055))
+	var roll:=Basis(a.slerp(b,.5))*Basis.from_scale(size*Vector3(1.,1.022,1.041))
 	var bridge:=Transform3D(roll,palm*centre-roll*centre)
 	skin.set_bind_pose(wrist,sk.get_bone_global_pose(wrist).affine_inverse()*bridge)
-	var bend:=at(centre+Vector3((FOLD-BASE)*side,-.012,0.),Basis(Vector3.BACK,-side*fold*.57))
-	var tip:=at(centre+Vector3((MID-BASE)*side,-.015,0.),Basis(Vector3.BACK,-side*fold*.43))
+	var bend:=at(centre+Vector3((FOLD-BASE)*side,-.011,0.),Basis(Vector3.BACK,-side*fold*.47))
+	var tip:=at(centre+Vector3((MID-BASE)*side,-.014,0.),Basis(Vector3.BACK,-side*fold*.53))
 	skin.set_bind_pose(control,fixed*bend)
 	skin.set_bind_pose(control+1,fixed*bend*tip)
 	# The thumb rolls towards the index as the grip closes.
-	var thumb:=Basis(Vector3.RIGHT,-opposition*.37)*Basis(Vector3.UP,side*opposition*.36)*Basis(Vector3.BACK,-side*opposition*.54)
-	skin.set_bind_pose(control+2,fixed*at(centre+Vector3(0,-.013,.044),thumb))
+	var thumb:=Basis(Vector3.RIGHT,opposition*.52)*Basis(Vector3.UP,side*opposition*.54)*Basis(Vector3.BACK,-side*opposition*.31)
+	skin.set_bind_pose(control+2,fixed*at(centre+Vector3(.007*side,-.018,.044),thumb))

@@ -70,7 +70,7 @@ func fit(sk:Skeleton3D,id:int)->void:
 	# In motion the shoulders face forward. Leave space for the
 	# advancing knee, the coat, and the free arm's swing.
 	var offsets:={
-		8:Vector3(-.345,1.075,.216),9:Vector3(-.041,1.025,.274),10:Vector3.ZERO,
+		8:Vector3(-.327,1.064,.251),9:Vector3(-.041,1.025,.274),10:Vector3.ZERO,
 		11:Vector3(.439,1.224,.259),12:Vector3(-.217,1.017,.328),
 		13:Vector3(-.213,1.18,.115),14:Vector3(.009,1.068,.339),
 		15:Vector3(.01,1.021,.285),16:Vector3(.383,.924,.187),
@@ -90,12 +90,8 @@ func fit(sk:Skeleton3D,id:int)->void:
 
 	var front:=Vector3.BACK
 	match id:
-		8,16,17,19:
-			var side:int=sides[0]
-			var ridge:Vector3={8:Vector3(0,.023,.032),16:Vector3(0,.018,.032),17:Vector3(0,.031,.049),19:Vector3(-.007,.032,.036)}[id]
-			var pitch:=.57 if id in [8,17] else .46
-			pose.hold(side,ridge,Vector3(-.08*side,-pitch,1.),Vector3(0,1.,pitch),1.97,.83 if id==19 else .28,pose.item)
-		9:pose.hold(-1,Vector3(.012,.008,.033),Vector3(.95,.11,.15),front,.48,.54,pose.item)
+		8,16,17,19:pose.carry_handle(sides[0])
+		9:pose.hold(-1,Vector3(.003,.012,.024),Vector3(.96,-.16,.33),front,.32,.49,pose.item)
 		10:
 			# The gloves meet above the skirt. The left hand rests on the right.
 			pose.hold(-1,Vector3(.006,.938*pose.tall,.235),Vector3(.79,-.56,.14),front,.47,.21)
@@ -104,15 +100,15 @@ func fit(sk:Skeleton3D,id:int)->void:
 			pose.hold(-1,Vector3(-.305,.957*pose.tall,.252),Vector3(.86,-.38,.33),Vector3(-.48,.21,.94),1.51,.49)
 			pose.hold(1,Vector3(-.055,-.023,.011),Vector3(.66,.09,.75),Vector3.DOWN,.11,.02,pose.item)
 		12:
-			pose.hold(1,Vector3(.172,.828*pose.tall,.103),Vector3(-.32,-.96,-.12),Vector3(.58,.14,.95),.54,.38)
+			pose.hold(1,Vector3(.192,.79*pose.tall,.119),Vector3(-.37,-.91,.24),Vector3(.39,.05,.93),.89,.48)
 			pose.hold(-1,Vector3(.015,.002,.006),Vector3(.65,.21,.83),Vector3(-.51,.0,.94),.87,.69,pose.item)
 		13:
 			pose.hold(1,Vector3(.389,1.276*pose.tall,.124),Vector3(.87,.41,.29),Vector3(.35,-.84,.24),.32,.19)
-			pose.hold(-1,Vector3(.0,.004,.038),Vector3(.97,.24,.28),front,1.9,.98,pose.item)
+			pose.hold(-1,Vector3(-.014,.005,.047),Vector3(.73,.632,.351),Vector3(-.37,-.3,.97),1.96,.79,pose.item)
 		14,15:pose.hands()
 		18:
 			pose.hold(-1,Vector3(-.188,.901*pose.tall,.118),Vector3(.74,-.62,.28),front,.61,.41)
-			pose.hold(1,Vector3(.085,.042,.129),Vector3(-.15,-.92,.28),front,1.41,.83,pose.item)
+			pose.hold(1,Vector3(.082,.045,.14),Vector3(-.19,-.74,.61),front,1.6,.68,pose.item)
 	for side in sides:
 		for part in ["upperarm","lowerarm","wrist","hand"]:
 			var n:=sk.find_bone(part+(".r" if side<0 else ".l"))

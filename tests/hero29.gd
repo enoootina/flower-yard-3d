@@ -265,6 +265,23 @@ func inspect_cast()->void:
 	check(faces.size()==20 and clothes.size()==20,"all eight jobs and twelve guests")
 	holder.free()
 
+# Inspect the actual palm after the costume and the private grip bind
+# have been applied. Checking hand bone rotation alone misses grip roll.
+func check_wrists(actor,sk:Skeleton3D,hero:bool,label:String)->void:
+	for side in [-1,1]:
+		var suffix:=".l" if side==1 else ".r"
+		var j:=sk.find_bone("hand"+suffix)
+		var parent:=sk.find_bone("lowerarm"+suffix)
+		var pose:=sk.global_transform*sk.get_bone_global_pose(j)
+		var arm:=pose.origin-sk.global_transform*sk.get_bone_global_pose(parent).origin
+		var axis:Vector3=Vector3(.32*side,-.947,.0) if hero else Vector3.RIGHT*side
+		var back:=Vector3(.947*side,.32,.0) if hero else Vector3.UP
+		var transform:Transform3D=pose*actor.suit.skin.get_bind_pose(j)
+		var finger:=transform.basis*axis
+		var dorsal:=transform.basis*back
+		check(finger.length()>.3 and dorsal.length()>.3,label+" palm volume "+suffix)
+		check(arm.angle_to(finger)<deg_to_rad(60.),label+" wrist bend "+suffix)
+
 func check_grip(actor,sk:Skeleton3D,shared:Skin,label:String)->void:
 	var posed:Skin=actor.suit.skin
 	var count:=sk.get_bone_count()
@@ -344,6 +361,7 @@ func inspect_stand()->void:
 			check(actor.suit.skin!=shared and shared.get_bind_pose(1)==bind,label+" private binds")
 			check(walker.suit.mesh==actor.suit.mesh and walker.mood!="portrait",label+" shared wardrobe, separate expressions")
 			var sk:Skeleton3D=actor.head_socket.get_parent()
+			check_wrists(actor,sk,page==2,label)
 			if page!=2:check_grip(actor,sk,shared,label)
 			elif slot==0:
 				var upper:=sk.find_bone("upperarm.l")
