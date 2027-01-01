@@ -3,6 +3,7 @@ extends SkeletonModifier3D
 ## Only the supporting arm(s) override the locomotion clip.
 const FOLIO:=[9,11,10,8,12,13,14,15,16,17,18,19]
 const Portrait=preload("res://scripts/cast_pose.gd")
+const Ground=preload("res://scripts/field_ground.gd")
 const Props=preload("res://scripts/cast_props.gd")
 var guest
 var actor
@@ -18,8 +19,10 @@ var receiving:=PackedInt32Array()
 var reach:Array[Transform3D]=[]
 var grips:Array[Skin]=[]
 var take:=.0
+var first_pose:=true
 var step_anchor:=Vector3.INF
 var last_root:=Vector3.INF
+var last_heading:=Vector3.ZERO
 var cane_stride:=.0
 var previous_tip:=Vector3.INF
 var cane_scale:=.0
@@ -68,6 +71,14 @@ static func mount(visual,customer:Node3D=null)->void:
 		modifier.meshes.append(part)
 	visual.keepsake=modifier
 	sk.add_child(modifier)
+	if customer:sk.skeleton_updated.connect(modifier.align_purchase)
+
+func align_purchase()->void:
+	# A BoneAttachment inherits the final (nonuniform) hand basis.
+	# Restore the parcel's world scale and tilt after that update,
+	# including the very first frame of a restored purchase.
+	if actor.has_package and is_instance_valid(guest) and is_instance_valid(guest.parcel) and guest.parcel.is_inside_tree():
+		guest.pose_parcel()
 
 func fit(sk:Skeleton3D,id:int)->void:
 	var saved:Array[Transform3D]=[]
@@ -204,6 +215,9 @@ func _process_modification()->void:
 	var sk:=get_skeleton()
 	var buying:bool=actor.has_package or (guest!=null and (guest.purchased or guest.has_meta("choosing")))
 	var dt:=get_process_delta_time()
+	# Loaded orders are already in hand when the customer appears.
+	if first_pose and actor.has_package:take=1.
+	first_pose=false
 	take=move_toward(take,1. if buying else 0.,dt*4.6)
 	var weight:=smoothstep(.0,1.,take)
 	var arm:=receiving
@@ -227,38 +241,61 @@ func _process_modification()->void:
 			sk.set_bone_pose(joint,sk.get_bone_pose(joint).interpolate_with(target[i],weight))
 	if show_item and is_cane:plant_cane(sk)
 
+# The stick can be on the grass while both shoes are still on the
+# path. Sample the floor at the ferrule, independently of torso lean.
+func support_height(point:Vector3)->float:
+	if guest and guest.paving:
+		var floor_point:Vector3=guest.get_parent().to_local(point)
+		return guest.global_position.y+Ground.level(guest.paving,Vector2(floor_point.x,floor_point.z))+.003
+	return actor.global_position.y+.009
+
 # Move the ferrule in world space. During support it stays put on the path,
 # then clears the paving and swings forward. The shaft never stretches.
 func plant_cane(sk:Skeleton3D)->void:
 	var chest:=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("chest"))
 	var base:=chest*item_rest
 	var root:Vector3=actor.global_position
-	var floor_y:=root.y+.009
-	var ahead:Vector3=actor.global_basis.z.normalized()
+	var ahead:Vector3=actor.global_basis.z.slide(Vector3.UP).normalized()
 	var natural:=base*Vector3(0,-.838,0)
-	natural.y=floor_y
-	var travel:=root.distance_to(last_root) if last_root.is_finite() else 0.
+	natural.y=root.y
+	var travel:=(root-last_root).slide(Vector3.UP).length() if last_root.is_finite() else 0.
+	var turn:=ahead.distance_to(last_heading) if last_root.is_finite() else 0.
+	last_heading=ahead
 	last_root=root
-	if not step_anchor.is_finite() or travel>.36 or (cane_stride<=.20 and step_anchor.distance_to(natural)>.76):
+	if not step_anchor.is_finite() or travel>.36 or turn>1.3 or (cane_stride<=.16 and step_anchor.distance_to(natural)>.76):
 		step_anchor=natural
+		step_anchor.y=support_height(step_anchor)
 		cane_stride=.0
 		travel=.0
+		turn=.0
 	var cycle:=1.52
 	if actor.animator.is_playing():
 		var clip:Animation=actor.animator.get_animation(actor.animator.current_animation)
 		cycle=clampf(float(clip.get_meta(&"travel",cycle)),1.18,2.4)
+	# A turn in place must lift the stick too. Count the arc around the
+	# feet, but only predict forward travel from actual translation.
+	var progress:=maxf(travel/cycle,turn*.64)
 	var target:=step_anchor
-	if travel>.00001:
-		cane_stride=fposmod(cane_stride+travel/cycle,1.)
-		var lift:=smoothstep(.20,.95,cane_stride)
-		if cane_stride>.20:
-			var next:=natural+ahead*(cycle*(1.-cane_stride)+.115)
+	if progress>.00001:
+		var old:=cane_stride
+		cane_stride=fposmod(old+progress,1.)
+		var lead:=travel/progress
+		if old<.92 and old+progress>=.92:
+			# Land once, even when a long frame skips the whole contact
+			# interval. Keep the landing fixed through the cycle boundary.
+			step_anchor=natural+ahead*(lead*(1.06-old-progress))
+			step_anchor.y=support_height(step_anchor)
+			target=step_anchor
+		if cane_stride>.16 and cane_stride<.92:
+			var lift:=smoothstep(.16,.92,cane_stride)
+			var next:=natural+ahead*(lead*(1.06-cane_stride))
 			target=step_anchor.lerp(next,lift)
-			target.y=floor_y+.095*sin(PI*lift)
-			if cane_stride>=.95:step_anchor=target
-	elif cane_stride>.20:
+			var level:=support_height(target)
+			target.y=maxf(lerpf(step_anchor.y,level,lift),level)+.095*sin(PI*lift)
+	elif cane_stride>.16:
 		# Set the tip down at a stop, including halfway through a swing.
 		target=previous_tip if previous_tip.is_finite() else natural
+		var floor_y:=support_height(target)
 		target.y=move_toward(target.y,floor_y,get_process_delta_time()*.88)
 		step_anchor=target
 		if is_equal_approx(target.y,floor_y):cane_stride=.0

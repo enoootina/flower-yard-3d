@@ -110,11 +110,16 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 	add_child(bubble)
 	bubble.hide()
 	skin.add_child(pack)
-	pack.position=Vector3(0,.705,-.416)
 	if role=="gatherer":
-		tray=Visual.Models.instance(skin,Visual.basket_model(),pack.position)
-		# Place the pivot just beyond the thumb in the suit's rest pose.
 		var sk:Skeleton3D=skin.head_socket.get_parent()
+		tray=Visual.Models.instance(skin,Visual.basket_model())
+		# Flowers, wicker and both leather straps share one moving frame.
+		pack.reparent(tray,false)
+		var chest:=sk.find_bone("chest")
+		var bind:Transform3D=(skin.global_transform.affine_inverse()*sk.global_transform*sk.get_bone_global_rest(chest)).affine_inverse()
+		sk.skeleton_updated.connect(fit_willow.bind(sk,chest,bind))
+		fit_willow(sk,chest,bind)
+		# Place the pivot just beyond the thumb in the suit's rest pose.
 		var mount:=Node3D.new()
 		skin.socket(sk,"hand.r").add_child(mount)
 		mount.transform=sk.get_bone_global_rest(sk.find_bone("hand.r")).affine_inverse()*Transform3D(Basis.IDENTITY,Vector3(-.84,1.10+Visual.CastRig.LIFT,.17))
@@ -140,6 +145,14 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 			arm.target_node=arm.get_path_to(tip)
 			arm.start()
 			carrying_arms.append(arm)
+
+# The civilian rig has a different scale on each axis. Remove the shear
+# of the animated chest before applying the fixed dimensions of the load.
+func fit_willow(sk:Skeleton3D,chest:int,bind:Transform3D)->void:
+	if not sk.is_inside_tree() or not is_instance_valid(tray):return
+	var relative:=skin.global_transform.affine_inverse()*sk.global_transform*sk.get_bone_global_pose(chest)*bind
+	var centre:=relative*Vector3(0,.885,-.339)
+	tray.transform=Transform3D(relative.basis.orthonormalized()*Basis.from_scale(Vector3(.505,.68,.513)),centre)
 
 func set_shears(angle:float)->void:
 	shears[0].rotation.y=-angle
@@ -167,6 +180,7 @@ func fit_cart()->void:
 	cart_view.build(true)
 	cart_view.position=Vector3.BACK*Cart.OFFSET
 	pack.reparent(cart_view,false)
+	pack.show()
 	pack.position=Vector3(0,.485,0)
 	# Reuse the two box-carrying solvers, docking each wrist to its handle.
 	for i in carrying_arms.size():
@@ -463,7 +477,9 @@ func end_break()->void:
 		coffee_cup.hide()
 		preload("res://scripts/work_contact.gd").release(self)
 		sip_arm.stop()
-		if role=="porter" and tray and not cart:tray.show()
+		if role=="porter" and tray and not cart:
+			tray.show()
+			pack.show()
 		for solver in carrying_arms:solver.start()
 		drinking=false
 	if chatting:
@@ -482,7 +498,9 @@ func coffee_pose(progress:float,lunch:=false)->void:
 	if not drinking:
 		coffee_cup.mesh=Family.shape_for("snack" if lunch else "tea")
 		coffee_cup.scale=Vector3.ONE*(.83 if lunch else .67)
-		if role=="porter" and tray:tray.hide()
+		if role=="porter" and tray:
+			tray.hide()
+			if not cart:pack.hide()
 		for solver in carrying_arms:solver.stop()
 		sip_arm.start()
 		coffee_cup.show()
@@ -533,7 +551,7 @@ func watch_break(dt:float)->void:
 	if cycle<.94:
 		emote("talk",Vector3(.455 if my_turn else -.455,1.16 if coffee else 1.3,1.58),.71+.30*sin(cycle*PI))
 
-const Paths=preload("res://scripts/path_mason.gd")
+const Ground=preload("res://scripts/field_ground.gd")
 static var contact_plane:PlaneMesh
 var paving:MeshInstance3D
 var shadow:MeshInstance3D
@@ -543,6 +561,9 @@ var right_foot:int
 var last_floor_point:=Vector2.INF
 var last_mesh:=0
 var ground_height:=.0
+var standing_height:=.0
+var support:Array
+var lean_lift:=.0
 
 func setup_footing()->void:
 	# Only actors in the farm have a physical flagstone mesh. Portraits,
@@ -560,6 +581,7 @@ func setup_footing()->void:
 	var sk:Skeleton3D=skin.head_socket.get_parent()
 	left_foot=sk.find_bone("foot.l")
 	right_foot=sk.find_bone("foot.r")
+	support=skin.animator.get_animation(&"market/Walk" if role=="customer" else &"Running_A").get_meta(&"support")
 	sk.skeleton_updated.connect(shade_feet.bind(sk))
 	align_floor(1.)
 
@@ -570,12 +592,13 @@ func align_floor(dt:float)->void:
 	if last_mesh!=floor_mesh.get_instance_id() or at!=last_floor_point:
 		last_mesh=floor_mesh.get_instance_id()
 		last_floor_point=at
-		ground_height=Paths.LEVEL if Paths.paved(floor_mesh,at) else -.026
+		ground_height=Ground.level(paving,at)
 	# Ease the small step over the kerb without affecting navigation, cart
 	# steering, or the actor coordinates saved with the current transaction.
-	# A customer looking around the queue tilts toward the outside shoe.
-	var side_contact:=minf(.009,absf(skin.basis.x.y)*.11)
-	var next:=move_toward(skin.position.y,ground_height-.002+side_contact,.64*dt)
+	standing_height=move_toward(standing_height,ground_height-.002,.64*dt)
+	seat_feet(standing_height+lean_lift)
+
+func seat_feet(next:float)->void:
 	if skin.position.y!=next:skin.position.y=next
 	# Counter any lean around the feet while reaching or pushing a cart.
 	var level:=skin.basis.inverse()*Basis(Vector3.UP,skin.rotation.y)
@@ -593,6 +616,22 @@ func shade_feet(sk:Skeleton3D)->void:
 	var binds:=skin.suit.skin
 	var left:=local*sk.get_bone_global_pose(left_foot)*binds.get_bind_pose(left_foot)
 	var right:=local*sk.get_bone_global_pose(right_foot)*binds.get_bind_pose(right_foot)
+	# Harvest tweens can change the tilt after _process. Use the actual
+	# post-IK soles to pivot around the lower boot on this same frame.
+	var lift:=.0
+	if absf(skin.basis.z.y)+absf(skin.basis.x.y)>.001:
+		var low:=INF
+		for point:Vector3 in support[0]:low=minf(low,(left*point).y)
+		for point:Vector3 in support[1]:low=minf(low,(right*point).y)
+		var residual:=low+ground_height+.004-skin.position.y
+		var amount:=smoothstep(.001,.036,absf(skin.basis.z.y)+absf(skin.basis.x.y))
+		lift=clampf(.003-residual,-.012,.063)*amount
+	if lean_lift!=lift:
+		lean_lift=lift
+		seat_feet(standing_height+lean_lift)
+		local=shadow.global_transform.affine_inverse()*sk.global_transform
+		left=local*sk.get_bone_global_pose(left_foot)*binds.get_bind_pose(left_foot)
+		right=local*sk.get_bone_global_pose(right_foot)*binds.get_bind_pose(right_foot)
 	contact.set_shader_parameter(&"left_heel",left*Vector3(.15,.004,-.077))
 	contact.set_shader_parameter(&"left_toe",left*Vector3(.193,.011,.197))
 	contact.set_shader_parameter(&"right_heel",right*Vector3(-.15,.004,-.077))
@@ -602,6 +641,7 @@ func _process(dt:float)->void:
 	if paving and skin.animator.active:align_floor(dt)
 	if emotion and emotion.visible:emotion.hide()
 	if role!="customer":
+		if role in ["mill","jam","kettle","perfume"]:return
 		if role!="":watch_break(dt)
 		if rest=="sleep" or sleep_lean>.0001:
 			var before:=sleep_lean

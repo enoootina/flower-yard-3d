@@ -193,13 +193,16 @@ func fence_line() -> void:
 func garden_walks(depot:Vector3,well:Vector3)->void:
 	var path:=preload("res://scripts/heirloom.gd").new()
 	var steps:Array[Rect2]=[]
+	var rows:Array[PackedVector2Array]=[]
 	for end in [depot,well+Vector3.BACK*1.05]:
+		rows.append(PackedVector2Array())
 		var start:=Vector3(end.x+(-1.75 if end.x<0 else .30),0,1.2)
 		var count:=maxi(3,roundi(end.distance_to(start)/.648))
 		for i in count:
 			var t:float=(i+.52)/float(count)
 			var at:=start.lerp(end,t)
 			at.x-=.40*sin(t*PI)
+			rows[-1].append(Vector2(at.x,at.z))
 			steps.append(Rect2(at.x-1.10,at.z-.77,2.2,1.54))
 			var tilt:float=atan2(start.x-end.x-.40*PI*cos(t*PI),start.z-end.z)
 			for side in [-1,1]:
@@ -212,6 +215,7 @@ func garden_walks(depot:Vector3,well:Vector3)->void:
 	step_mat.shader=preload("res://shaders/steps26.gdshader")
 	walk.material_override=step_mat
 	walk.name="GardenSteps"
+	walk.set_meta(&"rows",rows)
 	meadow(steps)
 
 func snowy_woods()->void:

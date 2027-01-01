@@ -149,7 +149,7 @@ func advanced()->void:
 	if await inspect(m.pads.hire_mill.position+Vector3.UP*.29,"pad","hire_mill"):
 		await visible_tap(ui.body.get_node("Hire"))
 		check(m.artisans.has("mill"),"Direct hire from workplace")
-		if m.artisans.has("mill"):await inspect(m.artisans.mill.position+Vector3.UP*.82,"production","mill")
+		if m.artisans.has("mill"):await inspect(m.artisans.mill.global_position+Vector3.UP*.82,"production","mill")
 	if await inspect(m.loading_point()+Vector3.UP*.55,"truck"):
 		check(link(ui.body,"Автомаршруты")!=null and link(ui.body,"Поставки")!=null,"Routes and freight")
 	var gatherer=m.hire("gatherer")

@@ -11,7 +11,11 @@ const Peonies=preload("res://scripts/basket_peonies.gd")
 const BASE_MOVE_SPEED := 4.8
 signal harvested(kind:int)
 var speed_tier:=0
-var driving:=""
+var driving:="":
+	set(value):
+		driving=value
+		# Tractor seats raise the rig above its own vehicle shadow.
+		if footprint:footprint.visible=value!="tractor"
 var pushing:=false
 var grips:Array[Marker3D]=[]
 const Cart=preload("res://scripts/handcart.gd")
@@ -50,6 +54,48 @@ var last_step:=Vector3.INF
 var deflection := Vector3.ZERO
 var spring_speed := Vector3.ZERO
 
+const Ground=preload("res://scripts/field_ground.gd")
+var paving:MeshInstance3D
+var footprint:MeshInstance3D
+var footprint_ink:ShaderMaterial
+var left_boot:int
+var right_boot:int
+
+func setup_footing()->void:
+	paving=get_node_or_null("../GardenFlagstones") as MeshInstance3D
+	if not paving:return
+	footprint=body.get_node("ContactShadow")
+	footprint.visible=driving!="tractor"
+	var plane:=PlaneMesh.new()
+	plane.size=Vector2(1.09,1.66)
+	footprint.mesh=plane
+	footprint_ink=ShaderMaterial.new()
+	footprint_ink.shader=preload("res://shaders/market_contact.gdshader")
+	footprint.material_override=footprint_ink
+	left_boot=pack_rig.find_bone("foot.l")
+	right_boot=pack_rig.find_bone("foot.r")
+	pack_rig.skeleton_updated.connect(shade_boots)
+
+func align_floor(dt:float)->void:
+	# Leave the capsule, speed and saved position on the navigation plane.
+	# Basket, grip targets, clothing and the body ride over the kerb together.
+	var ground:=Ground.level(paving,Vector2(position.x,position.z))
+	var target:=ground-.001 if driving=="" else .0
+	var amount:=.64*dt if position.distance_squared_to(last_step)<.25 else 1.
+	look.position.y=move_toward(look.position.y,target,amount)
+	footprint.position.y=ground+.004-look.position.y
+
+func shade_boots()->void:
+	if not is_instance_valid(footprint) or not footprint.is_inside_tree() or not footprint.is_visible_in_tree():return
+	var local:=footprint.global_transform.affine_inverse()*pack_rig.global_transform
+	var binds:=body.suit.skin
+	var left:=local*pack_rig.get_bone_global_pose(left_boot)*binds.get_bind_pose(left_boot)
+	var right:=local*pack_rig.get_bone_global_pose(right_boot)*binds.get_bind_pose(right_boot)
+	footprint_ink.set_shader_parameter(&"left_heel",left*Vector3(.127,.003,-.088))
+	footprint_ink.set_shader_parameter(&"left_toe",left*Vector3(.127,.003,.155))
+	footprint_ink.set_shader_parameter(&"right_heel",right*Vector3(-.127,.003,-.088))
+	footprint_ink.set_shader_parameter(&"right_toe",right*Vector3(-.127,.003,.155))
+
 func _ready() -> void:
 	var stroke:=Models.new()
 	for i in 12:
@@ -75,6 +121,7 @@ func _ready() -> void:
 	glints.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glints.hide()
 	harvested.connect(func(_kind:int):
+		if not look.is_visible_in_tree():return
 		shimmer=0.
 		cut_arc.show()
 		glints.global_position=position+Vector3.UP*.35
@@ -107,6 +154,7 @@ func _ready() -> void:
 	rim.position=BASKET_ORIGIN+Vector3(.44,.40,.22)*WILLOW_SCALE
 	var bones:Skeleton3D=body.find_children("*","Skeleton3D",true,false)[0]
 	pack_rig=bones
+	setup_footing()
 	steps.setup(bones,body)
 	pack_bone=bones.find_bone("chest")
 	pack_scale=Transform3D(Basis.from_scale(Vector3.ONE*Visual.PLAYER_SCALE),Vector3.ZERO)
@@ -127,6 +175,28 @@ func _ready() -> void:
 	support_arm.target_node=support_arm.get_path_to(rim)
 	basket=Models.instance(look,Visual.basket_model(),BASKET_ORIGIN)
 	basket.scale=WILLOW_SCALE
+	look.visibility_changed.connect(sync_carry_visibility)
+
+func sync_carry_visibility()->void:
+	# Harvest goods fly in world coordinates, so hiding the rider alone
+	# cannot hide them. End any in-flight pickup before changing maps.
+	var shown:=look.is_visible_in_tree()
+	for item in bundles:
+		item.visible=shown
+		if not shown:item.set_meta("flight",1.)
+	if shown:
+		# The dock and district code can set the destination after show().
+		# Resolve the final position before drawing the first frame back.
+		if not bundles.is_empty():restore_carry.call_deferred()
+	else:
+		for stamp in tracks:stamp.hide()
+		shimmer=1.
+		glints.hide()
+		cut_arc.hide()
+
+func restore_carry()->void:
+	if is_inside_tree() and look.is_visible_in_tree():
+		place_bundles(.0,.0,basket_carry(),Basis.IDENTITY)
 
 func grip_cart(value:bool)->void:
 	if pushing==value:return
@@ -193,6 +263,7 @@ func _physics_process(dt: float) -> void:
 			velocity=velocity.move_toward(target_speed,rate*dt)
 		else:velocity=desired
 	move_and_slide()
+	if paving:align_floor(dt)
 	var travelled:=get_position_delta()
 	if pushing:
 		get_parent().market.daylife.align_cart(travelled.dot(look.global_basis.z),cart_turn)
@@ -226,13 +297,13 @@ func _physics_process(dt: float) -> void:
 			stamp.set_meta("life",life)
 			stamp.visible=life>0.
 			stamp.scale=Vector3.ONE*maxf(.02,smoothstep(0.,.48,life))
-	if steps.planting!=0 and pace>.08 and driving!="tractor":
+	if steps.planting!=0 and pace>.08 and driving!="tractor" and look.is_visible_in_tree():
 		stride_distance=0.
 		var stamp:=tracks[track_cursor]
 		var side:=float(steps.planting)
 		track_cursor=(track_cursor+1)%tracks.size()
 		stamp.global_position=global_position+look.basis.x*.093*side+look.basis.z*steps.contact_lead
-		stamp.position.y=.095 if position.z>1. and position.z<9.95 else .025
+		stamp.position.y=Ground.level(paving,Vector2(stamp.position.x,stamp.position.z))+.001
 		stamp.rotation.y=look.rotation.y
 		stamp.scale=Vector3.ONE
 		var game=get_parent()
@@ -265,7 +336,7 @@ func _physics_process(dt: float) -> void:
 	var load_ratio:=float(bundles.size())/CAPACITY
 	# Follow the chest in look space, including the lean during picking.
 	# Basket hooks and collected goods keep the same transform.
-	var carry:=body.transform*pack_scale*pack_rig.get_bone_global_pose(pack_bone)*pack_inverse
+	var carry:=basket_carry()
 	var swing:=.022*pace*sin(foot_phase)
 	var offset:=Vector3.UP*(.01*pace*sin(foot_phase)-.021*settle-.014*load_ratio)
 	var sway:=Basis(Vector3.BACK,swing)
@@ -280,6 +351,12 @@ func _physics_process(dt: float) -> void:
 		glints.visible=shimmer<.92
 		cut_arc.rotation.y=lerpf(-.82,.82,shimmer)
 		cut_arc.visible=shimmer<.78
+	if not bundles.is_empty():place_bundles(dt,settle,carry,sway)
+
+func basket_carry()->Transform3D:
+	return body.transform*pack_scale*pack_rig.get_bone_global_pose(pack_bone)*pack_inverse
+
+func place_bundles(dt:float,settle:float,carry:Transform3D,sway:Basis)->void:
 	for i in bundles.size():
 		var item:=bundles[i]
 		var slot:=carry_slot(i,int(item.get_meta("kind")))
@@ -354,7 +431,8 @@ func collect(kind: int, from: Vector3) -> bool:
 	item.global_position = from
 	item.set_meta("kind",kind)
 	item.set_meta("start",from)
-	item.set_meta("flight",0.0)
+	item.visible=look.is_visible_in_tree()
+	item.set_meta("flight",.0 if item.visible else 1.)
 	var index := 0
 	while index<bundles.size() and int(bundles[index].get_meta("kind"))<=kind:
 		index+=1

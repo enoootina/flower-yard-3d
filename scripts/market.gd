@@ -577,12 +577,14 @@ func workshop_model(id:String)->Node3D:
 
 func staff_workshop(id:String,station:Node3D)->void:
 	if artisans.has(id) or not campaign.hired_artisans.has(id):return
-	var person:=preload("res://scripts/character_visual.gd").new()
+	# Use the same boot support and contact shadows as the walking staff.
+	# Artisan identity, workpiece sockets and saves still belong to the visual.
+	var stand:=Actor.new()
+	add_child(stand)
+	stand.setup(id,station.position+Vector3(-1.07,0,.38))
+	stand.rotation.y=1.92
+	var person:=stand.skin
 	person.name={"mill":"Florist","jam":"JamCook","kettle":"HoneyMaker","perfume":"Perfumer"}[id]
-	add_child(person)
-	person.position=station.position+Vector3(-1.07,0,.38)
-	person.rotation.y=1.92
-	person.dress(id)
 	artisans[id]=person
 	var workpiece:=product(person,{"mill":3,"jam":4,"kettle":5,"perfume":7}[id])
 	workpiece.name="Workpiece"
@@ -599,7 +601,7 @@ func work_gesture(id:String)->void:
 		var batches:=int(artisan_view.get_meta("batches",0))+1
 		artisan_view.set_meta("batches",batches)
 		if batches%6==0:
-			var prop:=Models.instance(self,District.goods(self,{"jam":4,"mill":3,"kettle":5,"perfume":7}[id]),artisan_view.position+Vector3(.31,.98,.12))
+			var prop:=Models.instance(self,District.goods(self,{"jam":4,"mill":3,"kettle":5,"perfume":7}[id]),to_local(artisan_view.global_position)+Vector3(.31,.98,.12))
 			var aside:=prop.create_tween()
 			aside.tween_property(prop,"rotation:z",-.65,.22)
 			aside.tween_property(prop,"position",prop.position+Vector3(.29,-.20,-.16),.31)
@@ -614,7 +616,7 @@ func work_gesture(id:String)->void:
 			artisans[id].look_at_point(tool.global_position,.72)
 			var rest:Vector3=tool.get_meta("home",tool.position)
 			tool.set_meta("home",rest)
-			var motion:Tween=tool.get_meta("gesture",null)
+			var motion:Tween=tool.get_meta("gesture") if tool.has_meta("gesture") else null
 			if motion and motion.is_valid():motion.kill()
 			motion=tool.create_tween().set_trans(Tween.TRANS_SINE)
 			tool.set_meta("gesture",motion)

@@ -57,6 +57,7 @@ func bake(sk:Skeleton3D,mesh:Mesh,role:String,variant:int,idle:Animation,parcel:
 	var weights:PackedFloat32Array=data[Mesh.ARRAY_WEIGHTS]
 	# The two shoes can have different heel heights and toe springs.
 	var lengths:=PackedFloat32Array()
+	var support:Array[PackedVector3Array]=[]
 	for j in 2:
 		var foot:=rig.find_bone("foot"+SIDES[j])
 		var ankle:=rig.get_bone_global_rest(foot).origin
@@ -69,6 +70,14 @@ func bake(sk:Skeleton3D,mesh:Mesh,role:String,variant:int,idle:Animation,parcel:
 			for k in range(i*4,i*4+4):
 				if ids[k]==foot and weights[k]>.999:sole.append(points[i]-ankle)
 		soles[j]=sole
+		# Retain a small set of possible contact points in bind space for
+		# whole-body leans. Shared by every instance of the same costume.
+		var patch:=PackedVector3Array()
+		for p in sole:
+			var at:=p+ankle
+			if at.y<.03 and not patch.has(at):patch.append(at)
+		support.append(patch)
+	clip.set_meta(&"support",support)
 	# Fit one smooth, periodic pelvis curve under the reach limits of both
 	# feet. A local clamp at every frame would make the head bob abruptly.
 	var high:=.589

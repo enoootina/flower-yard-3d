@@ -402,7 +402,9 @@ func expression(value:String)->void:
 	mood=value
 	_expression_age=0.
 	if _animated_face and mood!="portrait":
-		if value=="joy":_next_blink=maxf(_next_blink,.47)
+		# A reaction may postpone the next blink, but must never reverse
+		# one that has already started closing the eyelids.
+		if value=="joy" and _next_blink>=0.:_next_blink=maxf(_next_blink,.47)
 		return
 	_pose=value
 	_weight=1.
@@ -450,7 +452,7 @@ func pause_face()->void:
 	_attention_left=0.
 	_gaze=Vector2.ZERO
 	_pose=mood
-	_weight=1.
+	_weight=_greeting_weight() if mood=="welcome" else 1.
 	_jaw_release=0.
 	if _sleeping:_sleeping=get_parent().get("rest")=="sleep"
 	_lid=1. if _sleeping else .0
@@ -458,7 +460,12 @@ func pause_face()->void:
 	show_face()
 	_apply_face()
 
-func _animate_mouth(dt:float,target:String)->void:
+func _greeting_weight()->float:
+	# Relax the lips back towards the soft smile while waiting. The
+	# greeting remains the direct bridge to the next purchase reaction.
+	return lerpf(1.,.16,smoothstep(.57,1.88,_expression_age))
+
+func _animate_mouth(dt:float,target:String,greeting_weight:float=1.,speaking:bool=false)->void:
 	# Each sculpt knows its parent pose. A turn from disappointment to
 	# delight passes through a relaxed mouth. From a greeting, the jaw
 	# can open directly into a laugh without first closing the lips.
@@ -470,10 +477,15 @@ func _animate_mouth(dt:float,target:String)->void:
 	var duration:=.195 if approach else .145
 	if _pose=="sip":duration=.117
 	elif _pose=="sad":duration=.255 if approach else .174
-	_weight=move_toward(_weight,1. if approach else 0.,dt/duration)
+	var goal:=1. if approach else .0
+	if _pose=="welcome" and target=="welcome":
+		goal=greeting_weight
+		if speaking:duration=.105
+	_weight=move_toward(_weight,goal,dt/duration)
 	if _weight<=0. and not approach:
 		_pose=_anchor(_pose)
 		_weight=1.
+		_jaw_release=0.
 		show_face()
 
 func _eye_focus(dt:float)->void:
@@ -483,16 +495,21 @@ func _eye_focus(dt:float)->void:
 		_fixation=Vector2(_face_rng.randf_range(-.118,.118),_face_rng.randf_range(-.064,.074))
 	var aim:=_fixation
 	if _attention_left>0.:
+		# The hand lifts and turns during the handover. Follow the item
+		# for the original glance duration, not its position at pickup.
+		if role=="customer" and has_package and mood=="joy":
+			var parcel:=get_parent().get("parcel") as Node3D
+			if is_instance_valid(parcel):_attention=parcel.global_position
 		var frame:=face.global_transform
 		if absf(frame.basis.determinant())>1.e-7:
 			var ray:Vector3=(frame.affine_inverse()*_attention-Vector3(0.,.148,.13)).normalized()
 			aim=Vector2(ray.x*.42,ray.y*.31).limit_length(.36)+_fixation*.19
-	elif acting or mood=="sip":
+	elif mood=="sip" or (acting and animator.current_animation!=&"Cheer"):
 		aim.y-=.206
-	elif moving:
-		aim=aim*.45+Vector2(0.,-.065)
 	elif mood=="sad":
 		aim.y-=.14
+	elif moving:
+		aim=aim*.45+Vector2(0.,-.065)
 	_gaze=_gaze.lerp(aim,1.-exp(-dt*(26. if _attention_left>0. else 19.)))
 	if _gaze.distance_squared_to(aim)<.000001:_gaze=aim
 
@@ -517,12 +534,16 @@ func play_face(dt:float,calm:bool=false)->void:
 		if _next_blink<0.:
 			var t:=-_next_blink/_blink_span
 			close=smoothstep(.0,.34,t)*(1.-smoothstep(.47,1.,t))
+			# At low frame rates an entire closed interval can fall
+			# between two frames. Keep one closed sample in that case.
+			if t>.47 and t<1. and t-dt/_blink_span<.34:close=1.
 			if t>=1.:
 				_next_blink=_face_rng.randf_range(2.46,5.63)
 				_blink_span=_face_rng.randf_range(.164,.215)
 		# A smiling cheek lifts the lower lid without closing the eyes.
 		var warmth:=.108 if _pose=="joy" else (.057 if _pose=="welcome" else .0)
-		close=maxf(close,warmth*smoothstep(.0,1.,_weight))
+		var base:=.057 if greeting and _pose=="joy" else .0
+		close=maxf(close,lerpf(base,warmth,smoothstep(.0,1.,_weight)))
 		if mood=="sip":close=maxf(close,.36*smoothstep(.0,.145,_expression_age))
 	else:
 		_gaze=Vector2.ZERO
@@ -531,13 +552,24 @@ func play_face(dt:float,calm:bool=false)->void:
 		_lid=move_toward(_lid,1.,dt*4.2) if not calm else 1.
 	elif calm:_lid=0.
 	else:_lid=maxf(close,_lid-dt*8.6)
-	# After the peak of a laugh the jaw settles before the smile fades.
-	# Ease this out if the next interaction interrupts a long greeting.
-	var relax:=.0
-	if not calm and target==_pose and target in ["joy","welcome"]:
-		relax=(.36 if target=="joy" else .19)*smoothstep(.56,1.52,_expression_age)
-	_jaw_release=move_toward(_jaw_release,relax,dt*1.7) if not calm else .0
-	_animate_mouth(dt if not calm else 1.,target)
+	# During a conversation the market actor alternates speaking (joy)
+	# and listening (welcome). Vary the opening of the existing smile
+	# instead of holding a full laugh for the entire speaking turn.
+	var opening:=1. if calm else _greeting_weight()
+	var speaking:=false
+	if not calm and greeting and target in ["joy","welcome"] and role in ["gatherer","porter"] and actor and actor.get("chatting") and not actor.get("drinking"):
+		speaking=target=="joy"
+		target="welcome"
+		opening=.24
+		if speaking:
+			var beat:=_expression_age*TAU*(3.25+.12*variant)
+			opening=.52-.29*cos(beat+.52*sin(beat*.41))+.09*sin(beat*.57)
+	# Keep the release during the fade. Reopening the jaw at this point
+	# made a laugh briefly grow wider just before a change of mood.
+	if calm:_jaw_release=0.
+	elif _pose=="joy" and target=="joy":
+		_jaw_release=move_toward(_jaw_release,.36*smoothstep(.56,1.52,_expression_age),dt*1.7)
+	_animate_mouth(dt if not calm else 1.,target,opening,speaking)
 	# Fully sleeping actors also have closed geometry in distant LOD.
 	if blinking!=(_sleeping and _lid>=1.):
 		blinking=_sleeping and _lid>=1.

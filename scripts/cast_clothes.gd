@@ -593,7 +593,7 @@ static func side_band(a,color:Color,path:Array,side:int,depth:float,n:=4,trim:=f
 # rejoin at the yoke. The inner fold carries the highlight of the piping.
 static func braces(a,id:String,side:int,shade:Color)->void:
 	var leather:=id in ["porter","sailor"]
-	var col:=BROWN if leather else shade
+	var col:=BROWN if leather or id=="gatherer" else shade
 	var width:=.042 if leather else .035
 	var points:=[]
 	var back:=[.735,.785,.848,.923,.99,1.048,1.11,1.156] if leather else [.745,.82,.955,1.076,1.156]
@@ -665,6 +665,13 @@ static func braces(a,id:String,side:int,shade:Color)->void:
 				a.indices.append_array(PackedInt32Array([k,k-1,k-7,k,k-7,k-6]))
 	var end:Vector3=points[-3] if leather else points[-1]
 	stud(a,end+Vector3.BACK*.019,GOLD,.062)
+	if id=="gatherer":
+		# A brass slider catches the light on the two leather pack straps.
+		var eye:Vector3=points[-3]+Vector3.BACK*.007
+		for edge in [-1,1]:
+			a.shape("box",eye+Vector3(edge*.04,0.,0.),Vector3(.009,.058,.019),HONEY)
+			a.shape("box",eye+Vector3(0.,edge*.029,.0),Vector3(.087,.009,.021),GOLD)
+		a.shape("box",eye,Vector3(.085,.009,.024),GOLD)
 	if leather:
 		var shift:=.04 if id=="sailor" and side==1 else 0.
 		var low:=1.011+.31*shift
