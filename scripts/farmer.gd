@@ -231,7 +231,7 @@ func _physics_process(dt: float) -> void:
 		var stamp:=tracks[track_cursor]
 		var side:=float(steps.planting)
 		track_cursor=(track_cursor+1)%tracks.size()
-		stamp.global_position=global_position+look.basis.x*.104*side+look.basis.z*.29
+		stamp.global_position=global_position+look.basis.x*.093*side+look.basis.z*steps.contact_lead
 		stamp.position.y=.095 if position.z>1. and position.z<9.95 else .025
 		stamp.rotation.y=look.rotation.y
 		stamp.scale=Vector3.ONE

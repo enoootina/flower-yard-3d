@@ -20,6 +20,8 @@ var lower:=PackedByteArray()
 var step_pose:={}
 var blend_pose:={}
 var step_distance:=.0
+var contact_lead:=.0
+var settling:=.0
 
 func setup(rig:Skeleton3D,body)->void:
 	sk=rig
@@ -35,6 +37,8 @@ func advance(delta:Vector3,dt:float,yaw_error:float)->void:
 	var v:=d/maxf(.0001,dt)
 	var active:=v>.045
 	var stopping:=not active and last_speed>.2
+	var starting:=active and moving<.001
+	settling=.26 if active else maxf(0.,settling-dt)
 	planting=0
 	if stopping:brake=minf(.088,last_speed*.016)
 	brake=move_toward(brake,0.,dt*.38)
@@ -43,35 +47,54 @@ func advance(delta:Vector3,dt:float,yaw_error:float)->void:
 	moving=move_toward(moving,1. if active else .0,dt*(12. if active else 8.))
 	gesture=move_toward(gesture,1. if actor.acting else .0,dt*9.)
 	if not active:return
-	run=smoothstep(1.86,2.81,v)
+	# Change gait without re-phasing the feet or dropping the pelvis in
+	# a single frame on a reversal. Cover the full blend in ~0.12 s.
+	var gait:=smoothstep(1.86,2.81,v)
+	run=gait if starting else move_toward(run,gait,dt*8.)
 	# Faster upgrades extend the airborne part, not the planted footprint.
 	var walk:=clampf(.50+v*.49,.56,1.43)
 	var sprint:=maxf(1.28+v*.31,v/(3.22*SCALE))
-	stride=lerpf(walk,sprint,run)
+	var target:=lerpf(walk,sprint,run)
+	stride=target if starting else move_toward(stride,target,dt*maxf(18.,v*3.1))
 	step_distance=stride*SCALE
 	var next:=phase+d/step_distance
-	if floori(phase*2.)!=floori(next*2.):planting=1 if floori(next*2.)%2==0 else -1
+	if floori(phase*2.)!=floori(next*2.):
+		planting=1 if floori(next*2.)%2==0 else -1
+		var plant:=stride*Rig._contact(stride,run)
+		contact_lead=plant*lerpf(.439,.273,run)*SCALE-fposmod(next,.5)*step_distance
 	phase=fposmod(next,1.)
 
 func compose()->void:
 	if not sk or not actor.animator.is_playing():return
 	var mix:=smoothstep(.0,1.,moving)
-	if mix>.0001:
+	if mix>.0001 or (settling>.0 and not actor.acting):
 		var mid:=run>.001 and run<.999
 		var p:=Rig._pose(step_pose,"Run" if run>=.999 else "Walk",phase,stride)
 		if mid:
 			var p2:=Rig._pose(blend_pose,"Run",phase,stride)
 			p=p.lerp(p2,run)
-			var pelvis:Quaternion=step_pose.hips.slerp(blend_pose.hips,run)
-			# Solve against one contact plane, avoiding interpolated knee angles.
+		var pelvis:Quaternion=step_pose.hips
+		if mid:pelvis=pelvis.slerp(blend_pose.hips,run)
+		if mix<.99999:
+			# Blend the world-space ankle arcs, never two bent-knee
+			# rotations. Preserve an existing crouch while picking.
+			var base:=Rig.PELVIS
+			if actor.acting:base.y=minf(base.y,sk.get_bone_pose_position(0).y)
+			p=base.lerp(p,mix)
+			pelvis=Quaternion.IDENTITY.slerp(pelvis,mix)
+		if mid or mix<.99999:
+			step_pose.hips=pelvis
 			for side in [1.,-1.]:
-				Rig._stride(step_pose,side,p,pelvis,fposmod(phase+(.0 if side>0. else .5),1.),false,stride,run)
-		sk.set_bone_pose_position(0,sk.get_bone_pose_position(0).lerp(p,mix))
+				Rig._stride(step_pose,side,p,pelvis,fposmod(phase+(.0 if side>0. else .5),1.),false,stride,run,mix)
+		sk.set_bone_pose_position(0,p)
 		for i in names.size():
-			var weight:=mix if lower[i] else mix*(1.-gesture)
+			if lower[i]:
+				sk.set_bone_pose_rotation(i,step_pose[names[i]])
+				continue
+			var weight:=mix*(1.-gesture)
 			if weight<.0001:continue
 			var pose:Quaternion=step_pose[names[i]]
-			if mid and (not lower[i] or names[i]=="hips"):pose=pose.slerp(blend_pose[names[i]],run)
+			if mid:pose=pose.slerp(blend_pose[names[i]],run)
 			sk.set_bone_pose_rotation(i,sk.get_bone_pose_rotation(i).slerp(pose,weight))
 	# Keep the boots on the plane. Lean and reach above the pelvis only.
 	if torso.length_squared()>.000001 or absf(angle)+brake>.0001:

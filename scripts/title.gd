@@ -88,7 +88,7 @@ func _ready()->void:
 	models.add_theme_constant_override("h_separation",12)
 	models.custom_minimum_size.y=99.
 	add_child(models)
-	tagline=PanelUI.caption("v0.29.1",23,Color("#fff5d9"))
+	tagline=PanelUI.caption("v0.29.2",23,Color("#fff5d9"))
 	add_child(tagline)
 	resized.connect(reflow)
 	reflow()

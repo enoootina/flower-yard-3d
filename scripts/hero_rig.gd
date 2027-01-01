@@ -110,37 +110,65 @@ static func _leg(frame:Dictionary,side:float,hips:Vector3,pelvis:Quaternion,ankl
 	frame["lowerleg"+tag]=forward.inverse()*back
 	frame["foot"+tag]=back.inverse()*Quaternion(Vector3.RIGHT,angle)
 
-# z travels linearly relative to the hip during stance. Roll about the heel
-# on landing and the ball of the foot before toe-off. A Hermite return
-# keeps the boot travelling backwards through both contact transitions.
-static func _stride(frame:Dictionary,side:float,hips:Vector3,pelvis:Quaternion,phase:float,running:bool,distance:=.0,amount:=-1.)->void:
-	var travel:=distance if distance>.0 else (2.36 if running else 1.40)
+# One step uses the full front-to-back distance of the support foot.
+# The planted heel and toe roll around their actual contact points. The
+# recovery arc is behind the hip, well before the knee comes through.
+static func _hermite(a:float,b:float,va:float,vb:float,x:float)->float:
+	return lerpf(a,b,x*x*(3.-2.*x))+x*(1.-x)*((1.-x)*va-x*vb)
+
+static func _contact(travel:float,r:float)->float:
+	return lerpf(minf(.536,.702/travel),minf(.334,.748/travel),r)
+
+static func _stride(frame:Dictionary,side:float,hips:Vector3,pelvis:Quaternion,phase:float,running:bool,distance:=.0,amount:=-1.,weight:=1.)->void:
+	var travel:=distance if distance>.0 else (2.79 if running else 1.36)
 	var r:=clampf(amount if amount>=.0 else (1. if running else .0),.0,1.)
-	var contact:=lerpf(minf(.535,.72/travel),minf(.35,.68/travel),r)
+	var pace:=smoothstep(1.86,3.98,travel)
+	var contact:=_contact(travel,r)
 	var plant:=travel*contact
 	var t:=clampf((phase-contact)/(1.-contact),0.,1.)
-	var z:=plant*.5-travel*phase
-	if t>0.:
-		# The support point continues backward until the rolling sole clears
-		# the path. Compress the return at high speed while the foot is up.
-		var a:=lerpf(.104,.061,r)
-		var b:=lerpf(.105,.026,r)
-		var swing:=clampf((t-a)/(1.-a-b),0.,1.)
-		var arc:=maxf(.0,travel-2.55)*1.6
-		var bias:=swing*(1.-swing)*(1.-2.*swing)
-		var lift_curve:=smoothstep(.0,1.,swing)+arc*bias*swing*(1.-swing)/(1.+arc*swing*(1.-swing))
-		z+=travel*lift_curve
-	var heel:=lerpf(-.185,-.115,r)*(1.-smoothstep(.0,.09,phase)+smoothstep(.75,1.,phase))
-	var lift:=smoothstep(contact*.62,contact+.17,phase)*(1.-smoothstep(contact+.17,.93,phase))
-	var pitch:=heel+lift*lerpf(.65,1.025,r)
+	var lead:=plant*lerpf(.439,.273,r)
+	var heel:=lerpf(.156,.097,r)
+	var push:=lerpf(.483,.908,r)
+	var pitch:=-heel*(1.-smoothstep(.0,.32*contact,phase)+smoothstep(.72,.975,t))
+	pitch+=push*smoothstep(.438*contact,contact,phase)*(1.-smoothstep(.06,.68,t))
+	pitch+=r*.28*smoothstep(.02,.238,t)*(1.-smoothstep(.238,.61,t))
 	var pivot:=.171 if pitch>0. else -.072
 	var height:=ANKLE.y*cos(pitch)+pivot*sin(pitch)
-	z+=pivot*(1.-cos(pitch))+ANKLE.y*sin(pitch)
-	var air:=sin(PI*t)
-	height+=air*air*lerpf(.074,.154,r)
-	z-=r*.072*smoothstep(.74,.87,phase)*(1.-smoothstep(.87,1.,phase))
-	var ankle:=Vector3(side*(.099+.018*air),height,z)
-	_leg(frame,side,hips,pelvis,ankle,pitch,running and phase>contact)
+	var roll:=pivot*(1.-cos(pitch))+ANKLE.y*sin(pitch)
+	var z:=lead-travel*phase+roll
+	var near_air:=minf(phase-contact,1.-phase)
+	if phase<contact*.5:near_air=-phase
+	var elevation:=.021*smoothstep(-.029,.026,near_air)
+	height+=elevation
+	# Lift the heel as the foot travels away from the support point.
+	# Endpoint tangents follow ground velocity, even with speed bonuses.
+	if t>0.:
+		var air_travel:=travel-plant
+		var lift_at:=lerpf(.36,.306,r)
+		var rear:=lerpf(-minf(.302,plant*.503),-.435-.074*pace,r)
+		var behind:=lerpf(.236,.198,r)
+		var ahead:=lerpf(.895,.883,r)
+		var front:=lead+lerpf(.039,.091,r)
+		if t<behind:
+			var start:=(lead-plant+.171*(1.-cos(push))+ANKLE.y*sin(push))
+			z=_hermite(start,rear,-air_travel*behind,.0,t/behind)
+		elif t<ahead:
+			z=lerpf(rear,front,smoothstep(behind,ahead,t))
+		else:
+			var end:=lead-.072*(1.-cos(heel))-ANKLE.y*sin(heel)
+			z=_hermite(front,end,.0,-air_travel*(1.-ahead),(t-ahead)/(1.-ahead))
+		var rise:=smoothstep(.0,lift_at,t)*(1.-smoothstep(lift_at,.812,t))
+		var clearance:=sin(PI*t)
+		height+=lerpf(.008,.015,r)*clearance*clearance+lerpf(.036,.141+.045*pace,r)*rise
+	var lane:=.099+.008*sin(PI*t)
+	if weight<1.:
+		var air_height:=height-ANKLE.y*cos(pitch)-pivot*sin(pitch)
+		pitch*=weight
+		height=ANKLE.y*cos(pitch)+pivot*sin(pitch)+air_height*weight
+		z=lerpf(ANKLE.z,z-roll,weight)+pivot*(1.-cos(pitch))+ANKLE.y*sin(pitch)
+		lane=lerpf(ANKLE.x,lane,weight)
+	var ankle:=Vector3(side*lane,height,z)
+	_leg(frame,side,hips,pelvis,ankle,pitch,true)
 
 static func _pose(frame:Dictionary,kind:String,t:float,distance:=.0)->Vector3:
 	var hips:=PELVIS
@@ -152,15 +180,20 @@ static func _pose(frame:Dictionary,kind:String,t:float,distance:=.0)->Vector3:
 	var reach:=smoothstep(.0,.45,t)*(1.-smoothstep(.52,1.,t)) if pick else .0
 	var joy:=smoothstep(.08,.38,t)*(1.-smoothstep(.64,1.,t)) if cheer else .0
 	var crouch:=sin(PI*clampf(t/.34,.0,1.)) if cheer else .0
-	var plant:=cos(TAU*t) if stride else .0
+	# Peak thigh travel occurs before foot plant. Counter-rotate the
+	# shoulders at the same frequency, with the wrists trailing slightly.
+	var span:=distance if distance>.0 else (2.79 if run else 1.36)
+	var offset:=(.128+.056*smoothstep(2.7,4.7,span)) if run else .0
+	var plant:=cos(TAU*(t+offset+.033)) if stride else .0
 	var sway:=sin(TAU*t) if stride else .0
-	var lean:=(.15 if run else .046) if stride else .0
+	var lean:=(.165 if run else .047) if stride else .0
 	var sink:=.053*reach+.063*crouch*crouch
 	hips.x=(.014 if run else .021)*sway
 	hips.y-=sink
 	if stride:
-		var bounce:=cos(2.*TAU*(t-(.12 if run else .0)))
-		hips.y=(.896-.047*bounce) if run else (.934-.032*bounce)
+		var mid:=minf(.14,.326/span) if run else .0
+		var bounce:=cos(2.*TAU*(t-mid))
+		hips.y=(.929-.029*bounce) if run else (.956-.014*bounce)
 	var pelvis:=Quaternion.from_euler(Vector3(.0,-.106*plant,-.029*sway))
 	frame.hips=pelvis
 	frame.spine=Quaternion.from_euler(Vector3(.48*lean+.09*reach-.046*joy,.103*plant,.036*sway))
@@ -179,7 +212,7 @@ static func _pose(frame:Dictionary,kind:String,t:float,distance:=.0)->Vector3:
 			_stride(frame,side,hips,pelvis,fposmod(t+(.0 if side>0. else .5),1.),run,distance)
 		elif sink>.0001:
 			_leg(frame,side,hips,pelvis,ANKLE*Vector3(side,1,1),.0)
-		var swing:=side*(.95*plant+.24*sway)
+		var swing:=side*cos(TAU*(t+offset)) if stride else .0
 		var arm:=.021*breath-reach*(.25 if side>0. else .58)-.23*joy
 		var elbow:=-.025*breath-reach*.45
 		var spread:=.021*breath+1.79*joy+.085*reach
@@ -188,9 +221,9 @@ static func _pose(frame:Dictionary,kind:String,t:float,distance:=.0)->Vector3:
 			# The elbows open around the sides of the wicker basket on
 			# the backswing. Fold the forearm in to clear its lower rim.
 			var back:=smoothstep(-.4,.9,swing)
-			arm+=(-.117+.274*swing) if run else (-.082+.239*swing)
-			elbow-=.796-.092*swing if run else .242-.146*swing
-			spread+=.035+(.194 if run else .14)*back
+			arm+=(.013+.374*swing) if run else (-.082+.239*swing)
+			elbow-=.94-.19*swing if run else .242-.146*swing
+			spread+=.058+(.198 if run else .14)*back
 			fold+=.34*back
 		frame["upperarm"+tag]=Quaternion.from_euler(Vector3(arm,0,side*spread))
 		frame["lowerarm"+tag]=Quaternion.from_euler(Vector3(elbow,.135*side*reach,-side*fold))
