@@ -583,6 +583,9 @@ func align_floor(dt:float)->void:
 	if shadow.transform!=pose:shadow.transform=pose
 
 func shade_feet(sk:Skeleton3D)->void:
+	# A final skeleton update can arrive while switching back to the
+	# title, after the shadow quad has already left the scene.
+	if not sk.is_inside_tree() or not is_instance_valid(shadow) or not shadow.is_inside_tree():return
 	if not skin.animator.active or not is_visible_in_tree():return
 	# Read the final pose after the walking and carrying modifiers. Both
 	# soles share the original one-quad shadow draw, including on mobile.
