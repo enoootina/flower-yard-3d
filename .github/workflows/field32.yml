@@ -1,0 +1,46 @@
+name: In-game model inspection
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codex/flower-yard-0.29.3-field
+permissions:
+  actions: read
+  contents: read
+jobs:
+  wardrobe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Godot 4.5.1 for automated tests
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable
+          editor=Godot_v4.5.1-stable_linux.x86_64
+          for asset in "$editor.zip" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 "$base/$asset" -o "$asset"
+          done
+          grep -F "$editor.zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor.zip"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m755 "$editor" "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Render all 20 market characters and four outfits in the yard
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          export LP_NUM_THREADS=3 LIBGL_ALWAYS_SOFTWARE=1
+          timeout 540 xvfb-run -a -s '-screen 0 1280x1200x24' godot --rendering-method gl_compatibility --resolution 720x900 --audio-driver Dummy --fixed-fps 24 --disable-vsync --script res://tests/models32.gd 2>&1 | tee build/check32.log
+          grep -q '^PASS: live model views' build/check32.log
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/check32.log; then exit 1; fi
+          test "$(find build/check32 -name '*.jpg' | wc -l)" -eq 150
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: field32
+          path: build/check32*
+          retention-days: 2
+          compression-level: 0
