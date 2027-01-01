@@ -97,6 +97,7 @@ func visible_faces(place:int)->void:
 				var threshold:=radius+(0. if skin.distant else 1.7)
 				var distant:bool=g.overview or g.camera.size>31. or actor.position.distance_squared_to(close)>threshold*threshold
 				skin.distance_detail(distant)
+				if skin.role=="customer":preload("res://scripts/cast_prop_lod.gd").update(skin,g.camera.size,quality)
 				if not distant or actor.rest=="sleep":faces.append(skin)
 		for artisan in g.market.artisans.values():
 			if is_instance_valid(artisan) and artisan.is_visible_in_tree():faces.append(artisan)

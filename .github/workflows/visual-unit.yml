@@ -1,0 +1,71 @@
+name: Garden lighting and gameplay unit tests
+on:
+  push:
+    branches:
+      - codex/flower-yard-0.30.0-release
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  gdunit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: yard
+          persist-credentials: false
+      - name: Fetch gdUnit4 v6.2.3 separately from the game
+        uses: actions/checkout@v4
+        with:
+          repository: godot-gdunit-labs/gdUnit4
+          ref: f2e4f8679ebd28e27ef523a4fb7b09e8337bfce9
+          path: unit-tools
+          sparse-checkout: addons/gdUnit4
+          persist-credentials: false
+      - name: Verify the Godot 4.5.1 Linux editor
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          editor=Godot_v4.5.1-stable_linux.x86_64
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable
+          curl -fsSL --retry 3 "$base/$editor.zip" -o "$editor.zip"
+          digest=5bccbed65a94b82c7c319fdb15719ee8113a6e503976cc54e16f1c61fe95f3d74e5e40b8449b5bb89ff7f424574c20af01a4f5ef08b389e4dc338b245185b0b9
+          echo "$digest  $editor.zip" | sha512sum -c -
+          unzip -q "$editor.zip"
+          echo "GODOT_BIN=$RUNNER_TEMP/$editor" >> "$GITHUB_ENV"
+      - name: Run logic tests in a disposable project without Android signing files
+        run: |
+          set -euo pipefail
+          mkdir -p sandbox/unit33 sandbox/addons
+          cp -r yard/{project.godot,art,scenes,scripts,shaders,assets} sandbox/
+          cp -r unit-tools/addons/gdUnit4 sandbox/addons/
+          cp yard/tests/visual_unit33.gd.txt sandbox/unit33/VisualUnit33Test.gd
+          cd sandbox
+          export XDG_DATA_HOME="$RUNNER_TEMP/unit-data" XDG_CONFIG_HOME="$RUNNER_TEMP/unit-config"
+          timeout 150 "$GODOT_BIN" --headless --editor --import 2>&1 | tee import.log
+          timeout 90 "$GODOT_BIN" --headless --script res://addons/gdUnit4/bin/GdUnitCmdTool.gd \
+            --ignoreHeadlessMode -a res://unit33 -c 2>&1 | tee unit.log
+          if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' import.log unit.log; then exit 1; fi
+          python3 - <<'PY'
+          import pathlib, re, xml.etree.ElementTree as ET
+          source = pathlib.Path('unit33/VisualUnit33Test.gd').read_text()
+          expected = re.findall(r'^func (test_\w+)\(', source, re.M)
+          report = ET.parse('reports/report_1/results.xml')
+          actual = [case.get('name') for case in report.iter('testcase')]
+          if not expected or sorted(expected) != sorted(actual):
+              raise SystemExit(f'Expected {expected}, executed {actual}')
+          for suite in report.iter('testsuite'):
+              if any(int(suite.get(key, 0)) for key in ('failures', 'errors', 'skipped', 'flaky')):
+                  raise SystemExit(f'Incomplete suite {suite.attrib}')
+          print(f'PASS: {len(actual)} gdUnit4 tests')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-unit-33
+          path: |
+            sandbox/*.log
+            sandbox/reports/**/results.xml
+          retention-days: 7

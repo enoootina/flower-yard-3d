@@ -185,6 +185,7 @@ static func _pose(frame:Dictionary,kind:String,t:float,distance:=.0)->Vector3:
 	var span:=distance if distance>.0 else (2.79 if run else 1.36)
 	var offset:=(.128+.056*smoothstep(2.7,4.7,span)) if run else .0
 	var plant:=cos(TAU*(t+offset+.033)) if stride else .0
+	var forearm_phase:=cos(TAU*(t+offset-.05)) if run else .0
 	var sway:=sin(TAU*t) if stride else .0
 	var lean:=(.165 if run else .047) if stride else .0
 	var sink:=.053*reach+.063*crouch*crouch
@@ -215,17 +216,25 @@ static func _pose(frame:Dictionary,kind:String,t:float,distance:=.0)->Vector3:
 		var swing:=side*cos(TAU*(t+offset)) if stride else .0
 		var arm:=.021*breath-reach*(.25 if side>0. else .58)-.23*joy
 		var elbow:=-.025*breath-reach*.45
+		var turn:=.135*side*reach
 		var spread:=.021*breath+1.79*joy+.085*reach
 		var fold:=.22*reach+.11*joy
 		if stride:
 			# The elbows open around the sides of the wicker basket on
 			# the backswing. Fold the forearm in to clear its lower rim.
 			var back:=smoothstep(-.4,.9,swing)
-			arm+=(.013+.374*swing) if run else (-.082+.239*swing)
-			elbow-=.94-.19*swing if run else .242-.146*swing
+			if run:
+				# Drive the hand up and slightly inward in front. Let the
+				# elbow bend trail the shoulder by a twentieth of a cycle.
+				arm+=-.044+.418*swing
+				elbow-=1.242-.211*side*forearm_phase
+				turn=-.24*side*smoothstep(-.8,.6,-swing)
+			else:
+				arm+=-.082+.239*swing
+				elbow-=.242-.146*swing
 			spread+=.058+(.198 if run else .14)*back
 			fold+=.34*back
 		frame["upperarm"+tag]=Quaternion.from_euler(Vector3(arm,0,side*spread))
-		frame["lowerarm"+tag]=Quaternion.from_euler(Vector3(elbow,.135*side*reach,-side*fold))
+		frame["lowerarm"+tag]=Quaternion.from_euler(Vector3(elbow,turn,-side*fold))
 		frame["hand"+tag]=Quaternion.from_euler(Vector3(-.072*reach,.063*side*joy,side*(.036*breath+.17*joy)))
 	return hips

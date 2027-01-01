@@ -2,6 +2,7 @@ shader_type spatial;
 // Positive UV2.y values control the warm portrait fill. On separate
 // surfaces negative values measure distance across a curl or straw coil.
 global uniform float yard_dusk26;
+global uniform vec2 yard_style33;
 uniform sampler2D folio : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool portrait_studio = false;
 uniform bool tailored_study = false;
@@ -287,6 +288,26 @@ void fragment() {
 	if (!portrait_studio) {
 		float gold = smoothstep(.31,.9,edge)*max(0.,-.91*NORMAL.x+.39*NORMAL.y);
 		softbox += vec3(.231,.157,.075)*gold*(1.-seam)*(1.-.69*face);
+		// Side bounce under hats and a soft backlight on hair and linen.
+		// Use skin pigment for the bounce to preserve the cast's skin tones.
+		// The eyes and the inside of the mouth have their own lighting below.
+		if (yard_style33.x > .0) {
+			float amount = yard_style33.x * (1.-.84*seam);
+			float amber = yard_style33.y;
+			float bloom = (OUTPUT_IS_SRGB?.83:1.) * amount;
+			float flesh = skin_mask*(1.-smoothstep(.96,1.05,UV2.y));
+			float sky = clamp(.4+.56*N.y+.36*N.x,.0,1.);
+			float lift_face = flesh*(.39+.61*under);
+			fill += amount*(.165*lift_face+.056*cloth_mask+.084*hair_mask);
+			softbox += bloom*dyed*(vec3(.225,.151,.117)*lift_face
+				+ vec3(.085,.096,.133)*sky*(1.-.83*flesh));
+			float band = smoothstep(.08,.84,edge)*grazing;
+			vec3 tint = mix(vec3(1.,.795,.576),vec3(1.,.53,.205),amber);
+			softbox += bloom*tint*(.27+.26*amber)*band*(.59+.42*hair_mask+.28*cloth_mask);
+			softbox += bloom*vec3(.07,.102,.164)*reverse*edge*(1.-.67*flesh);
+			dyed *= 1.+(.071*lit-.052*under)*amount*cloth_mask;
+			spec *= 1.-.37*flesh*amount;
+		}
 	}
 	float mouth = (gardener || cast_face) ? clamp(UV2.y-1.,0.,1.) : 0.;
 	rim *= 1.-mouth;

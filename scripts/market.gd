@@ -1724,7 +1724,8 @@ func district_tick()->void:
 		if box.visible:
 			var base:Vector3=boat.position if campaign.region==1 else game.truck.position
 			if campaign.region==1:
-				box.position=base+Vector3(.48+(i%2)*.44,.56+floori(i/4.)*.32,(floori(i/2.)%2-.5)*.47)
+				# The two .52-wide crates sit side by side on the aft deck.
+				box.position=base+Vector3(.43+(i%2)*.54,.55+floori(i/4.)*.32,(floori(i/2.)%2-.5)*.47)
 			else:
 				box.scale=Vector3.ONE*Motor.CRATE_SCALE
 				box.position=base+Motor.crate_offset(i,hatch)
@@ -1859,7 +1860,9 @@ func world_tick(dt:float)->void:
 	if campaign.region!=1 and freight_open():Motor.drive(game.truck,truck_x)
 	if boat:
 		boat.visible=freight_open()
-		boat.position=Vector3(-13.65-12.*smoothstep(0.,1.,away),.12+.05*sin(campaign.day*2.),game.land.TRUCK_Z)
+		# The keel starts .099 above the model origin. Keep it below the
+		# lagoon (-.025) throughout the bob and clear the end of the pier.
+		boat.position=Vector3(-14.24-12.*smoothstep(0.,1.,away),-.192+.05*sin(campaign.day*2.),game.land.TRUCK_Z)
 	district_tick()
 	var wet:=campaign.weather=="Дождь"
 	if not fixtures.has("well_ripple"):

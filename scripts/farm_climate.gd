@@ -197,6 +197,7 @@ func light()->void:
 		pool.light_energy=daylight*(1.13+night*.53)
 	station_lights()
 	lighting26.update(self)
+	preload("res://scripts/light_style33.gd").apply(self)
 
 func station_lights()->void:
 	for id in ["mill","jam","coffee","kettle","perfume","store"]:

@@ -38,6 +38,14 @@ func farm()->void:
 		if i==42:Input.action_release("ui_up")
 		await process_frame
 		await capture()
+	# Keep the real HUD, navigation and first sale in the demonstration.
+	for i in 144:
+		if i%12==0 and g.first17.banner.visible and not g.expansion.nav.target.is_finite() and not g.first17.approach.is_finite():
+			g.first17.pressed()
+		await process_frame
+		await capture()
+	print("Guided sales ",c.sold[0]," balance ",m.money)
+	check(c.sold[0]>0,"first guided sale")
 	print("Playing ",start," to ",g.player.position," HUD ",g.controls.get_parent().visible)
 	check(g.player.position.distance_to(start)>.6 and g.controls.get_parent().visible,"live joystick route")
 	await cleanup()
@@ -111,6 +119,6 @@ func run()->void:
 	await follow_worker("porter",-2)
 	await follow_worker("porter",-1)
 	await cleanup()
-	check(frames==408,"all field frames")
+	check(frames==552,"all field frames")
 	if bad==0:print("PASS: ",frames," live yard frames")
 	quit(1 if bad else 0)

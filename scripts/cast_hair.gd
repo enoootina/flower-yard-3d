@@ -212,7 +212,7 @@ static func braid(a,h:Color,child:bool)->void:
 				var theta:=t*TAU*1.67+TAU*j/3.
 				var size:=scale*(1.-.4*t)
 				var x:=lerpf(root,width,t)-swing*sin(t*PI)+sin(theta)*20.*size
-				var z:=lerpf(20.,reach,smoothstep(.0,.87,t))+cos(theta*2.)*13.4*size
+				var z:=lerpf(20.,reach,smoothstep(.0 if child else .29,.87 if child else .97,t))+cos(theta*2.)*13.4*size
 				path.append(Vector4(x*s,101.-length*t,z,18.5*size))
 			lock(a,h.lightened(.036*j),path,23,.91,6)
 		var ribbon:=Color("#e62737") if child else ROSE

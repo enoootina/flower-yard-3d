@@ -33,6 +33,11 @@ environment/ssao/quality=1
 
 [shader_globals]
 
+yard_style33={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+
 yard_wet26={
 "type": "float",
 "value": 0.0

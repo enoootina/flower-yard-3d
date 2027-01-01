@@ -31,6 +31,9 @@ func test_gait(player:Farmer,speed:float,outfit:int)->void:
 	var bb:=.0
 	var bounce_min:=INF
 	var bounce_max:=-INF
+	var least_bend:=180.
+	var most_bend:=0.
+	var wrist_rise:=Vector2(-INF,-INF)
 	for i in SAMPLES:
 		player.steps.phase=float(i)/SAMPLES
 		body.animator.advance(.001)
@@ -47,6 +50,14 @@ func test_gait(player:Farmer,speed:float,outfit:int)->void:
 		bounce_min=minf(bounce_min,head.y)
 		bounce_max=maxf(bounce_max,head.y)
 		for side in [".l",".r"]:
+			if speed>=3.:
+				var elbow:=joint("lowerarm"+side)
+				var forearm:=joint("hand"+side)-elbow
+				var bend:=rad_to_deg((elbow-joint("upperarm"+side)).angle_to(forearm))
+				least_bend=minf(least_bend,bend)
+				most_bend=maxf(most_bend,bend)
+				var arm:=0 if side==".l" else 1
+				wrist_rise[arm]=maxf(wrist_rise[arm],forearm.y)
 			var ankle:=joint("foot"+side)
 			if ankle.y>high:
 				high=ankle.y
@@ -54,6 +65,12 @@ func test_gait(player:Farmer,speed:float,outfit:int)->void:
 	var phase:=ab/sqrt(maxf(.000001,aa*bb))
 	var bounce:=bounce_max-bounce_min
 	var label:="outfit %d speed %.2f thigh %.2f..%.2f recovery %.3f arms %.3f head %.3f"%[outfit,speed,rear,peak,recovery_z,phase,bounce]
+	if speed>=3.:
+		label+=" elbow %.1f..%.1f wrist rise %s"%[least_bend,most_bend,wrist_rise]
+		# Each arm must flex on the return and drive above the elbow in front.
+		if least_bend<65. or most_bend>105. or minf(wrist_rise.x,wrist_rise.y)<.045:
+			push_error(label)
+			failures+=1
 	if outfit==0:print(label)
 	if peak>45. or peak<27. or recovery_z>-.13 or phase>-.74 or bounce>.081 or (speed>=3. and rear> -9.):
 		push_error(label)

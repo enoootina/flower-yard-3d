@@ -21,6 +21,7 @@ static var cache:={}
 
 class Workshop:
 	extends "res://scripts/procedural_meshes.gd"
+	var weave_segments:=96
 
 	func sweep(first:int,b:Basis,p:=Vector3.ZERO)->void:
 		var normal:=b.inverse().transposed()
@@ -273,7 +274,7 @@ static func lavender(a:Workshop,p:Vector3,r:float,seed:float)->void:
 # Traversing a ring follows both over/under directions of the cane.
 # A low relief running across the rows catches the three-quarter key light.
 static func rattan(a:Workshop,slot:int,size:Vector3,bottom:float)->void:
-	var n:=96
+	var n:=a.weave_segments
 	var square:=.59 if slot==8 else 1.
 	var wood:=Color("#76452a") if slot==0 else Color("#996c3c")
 	var straw:=Color("#c7955e") if slot==0 else Color("#deb782")

@@ -31,6 +31,15 @@ static func toggle(ui,key:String)->void:
 	ui.queue_redraw()
 	ui.rebuild()
 
+const Style=preload("res://scripts/light_style33.gd")
+
+static func switch_light(ui)->void:
+	var prefs:Dictionary=ui.c.profile
+	prefs.light33=(Style.mode(prefs)+1)%Style.LABELS.size()
+	ui.market.game.climate.light()
+	ui.market.save_game()
+	ui.rebuild()
+
 static func evening26(ui)->void:
 	var g=ui.market.game
 	ui.c.profile["dusk26"]=not ui.c.profile.get("dusk26",false)
@@ -69,6 +78,7 @@ static func build(ui)->void:
 		ui.info("По пути к складу героиня оставит цветы на кустах. Когда кнопки скроются, коснитесь экрана для возврата.",25)
 	choice(ui,ui.body,"Вечер после дождя",yn(p.get("dusk26",false)),evening26.bind(ui))
 	ui.info("Включает фонари и блеск дорожек. Время и погода на ферме идут своим ходом.",25)
+	choice(ui,ui.body,"Освещение",Style.LABELS[Style.mode(p)],switch_light.bind(ui))
 	choice(ui,ui.body,"Графика",["Низкая","Средняя","Высокая","Ультра"][game.graphics_level()],ui.cycle_detail,not battery)
 	choice(ui,ui.body,"Кадры в секунду",str(game.frame_limit()),ui.cycle_fps,not battery)
 	grid=pair_grid(ui)

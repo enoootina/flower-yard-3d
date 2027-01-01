@@ -8,7 +8,7 @@ s=p.read_text()
 for key,value in {
     'package/unique_name':'"com.enoootina.floweryard"',
     'package/name':'"Цветочный дворик"',
-    'version/code':'70',
+    'version/code':'71',
     'package/signed':'false',
     'exclude_filter':'"DESIGN_REFERENCE.html,README.md,tests/*,docs/*,android/*.keystore,android/*.py,android/*.sh"',
 }.items():
