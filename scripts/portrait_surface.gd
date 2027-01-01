@@ -40,7 +40,12 @@ static func light_wrap(model:Node3D,sheet:int,slot:int)->void:
 		var size:int=part.mesh.surface_get_array_len(0)
 		var values:=packed.slice(offset,offset+size) if packed.size()==count else PackedByteArray()
 		part.mesh=round_edges(part.mesh,values,part==actor.face)
-		if accessory:part.material_override=trim
+		if accessory:
+			if part.get_parent().name=="Honeycomb":
+				var gold:=trim.duplicate() as ShaderMaterial
+				gold.set_shader_parameter("honeycomb",true)
+				part.material_override=gold
+			else:part.material_override=trim
 		offset+=size
 
 # Attribute-aware Phong subdivision. Use a single shared midpoint for

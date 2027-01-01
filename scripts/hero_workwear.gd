@@ -439,8 +439,17 @@ static func blouse(a,sk:Skeleton3D,outfit:int,linen:Color,denim:Color,coverage:f
 				if side<0 and t>.425:break
 				for k in 5:
 					var u:=x+(k-2)*.0129
+					y=lerpf(1.527,1.205,t)
 					if side<0 and t>.36:u=lerpf(u,.017,smoothstep(.35,.461,t))
 					var z:float=surface(SHIRT,u,y)+.0085+.003*side+.0015*sin(k*PI*.25)
+					# Roll the silk around the base of the neck. Tuck both
+					# squared ends down inside the rear shoulder seam.
+					var rim:=smoothstep(1.472,1.527,y)
+					var across:float=(k-2.)*.5
+					if rim>0.:
+						u=lerpf(u,side*(.053+.008*across*side),rim)
+						z=lerpf(z,-.012+.009*across*side,rim*rim)
+						y=lerpf(1.527,1.205,t)+.008*rim*(1.-absf(across))
 					var trim:=Color("#aa5351") if k in [0,4] else (Color("#ffe6c4") if k<=2 else Color("#ed998d"))
 					var shade:=.09 if k in [1,3] else .0
 					if side<0:shade+=.27*(1.-smoothstep(.0,.072,absf(t-.5)))

@@ -439,6 +439,38 @@ func daisy(a:Tailor,center:Vector3,s:float)->void:
 		a.puff(at,Vector3(.178,.174,.159)*s,Color("#fffdf0"))
 	a.puff(center+Vector3(.03,.055,.058)*s,Vector3(.194,.183,.194)*s,GOLD)
 
+# Cup the petals around a raised golden centre on the brim. The pin
+# follows the hatband around the crown rather than facing the camera.
+func corsage(a:Tailor,center:Vector3,scale_flower:float,ivory:bool,angle:float)->void:
+	var tangent:=Vector3(center.z,0,-center.x).normalized()
+	var axis:=Vector3(center.x,.0,center.z).normalized()
+	var frame:=Basis(tangent,Vector3.UP,axis)
+	var count:=6 if ivory else 5
+	var ink:=Color("#fff6e3") if ivory else Color("#ff8faa")
+	for i in count:
+		var t:=TAU*i/count+angle
+		var b:=frame*Basis(Vector3.BACK,t)
+		var at:=center+b.x*.093*scale_flower
+		var first:=a.verts.size()
+		a.puff(Vector3.ZERO,Vector3(.171,.119 if ivory else .127,.068)*scale_flower,ink)
+		for k in range(first,a.verts.size()):
+			var v:=a.verts[k]/scale_flower
+			var d:=v.x+.093
+			v.z+=.81*d*d+2.6*v.y*v.y-.013
+			v.y*=.82+2.9*d
+			var n:=a.normals[k]
+			n.x-=n.z*1.62*d
+			n.y-=n.z*5.2*v.y
+			a.normals[k]=(b*n).normalized()
+			a.verts[k]=at+b*v*scale_flower
+			var shade:=smoothstep(.004,.164,d)
+			a.colors[k]=Color("#daad6e" if ivory else "#de3c61").lerp(Color("#fffdf3" if ivory else "#ffcfca"),shade)
+	a.puff(center+.034*axis*scale_flower,Vector3(.082,.083,.061)*scale_flower,Color("#eb8c23"))
+	for i in 7:
+		var t:=TAU*i/7.
+		var at:=center+frame*Vector3(.035*cos(t),.035*sin(t),.057)*scale_flower
+		a.shape("petal",at,Vector3.ONE*.022*scale_flower,Color("#ffe271"))
+
 func headwear()->Mesh:
 	var a:=Tailor.new()
 	var style:=sitter()
@@ -453,21 +485,7 @@ func headwear()->Mesh:
 				if outfit_index==1:
 					# Fan the flowers over the ribbon, following its curvature.
 					var center:Vector3=[Vector3(-.013,.938,.558),Vector3(.145,.884,.552),Vector3(.235,.964,.507)][j]
-					var tangent:=Vector3(center.z,0,-center.x).normalized()
-					var axis:=Vector3(center.x,.0,center.z).normalized()
-					var scale_flower:=1.066-.083*j
-					for i in 5:
-						var t:=TAU*i/5.+j*.374
-						var at:=center+(tangent*cos(t)+Vector3.UP*sin(t))*.096*scale_flower
-						var petal_start:=a.verts.size()
-						a.puff(at,Vector3(.157,.129,.072)*scale_flower,Color("#fe93a4"),t)
-						for k in range(petal_start,a.verts.size()):
-							var v:Vector3=a.verts[k]-at
-							var frame:=Basis(tangent,Vector3.UP,axis)
-							a.verts[k]=at+frame*v
-							a.normals[k]=frame*a.normals[k]
-							a.colors[k]=Color("#d03965").lerp(Color("#ffd8d5"),smoothstep(.028,.179,(a.verts[k]-center).length()))
-					a.puff(center+.034*axis,Vector3.ONE*.083*scale_flower,GOLD)
+					corsage(a,center,1.05-.093*j,false,j*.374)
 					continue
 				var p:=Vector3(.269+j*.091,.944-.054*j,.452-.046*j)
 				var size:=.81-j*.119
@@ -485,6 +503,10 @@ func headwear()->Mesh:
 				a.puff(button+Vector3(-.011,.012,.029),Vector3(.032,.014,.017),IVORY)
 		"sailor":
 			Atelier.straw(a,"marine")
+			var pin:=Vector3(-.386,.895,.401)
+			a.puff(pin+Vector3(-.076,.103,-.129),Vector3(.101,.255,.085),Color("#638637"),.345)
+			a.puff(pin+Vector3(-.083,-.045,-.107),Vector3(.09,.217,.092),Color("#799636"),1.125)
+			corsage(a,pin,.90,true,.25)
 			a.bow(Vector3(-.575,.722,-.441),1.04,Color("#28365a"))
 			for side in [-1,1]:
 				a.puff(Vector3(-.62+.136*side,.493,-.477),Vector3(.153,.559,.092),Color("#28365a"),.42*side)

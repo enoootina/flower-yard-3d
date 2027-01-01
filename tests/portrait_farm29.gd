@@ -62,13 +62,13 @@ func run()->void:
 	# fence. The market camera, skin and held frame stay in use.
 	for i in guests.size():
 		if i not in [9,10]:guests[i].hide()
-	var near:=Vector3(-5.4,0,16.91)
+	var near:=Vector3(-7.3,0,18.43)
 	for i in [9,10]:
-		var place:Vector3=near+Vector3((i-9.5)*1.44,.0,.0).rotated(Vector3.UP,.278)
+		var place:Vector3=near+Vector3((i-9.5)*1.44,.0,.0).rotated(Vector3.UP,1.57)
 		guests[i].position=place
-		guests[i].rotation.y=.34
+		guests[i].rotation.y=1.61
 		guests[i].reset_physics_interpolation()
-	await shoot("market29",centre+Vector3(3.4,0,-1.7),near+Vector3.UP*.94,5.51,61.,0.,-.062)
+	await shoot("market29",centre+Vector3(3.4,0,-1.7),near+Vector3.UP*.94,5.51,61.,0.,1.23)
 	for person in guests:person.free()
 	await cleanup()
 	if bad==0:print("PASS: live farm and all 15 cut peonies")

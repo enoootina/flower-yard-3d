@@ -394,7 +394,7 @@ func leg(side:int)->void:
 	if hero:
 		var knee:=Vector3(.098*side,.49,.033)
 		match id:
-			20:knee=Vector3(-.018,.541,.249) if side==-1 else Vector3(-.01,.44,-.056)
+			20:knee=Vector3(-.068,.529,.204) if side==-1 else Vector3(.048,.449,-.094)
 			21:knee=Vector3(.142*side,.508,.038)
 			22:knee=Vector3(-.089,.455,.196) if side==-1 else Vector3(.204,.558,-.018)
 		var upper:="upperleg"+f
