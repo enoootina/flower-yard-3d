@@ -294,7 +294,9 @@ func update_rain(enabled:bool,detail:int)->void:
 		for actor in m.visitors:
 			if actor.is_queued_for_deletion() or not actor.is_visible_in_tree() or not game.camera.is_position_in_frustum(actor.position+Vector3.UP):continue
 			if not actor.skin or not actor.skin.head_socket:continue
-			if actor.has_node("Stroller") or actor.has_node("Puppy"):continue
+			if actor.has_node("Stroller") or actor.has_node("Puppy") or actor.has_node("Junior"):continue
+			# Do not put an extra handle in the hand taking the order.
+			if actor.skin.shopping_hand.bone_name=="hand.l" and (actor.purchased or actor.has_meta("choosing")):continue
 			# The blue parasol is already attached to this visitor's wrist.
 			if actor.outfit==5 and actor.skin.keepsake and actor.skin.keepsake.available():continue
 			actor.set_meta(&"rain_canopy",true)

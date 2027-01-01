@@ -45,7 +45,7 @@ jobs:
       - name: Verify stride, grip, facial expressions and purchases
         run: |
           set -euo pipefail
-          for probe in motion29 stride29 transfer29 expressions29 grip29; do
+          for probe in motion29 boots29 stride29 transfer29 expressions29 grip29; do
             log="build/hero29-$probe.log"
             XDG_DATA_HOME="$RUNNER_TEMP/$probe" timeout 115 godot --headless --audio-driver Dummy --fixed-fps 60 --script "res://tests/$probe.gd" 2>&1 | tee "$log"
             grep -q '^PASS:' "$log"

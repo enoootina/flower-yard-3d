@@ -67,6 +67,21 @@ func run()->void:
 	print("Grip ",peak_hand," cane contact frames ",floor_contacts," clearance ",clearance," stance drift ",peak_slip)
 	check(floor_contacts>=30 and clearance>.085 and peak_slip<.063,"planted tip during support")
 	check(absf(last_tip.y-.009)<.0002,"plant on stop")
+	# Both lane orientations for each companion type. Motion controllers
+	# of the companions are disabled in this isolated queue fixture.
+	for i in 12:
+		var c=guests[i]
+		c.lane=i%2
+		var party=preload("res://scripts/companions.gd").new()
+		party.join_party(c,(i/2)%3)
+		party.set_process(false)
+	for i in 12:await process_frame
+	for c in guests:
+		var hand:BoneAttachment3D=c.skin.shopping_hand
+		var pos:Vector3=c.to_local(hand.global_position)
+		check(hand.bone_name==("hand.r" if c.lane==0 else "hand.l"),"opposite arm reserved")
+		check(absf(pos.x)>.16 and pos.z>.16 and pos.y>.48,"carrying in an outside lane "+str(pos))
+		check(not c.skin.keepsake.object.visible and c.parcel.is_visible_in_tree(),"one parcel with companion")
 	area.free()
 	if failures==0:print("PASS: ",checks," checks, twelve transfers, gait, cane length and footfall")
 	else:print("FAILED ",failures," of ",checks)

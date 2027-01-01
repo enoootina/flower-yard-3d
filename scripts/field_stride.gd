@@ -62,12 +62,16 @@ func compose()->void:
 		if mid:
 			var p2:=Rig._pose(blend_pose,"Run",phase,stride)
 			p=p.lerp(p2,run)
+			var pelvis:Quaternion=step_pose.hips.slerp(blend_pose.hips,run)
+			# Solve against one contact plane, avoiding interpolated knee angles.
+			for side in [1.,-1.]:
+				Rig._stride(step_pose,side,p,pelvis,fposmod(phase+(.0 if side>0. else .5),1.),false,stride,run)
 		sk.set_bone_pose_position(0,sk.get_bone_pose_position(0).lerp(p,mix))
 		for i in names.size():
 			var weight:=mix if lower[i] else mix*(1.-gesture)
 			if weight<.0001:continue
 			var pose:Quaternion=step_pose[names[i]]
-			if mid:pose=pose.slerp(blend_pose[names[i]],run)
+			if mid and (not lower[i] or names[i]=="hips"):pose=pose.slerp(blend_pose[names[i]],run)
 			sk.set_bone_pose_rotation(i,sk.get_bone_pose_rotation(i).slerp(pose,weight))
 	# Keep the boots on the plane. Lean and reach above the pelvis only.
 	if torso.length_squared()>.000001 or absf(angle)+brake>.0001:

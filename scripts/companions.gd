@@ -43,6 +43,8 @@ func join_party(actor,kind:int)->void:
 	name=["Junior","Stroller","Puppy"][category]
 	actor.add_child(self)
 	side=1. if actor.lane==0 else -1.
+	# Leave the hand nearest a companion on the lead or stroller.
+	actor.skin.shopping_hand.bone_name="hand.r" if side>0. else "hand.l"
 	position=Vector3(side*.678,.039,.096)
 	previous=global_position
 	match category:
@@ -91,7 +93,7 @@ func join_party(actor,kind:int)->void:
 			leash=Art.instance(self,shape_for("lead"))
 			if side>0.:
 				wrist=customer.skin.socket(customer.skin.head_socket.get_parent(),"hand.l")
-			else:wrist=customer.skin.shopping_hand
+			else:wrist=customer.skin.socket(customer.skin.head_socket.get_parent(),"hand.r")
 			hold_leash()
 
 func _process(dt:float)->void:
@@ -103,7 +105,7 @@ func _process(dt:float)->void:
 	var width:int=m.shops[customer.shop_id].width
 	visible=not (width==3 and customer.lane==1)
 	if push:
-		var interaction:bool=customer.skin.acting or (customer.purchased and side<0.)
+		var interaction:bool=customer.skin.acting and not customer.purchased
 		var enabled:bool=visible and running and not interaction and not (child and (customer.purchased or child.acting))
 		if enabled and not push.is_running():push.start()
 		elif not enabled and push.is_running():push.stop()
@@ -121,7 +123,7 @@ func _process(dt:float)->void:
 	pose_time+=dt
 	step_phase+=d*13.
 	if child:
-		child.locomotion(.99 if customer.skin.moving else 0.)
+		child.locomotion(d/(maxf(.0001,dt)*3.*.566) if customer.skin.moving else 0.)
 		child.rotation.y=.27*sin(pose_time*2.7) if customer.skin.moving else -.58*side+.16*cos(pose_time*2.3)
 		child.rotation.x=-.025-.029*cos(pose_time*2.4)
 		if customer.purchased and not child.has_meta("happy"):
@@ -210,12 +212,35 @@ static func shape_for(key:String)->Mesh:
 			a.orb(Vector3(0,.157,0),.303,.094,.211,Color("#ffb554"))
 			for j in 4:a.orb(Vector3(.044*(j-1.5),.202,.021*sin(j)),.016,.009,.031,WHITE)
 		"tea":
-			a.shape("post",Vector3(0,.094,0),Vector3(.204,.191,.204),WHITE)
-			a.shape("post",Vector3(0,.193,0),Vector3(.174,.011,.174),INK)
-			a.shape("post",Vector3(0,.051,0),Vector3(.21,.038,.21),MINT)
-			a.orb(Vector3(.13,.092,0),.139,.119,.053,WHITE)
-			a.orb(Vector3(.13,.092,0),.079,.062,.059,TAN)
-			for j in 2:a.orb(Vector3(.022*j,.26+j*.046,0),.041,.065,.044,WHITE)
+			# A hollow loop for the fingers and a rolled glazed rim. The near
+			# edge of the lip is the contact used by WorkContact and the cafe.
+			var cream:=Color("#fff0d6")
+			var jade:=Color("#319787")
+			var glaze:=Color("#f1ac4a")
+			var profile:=[[.0,.0,cream],[.061,.0,cream],[.079,.007,cream],[.085,.019,jade],[.089,.031,MINT],[.090,.035,cream],[.099,.148,cream],[.101,.162,jade],[.101,.171,MINT],[.102,.182,glaze],[.102,.19,cream],[.093,.19,cream],[.091,.161,INK],[.0,.161,INK]]
+			for i in 28:
+				var u:=Vector3(sin(TAU*i/28.),0.,cos(TAU*i/28.))
+				var v:=Vector3(sin(TAU*(i+1)/28.),0.,cos(TAU*(i+1)/28.))
+				for k in range(1,profile.size()):
+					var a0:Array=profile[k-1]
+					var a1:Array=profile[k]
+					var left:Vector3=u*a0[0]+Vector3.UP*a0[1]
+					var right:Vector3=v*a0[0]+Vector3.UP*a0[1]
+					var far:Vector3=v*a1[0]+Vector3.UP*a1[1]
+					var near:Vector3=u*a1[0]+Vector3.UP*a1[1]
+					if k>1:a.triangle(left,near,right,a1[2])
+					if k<profile.size()-1:a.triangle(right,near,far,a1[2])
+			var root:=Vector3(.09,.042,.0)
+			for k in 15:
+				var t:=PI*(k+1)/15.
+				var q:=Vector3(.09+.088*sin(t),.096-.054*cos(t),0.)
+				a.rod(root,q,.032,cream)
+				a.orb(q,.032,.032,.032,cream)
+				root=q
+			for i in 7:
+				var t:=TAU*i/7.
+				a.orb(Vector3(.023*sin(t),.096+.023*cos(t),.094-.003*absf(sin(t))),.018,.034,.009,jade,Vector3(0.,0.,-t))
+			a.orb(Vector3(.0,.096,.095),.028,.028,.011,glaze)
 		"talk":
 			a.orb(Vector3.ZERO,.431,.229,.109,WHITE)
 			a.orb(Vector3(-.099,-.078,0),.08,.12,.08,WHITE,Vector3(0,0,-.45))

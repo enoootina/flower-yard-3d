@@ -134,32 +134,63 @@ func fit(sk:Skeleton3D,id:int)->void:
 			joints.append(n)
 			poses.append(sk.get_bone_pose(n))
 	item_rest=(pose.rig*sk.get_bone_global_pose(sk.find_bone("chest"))).affine_inverse()*pose.item
+	var order:=fit_purchase(sk,id,pose,free_side,carrying)
+	receiving=order[0]
+	reach=order[1]
+	grips=order[2]
+	actor.suit.skin=carrying
+	for i in saved.size():sk.set_bone_pose(i,saved[i])
+
+func fit_purchase(sk:Skeleton3D,id:int,pose:Portrait,side:int,start:Skin)->Array:
+	var arm_bones:=PackedInt32Array()
+	var poses_out:Array[Transform3D]=[]
+	var layers:Array[Skin]=[]
 	# The order goes into the hand opposite the cane, umbrella, basket, etc.
 	# Bake only the receiving arm, including the three finger control binds.
-	var suffix:=".l" if free_side==1 else ".r"
+	var suffix:=".l" if side==1 else ".r"
 	var binds:=PackedInt32Array()
-	var held:Skin=carrying.duplicate()
+	var held:Skin=start.duplicate()
 	for part in ["upperarm","lowerarm","wrist","hand"]:
 		var j:=sk.find_bone(part+suffix)
-		receiving.append(j)
+		arm_bones.append(j)
 		binds.append(j)
 		sk.set_bone_pose(j,sk.get_bone_rest(j))
-	for k in 3:binds.append(sk.get_bone_count()+(3 if free_side==1 else 0)+k)
+	for k in 3:binds.append(sk.get_bone_count()+(3 if side==1 else 0)+k)
 	for j in binds:held.set_bind_pose(j,normal.get_bind_pose(j))
 	actor.suit.skin=held
 	var width:=.37 if id in [10,14,15,17] else .308
-	var grip:=Vector3(free_side*width,.94*pose.tall,.346)
-	pose.hold(free_side,grip,Vector3(.28*free_side,.04,.96),Vector3(.89*free_side,.18,-.21),1.92,.88)
-	for j in receiving:reach.append(sk.get_bone_pose(j))
-	grips.append(carrying)
+	var grip:=Vector3(side*width,.94*pose.tall,.346)
+	pose.hold(side,grip,Vector3(.28*side,.04,.96),Vector3(.89*side,.18,-.21),1.92,.88)
+	for j in arm_bones:poses_out.append(sk.get_bone_pose(j))
+	layers.append(start)
 	for k in range(1,10):
-		var blend:Skin=carrying.duplicate()
+		var blend:Skin=start.duplicate()
 		for j in binds:
-			blend.set_bind_pose(j,carrying.get_bind_pose(j).interpolate_with(held.get_bind_pose(j),k*.1))
-		grips.append(blend)
-	grips.append(held)
-	actor.suit.skin=carrying
-	for i in saved.size():sk.set_bone_pose(i,saved[i])
+			blend.set_bind_pose(j,start.get_bind_pose(j).interpolate_with(held.get_bind_pose(j),k*.1))
+		layers.append(blend)
+	layers.append(held)
+	return [arm_bones,poses_out,layers]
+
+static var partner_poses:={}
+# A leash, child's hand or stroller can occupy either side depending on
+# the queue lane. Only compute the extra grip for pairs that actually occur.
+func partner_grip(sk:Skeleton3D)->Array:
+	var side:=1 if actor.shopping_hand.bone_name=="hand.l" else -1
+	var id:int=FOLIO[actor.variant]
+	var key:=id*3+side
+	if not partner_poses.has(key):
+		var saved:Array[Transform3D]=[]
+		for i in sk.get_bone_count():saved.append(sk.get_bone_pose(i))
+		sk.reset_bone_poses()
+		var pose:=Portrait.new()
+		pose.id=id
+		pose.sk=sk
+		pose.actor=actor
+		pose.rig=actor.global_transform.affine_inverse()*sk.global_transform
+		pose.tall=pose.rig.basis.y.length()/.9
+		partner_poses[key]=fit_purchase(sk,id,pose,side,normal)
+		for i in saved.size():sk.set_bone_pose(i,saved[i])
+	return partner_poses[key]
 
 func available()->bool:
 	if not guest:return true
@@ -170,23 +201,31 @@ func available()->bool:
 func _process_modification()->void:
 	var show_item:=available()
 	if show_item!=object.visible:object.visible=show_item
-	if not show_item:
-		if actor.suit.skin!=normal:actor.suit.skin=normal
-		step_anchor=Vector3.INF
-		return
 	var sk:=get_skeleton()
 	var buying:bool=actor.has_package or (guest!=null and (guest.purchased or guest.has_meta("choosing")))
 	var dt:=get_process_delta_time()
 	take=move_toward(take,1. if buying else 0.,dt*4.6)
 	var weight:=smoothstep(.0,1.,take)
+	var arm:=receiving
+	var target:=reach
 	var skin:=grips[roundi(weight*10.)]
+	if show_item:
+		for i in joints.size():sk.set_bone_pose(joints[i],poses[i])
+	else:
+		step_anchor=Vector3.INF
+		skin=normal
+		if buying and not guest.drinking:
+			var pair:=partner_grip(sk)
+			arm=pair[0]
+			target=pair[1]
+			skin=pair[2][roundi(weight*10.)]
+		else:weight=.0
 	if actor.suit.skin!=skin:actor.suit.skin=skin
-	for i in joints.size():sk.set_bone_pose(joints[i],poses[i])
 	if weight>.0:
-		for i in receiving.size():
-			var joint:=receiving[i]
-			sk.set_bone_pose(joint,sk.get_bone_pose(joint).interpolate_with(reach[i],weight))
-	if is_cane:plant_cane(sk)
+		for i in arm.size():
+			var joint:=arm[i]
+			sk.set_bone_pose(joint,sk.get_bone_pose(joint).interpolate_with(target[i],weight))
+	if show_item and is_cane:plant_cane(sk)
 
 # Move the ferrule in world space. During support it stays put on the path,
 # then clears the paving and swings forward. The shaft never stretches.

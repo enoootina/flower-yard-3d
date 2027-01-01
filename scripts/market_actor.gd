@@ -446,6 +446,7 @@ func coffee_pose(progress:float,lunch:=false)->void:
 	# Place the cup in the left hand and lift it to the mouth.
 	if not drinking:
 		coffee_cup.mesh=Family.shape_for("snack" if lunch else "tea")
+		coffee_cup.scale=Vector3.ONE*(.83 if lunch else .67)
 		if role=="porter" and tray:tray.hide()
 		for solver in carrying_arms:solver.stop()
 		sip_arm.start()
@@ -453,6 +454,7 @@ func coffee_pose(progress:float,lunch:=false)->void:
 		drinking=true
 	var lift:=smoothstep(.0,.32,progress)*(1.-smoothstep(.65,.97,progress))
 	skin.expression("sip" if lift>.53 else "smile")
+	if lift<.66:skin.look_at_point(coffee_cup.global_position+Vector3.UP*.1,.14)
 	preload("res://scripts/work_contact.gd").drink(self,lift,lunch)
 
 func watch_break(dt:float)->void:

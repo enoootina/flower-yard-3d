@@ -75,6 +75,7 @@ func seat()->void:
 		var mug:=Art.instance(patron,Family.shape_for("snack" if child else "tea"))
 		var tip:=Marker3D.new()
 		mug.add_child(tip)
+		mug.scale=Vector3.ONE*(.83 if child else .67)
 		tip.position=Vector3(.132,.093,-.012)
 		# The table is at y=.780. The drink and the child's snack use
 		# the guest's scale, so convert the tabletop to the same space.
@@ -152,7 +153,7 @@ func update(dt:float,g,detail:int,calm:bool)->void:
 		var sk:Skeleton3D=person.head_socket.get_parent()
 		var head:=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("head"))
 		var mouth:=person.to_local(head*person.face.transform*Vector3(0,.059,.137))
-		var rim:=Vector3(0,.132,-.134) if i==1 else Vector3(0,.19,-.097)
+		var rim:=Vector3(0,.102,-.108) if i==1 else Vector3(0,.19,-.102)
 		mug.rotation.x=(-.1 if i==1 else -.43)*lift
 		var rest:Vector3=entry.rest
 		mug.position=rest.lerp(mouth-mug.basis*rim,lift)+Vector3.UP*(.055*sin(PI*lift))

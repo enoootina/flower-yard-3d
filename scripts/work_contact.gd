@@ -122,8 +122,8 @@ func _process_modification()->void:
 	elif cup:
 		move_cup()
 		var frame:Transform3D=actor.global_transform.affine_inverse()*cup.global_transform
-		var contact:=Vector3(.143,.071,.004) if snack else Vector3(.196,.09,.004)
-		hold(1,frame*contact,frame.basis.z,frame.basis*Vector3(1.,-.16 if snack else .0,.0),.46 if snack else 1.25,.25)
+		var contact:=Vector3(.143,.071,.004) if snack else Vector3(.192,.095,.004)
+		hold(1,frame*contact,frame.basis.z,frame.basis*Vector3(1.,-.16 if snack else .0,.0),.46 if snack else 1.61,.39)
 	elif carrier and carrier.cart_view:
 		if actor.suit.mesh!=grasp:fit_handles(sk)
 		var frame:Transform3D=actor.global_transform.affine_inverse()*carrier.cart_view.global_transform

@@ -10,7 +10,7 @@ var frame_id:=0
 func capture(at:Vector3,extent:float,heading:float,pitch:float)->void:
 	var eye:=Vector3(0.,sin(pitch),cos(pitch)).rotated(Vector3.UP,heading)
 	g.camera.size=extent
-	g.camera.near=3.
+	g.camera.near=3.48
 	g.camera.far=46.
 	g.camera.look_at_from_position(at+eye*5.,at)
 	g.camera.reset_physics_interpolation()
@@ -29,7 +29,7 @@ func run()->void:
 	c.weather="Ясно"
 	g.climate.light()
 	var p=g.player
-	var start:=Vector3(-6.1,0.,18.05)
+	var start:=Vector3(-6.1,0.,18.83)
 	p.position=start
 	p.look.rotation.y=.0
 	p.body.animator.play(&"Idle")
@@ -42,7 +42,7 @@ func run()->void:
 		if i==25:p.body.expression("joy")
 		if i==49:p.body.expression("smile")
 		p.body.play_face(STEP)
-		await capture(start+Vector3.UP*1.528,1.23,.12+.28*i/(3.*FPS),.238)
+		await capture(start+Vector3.UP*1.59,1.07,.15+.17*i/(3.*FPS),.238)
 	p.hide()
 	var worker:=Actor.new()
 	m.add_child(worker)
@@ -52,18 +52,19 @@ func run()->void:
 		worker.coffee_pose(float(i)/(2*FPS-1))
 		worker.skin.play_face(STEP)
 		var eye:=worker.skin.face.global_position
-		await capture(eye+Vector3(0.,-.032,.045),1.39,.47,.199)
+		await capture(eye+Vector3(.04,.023,.084),1.24,.68,.193)
 	worker.free()
 	var walkers:=[]
 	for i in [3,11]:
 		var customer:=Actor.new()
 		m.add_child(customer)
-		var off:=Vector3(-.34,0.,.75) if i==3 else Vector3(.34,0.,-.75)
+		var off:=Vector3(-.15,0.,.65) if i==3 else Vector3(.15,0.,-.65)
 		customer.setup("customer",start+Vector3.LEFT*3.1+off,i)
 		customer.rotation.y=PI/2.
 		customer.shop_id=0
 		customer.order=2
 		customer.carry_purchase(0)
+		customer.reaction=.0
 		customer.skin.locomotion(.71)
 		walkers.append(customer)
 	for i in 3*FPS:
@@ -71,7 +72,7 @@ func run()->void:
 			guest.position.x+=2.13*STEP
 			guest.skin.play_face(STEP)
 		var midpoint:Vector3=(walkers[0].position+walkers[1].position)*.5
-		await capture(midpoint+Vector3.UP*.94,3.04,1.37-i*.008,.316)
+		await capture(midpoint+Vector3.UP*.94,3.53,1.43-i*.006,.316)
 	for guest in walkers:guest.free()
 	p.show()
 	p.position=start+Vector3.LEFT*4.68

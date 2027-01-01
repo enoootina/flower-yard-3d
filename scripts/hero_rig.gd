@@ -44,7 +44,7 @@ static func make_rig()->Node3D:
 		_joint(sk,"hand"+suffix,forearm,WRIST*mirror)
 	sk.reset_bone_poses()
 	# Bake once for all game and wardrobe instances. Only the player and
-	# IK targets are live. No per-frame path construction or IK for gait.
+	# IK targets are live. FieldStride refines these poses in the yard.
 	if library==null:
 		library=AnimationLibrary.new()
 		market=AnimationLibrary.new()
@@ -113,28 +113,32 @@ static func _leg(frame:Dictionary,side:float,hips:Vector3,pelvis:Quaternion,ankl
 # z travels linearly relative to the hip during stance. Roll about the heel
 # on landing and the ball of the foot before toe-off. A Hermite return
 # keeps the boot travelling backwards through both contact transitions.
-static func _stride(frame:Dictionary,side:float,hips:Vector3,pelvis:Quaternion,phase:float,running:bool,distance:=.0)->void:
+static func _stride(frame:Dictionary,side:float,hips:Vector3,pelvis:Quaternion,phase:float,running:bool,distance:=.0,amount:=-1.)->void:
 	var travel:=distance if distance>.0 else (2.36 if running else 1.40)
-	var contact:=minf(.35,.68/travel) if running else minf(.535,.72/travel)
+	var r:=clampf(amount if amount>=.0 else (1. if running else .0),.0,1.)
+	var contact:=lerpf(minf(.535,.72/travel),minf(.35,.68/travel),r)
 	var plant:=travel*contact
 	var t:=clampf((phase-contact)/(1.-contact),0.,1.)
 	var z:=plant*.5-travel*phase
 	if t>0.:
-		# Match foot velocity on both sides of contact. Bound the kick at
-		# unusually high speeds without changing limb lengths.
-		var curve:=t*(1.-t)
-		var arc:=(travel-plant)*curve*(1.-2.*t)/(1.+maxf(.0,travel-2.65)*2.1*curve)
-		z=plant*(smoothstep(.0,1.,t)-.5)-arc
-	var heel:=(-.115 if running else -.185)*(1.-smoothstep(.0,.09,phase)+smoothstep(.75,1.,phase))
+		# The support point continues backward until the rolling sole clears
+		# the path. Compress the return at high speed while the foot is up.
+		var a:=lerpf(.104,.061,r)
+		var b:=lerpf(.105,.026,r)
+		var swing:=clampf((t-a)/(1.-a-b),0.,1.)
+		var arc:=maxf(.0,travel-2.55)*1.6
+		var bias:=swing*(1.-swing)*(1.-2.*swing)
+		var lift_curve:=smoothstep(.0,1.,swing)+arc*bias*swing*(1.-swing)/(1.+arc*swing*(1.-swing))
+		z+=travel*lift_curve
+	var heel:=lerpf(-.185,-.115,r)*(1.-smoothstep(.0,.09,phase)+smoothstep(.75,1.,phase))
 	var lift:=smoothstep(contact*.62,contact+.17,phase)*(1.-smoothstep(contact+.17,.93,phase))
-	var pitch:=heel+lift*(1.025 if running else .65)
+	var pitch:=heel+lift*lerpf(.65,1.025,r)
 	var pivot:=.171 if pitch>0. else -.072
 	var height:=ANKLE.y*cos(pitch)+pivot*sin(pitch)
 	z+=pivot*(1.-cos(pitch))+ANKLE.y*sin(pitch)
 	var air:=sin(PI*t)
-	height+=air*air*(.154 if running else .074)
-	if running:
-		z-=.072*smoothstep(.74,.87,phase)*(1.-smoothstep(.87,1.,phase))
+	height+=air*air*lerpf(.074,.154,r)
+	z-=r*.072*smoothstep(.74,.87,phase)*(1.-smoothstep(.87,1.,phase))
 	var ankle:=Vector3(side*(.099+.018*air),height,z)
 	_leg(frame,side,hips,pelvis,ankle,pitch,running and phase>contact)
 
