@@ -20,7 +20,7 @@ func expose(id:String)->void:
 
 func see(id:String,focus:Vector3,yaw:float,tilt:float,extent:float)->void:
 	var eye:=Vector3(0.,sin(tilt),cos(tilt)).rotated(Vector3.UP,yaw)
-	g.camera.near=3.0
+	g.camera.near=1. if extent>8. else 3.
 	g.camera.far=52.
 	g.camera.size=extent
 	g.camera.look_at_from_position(focus+eye*5.,focus)

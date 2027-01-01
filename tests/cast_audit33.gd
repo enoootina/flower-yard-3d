@@ -66,6 +66,9 @@ func check_prop(person,row:Dictionary)->void:
 	check(part.mesh==full,id+" original up close")
 	PropLod.update(person,18.,2)
 	check(part.mesh==full,id+" full detail on high")
+	PropLod.compact.erase(slot)
+	PropLod.update(person,24.,2,false)
+	check(part.mesh==full and not PropLod.compact.has(slot),id+" cold LOD defers over budget")
 	PropLod.update(person,24.,2)
 	var coarse:=part.mesh
 	var reduced:=count_parts([person.keepsake.object])
@@ -94,7 +97,7 @@ func check_prop(person,row:Dictionary)->void:
 	check(part.mesh==coarse,id+" zoom dead band")
 	PropLod.update(person,8.,1)
 	check(part.mesh==full and part.get_active_material(0)==mat,id+" restored original mesh and material")
-	PropLod.update(person,18.,1)
+	PropLod.update(person,18.,1,false)
 	check(part.mesh==coarse,id+" medium reuses compact resource")
 	PropLod.update(person,24.,3)
 	check(part.mesh==full,id+" ultra keeps original")

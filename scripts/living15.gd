@@ -79,10 +79,14 @@ func sample(dt:float)->void:
 	g.sun.shadow_enabled=quality>0
 	g.sun.directional_shadow_max_distance=[25.,43.,58.,72.][quality]
 
+const PropLod33=preload("res://scripts/cast_prop_lod.gd")
+
 func visible_faces(place:int)->void:
 	# Rebuild the visibility list without reopening a blink halfway
 	# through or waking a worker on each distance update.
 	var previous_faces:=faces
+	# Build at most one new prop per visibility tick on a cold market.
+	var compact_count:=PropLod33.compact.size()
 	var managed:={}
 	faces=[g.player.body]
 	if place==-1:
@@ -97,7 +101,7 @@ func visible_faces(place:int)->void:
 				var threshold:=radius+(0. if skin.distant else 1.7)
 				var distant:bool=g.overview or g.camera.size>31. or actor.position.distance_squared_to(close)>threshold*threshold
 				skin.distance_detail(distant)
-				if skin.role=="customer":preload("res://scripts/cast_prop_lod.gd").update(skin,g.camera.size,quality)
+				if skin.role=="customer":PropLod33.update(skin,g.camera.size,quality,PropLod33.compact.size()==compact_count)
 				if not distant or actor.rest=="sleep":faces.append(skin)
 		for artisan in g.market.artisans.values():
 			if is_instance_valid(artisan) and artisan.is_visible_in_tree():faces.append(artisan)

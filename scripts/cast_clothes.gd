@@ -612,7 +612,14 @@ static func braces(a,id:String,side:int,shade:Color)->void:
 		points.append(Vector3(.167*side,1.216,.0))
 		points.append(Vector3(.163*side,1.209,.09))
 		points.append(Vector3(.164*side,1.184,.163))
-	elif id in ["gatherer","seller","mill","jam"]:
+	elif id=="jam":
+		# Carry each apron strap over the gathered sleeve cap, closer
+		# to the collar where the shoulder stays still when the jar rises.
+		points[-1]=Vector3(.158*side,1.216,-.091)
+		points.append(Vector3(.153*side,1.242,.0))
+		points.append(Vector3(.157*side,1.229,.093))
+		points.append(Vector3(.172*side,1.197,.153))
+	elif id in ["gatherer","seller","mill"]:
 		points.append(Vector3(.177*side,1.217,.0))
 		points.append(Vector3(.184*side,1.201,.093))
 		points.append(Vector3(.188*side,1.18,.144))
@@ -1263,7 +1270,17 @@ static func build(a,sk:Skeleton3D,role:String,variant:int,shade:Color,stars:int,
 			for k in range(first,a.verts.size()):
 				a.verts[k]=center+mount*a.verts[k]
 				a.normals[k]=mount*a.normals[k]
-		if id in ["driver","gardener","queen","mill","gatherer","seller","summer","botanist","jam"]:
+		if id=="porter":
+			# Shorten the sleeve and its rolled edge together. The cuff
+			# stays above the inside of the elbow when he lifts the cup.
+			for j in range(sleeve_start,a.verts.size()):
+				var p:Vector3=a.verts[j]
+				var tuck:=smoothstep(.19,.42,absf(p.x))
+				p.x-=side*.082*tuck
+				p.y=1.107+(p.y-1.107)*(1.-.176*tuck)
+				p.z=-.004+(p.z+.004)*(1.-.176*tuck)
+				a.verts[j]=p
+		elif id in ["driver","gardener","queen","mill","gatherer","seller","summer","botanist","jam"]:
 			# Short sleeves end above the elbow, exposing the forearm.
 			for j in range(sleeve_start,a.verts.size()):
 				var p:Vector3=a.verts[j]

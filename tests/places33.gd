@@ -53,18 +53,31 @@ func close_farm()->void:
 	check(DirAccess.remove_absolute(path)==OK,"fixture cleanup")
 	await process_frame
 
-func shot(id:String,subject:Node3D,at:Vector3,extent:float,orbit:=-.33)->void:
+func shot(id:String,subject:Node3D,at:Vector3,extent:float,orbit:=-.33,pitch:=0.)->void:
 	check(not frames.has(id),"duplicate "+id)
 	frames[id]=true
 	g.book.orbit=orbit
 	g.focus=at
 	g.camera.size=extent
 	g.position_camera()
+	if pitch>0.:
+		# A steeper overview keeps the distant edge of shallow maps in frame.
+		var ray:=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,g.player.camera_yaw)
+		g.camera.look_at_from_position(at+ray*g.camera.position.distance_to(at),at)
 	g.camera.reset_physics_interpolation()
 	g.player.reset_physics_interpolation()
 	g.guide.hide()
 	for layer in g.find_children("*","CanvasLayer",true,false):layer.hide()
-	for label in g.find_children("*","Label3D",true,false):label.hide()
+	if id.begins_with("farm"):
+		# Project each enamel sign together with its text, just as in play.
+		g.remove_meta("filming")
+		m.refresh_status()
+		for pad in m.pads.values():
+			if pad.visible:pad.tick(0.,g.player,m)
+		m.fit_fixed_signs()
+		m.fit_manifest()
+		g.signs25.display(g)
+		g.set_meta("filming",true)
 	await process_frame
 	check(root.get_camera_3d()==g.camera and g.camera.is_position_in_frustum(at),"camera "+id)
 	check(subject.is_visible_in_tree() and subject.global_transform.is_finite(),"subject "+id)
@@ -136,17 +149,21 @@ func farm(region:int)->void:
 		check(m.workshop_built(id) and m.workshop_model(id).is_visible_in_tree(),"production "+key+id)
 	check(g.bushes.size()>=36 and g.bushes.all(func(b):return b.visible),"active beds "+key)
 	await shot(key+"yard",m,Vector3(11.5,.9,3.),68.,-.49)
-	await shot(key+"flowers",g.bushes[0],Vector3(-4.3,.77,-.7),8.9)
+	await shot(key+"flowers",g.bushes[0],g.bushes[0].position+Vector3(1.45,.64,-.42),7.8,-.19,.67)
 	await shot(key+"production",m.worktable,Vector3(1.6,1.19,-8.),12.8)
 	var carrier:Node3D=m.boat if region==1 else g.truck
-	await shot(key+"freight",carrier,carrier.position+Vector3.UP*.95,11.8,-1.03)
+	if region==1:
+		# View the lagoon across the hull, away from the western tree line.
+		await shot(key+"freight",carrier,carrier.position+Vector3(.32,.85,0),7.7,-.12,.78)
+	else:
+		await shot(key+"freight",carrier,carrier.position+Vector3.UP*.95,10.8,-1.03)
 	await shot(key+"market",m.shop_views[0],m.stall(0)+Vector3(1.41,.94,0),12.8)
 	if region!=0:return
 	for id in ["mower","tractor"]:
 		g.machines.activate(id)
 		g.player._physics_process(.033)
 		check(g.player.driving==id,"equipped "+id)
-		await shot(key+id,g.player,g.player.position+Vector3.UP*.92,9.3,.68)
+		await shot(key+id,g.player,g.player.position+Vector3.UP*.92,7.5,1.04,.83)
 		g.machines.dismount()
 
 func home()->void:
@@ -178,7 +195,7 @@ func valley()->void:
 		check(v.zone==i and v.map.visible and v.local().is_equal_approx(v.START),v.ZONES[i])
 		if i in [1,2]:check(v.ranch.sites.size()==6,"six plots "+v.ZONES[i])
 		if i==3:check(o.moving.has("tree8") and o.moving.orchid0.visible,"fruit and orchids")
-		await shot("valley%d_all"%i,v.map,v.ORIGIN+Vector3.UP,50.,-.49)
+		await shot("valley%d_all"%i,v.map,v.ORIGIN+Vector3.UP,46. if i<3 else 50.,-.49,1.04)
 		await shot("valley%d_detail"%i,v.map,v.ORIGIN+details[i],16.)
 		if i==4:
 			g.player.position=v.ORIGIN+o.points.pier
@@ -207,7 +224,7 @@ func voyages()->void:
 		v.enter(i)
 		v.animate(.033)
 		check(v.active and v.region==i and v.plots.size()==24,v.NAMES[i])
-		await shot("voyage%d_all"%i,v.tile,v.ORIGIN+Vector3.UP,35.,-.49)
+		await shot("voyage%d_all"%i,v.tile,v.ORIGIN+Vector3.UP,41. if i==1 else 35.,-.49,.98)
 		await shot("voyage%d_work"%i,v.tile,v.ORIGIN+v.WORK+Vector3.UP,14.4)
 		v.leave()
 		check(not v.active and not v.tile,"release "+v.NAMES[i])
@@ -234,7 +251,12 @@ func districts()->void:
 			var house:MeshInstance3D=w.tile.get_node("Site%d"%n)
 			check(house.mesh!=null and house.has_node("Facade"),"built facade "+str(n))
 			var at:Vector3=w.ORIGIN+w.site_position(n)+Vector3(0,1.39,.83)
-			await shot("site%02d"%n,house,at,13.8)
+			# The lamps by the railway and the orchard trees align with
+			# the entrance pads when viewed head-on.
+			var orbit:=-.33
+			if n in [19,21,9]:orbit=-1.02
+			if n in [23,25]:orbit=-1.34
+			await shot("site%02d"%n,house,at,13.8,orbit)
 	check(visited.size()==27 and w.SITES.size()==7,"business coverage")
 	for i in 4:
 		var n:int=[8,15,25,29][i]

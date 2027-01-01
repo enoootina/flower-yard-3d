@@ -43,7 +43,7 @@ static func reduced(slot:int)->ArrayMesh:
 # One update per existing market visibility tick. The orthographic view
 # changes object size on zoom, not as the customer walks to the screen edge.
 # Retain a dead band when pinching. Portraits never enter this code path.
-static func update(skin,extent:float,quality:int)->void:
+static func update(skin,extent:float,quality:int,allow_build:=true)->void:
 	if not skin.keepsake:return
 	var slot:int=Travel.FOLIO[skin.variant]
 	if slot not in HEAVY:return
@@ -52,5 +52,6 @@ static func update(skin,extent:float,quality:int)->void:
 	var use_coarse:=part.mesh!=full
 	var threshold:=16. if quality<2 or skin.distant else 21.
 	if quality==3:threshold=30.
-	if extent>=threshold+1. and not use_coarse:part.mesh=reduced(slot)
+	if extent>=threshold+1. and not use_coarse:
+		if allow_build or compact.has(slot):part.mesh=reduced(slot)
 	elif extent<=threshold-1. and use_coarse:part.mesh=full

@@ -122,7 +122,23 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 		# Place the pivot just beyond the thumb in the suit's rest pose.
 		var mount:=Node3D.new()
 		skin.socket(sk,"hand.r").add_child(mount)
-		mount.transform=sk.get_bone_global_rest(sk.find_bone("hand.r")).affine_inverse()*Transform3D(Basis.IDENTITY,Vector3(-.84,1.10+Visual.CastRig.LIFT,.17))
+		var hand:=sk.find_bone("hand.r")
+		var hand_rest:=sk.get_bone_global_rest(hand)
+		var pin:=Vector3(-.817,1.034+Visual.CastRig.LIFT,.145)
+		var axes:=Basis(Vector3.BACK,.39).scaled(Vector3(.61,.75,.87))
+		var yaw:=Basis(Vector3.UP,-.18)
+		mount.transform=hand_rest.affine_inverse()*Transform3D(yaw*axes,pin+(yaw.z-Vector3.BACK)*pin.z)
+		# Wrap the existing right finger controls around the two grips.
+		# A private skin leaves other workers and the cup hand untouched.
+		const Grip=preload("res://scripts/cast_grip.gd")
+		var grasp:=skin.suit.skin.duplicate() as Skin
+		var first:=Grip.first(sk,-1)
+		var bend:=Grip.at(hand_rest.origin+Vector3(-.058,-.011,0.),Basis(Vector3.BACK,.375))
+		var curl:=Grip.at(hand_rest.origin+Vector3(-.100,-.014,0.),Basis(Vector3.BACK,.68))
+		grasp.set_bind_pose(first,grasp.get_bind_pose(hand)*bend)
+		grasp.set_bind_pose(first+1,grasp.get_bind_pose(hand)*bend*curl)
+		grasp.set_bind_pose(first+2,grasp.get_bind_pose(hand)*Grip.at(hand_rest.origin+Vector3(-.007,-.018,.044),Basis(Vector3.BACK,-.32)*Basis(Vector3.RIGHT,-.21)*Basis(Vector3.UP,.54)))
+		skin.suit.skin=grasp
 		for side in [-1,1]:
 			shears.append(Visual.Models.instance(mount,Visual.shear_model(side)))
 		set_shears(.035)
@@ -170,8 +186,8 @@ func harvest_pose()->void:
 	snip=skin.create_tween().set_trans(Tween.TRANS_SINE)
 	snip.tween_property(skin,"rotation:x",.33+.022*style,reach)
 	if not shears.is_empty():
-		snip.parallel().tween_method(set_shears,.035,.33,reach)
-		snip.tween_method(set_shears,.33,.035,.066)
+		snip.parallel().tween_method(set_shears,.035,.125,reach)
+		snip.tween_method(set_shears,.125,.035,.066)
 	snip.tween_property(skin,"rotation:x",0.,.18)
 
 func fit_cart()->void:

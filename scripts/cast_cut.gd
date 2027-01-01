@@ -52,6 +52,11 @@ static func shape_torso(a,id:String,first:int)->void:
 		var s:=section(c,p.y)
 		var d:=(section(c,p.y+.021)-section(c,p.y-.021))/.042
 		var forward:=smoothstep(-.089,.168,p.z)
+		if id=="jam":
+			# The wrist crosses the bib below the jar. Recess every layer
+			# together, leaving the collar, waist seam and hand rig intact.
+			var ease:=smoothstep(.72,.875,p.y)*(1.-smoothstep(1.055,1.187,p.y))
+			s.z-=.073*ease
 		if id in ["porter","chef","sailor","jam","grandma"] and p.y>1.08:
 			var fullness:=smoothstep(1.09,1.166,p.y)*(1.-smoothstep(1.19,1.34,p.y))
 			s.x+=.086*fullness
@@ -120,6 +125,7 @@ static func shape_arm(a,id:String,first:int,elbow:int,hand:int)->void:
 				size*=1.045-.175*smoothstep(.239,.423,x)
 			elif id in ["seller","gatherer","mill","jam"]:
 				size*=1.032-.164*smoothstep(.24,.42,x)
+				if id=="jam":size*=lerpf(.73,1.,smoothstep(.198,.334,x))
 		elif not fabric:
 			size*=1.-.067*smoothstep(.558,.69,x)+.041*(1.-smoothstep(.017,.089,absf(x-.538)))
 		if fabric and i<elbow:
