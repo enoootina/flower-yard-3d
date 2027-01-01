@@ -47,17 +47,21 @@ static func work(visual,item:MeshInstance3D)->void:
 	solver.workpiece=item
 	solver.fit_product()
 
-static func cart(worker)->void:
+static func carry(worker)->void:
 	var solver=mount(worker.skin)
 	solver.carrier=worker
+
+static func cart(worker)->void:
+	carry(worker)
 
 static func drink(worker,amount:float,lunch:bool)->void:
 	var solver=mount(worker.skin)
 	solver.carrier=worker
-	if solver.grasp and worker.skin.suit.mesh==solver.grasp:
-		worker.skin.suit.mesh=solver.relaxed
+	if not solver.cup and worker.role=="porter":
 		solver.private_skin=solver.original.duplicate()
 		worker.skin.suit.skin=solver.private_skin
+	if solver.grasp and worker.skin.suit.mesh==solver.grasp:
+		worker.skin.suit.mesh=solver.relaxed
 	solver.cup=worker.coffee_cup
 	solver.snack=lunch
 	solver.lift=amount
@@ -67,7 +71,7 @@ static func release(worker)->void:
 	var solver=worker.skin.head_socket.get_parent().get_node_or_null("WorkContact")
 	if not solver:return
 	solver.cup=null
-	if worker.cart_view:return
+	if worker.cart_view or (worker.role=="porter" and worker.tray):return
 	solver.active=false
 	worker.skin.suit.skin=solver.original
 
@@ -131,8 +135,17 @@ func _process_modification()->void:
 			var bar:=(Cart.GRIP+Cart.PALM)*Vector3(side,1,1)-Vector3.BACK*Cart.OFFSET
 			var out:=Vector3(side*.96,.28,0)
 			hold(side,frame*(bar+out*(Cart.HANDLE_RADIUS+.009)),frame.basis*Vector3(.28*side,-.96,0),frame.basis*out,.68,.0)
+	elif carrier and carrier.tray and carrier.tray.visible:
+		# Four fingers outside each side plank (x = ±.5275), thumb
+		# over the rim (y = .5125). Clear the higher rear corner posts.
+		var frame:Transform3D=actor.global_transform.affine_inverse()*carrier.tray.global_transform
+		for side in [-1,1]:
+			var contact:=frame*Vector3(.553*side,.49,-.086)
+			var elbow:=frame*Vector3(.565*side,.808,-.487)
+			var fingers:=frame.basis*Vector3(-.2*side,-.13,1.)
+			hold(side,contact,fingers,frame.basis*Vector3(side,.15,.0),-.4,-.17,elbow)
 
-func hold(side:int,contact:Vector3,fingers:Vector3,back:Vector3,curl:float,thumb:float)->void:
+func hold(side:int,contact:Vector3,fingers:Vector3,back:Vector3,curl:float,thumb:float,elbow_target:=Vector3.INF)->void:
 	var sk:Skeleton3D=pose.sk
 	var suffix:=".l" if side==1 else ".r"
 	var upper:="upperarm"+suffix
@@ -158,6 +171,7 @@ func hold(side:int,contact:Vector3,fingers:Vector3,back:Vector3,curl:float,thumb
 	var b:=maxf(size*1.22,(d+.009)*.551)
 	var along:=(a*a-b*b+d*d)/maxf(2.*d,.001)
 	var elbow:=origin+axis*along+pole*sqrt(maxf(.0,a*a-along*along))
+	if elbow_target.is_finite():elbow=elbow_target
 	var inv:=pose.rig.affine_inverse()
 	var bend:=inv*elbow
 	var end:=inv*goal

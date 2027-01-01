@@ -72,7 +72,7 @@ func follow_worker(job:String,outfit:int)->void:
 	if job=="gatherer":
 		actor.bag=[0,1,0,2,0,2,0,1]
 	elif job=="porter":
-		actor.cart=true
+		actor.cart=outfit==-1
 		actor.bag=[0,0,1,2,1,2,0,1]
 	else:
 		actor.shop_id=0
@@ -89,8 +89,8 @@ func follow_worker(job:String,outfit:int)->void:
 		actor.skin.play_face(DT)
 		var ease:=smoothstep(.0,71.,i)
 		var yaw:=lerpf(-1.019,.31,ease) if job=="gatherer" else lerpf(.025,.88,ease)
-		var target:=actor.position+Vector3(.57 if job=="porter" else .0,.96,.0)
-		follow_camera(target,yaw,.29+.103*ease,3.54 if job=="porter" else 2.908)
+		var target:=actor.position+Vector3(.57 if actor.cart else .0,.96,.0)
+		follow_camera(target,yaw,.29+.103*ease,3.54 if actor.cart else 2.908)
 		if i>=0:await capture()
 	print("Route ",job," #",outfit," ",START," to ",actor.position," clip ",actor.skin.animator.current_animation)
 	check(actor.position.x-START.x>2. and actor.skin.moving,"walking "+job)
@@ -108,8 +108,9 @@ func run()->void:
 	await run_player()
 	await follow_worker("gatherer",-1)
 	await follow_worker("customer",11)
+	await follow_worker("porter",-2)
 	await follow_worker("porter",-1)
 	await cleanup()
-	check(frames==336,"all field frames")
+	check(frames==408,"all field frames")
 	if bad==0:print("PASS: ",frames," live yard frames")
 	quit(1 if bad else 0)

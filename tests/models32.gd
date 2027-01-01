@@ -35,7 +35,11 @@ func detail(person,id:String)->void:
 	await see(id+"-front",at+Vector3.UP*.997,.32,.232,2.77)
 	await see(id+"-side",at+Vector3.UP*.96,-1.23,.302,2.85)
 	await see(id+"-back",at+Vector3.UP*.996,2.67,.37,2.86)
-	for j in 52:person.play_face(DT)
+	for j in 73:person.play_face(DT)
+	# Expose the portrait between blinks, without suspending the eyelids.
+	for j in 10:
+		if person._lid<.025:break
+		person.play_face(DT)
 	await see(id+"-face",person.face.global_position+Vector3(0.,.111,.081),.212,.087,.896)
 	await see(id+"-far",at+Vector3.UP*.92,.55,.69,6.12)
 

@@ -3,13 +3,35 @@ extends "res://tests/views26.gd"
 const Worker=preload("res://scripts/market_actor.gd")
 const HERE:=Vector3(-8.66,.0,18.05)
 
+func check_lining(w:Worker)->void:
+	var woven:=w.role=="gatherer"
+	for crop in 8:
+		w.bag.fill(crop)
+		m.crew.show_pack(w)
+		var count:=0
+		var highest:=.0
+		for flower:MeshInstance3D in w.pack.get_children():
+			var points:PackedVector3Array=flower.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for v in points:
+				var p:=flower.transform*v
+				highest=maxf(p.y,highest)
+				if woven:
+					if p.y>.605:continue
+					var t:=clampf((p.y-.105)/.427,0.,1.)
+					var x:=p.x/lerpf(.381,.503,t)
+					var z:=p.z/lerpf(.201,.29,t)
+					if x*x*x*x+z*z*z*z>1.:count+=1
+				elif p.y<.51 and (absf(p.x)>.457 or absf(p.z)>.267):count+=1
+		check(count==0,"%s crop %d wall intersections %d"%[w.role,crop,count])
+		check(highest>(.59 if woven else .51),"visible payload "+str(crop))
+
 func run()->void:
 	await setup_view()
 	var worker:=Worker.new()
 	m.add_child(worker)
 	worker.setup("gatherer",HERE)
 	worker.bag=[0,1,1,2,2,0,1,0]
-	m.crew.show_pack(worker)
+	check_lining(worker)
 	var bones:Skeleton3D=worker.skin.head_socket.get_parent()
 	var chest:=bones.find_bone("chest")
 	var width:float=worker.tray.mesh.get_aabb().size.x*worker.tray.scale.x
@@ -38,6 +60,8 @@ func run()->void:
 	var carrier:=Worker.new()
 	m.add_child(carrier)
 	carrier.setup("porter",HERE)
+	carrier.bag=[0,0,1,1,2,2,0,0]
+	check_lining(carrier)
 	carrier.bag=[0,1,1,0]
 	m.crew.show_pack(carrier)
 	carrier.coffee_pose(.5)

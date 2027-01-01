@@ -145,6 +145,7 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 			arm.target_node=arm.get_path_to(tip)
 			arm.start()
 			carrying_arms.append(arm)
+		preload("res://scripts/work_contact.gd").carry(self)
 
 # The civilian rig has a different scale on each axis. Remove the shear
 # of the animated chest before applying the fixed dimensions of the load.
@@ -433,9 +434,12 @@ func receive_item(item:Node3D)->void:
 		var a:=TAU*received/ring
 		var r:=.089 if order<4 else (.125 if received<ring else .057)
 		if flowers:
-			item.position=Vector3(.034*cos(a),.002 if received<ring else .113,.034*sin(a))
-			item.rotation=Vector3(.201*sin(a),0,-.201*cos(a))
-			item.scale=Vector3.ONE*.815
+			# Start the leafy part in the flared mouth, inside the paper.
+			# The stems stay down in the narrow section gripped by the hand.
+			var flare:=1.13 if order>3 else 1.
+			item.position=Vector3(.024*cos(a),.183 if received<ring else .234,.024*sin(a))*flare
+			item.rotation=Vector3(.157*sin(a),0,-.157*cos(a))
+			item.scale=Vector3(.565,.817,.565)*flare
 		else:
 			item.position=Vector3(r*cos(a),.061 if received<ring else .129,r*sin(a))
 			item.scale=Vector3.ONE*(.64 if order<4 else .504)

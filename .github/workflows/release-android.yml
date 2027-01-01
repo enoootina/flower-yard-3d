@@ -45,7 +45,7 @@ jobs:
       - name: Verify stride, grip, facial expressions and purchases
         run: |
           set -euo pipefail
-          for probe in run30 cast_motion30 motion29 boots29 stride29 transfer29 expressions29 grip29 footing32 load32 carry32 reactions32 rides32 startup; do
+          for probe in run30 cast_motion30 motion29 boots29 stride29 transfer29 expressions29 grip29 footing32 load32 parcels32 carry32 reactions32 rides32 startup; do
             log="build/hero29-$probe.log"
             XDG_DATA_HOME="$RUNNER_TEMP/$probe" timeout 115 godot --headless --audio-driver Dummy --fixed-fps 60 --script "res://tests/$probe.gd" 2>&1 | tee "$log"
             grep -q '^PASS:' "$log"
@@ -102,9 +102,9 @@ jobs:
           fi
           export LP_NUM_THREADS=3 LIBGL_ALWAYS_SOFTWARE=1
           timeout 810 xvfb-run -a -s '-screen 0 1280x1200x24' godot --rendering-method "$method" --resolution 720x900 --audio-driver Dummy --fixed-fps 24 --disable-vsync --script res://tests/yard_film32.gd 2>&1 | tee build/yard32-film.log
-          grep -q '^PASS: 336 live yard frames' build/yard32-film.log
+          grep -q '^PASS: 408 live yard frames' build/yard32-film.log
           if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' build/yard32-film.log; then exit 1; fi
-          test "$(find build/yard32 -name '*.jpg' | wc -l)" -eq 336
+          test "$(find build/yard32 -name '*.jpg' | wc -l)" -eq 408
       - uses: actions/upload-artifact@v4
         if: always()
         with:

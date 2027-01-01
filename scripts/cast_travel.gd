@@ -170,8 +170,10 @@ func fit_purchase(sk:Skeleton3D,id:int,pose:Portrait,side:int,start:Skin)->Array
 	for j in binds:held.set_bind_pose(j,normal.get_bind_pose(j))
 	actor.suit.skin=held
 	var width:=.37 if id in [10,14,15,17] else .308
-	var grip:=Vector3(side*width,.94*pose.tall,.346)
+	var grip:=Vector3(side*width,.981*pose.tall,.346)
+	pose.parcel_arm=true
 	pose.hold(side,grip,Vector3(.28*side,.04,.96),Vector3(.89*side,.18,-.21),1.92,.88)
+	pose.parcel_arm=false
 	for j in arm_bones:poses_out.append(sk.get_bone_pose(j))
 	layers.append(start)
 	for k in range(1,10):

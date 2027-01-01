@@ -360,8 +360,23 @@ func show_pack(w)->void:
 			item=MeshInstance3D.new()
 			w.pack.add_child(item)
 		item.mesh=District.goods(w,kind,true)
-		item.position=market.Art.basket_slot(i,kind)
-		item.rotation=market.Art.basket_tilt(i)
 		if w.cart:
 			item.position=Vector3((i%4-1.5)*.19,0,(floori(i/4.)-1.5)*.22)
+			item.rotation=market.Art.basket_tilt(i)
 			item.scale=Vector3.ONE*.72
+		elif w.role in ["gatherer","porter"]:
+			# Two rows inside the actual inner wall. Fill the centre first.
+			# Leave room for the bottom leaves as well as the flower heads.
+			var woven:bool=w.role=="gatherer"
+			var row:=floori(i/4.)
+			var col:float=[-.5,.5,-1.5,1.5][i%4]
+			var lateral:=col*.20
+			var depth:=(-.092 if row==0 else .092)
+			var lifted:float=[.04,.013,.0,.029][i%4]+.07*row
+			var bottom:=(.397 if woven else .228)+lifted
+			var tilt:=Vector3(.034*signf(depth),i*2.40,-lateral*.14)
+			item.transform=Transform3D(Basis.from_euler(tilt)*Basis.from_scale(Vector3(.565,.87,.565)),Vector3(lateral,bottom,depth))
+		else:
+			item.position=market.Art.basket_slot(i,kind)
+			item.rotation=market.Art.basket_tilt(i)
+			item.scale=Vector3.ONE

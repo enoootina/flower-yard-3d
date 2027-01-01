@@ -247,6 +247,7 @@ var base:Node3D
 var rig:Transform3D
 var tall:float
 var hero:bool
+var parcel_arm:=false
 var id:int
 var item:Transform3D
 var prop:Node3D
@@ -434,6 +435,12 @@ func grip(side:int,p:Vector3,pole:Vector3,palm:=Vector3.ZERO,turn:=.0,dorsal:=Ve
 	var k:=0 if side==-1 else 3
 	var marks:Array=ELBOW[id]
 	var hinge:=rig.affine_inverse()*Vector3(marks[k],marks[k+1]*tall,marks[k+2])
+	if parcel_arm:
+		# A hat-tip, open book or wave may start with a raised elbow.
+		# On receiving the order, drop that elbow alongside the ribs.
+		var shoulder:=rig*start
+		var lateral:=maxf(absf(shoulder.x)+.048,absf(p.x)*.91)
+		hinge=rig.affine_inverse()*Vector3(side*lateral,shoulder.y-.288*tall,.068)
 	# Set the bend in 3D. A forearm can move toward the lens even
 	# when the wrist and elbow align in the illustration.
 	var arm:="upperarm"+f
