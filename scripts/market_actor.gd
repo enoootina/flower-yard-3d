@@ -6,6 +6,9 @@ const CAPACITY:=8
 var tray:MeshInstance3D
 var shears:Array[MeshInstance3D]=[]
 var snip:Tween
+var _tool_bind:=Transform3D.IDENTITY
+var _finger_bind: Array[Transform3D]=[]
+var _grip_first:=-1
 var carrying_arms:Array[SkeletonIK3D]=[]
 var cart:=false:
 	set(value):
@@ -125,8 +128,8 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 		var hand:=sk.find_bone("hand.r")
 		var hand_rest:=sk.get_bone_global_rest(hand)
 		var pin:=Vector3(-.817,1.034+Visual.CastRig.LIFT,.145)
-		var axes:=Basis(Vector3.BACK,.39).scaled(Vector3(.61,.75,.87))
-		var yaw:=Basis(Vector3.UP,-.18)
+		var axes:=Basis(Vector3.BACK,.065).scaled(Vector3(.61,.75,.87))
+		var yaw:=Basis(Vector3.UP,-.22)
 		mount.transform=hand_rest.affine_inverse()*Transform3D(yaw*axes,pin+(yaw.z-Vector3.BACK)*pin.z)
 		# Wrap the existing right finger controls around the two grips.
 		# A private skin leaves other workers and the cup hand untouched.
@@ -139,6 +142,9 @@ func setup(job_role:String,at:Vector3,saved_outfit:=-1) -> void:
 		grasp.set_bind_pose(first+1,grasp.get_bind_pose(hand)*bend*curl)
 		grasp.set_bind_pose(first+2,grasp.get_bind_pose(hand)*Grip.at(hand_rest.origin+Vector3(-.007,-.018,.044),Basis(Vector3.BACK,-.32)*Basis(Vector3.RIGHT,-.21)*Basis(Vector3.UP,.54)))
 		skin.suit.skin=grasp
+		_tool_bind=mount.transform
+		_grip_first=first
+		for i in 3:_finger_bind.append(grasp.get_bind_pose(first+i))
 		for side in [-1,1]:
 			shears.append(Visual.Models.instance(mount,Visual.shear_model(side)))
 		set_shears(.035)
@@ -172,8 +178,19 @@ func fit_willow(sk:Skeleton3D,chest:int,bind:Transform3D)->void:
 	tray.transform=Transform3D(relative.basis.orthonormalized()*Basis.from_scale(Vector3(.505,.68,.513)),centre)
 
 func set_shears(angle:float)->void:
+	# Opposing blades move at the same pivot. Follow the moving grips
+	# from the original bind transforms, with no accumulation over cuts.
 	shears[0].rotation.y=-angle
 	shears[1].rotation.y=angle
+	if _grip_first<0:return
+	var grip:Skin=skin.suit.skin
+	var change:=angle-.035
+	var pivot:=_tool_bind.affine_inverse()
+	for i in 3:
+		var turn:=Transform3D(Basis(Vector3.UP,-change if i==2 else change),Vector3.ZERO)
+		var pose:=_finger_bind[i]
+		if not is_zero_approx(change):pose=_tool_bind*turn*pivot*pose
+		grip.set_bind_pose(_grip_first+i,pose)
 
 func harvest_pose()->void:
 	skin.action(&"Interact")
@@ -186,8 +203,8 @@ func harvest_pose()->void:
 	snip=skin.create_tween().set_trans(Tween.TRANS_SINE)
 	snip.tween_property(skin,"rotation:x",.33+.022*style,reach)
 	if not shears.is_empty():
-		snip.parallel().tween_method(set_shears,.035,.125,reach)
-		snip.tween_method(set_shears,.125,.035,.066)
+		snip.parallel().tween_method(set_shears,.035,.33,reach)
+		snip.tween_method(set_shears,.33,.035,.066)
 	snip.tween_property(skin,"rotation:x",0.,.18)
 
 func fit_cart()->void:

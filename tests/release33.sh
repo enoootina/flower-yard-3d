@@ -27,7 +27,7 @@ export out
 export -f check_profile
 xargs -P "${JOBS:-3}" -n1 bash -c 'check_profile "$1"' _ <<'SUITE'
 balance25 belt_routes21 boots29 cart_walk cast_motion30 character_qa climate customer_save delivery20 expressions29 farm_day field_effects finery26 first17 garden_paths21 grip29 handcart hero29 intro18 living15 machines market_stress motion29 movement22 movement_film29 navigation15 route19 routes run30 save20 season stage_one startup stride29 studio27 town16 town_life transfer29 wildlife district15 menu17 courtyard_rewards cargo16 growth valley ranch yard_life footing32 carry32 reactions32 rides32 load32 trade context25 models32 outlands motor28 parcels32 crate32 light33 places33 cast_audit33 styles33 yard_film32
-menus running_film30 districts
+menus running_film30 districts shears33
 SUITE
 if [[ -n ${1:-} ]];then
   export XDG_DATA_HOME="$out/upgrade"
